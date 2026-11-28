@@ -37,9 +37,19 @@ const Meta = () => {
   );
 };
 
+// Embedded in another page (e.g. the Claude app preview) the iframe often does not scroll by itself:
+// smooth scroll would swallow the wheel/touch and the page would look frozen. Use native scroll there.
+const isEmbedded = () => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
 const useMotion = () => {
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion() || isEmbedded()) return;
     const lenis = new Lenis({ lerp: 0.075, wheelMultiplier: 0.9 });
     (window as any).__lenis = lenis;
     lenis.on("scroll", ScrollTrigger.update);
@@ -54,16 +64,37 @@ const useMotion = () => {
     };
   }, []);
 
+  // Reveal on view with IntersectionObserver: works whether this page or the page around it is the one scrolling.
   useEffect(() => {
     if (prefersReducedMotion()) return;
     const els = gsap.utils.toArray<HTMLElement>("[data-reveal]");
     gsap.set(els, { opacity: 0, y: 30, filter: "blur(8px)" });
-    const st = ScrollTrigger.batch(els, {
-      start: "top 90%",
-      once: true,
-      onEnter: (b) => gsap.to(b, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.07, ease: "power3.out", overwrite: true, clearProps: "filter" }),
-    });
-    return () => st.forEach((s) => s.kill());
+    let queue: HTMLElement[] = [];
+    let raf = 0;
+    const flush = () => {
+      gsap.to(queue, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.07, ease: "power3.out", overwrite: true, clearProps: "filter" });
+      queue = [];
+      raf = 0;
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          io.unobserve(e.target);
+          queue.push(e.target as HTMLElement);
+        });
+        if (queue.length && !raf) raf = requestAnimationFrame(flush);
+      },
+      { rootMargin: "0px 0px -8% 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    // Safety net: never leave content hidden if the observer cannot fire.
+    const safety = setTimeout(() => gsap.to(els.filter((el) => Number(gsap.getProperty(el, "opacity")) < 0.5 && el.getBoundingClientRect().top < window.innerHeight * 3), { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.6, clearProps: "filter" }), 6000);
+    return () => {
+      io.disconnect();
+      clearTimeout(safety);
+      cancelAnimationFrame(raf);
+    };
   }, []);
 };
 
