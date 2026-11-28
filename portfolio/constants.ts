@@ -338,6 +338,7 @@ export const BRANDS: Brand[] = [
     ],
     cover: "/work/mimi/cover.webp",
     gallery: [
+      "/work/mimi/panetone.webp",
       "/work/mimi/cookie-brownie.webp",
       "/work/mimi/cappuccino.webp",
       "/work/mimi/rolinho.webp",
