@@ -1,9 +1,41 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { COPY } from "../constants";
 import { useLang, useT } from "../lib/lang";
 import MiJornadaDemo from "./mijornada-demo";
 
 const A = COPY.app;
+
+/** Plays the desktop or the phone recording depending on the screen it is viewed on. */
+const AppVideo = () => {
+  const { desktop, mobile, poster } = A.video;
+  const [src, setSrc] = useState("");
+  const [portrait, setPortrait] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const pick = () => {
+      const phone = mq.matches && !!mobile;
+      setPortrait(phone);
+      setSrc(phone ? mobile : desktop || mobile);
+    };
+    pick();
+    mq.addEventListener("change", pick);
+    return () => mq.removeEventListener("change", pick);
+  }, [desktop, mobile]);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.3 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [src]);
+  if (!src) return null;
+  return (
+    <div className={`mx-auto overflow-hidden rounded-2xl border border-line shadow-[0_40px_100px_-30px_rgba(61,220,151,.35)] ${portrait ? "max-w-[380px]" : ""}`}>
+      <video key={src} ref={ref} src={src} poster={poster || undefined} muted loop playsInline preload="metadata" controls={false} className="block w-full" />
+    </div>
+  );
+};
 
 const AppShowcase = () => {
   const t = useT();
@@ -26,8 +58,8 @@ const AppShowcase = () => {
           </div>
         </div>
         <div data-reveal className="mt-12">
-          <p className="mb-3 text-[13px] uppercase tracking-wider text-mute">{t(A.demo)}</p>
-          <MiJornadaDemo />
+          {!(A.video.desktop || A.video.mobile) && <p className="mb-3 text-[13px] uppercase tracking-wider text-mute">{t(A.demo)}</p>}
+          {A.video.desktop || A.video.mobile ? <AppVideo /> : <MiJornadaDemo />}
         </div>
       </div>
     </section>

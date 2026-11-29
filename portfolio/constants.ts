@@ -104,6 +104,9 @@ export const COPY = {
       pt: ["Design UI/UX", "Desenvolvimento web com IA", "Integração com Gmail", "Dados na nuvem"],
       en: ["UI/UX design", "AI-assisted web development", "Gmail integration", "Cloud data"],
     } as L,
+    // Videos de presentación (mp4 sin audio). Vacío = se muestra la demo interactiva.
+    // desktop: horizontal (PC) · mobile: vertical (celular). Se elige solo según la pantalla.
+    video: { desktop: "", mobile: "", poster: "" },
     demo: { es: "Demo interactiva con datos de ejemplo · toca las secciones", pt: "Demo interativa com dados de exemplo · toque nas seções", en: "Interactive demo with sample data · tap the sections" } as T,
   },
 
