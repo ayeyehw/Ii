@@ -1,0 +1,29 @@
+@font-face{font-family:Figtree;src:url(assets/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Figtree;src:url(assets/figtree-latin-ext-wght-normal.woff2) format("woff2");font-weight:300 900}
+:root{--bg:#08090A;--fg:#EDEFEA;--blue:#2F6BFF;--green:#0F4D3A;--green-lt:#3FA37C}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1080px;overflow:hidden}
+body{background:var(--bg);font-family:Figtree,sans-serif;color:var(--fg);-webkit-font-smoothing:antialiased}
+body.transparent{background:transparent}
+.L{position:absolute}
+#fondo{inset:0;background:var(--bg)}
+#luces{inset:0;background:radial-gradient(620px 560px at 90% 62%,rgba(47,107,255,.40),transparent 70%),radial-gradient(560px 460px at 55% 104%,rgba(15,77,58,.9),transparent 70%),radial-gradient(420px 380px at 0% 0%,rgba(47,107,255,.14),transparent 70%)}
+#particulas{inset:0}
+#particulas i{position:absolute;border-radius:50%;background:var(--fg)}
+#firma{left:72px;top:64px;display:flex;align-items:center;gap:16px}
+#firma b{font-size:24px;font-weight:600;letter-spacing:-.01em}
+#firma span{font-size:18px;color:rgba(237,239,234,.62)}
+#firma i{width:1px;height:22px;background:rgba(237,239,234,.25)}
+.pc{border-radius:16px;overflow:hidden;background:#FBF5F1;box-shadow:0 50px 120px -30px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.08)}
+.pc .bar{height:34px;background:#1A1D22;display:flex;align-items:center;gap:7px;padding:0 14px}
+.pc .bar i{width:10px;height:10px;border-radius:50%;background:#3A3F47}
+.pc .bar span{margin-left:14px;height:20px;width:200px;border-radius:6px;background:#2A2E35;color:#9AA0A8;font-size:11px;line-height:20px;padding-left:10px}
+.pc img{width:100%;display:block}
+.cel{width:300px;height:620px;border-radius:46px;background:#0E0F11;padding:10px;box-shadow:0 60px 120px -20px rgba(0,0,0,.9),0 0 0 2px #2A2C30,0 0 90px -10px rgba(47,107,255,.35)}
+.cel .scr{position:relative;width:100%;height:100%;border-radius:37px;overflow:hidden;background:#FBF5F1}
+.cel .scr img{width:100%;display:block}
+.cel .isla{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:90px;height:26px;border-radius:20px;background:#0E0F11}
+.nota{font-size:14px;color:rgba(237,239,234,.5)}
+#contacto{display:flex;align-items:center;gap:14px;font-size:21px;color:rgba(237,239,234,.8)}
+#contacto strong{font-weight:600;color:var(--fg)}
+#contacto .dot{width:10px;height:10px;border-radius:50%;background:var(--green-lt);box-shadow:0 0 0 6px rgba(63,163,124,.2)}

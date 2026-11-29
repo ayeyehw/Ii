@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimi Café · Tu rincón de café y cariño</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{
+  --crema:#FBF5F1; --rosa:#F6D7DE; --rosa-2:#EFB9C6; --rosa-3:#E68AA3; --vino:#5A2333; --cafe:#7A4A3A; --texto:#4A2A31; --suave:#9C7A80; --linea:rgba(90,35,51,.14);
+  --mincho:"Shippori Mincho",serif; --maru:"Zen Maru Gothic",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--crema);color:var(--texto);font-family:var(--maru);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 56px}
+.en{font-family:var(--maru);font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--rosa-3);font-weight:700}
+.jp{font-family:var(--mincho);color:var(--rosa-3);letter-spacing:.2em}
+
+/* Cabecera */
+header{position:sticky;top:0;z-index:10;background:rgba(251,245,241,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:84px}
+.logo{display:flex;align-items:center;gap:12px;font-family:var(--mincho);font-weight:700;font-size:20px;color:var(--vino)}
+.logo img{width:52px;height:52px;border-radius:50%}
+nav{display:flex;gap:34px;font-size:14px;font-weight:500;color:var(--vino)}
+nav a{position:relative}
+nav a::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:1.5px;background:var(--rosa-3);transform:scaleX(0);transition:.3s}
+nav a:hover::after{transform:scaleX(1)}
+.btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 24px;border-radius:99px;font-weight:700;font-size:14px;transition:.3s}
+.btn-wa{background:var(--vino);color:#fff}
+.btn-wa:hover{background:#43182A}
+.btn-line{border:1.5px solid var(--vino);color:var(--vino)}
+.btn svg{width:18px;height:18px}
+.burger{display:none;width:26px;gap:5px;flex-direction:column}
+.burger i{height:2px;border-radius:2px;background:var(--vino)}
+
+/* Portada */
+.hero{position:relative;padding:64px 0 40px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+.hero .vert{position:absolute;left:22px;top:90px;writing-mode:vertical-rl;font-family:var(--mincho);font-size:14px;letter-spacing:.5em;color:var(--rosa-3)}
+.hero h1{font-family:var(--mincho);font-weight:700;font-size:64px;line-height:1.18;color:var(--vino);margin:18px 0 22px;letter-spacing:.01em}
+.hero p.lead{font-size:17px;line-height:1.9;color:var(--suave);max-width:460px}
+.hero .ctas{display:flex;gap:12px;margin-top:34px}
+.hero .info{display:flex;gap:34px;margin-top:44px;padding-top:26px;border-top:1px solid var(--linea);font-size:13px;color:var(--suave)}
+.hero .info b{display:block;font-size:15px;color:var(--vino);margin-bottom:4px}
+.arco{position:relative;justify-self:end;width:480px}
+.arco .foto{height:560px;border-radius:240px 240px 28px 28px;overflow:hidden;background:#1F8C88}
+.arco .foto img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;transform:scale(1.5);transform-origin:50% 82%}
+.arco .sello{position:absolute;left:-46px;bottom:70px;width:150px;height:150px;border-radius:50%;background:var(--crema);border:1.5px solid var(--rosa-2);display:grid;place-items:center;text-align:center;box-shadow:0 20px 40px -18px rgba(90,35,51,.35)}
+.arco .sello small{display:block;font-family:var(--mincho);color:var(--rosa-3);font-size:13px;letter-spacing:.2em}
+.arco .sello b{display:block;font-family:var(--mincho);font-size:17px;color:var(--vino);line-height:1.3;margin-top:4px}
+.arco .flor{position:absolute;right:-26px;top:40px;width:84px;height:84px;border-radius:50%;background:var(--rosa);display:grid;place-items:center;font-family:var(--mincho);font-size:28px;color:var(--vino)}
+.nube{position:absolute;border-radius:50%;background:var(--rosa);filter:blur(2px);opacity:.55;z-index:-1}
+
+/* Secciones */
+section.sec{padding:96px 0}
+.titulo-sec{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:44px;gap:20px}
+.titulo-sec h2{font-family:var(--mincho);font-size:44px;color:var(--vino);font-weight:700;margin-top:10px}
+.num{font-family:var(--mincho);color:var(--rosa-3);font-size:15px;letter-spacing:.2em}
+.tabs{display:flex;gap:8px}
+.tabs span{padding:10px 20px;border-radius:99px;font-size:14px;font-weight:500;color:var(--vino);border:1px solid var(--linea);cursor:pointer;transition:.25s}
+.tabs span.on{background:var(--vino);color:#fff;border-color:var(--vino)}
+.carta{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.plato{background:#fff;border-radius:24px;padding:12px 12px 18px;box-shadow:0 10px 30px -18px rgba(90,35,51,.3);transition:.35s}
+.plato:hover{transform:translateY(-6px)}
+.plato .img{height:210px;border-radius:16px;overflow:hidden;background:var(--rosa)}
+.plato .img img{width:100%;height:100%;object-fit:cover}
+.plato h3{font-family:var(--mincho);font-size:19px;color:var(--vino);margin:16px 6px 6px}
+.plato p{font-size:13px;color:var(--suave);margin:0 6px;line-height:1.6}
+.plato .pie{display:flex;align-items:center;justify-content:space-between;margin:14px 6px 0}
+.plato .tag{font-size:11px;padding:4px 10px;border-radius:99px;background:var(--rosa);color:var(--vino);font-weight:700}
+.plato .mas{width:34px;height:34px;border-radius:50%;background:var(--vino);color:#fff;display:grid;place-items:center;font-size:18px}
+.fondo-rosa{background:var(--rosa)}
+.visita .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.horario{background:var(--crema);border-radius:28px;padding:36px}
+.horario div{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px dashed var(--linea);font-size:15px}
+.horario div:last-child{border:0}
+.qr{display:flex;align-items:center;gap:26px;margin-top:28px}
+.qr canvas{border-radius:14px;background:#fff;padding:10px}
+.qr p{font-size:14px;color:var(--vino);line-height:1.7}
+footer{padding:40px 0;text-align:center;font-size:12px;color:var(--suave)}
+
+/* Barra fija en celular */
+.barra-wa{display:none}
+
+@media (max-width:760px){
+  .wrap{padding:0 20px}
+  header .wrap{height:68px}
+  .logo img{width:42px;height:42px}
+  .logo{font-size:17px}
+  nav,header .btn-wa{display:none}
+  .burger{display:flex}
+  .hero{padding:26px 0 40px}
+  .hero .wrap{grid-template-columns:1fr;gap:28px}
+  .hero .vert{display:none}
+  .hero h1{font-size:38px;margin:12px 0 14px}
+  .hero p.lead{font-size:15px}
+  .hero .ctas{margin-top:22px}
+  .hero .ctas .btn-wa{display:none}
+  .hero .info{gap:20px;margin-top:26px}
+  .arco{width:100%;justify-self:stretch;order:-1}
+  .arco .foto{height:300px;border-radius:150px 150px 22px 22px}
+  .arco .sello{width:104px;height:104px;left:-6px;bottom:-22px}
+  .arco .sello b{font-size:13px}
+  .arco .flor{right:-4px;top:12px;width:60px;height:60px;font-size:20px}
+  section.sec{padding:56px 0}
+  .titulo-sec{flex-direction:column;align-items:flex-start;margin-bottom:24px}
+  .titulo-sec h2{font-size:32px}
+  .carta{grid-template-columns:1fr 1fr;gap:12px}
+  .plato .img{height:130px}
+  .plato h3{font-size:15px}
+  .visita .wrap{grid-template-columns:1fr}
+  .barra-wa{display:flex;position:fixed;left:14px;right:14px;bottom:14px;z-index:20;justify-content:center;height:54px;border-radius:18px;background:var(--vino);color:#fff;font-weight:700;align-items:center;gap:10px;box-shadow:0 12px 30px -10px rgba(90,35,51,.6)}
+  .barra-wa svg{width:20px;height:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#"><img src="../assets/logo.webp" alt="Mimi Café">Mimi Café</a>
+    <nav><a href="#carta">Carta</a><a href="#nosotros">Nosotros</a><a href="#visita">Visítanos</a></nav>
+    <a class="btn btn-wa" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.4.2.5.3.1.2.1.6-.1 1.2z"/></svg>Pedir por WhatsApp</a>
+    <span class="burger"><i></i><i></i><i></i></span>
+  </div>
+</header>
+
+<section class="hero">
+  <span class="vert">ミミカフェ・珈琲と甘いもの</span>
+  <div class="nube" style="width:420px;height:420px;right:-120px;top:-60px"></div>
+  <div class="wrap">
+    <div>
+      <span class="en">Café · Dulces · Itajubá</span>
+      <h1>Tu rincón de<br>café y cariño.</h1>
+      <p class="lead">Cafés de especialidad, dulces hechos cada mañana y un lugar tranquilo para quedarte. Mira la carta y pide directo por WhatsApp.</p>
+      <div class="ctas">
+        <a class="btn btn-line" href="#carta">Ver la carta</a>
+        <a class="btn btn-wa" href="#">Pedir por WhatsApp</a>
+      </div>
+      <div class="info">
+        <span><b>Lunes a domingo</b>7:00–11:30 · 14:00–20:00</span>
+        <span><b>Retiro y delivery</b>Pedidos directos</span>
+      </div>
+    </div>
+    <div class="arco">
+      <div class="foto"><img src="../assets/rolinho.webp" alt="Rolinho de canela"></div>
+      <div class="sello"><div><small>おすすめ</small><b>Rolinho<br>de canela</b></div></div>
+      <div class="flor">珈</div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="carta">
+  <div class="wrap">
+    <div class="titulo-sec">
+      <div><span class="num">01 — メニュー</span><h2>Nuestra carta</h2></div>
+      <div class="tabs"><span class="on">Todo</span><span>Cafés</span><span>Dulces</span><span>Bebidas</span></div>
+    </div>
+    <div class="carta">
+      <article class="plato"><div class="img"><img src="../assets/cappuccino.webp" style="object-position:50% 62%;transform:scale(2.2);transform-origin:70% 61%" alt=""></div><h3>Cappuccino Canela</h3><p>Cremoso, con un toque de canela.</p><div class="pie"><span class="tag">Favorito</span><span class="mas">+</span></div></article>
+      <article class="plato"><div class="img"><img src="../assets/rolinho.webp" style="object-position:50% 100%;transform:scale(1.5);transform-origin:50% 76%" alt=""></div><h3>Rolinho de canela</h3><p>Masa suave y cobertura cremosa.</p><div class="pie"><span class="tag">Del día</span><span class="mas">+</span></div></article>
+      <article class="plato"><div class="img"><img src="../assets/cookie-brownie.webp" style="transform:scale(2.6);transform-origin:52% 50%" alt=""></div><h3>Cookie Brownie</h3><p>Triple chocolate, recién horneada.</p><div class="pie"><span class="tag">Nuevo</span><span class="mas">+</span></div></article>
+      <article class="plato"><div class="img"><img src="../assets/panetone.webp" style="transform:scale(1.7);transform-origin:50% 76%" alt=""></div><h3>Rebanada de panetone</h3><p>Nutella, Ninho o chocolate.</p><div class="pie"><span class="tag">Temporada</span><span class="mas">+</span></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="sec fondo-rosa visita" id="visita">
+  <div class="wrap">
+    <div>
+      <span class="num">02 — アクセス</span>
+      <h2 style="font-family:var(--mincho);font-size:44px;color:var(--vino);margin:10px 0 18px">Visítanos</h2>
+      <p style="font-size:16px;line-height:1.9;color:var(--cafe);max-width:440px">Te esperamos en el centro de Itajubá. Si prefieres, pide por WhatsApp y lo tenemos listo para cuando llegues.</p>
+      <div class="qr"><canvas id="qr" width="132" height="132"></canvas><p><b>Carta en tu mesa</b><br>Escanea el código y mira la carta desde tu celular.</p></div>
+    </div>
+    <div class="horario">
+      <div><span>Lunes a viernes</span><b>7:00–11:30 · 14:00–20:00</b></div>
+      <div><span>Sábado y domingo</span><b>7:00–11:30 · 14:00–20:00</b></div>
+      <div><span>Pedidos</span><b>WhatsApp, retiro y delivery</b></div>
+    </div>
+  </div>
+</section>
+<footer>Mimi Café · Itajubá · Diseño de ejemplo</footer>
+<a class="barra-wa" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.4.2.5.3.1.2.1.6-.1 1.2z"/></svg>Pedir por WhatsApp</a>
+<script src="qr.js"></script>
+<script>
+// Código QR real (lleva a la carta)
+const q = qrcode(0, "M"); q.addData("https://mimicafe.example/carta"); q.make();
+const c = document.getElementById("qr"), x = c.getContext("2d"), n = q.getModuleCount(), s = c.width / n;
+x.fillStyle = "#5A2333";
+for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(Math.floor(k * s), Math.floor(r * s), Math.ceil(s), Math.ceil(s));
+// Pestañas de la carta
+document.querySelectorAll(".tabs span").forEach((t) => t.onclick = () => { document.querySelector(".tabs .on").classList.remove("on"); t.classList.add("on"); });
+</script>
+</body>
+</html>
