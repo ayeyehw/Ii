@@ -1,5 +1,5 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const media=id=>'/api/community?media='+encodeURIComponent(id);
+export const media=id=>globalThis.__mjDemoMedia?globalThis.__mjDemoMedia(id):'/api/community?media='+encodeURIComponent(id);
 export async function call(action,data){const r=await fetch('/api/community'+(action?'?action='+action:''),{method:'POST',headers:data instanceof FormData?{}:{'Content-Type':'application/json'},body:data instanceof FormData?data:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo guardar.');return d;}
 export async function upload(file){
  if(!file||!file.type.startsWith('image/'))throw Error('Elige una foto.');if(file.size>20*1024*1024)throw Error('La imagen original supera 20 MB.');
