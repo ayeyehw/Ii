@@ -7,8 +7,10 @@ const A = COPY.app;
 
 /** Plays the desktop or the phone recording depending on the screen it is viewed on. */
 const AppVideo = () => {
-  const { desktop, mobile, poster } = A.video;
+  const t = useT();
+  const { desktop, mobile, desktopPoster, mobilePoster } = A.video;
   const [src, setSrc] = useState("");
+  const [muted, setMuted] = useState(true);
   const [portrait, setPortrait] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -31,8 +33,18 @@ const AppVideo = () => {
   }, [src]);
   if (!src) return null;
   return (
-    <div className={`mx-auto overflow-hidden rounded-2xl border border-line shadow-[0_40px_100px_-30px_rgba(61,220,151,.35)] ${portrait ? "max-w-[380px]" : ""}`}>
-      <video key={src} ref={ref} src={src} poster={poster || undefined} muted loop playsInline preload="metadata" controls={false} className="block w-full" />
+    <div className={`relative mx-auto overflow-hidden rounded-2xl border border-line shadow-[0_40px_100px_-30px_rgba(61,220,151,.35)] ${portrait ? "max-w-[380px]" : ""}`}>
+      <video key={src} ref={ref} src={src} poster={(portrait ? mobilePoster : desktopPoster) || undefined} muted={muted} loop playsInline preload="metadata" className="block w-full" />
+      <button
+        onClick={() => {
+          const v = ref.current;
+          setMuted(!muted);
+          if (v && muted) v.play().catch(() => {});
+        }}
+        className="pill glass absolute bottom-4 right-4 !px-4 !py-2 text-[14px]"
+      >
+        {muted ? "🔇 " + t(A.soundOn) : "🔊 " + t(A.soundOff)}
+      </button>
     </div>
   );
 };

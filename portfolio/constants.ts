@@ -106,7 +106,14 @@ export const COPY = {
     } as L,
     // Videos de presentación (mp4 sin audio). Vacío = se muestra la demo interactiva.
     // desktop: horizontal (PC) · mobile: vertical (celular). Se elige solo según la pantalla.
-    video: { desktop: "", mobile: "", poster: "" },
+    video: {
+      desktop: "/work/mijornada/pc.mp4",
+      desktopPoster: "/work/mijornada/pc-poster.webp",
+      mobile: "/work/mijornada/movil.mp4",
+      mobilePoster: "/work/mijornada/movil-poster.webp",
+    },
+    soundOn: { es: "Activar sonido", pt: "Ativar som", en: "Sound on" } as T,
+    soundOff: { es: "Silenciar", pt: "Silenciar", en: "Mute" } as T,
     demo: { es: "Demo interactiva con datos de ejemplo · toca las secciones", pt: "Demo interativa com dados de exemplo · toque nas seções", en: "Interactive demo with sample data · tap the sections" } as T,
   },
 
