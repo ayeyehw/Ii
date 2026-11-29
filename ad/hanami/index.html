@@ -192,6 +192,9 @@ footer p{font-size:13px;color:#D9B8C1;margin-top:14px}
   .panel{left:12px;right:12px;width:auto;bottom:84px}
   .barra{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:35;height:58px;border-radius:18px;background:var(--vino);color:#fff;align-items:center;justify-content:space-between;padding:0 20px;font-weight:700;font-size:15px;box-shadow:0 14px 30px -12px rgba(78,31,44,.7)}
   .barra small{font-weight:500;color:var(--rosa-2);font-size:13px}
+  .barra{transition:transform .4s cubic-bezier(.2,.9,.2,1),opacity .3s}
+  .barra.fuera{transform:translateY(140%);opacity:0;pointer-events:none}
+  .panel{bottom:12px}
 }
 </style>
 </head>
@@ -358,7 +361,11 @@ function agregar(id) {
   const t = $("#toast"); t.textContent = CARTA.find((x) => x.id === id).n + " agregado"; t.classList.add("on");
   clearTimeout(window._t); window._t = setTimeout(() => t.classList.remove("on"), 1600);
 }
-const abrir = () => $("#panel").classList.add("abierto"), cerrar = () => $("#panel").classList.remove("abierto");
+let heroVisible = true;
+const barra = () => $(".barra").classList.toggle("fuera", heroVisible || $("#panel").classList.contains("abierto"));
+const abrir = () => { $("#panel").classList.add("abierto"); barra(); }, cerrar = () => { $("#panel").classList.remove("abierto"); barra(); };
+// La barra fija aparece solo cuando los botones de la portada ya no se ven (así nunca se tapan)
+new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; barra(); }).observe($(".hero .ctas"));
 pintar();
 
 // Horario con "abierto ahora" y el día de hoy marcado
