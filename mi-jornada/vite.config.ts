@@ -25,7 +25,7 @@ const workerConfig = {
     GOOGLE_CLIENT_ID,
     PUBLIC_SITE_ORIGIN: SITE_ORIGIN,
   },
-  triggers: { crons: ["*/15 * * * *"] },
+  triggers: { crons: ["* * * * *"] },
   observability: { enabled: true },
 };
 
