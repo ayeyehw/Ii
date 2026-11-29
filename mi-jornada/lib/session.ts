@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { env } from 'cloudflare:workers';
 export const COOKIE='__Host-mj-session';
+export const SESSION_DAYS=365;
 export const json=(body,status=200,headers={})=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...headers}});
 export const sameOrigin=r=>r.headers.get('origin')===new URL(r.url).origin;
 export function cookie(r,key){return (r.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';}
@@ -10,6 +11,13 @@ export const sessionCookie=(key,value,age)=>`${key}=${value}; Path=/; Secure; Ht
 export async function user(r){
  const value=cookie(r,COOKIE);if(!/^[a-f0-9]{64}$/.test(value))return null;
  return env.DB.prepare('SELECT u.* FROM mj_users u JOIN mj_sessions s ON s.user_id=u.id WHERE s.id=? AND s.expires_at>?').bind(await hash(value),Date.now()).first();
+}
+// Sesión deslizante: cada vez que abres la app se renueva por otro año.
+export async function renewSession(r){
+ const value=cookie(r,COOKIE);if(!/^[a-f0-9]{64}$/.test(value))return null;
+ const until=Date.now()+SESSION_DAYS*86400000;
+ const row=await env.DB.prepare('UPDATE mj_sessions SET expires_at=? WHERE id=? AND expires_at>? RETURNING id').bind(until,await hash(value),Date.now()).first();
+ return row?sessionCookie(COOKIE,value,SESSION_DAYS*86400):null;
 }
 export async function journalOwner(r){const u=await user(r);return u?.journal_owner||null;}
 let keys,keysUntil=0;

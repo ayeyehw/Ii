@@ -5,6 +5,14 @@ import {parseGeo,mergeMarks} from './domain/geo-core.mjs';
 const scope='https://www.googleapis.com/auth/gmail.readonly';
 const context=(owner,client,type)=>`mi-jornada|${owner}|${client}|${type}`;
 export function originFor(request,env){const origin=env.PUBLIC_SITE_ORIGIN||new URL(request.url).origin;if(new URL(request.url).origin!==origin)throw new JournalError('Origen no permitido.',403);return origin;}
+// 'env' = el secreto del cliente vive en el Worker (GOOGLE_CLIENT_SECRET); se usa con el login unificado.
+export const ENV_SECRET='env';
+async function clientSecret(c,env){if(c.secret_blob===ENV_SECRET){if(!env.GOOGLE_CLIENT_SECRET)throw new JournalError('Falta configurar el acceso de Google en el servidor.',503);return env.GOOGLE_CLIENT_SECRET;}return unseal(c.secret_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'client'));}
+export async function storeRefreshToken(db,env,owner,refreshToken,email){
+ const encrypted=await seal(refreshToken,env.GMAIL_VAULT_KEY,context(owner,env.GOOGLE_CLIENT_ID,'refresh'));
+ await db.prepare('INSERT INTO gmail_connections (owner_id,client_id,secret_blob,refresh_blob,email,enabled,version) VALUES (?,?,?,?,?,1,1) ON CONFLICT(owner_id) DO UPDATE SET client_id = excluded.client_id, secret_blob = excluded.secret_blob, refresh_blob = excluded.refresh_blob, email = excluded.email, enabled = 1, version = gmail_connections.version + 1, last_error = NULL').bind(owner,env.GOOGLE_CLIENT_ID,ENV_SECRET,encrypted,email||null).run();
+}
+export async function hasActiveGmail(db,owner){const c=await db.prepare('SELECT enabled,refresh_blob FROM gmail_connections WHERE owner_id = ?').bind(owner).first();return !!(c?.enabled&&c?.refresh_blob);}
 async function connection(db,owner){return db.prepare('SELECT * FROM gmail_connections WHERE owner_id = ?').bind(owner).first();}
 export async function gmailStatus(db,env,owner,request){const c=await connection(db,owner);return {vaultReady:!!env.GMAIL_VAULT_KEY,configured:!!c,connected:!!(c?.refresh_blob&&c?.enabled),email:c?.email||null,lastSynced:c?.last_synced||null,lastError:c?.last_error||null,redirectUri:originFor(request,env)+'/api/gmail/callback'};}
 export async function configureGmail(db,env,owner,input){
@@ -30,7 +38,7 @@ export async function finishGmail(db,env,owner,request){
  if(!pending)return returnToApp(request,env,'expired');if(params.get('error'))return returnToApp(request,env,'denied');
  const code=params.get('code'),c=await connection(db,owner);if(!code||code.length>4096||!c||c.version!==pending.connection_version)return returnToApp(request,env,'expired');
  try{
-  const secret=await unseal(c.secret_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'client')),verifier=await unseal(pending.verifier_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'verifier'));
+  const secret=await clientSecret(c,env),verifier=await unseal(pending.verifier_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'verifier'));
   const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code,client_id:c.client_id,client_secret:secret,redirect_uri:originFor(request,env)+'/api/gmail/callback',code_verifier:verifier})});
   const tokens=await response.json();if(!response.ok||!tokens.access_token||!tokens.refresh_token||(tokens.scope&&!tokens.scope.split(' ').includes(scope)))return returnToApp(request,env,'failed');
   const profile=await googleGet(tokens.access_token,'profile');const encrypted=await seal(tokens.refresh_token,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'refresh'));
@@ -40,7 +48,7 @@ export async function finishGmail(db,env,owner,request){
 }
 async function accessToken(db,env,c){
  if(!c.refresh_blob||!c.enabled)throw new JournalError('Vuelve a conectar Gmail para activar la sincronización.',409);
- const secret=await unseal(c.secret_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'client')),refresh=await unseal(c.refresh_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'refresh'));
+ const secret=await clientSecret(c,env),refresh=await unseal(c.refresh_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'refresh'));
  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:refresh,client_id:c.client_id,client_secret:secret})}),result=await response.json();
  if(!response.ok||!result.access_token){if(result.error==='invalid_grant'){await db.prepare('UPDATE gmail_connections SET enabled = 0, last_error = ? WHERE owner_id = ? AND version = ?').bind('La autorización venció o fue revocada. Reconecta Gmail.',c.owner_id,c.version).run();}throw new JournalError('Google requiere que vuelvas a autorizar Gmail.',409);}
  if(result.refresh_token)await db.prepare('UPDATE gmail_connections SET refresh_blob = ? WHERE owner_id = ? AND version = ?').bind(await seal(result.refresh_token,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'refresh')),c.owner_id,c.version).run();return result.access_token;

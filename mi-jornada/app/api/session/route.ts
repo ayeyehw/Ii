@@ -1,11 +1,11 @@
 // @ts-nocheck
 import {env} from 'cloudflare:workers';
-import {COOKIE,json,sameOrigin,cookie,hash,secret,sessionCookie,user,verifyGoogle} from '../../../lib/session';
+import {COOKIE,SESSION_DAYS,json,sameOrigin,cookie,hash,secret,sessionCookie,user,renewSession,verifyGoogle} from '../../../lib/session';
 import {photoStore} from '../../../lib/blob-store.mjs';
 export const dynamic='force-dynamic';
 const NONCE='__Host-mj-nonce';
 export async function GET(r){
- try{const u=await user(r);const nonce=secret();return json({clientId:env.GOOGLE_CLIENT_ID||'',user:u?{id:u.id,email:u.email,name:u.name,avatar:u.avatar,complete:!!(u.name&&u.avatar)}:null},200,{'Set-Cookie':sessionCookie(NONCE,nonce,600),'X-MJ-Nonce':nonce});}catch{return json({error:'No se pudo abrir tu sesión.'},503);}
+ try{const u=await user(r);const headers=new Headers({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});if(u){const renewed=await renewSession(r);if(renewed)headers.append('Set-Cookie',renewed);}return new Response(JSON.stringify({clientId:env.GOOGLE_CLIENT_ID||'',loginReady:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),user:u?{id:u.id,email:u.email,name:u.name,avatar:u.avatar,complete:!!(u.name&&u.avatar)}:null}),{status:200,headers:{...Object.fromEntries(headers),'Content-Type':'application/json'}});}catch{return json({error:'No se pudo abrir tu sesión.'},503);}
 }
 export async function POST(r){
  if(!sameOrigin(r))return json({error:'Origen no permitido.'},403);
@@ -23,8 +23,8 @@ export async function POST(r){
   const old=await env.DB.prepare('SELECT * FROM mj_users WHERE id=?').bind(id).first();
   const owner=old?.journal_owner||id;
   await env.DB.prepare('INSERT INTO mj_users (id,email,name,avatar,journal_owner,created_at) VALUES (?,?,?,NULL,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email').bind(id,c.email,'',owner,new Date().toISOString()).run();
-  const session=secret();await env.DB.batch([env.DB.prepare('DELETE FROM mj_sessions WHERE expires_at<?').bind(Date.now()),env.DB.prepare('INSERT INTO mj_sessions(id,user_id,expires_at) VALUES (?,?,?)').bind(await hash(session),id,Date.now()+7*86400000)]);
-  return json({ok:true},200,{'Set-Cookie':sessionCookie(COOKIE,session,7*86400)});
+  const session=secret();await env.DB.batch([env.DB.prepare('DELETE FROM mj_sessions WHERE expires_at<?').bind(Date.now()),env.DB.prepare('INSERT INTO mj_sessions(id,user_id,expires_at) VALUES (?,?,?)').bind(await hash(session),id,Date.now()+SESSION_DAYS*86400000)]);
+  return json({ok:true},200,{'Set-Cookie':sessionCookie(COOKIE,session,SESSION_DAYS*86400)});
  }catch(e){return json({error:e.message||'No se pudo iniciar sesión.'},401);}
 }
 export async function DELETE(r){
