@@ -91,6 +91,22 @@ export const COPY = {
     month: { es: "/mes", pt: "/mês", en: "/mo" } as T,
   },
 
+  app: {
+    kicker: { es: "Producto digital", pt: "Produto digital", en: "Digital product" } as T,
+    title: { es: "Mi Jornada: una app que diseñé y construí", pt: "Mi Jornada: um app que desenhei e construí", en: "Mi Jornada: an app I designed and built" } as T,
+    summary: {
+      es: "Una app web para controlar turnos y horas de trabajo. Importa el horario desde el correo, cruza las marcas de asistencia, registra horas extra y cierra el mes con exportación a Excel y PDF. Diseño de interfaz, flujo y desarrollo con IA.",
+      pt: "Um app web para controlar turnos e horas de trabalho. Importa o horário do e-mail, cruza as marcações de ponto, registra horas extras e fecha o mês com exportação para Excel e PDF. Design de interface, fluxo e desenvolvimento com IA.",
+      en: "A web app to track shifts and working hours. It imports the schedule from email, matches clock-in records, logs overtime and closes the month with Excel and PDF export. Interface design, user flow and AI-assisted development.",
+    } as T,
+    scope: {
+      es: ["Diseño UI/UX", "Desarrollo web con IA", "Integración con Gmail", "Datos en la nube"],
+      pt: ["Design UI/UX", "Desenvolvimento web com IA", "Integração com Gmail", "Dados na nuvem"],
+      en: ["UI/UX design", "AI-assisted web development", "Gmail integration", "Cloud data"],
+    } as L,
+    demo: { es: "Demo interactiva con datos de ejemplo · toca las secciones", pt: "Demo interativa com dados de exemplo · toque nas seções", en: "Interactive demo with sample data · tap the sections" } as T,
+  },
+
   services: {
     kicker: { es: "Servicios", pt: "Serviços", en: "Services" } as T,
     title: { es: "Elige cómo empezamos", pt: "Escolha como começamos", en: "Choose how we start" } as T,

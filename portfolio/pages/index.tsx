@@ -7,6 +7,7 @@ import { gsap, prefersReducedMotion, ScrollTrigger } from "../lib/motion";
 import Header from "../components/header";
 import Hero from "../components/hero";
 import Library from "../components/library";
+import AppShowcase from "../components/app-showcase";
 import Services from "../components/services";
 import Process from "../components/process";
 import About from "../components/about";
@@ -109,6 +110,7 @@ const Page = () => {
       <main>
         <Hero />
         <Library />
+        <AppShowcase />
         <Services />
         <Process />
         <About />

@@ -13,6 +13,7 @@
 - **Mimi Café** (Itajubá, Brasil): **es el negocio de su mamá** → contarlo como "mi primer proyecto fue la cafetería de mi familia". No presentarlo como cliente externo. Resultado: **7.800 visualizaciones/mes en Instagram** (captura del panel: "7,8 mil visualizaciones en los últimos 30 días"; son VISUALIZACIONES, no visitas al perfil); él lleva su marketing (no cobra). Tiene video de fondo (rolinho de canela).
   - NO usar la pieza "cheesecake 2" (personaje feo + error "CABA MORDIDA").
 - **Akiba Cookies**: marca de cookies con gato pastelero. Solo hay 1 imagen (logo). Falta año y más piezas.
+- **Mi Jornada** (app web de turnos y horas que él diseñó y construyó con IA): sección propia `components/app-showcase.tsx` (después de Proyectos) con demo interactiva hecha en HTML/CSS/JS `components/mijornada-demo.tsx` (Semana, Importar desde Gmail, Marcas, Horas extra, Cierre/Excel-PDF), datos de ejemplo. **Sin Capri** (ni mascota, ni juego, ni Mimikyu) y sin capturas; el sitio real (chatgpt.site) está bloqueado en este entorno.
 - Pendiente: **Macarons Café** (no se pudo descargar su imagen; pedir que la adjunte en el chat).
 
 ## Decisiones de diseño (no cambiar sin preguntar)
