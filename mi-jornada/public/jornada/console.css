@@ -45,3 +45,16 @@ body{background:radial-gradient(ellipse at 95% 0,#cedcff80,transparent 45%),var(
 .welcome-dialog{max-width:440px}.welcome-steps{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}.welcome-steps li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:#f4f6fb}.welcome-steps span{color:#5d6b72;font-size:14px}
 .welcome-banner{background:#eaf4ee;color:#25503f}
 .health-sub{margin:16px 0 6px;font-size:14px}.feedback-text{max-width:60%;text-align:left!important;color:var(--text)!important;white-space:pre-wrap}
+/* Video de presentación (YouTube) */
+.video-link{display:inline-flex;align-items:center;gap:10px;margin-top:18px;padding:12px 20px;border:2px solid #155ee8;border-radius:999px;background:#fff;color:#155ee8;font:700 15px var(--font);cursor:pointer}.video-link svg{width:18px;height:18px}.video-link:hover{background:#eef3ff}
+.vp-open{overflow:hidden}
+.vp-root{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(6,12,24,.86);backdrop-filter:blur(6px);animation:vp-in .25s ease-out}
+.vp-root.is-closing{animation:vp-out .22s ease-in forwards}
+@keyframes vp-in{from{opacity:0}}@keyframes vp-out{to{opacity:0}}
+.vp-frame{position:relative;height:min(88vh,calc((100vw - 32px)*16/9));aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:vp-pop .35s cubic-bezier(.34,1.56,.64,1)}
+.vp-root.is-wide .vp-frame{height:auto;width:min(92vw,calc(86vh*16/9));aspect-ratio:16/9}
+@keyframes vp-pop{from{transform:scale(.92);opacity:0}}
+.vp-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vp-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:46px;height:46px;border:0;border-radius:50%;background:#ffffff22;color:#fff;font-size:30px;line-height:1;cursor:pointer;z-index:2}
+.vp-close:hover{background:#ffffff38}
+@media(prefers-reduced-motion:reduce){.vp-root,.vp-frame{animation:none}}
