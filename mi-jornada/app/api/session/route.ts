@@ -1,6 +1,7 @@
 // @ts-nocheck
 import {env} from 'cloudflare:workers';
 import {COOKIE,json,sameOrigin,cookie,hash,secret,sessionCookie,user,verifyGoogle} from '../../../lib/session';
+import {photoStore} from '../../../lib/blob-store.mjs';
 export const dynamic='force-dynamic';
 const NONCE='__Host-mj-nonce';
 export async function GET(r){
@@ -20,8 +21,7 @@ export async function POST(r){
   if(permission.aud!==env.GOOGLE_CLIENT_ID||identity.sub!==c.sub||!String(permission.scope).split(' ').includes('https://www.googleapis.com/auth/gmail.readonly'))throw Error('Autoriza Gmail con la misma cuenta que usaste para entrar.');
   const id='google:'+c.sub;
   const old=await env.DB.prepare('SELECT * FROM mj_users WHERE id=?').bind(id).first();
-  const trustedId=r.headers.get('oai-authenticated-user-id'),trustedEmail=r.headers.get('oai-authenticated-user-email');
-  const owner=old?.journal_owner||(trustedId&&trustedEmail?.toLowerCase()===c.email.toLowerCase()?trustedId:id);
+  const owner=old?.journal_owner||id;
   await env.DB.prepare('INSERT INTO mj_users (id,email,name,avatar,journal_owner,created_at) VALUES (?,?,?,NULL,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email').bind(id,c.email,'',owner,new Date().toISOString()).run();
   const session=secret();await env.DB.batch([env.DB.prepare('DELETE FROM mj_sessions WHERE expires_at<?').bind(Date.now()),env.DB.prepare('INSERT INTO mj_sessions(id,user_id,expires_at) VALUES (?,?,?)').bind(await hash(session),id,Date.now()+7*86400000)]);
   return json({ok:true},200,{'Set-Cookie':sessionCookie(COOKIE,session,7*86400)});
@@ -42,7 +42,7 @@ export async function DELETE(r){
     env.DB.prepare('DELETE FROM mj_pets WHERE owner_id=?').bind(u.id),
     env.DB.prepare('DELETE FROM mj_users WHERE id=?').bind(u.id),
    ]);
-   for(const m of media)await env.BUCKET.delete(m.id);
+   for(const m of media)await photoStore(env).delete(m.id);
   }else{const s=cookie(r,COOKIE);if(s)await env.DB.prepare('DELETE FROM mj_sessions WHERE id=?').bind(await hash(s)).run();}
   return json({ok:true},200,{'Set-Cookie':sessionCookie(COOKIE,'',0)});
  }catch{return json({error:'No se pudo completar la operación. Vuelve a intentarlo.'},503);}

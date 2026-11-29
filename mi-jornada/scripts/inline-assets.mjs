@@ -1,0 +1,31 @@
+// Empaqueta dist/client dentro del Worker y lo sirve desde código.
+// Motivo: así no hace falta el endpoint de subida de "assets" de Cloudflare.
+import {readdirSync,readFileSync,writeFileSync,statSync} from 'node:fs';
+import {join,relative,extname} from 'node:path';
+const root='dist/client',server='dist/server';
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.woff2':'font/woff2','.woff':'font/woff'};
+const files={};
+(function walk(dir){for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else{const path='/'+relative(root,p).split('\\').join('/');files[path]=[types[extname(p).toLowerCase()]||'application/octet-stream',readFileSync(p).toString('base64')];}}})(root);
+writeFileSync(join(server,'static-assets.js'),'export default '+JSON.stringify(files)+';\n');
+writeFileSync(join(server,'entry.js'),`import app from './index.js';
+import files from './static-assets.js';
+const cache=new Map();
+function bytes(b64){let v=cache.get(b64);if(!v){const s=atob(b64);v=new Uint8Array(s.length);for(let i=0;i<s.length;i++)v[i]=s.charCodeAt(i);cache.set(b64,v);}return v;}
+function serve(request){
+ const url=new URL(request.url);if(request.method!=='GET'&&request.method!=='HEAD')return null;
+ let path=decodeURIComponent(url.pathname);if(path.endsWith('/'))path+='index.html';
+ const hit=files[path];if(!hit)return null;
+ const immutable=path.startsWith('/_next/static/');
+ const headers={'Content-Type':hit[0],'X-Content-Type-Options':'nosniff','Cache-Control':immutable?'public, max-age=31536000, immutable':(hit[0].startsWith('text/html')?'no-cache':'public, max-age=300')};
+ return new Response(request.method==='HEAD'?null:bytes(hit[1]),{headers});
+}
+const ASSETS={fetch(input,init){const req=input instanceof Request?input:new Request(input,init);return serve(req)||new Response('Not found',{status:404});}};
+export default {
+ ...app,
+ fetch(request,env,ctx){const hit=serve(request);if(hit)return hit;return app.fetch(request,{...env,ASSETS},ctx);},
+};
+`);
+const cfgPath=join(server,'wrangler.json'),cfg=JSON.parse(readFileSync(cfgPath,'utf8'));
+cfg.main='entry.js';delete cfg.assets;
+writeFileSync(cfgPath,JSON.stringify(cfg));
+console.log('inline-assets:',Object.keys(files).length,'archivos');

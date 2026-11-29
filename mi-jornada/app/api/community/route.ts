@@ -1,6 +1,7 @@
 // @ts-nocheck
 import {env} from 'cloudflare:workers';
 import {json,user,sameOrigin} from '../../../lib/session';
+import {photoStore} from '../../../lib/blob-store.mjs';
 export const dynamic='force-dynamic';
 const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
 export async function GET(r){
@@ -10,7 +11,7 @@ export async function GET(r){
   if(q.has('media')){
    const id=q.get('media');if(!uuid(id))return new Response(null,{status:404});
    const m=await env.DB.prepare('SELECT m.* FROM mj_media m WHERE m.id=? AND (m.owner_id=? OR EXISTS(SELECT 1 FROM mj_users WHERE avatar=m.id) OR EXISTS(SELECT 1 FROM mj_posts WHERE id=m.post_id))').bind(id,u.id).first();
-   if(!m)return new Response(null,{status:404});const object=await env.BUCKET.get(m.id);if(!object)return new Response(null,{status:404});
+   if(!m)return new Response(null,{status:404});const object=await photoStore(env).get(m.id);if(!object)return new Response(null,{status:404});
    return new Response(object.body,{headers:{'Content-Type':m.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"}});
   }
   const before=Number(q.get('before'))||Date.now()+1;
@@ -34,8 +35,8 @@ export async function POST(r){
    const b=new Uint8Array(await file.arrayBuffer());const jpeg=b[0]===255&&b[1]===216&&b[2]===255,png=b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71;
    if(!jpeg&&!png)return json({error:'Usa una imagen JPG o PNG.'},400);
    const count=await env.DB.prepare('SELECT count(*) n FROM mj_media WHERE owner_id=? AND created_at>?').bind(u.id,Date.now()-3600000).first();if(count.n>=30)return json({error:'Alcanzaste el límite de fotos de esta hora.'},429);
-   const id=crypto.randomUUID(),mime=jpeg?'image/jpeg':'image/png';await env.BUCKET.put(id,b,{httpMetadata:{contentType:mime}});
-   try{await env.DB.prepare('INSERT INTO mj_media(id,owner_id,mime,created_at) VALUES (?,?,?,?)').bind(id,u.id,mime,Date.now()).run();}catch(e){await env.BUCKET.delete(id);throw e;}
+   const id=crypto.randomUUID(),mime=jpeg?'image/jpeg':'image/png';if(!env.BUCKET&&b.byteLength>1800000)return json({error:'La foto es demasiado grande. Prueba con otra.'},413);await photoStore(env).put(id,b,{httpMetadata:{contentType:mime}});
+   try{await env.DB.prepare('INSERT INTO mj_media(id,owner_id,mime,created_at) VALUES (?,?,?,?)').bind(id,u.id,mime,Date.now()).run();}catch(e){await photoStore(env).delete(id);throw e;}
    return json({id},201);
   }
   const raw=await r.text();if(raw.length>12000)return json({error:'Texto demasiado largo.'},413);const data=JSON.parse(raw);
@@ -69,6 +70,6 @@ export async function DELETE(r){
  const p=await env.DB.prepare('SELECT id FROM mj_posts WHERE id=? AND owner_id=?').bind(id,u.id).first();if(!p)return json({error:'No puedes eliminar esta publicación.'},403);
  const photos=(await env.DB.prepare('SELECT id FROM mj_media WHERE post_id=?').bind(id).all()).results;
  await env.DB.batch([env.DB.prepare('DELETE FROM mj_comments WHERE post_id=?').bind(id),env.DB.prepare('DELETE FROM mj_media WHERE post_id=?').bind(id),env.DB.prepare('DELETE FROM mj_posts WHERE id=? AND owner_id=?').bind(id,u.id)]);
- for(const m of photos)await env.BUCKET.delete(m.id);return json({ok:true});
+ for(const m of photos)await photoStore(env).delete(m.id);return json({ok:true});
  }catch{return json({error:'No se pudo eliminar.'},503);}
 }

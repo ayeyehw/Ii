@@ -11,7 +11,7 @@ export async function user(r){
  const value=cookie(r,COOKIE);if(!/^[a-f0-9]{64}$/.test(value))return null;
  return env.DB.prepare('SELECT u.* FROM mj_users u JOIN mj_sessions s ON s.user_id=u.id WHERE s.id=? AND s.expires_at>?').bind(await hash(value),Date.now()).first();
 }
-export async function journalOwner(r){const u=await user(r);return u?.journal_owner||r.headers.get('oai-authenticated-user-id')||null;}
+export async function journalOwner(r){const u=await user(r);return u?.journal_owner||null;}
 let keys,keysUntil=0;
 function bytes(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
 export async function verifyGoogle(token,nonce){
