@@ -1,5 +1,6 @@
 // Notificaciones, calendario suscribible y modo sin conexión.
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let admin=null;
 let push={ready:false,publicKey:'',devices:0,subscribed:false,supported:false,loaded:false},calendarUrl=null,calendarLoaded=false,render=()=>{},toast=()=>{};
 const isDemo=()=>{try{return sessionStorage.getItem('mj-demo')==='1';}catch{return false;}};
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -10,7 +11,7 @@ export async function initExtras(options){
  render=options.render;toast=options.toast;
  if('serviceWorker' in navigator&&!isDemo()){try{registration=await navigator.serviceWorker.register('/jornada/sw.js',{scope:'/jornada/'});}catch(e){console.warn('SW',e);}}
  push.supported=!!(registration&&'PushManager' in window&&'Notification' in window);
- await Promise.all([loadPush(),loadCalendar()]);render();
+ await Promise.all([loadPush(),loadCalendar(),loadAdmin()]);render();
  window.addEventListener('online',paintOffline);window.addEventListener('offline',paintOffline);paintOffline();
 }
 export function clearOfflineData(){navigator.serviceWorker?.controller?.postMessage('clear-data');}
@@ -75,6 +76,7 @@ export function calendarHtml(){
 }
 
 export function bindExtras(){
+ bindAdmin();
  const run=fn=>async e=>{const b=e.currentTarget;b.disabled=true;try{await fn();}catch(err){toast(err.message||'No se pudo completar.');}finally{b.disabled=false;}};
  if($('#pushOn'))$('#pushOn').onclick=run(enablePush);
  if($('#pushOff'))$('#pushOff').onclick=run(disablePush);
@@ -83,3 +85,14 @@ export function bindExtras(){
  if($('#calRenew'))$('#calRenew').onclick=run(()=>createCalendar(true));
  if($('#calCopy'))$('#calCopy').onclick=run(async()=>{await navigator.clipboard.writeText(calendarUrl);toast('Enlace copiado.');});
 }
+
+// ---------- estado del sistema (solo administración) ----------
+async function loadAdmin(){if(isDemo())return;try{const r=await fetch('/api/admin',{cache:'no-store'});if(r.ok){const d=await r.json();admin=d.admin?d:null;}}catch{}}
+export function adminHtml(){
+ if(!admin)return '';
+ const ago=m=>m===null?'nunca':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`;
+ const rows=admin.people.map(p=>`<li class="health-row ${p.problem?'is-bad':''}"><span><b>${esc(p.name||p.email)}</b><small>${esc(p.email)}</small></span><span>${p.problem?esc(p.problem.text):'✓ '+ago(p.minutesAgo)}</span></li>`).join('');
+ const ok=!admin.problems.length;
+ return `<section class="connection" id="adminPanel"><div class="connection-label"><div><div class="eyebrow">SOLO TÚ VES ESTO</div><h2>Estado del sistema</h2></div><span class="pill ${ok?'':'neutral'}">${ok?'Todo bien':admin.problems.length+' con problemas'}</span></div><p class="muted">${admin.users} persona${admin.users===1?'':'s'} registrada${admin.users===1?'':'s'} · ${admin.connected} con Gmail conectado. Si algo falla te llega una notificación (actívalas abajo en este dispositivo). Copia de seguridad: cada domingo en tu Drive, carpeta "Mi Jornada — respaldos automáticos".</p><ul class="health-list">${rows||'<li class="health-row"><span>Aún no hay cuentas conectadas.</span></li>'}</ul><div class="button-row"><button class="secondary" id="adminRefresh">Actualizar estado</button></div></section>`;
+}
+export function bindAdmin(){if($('#adminRefresh'))$('#adminRefresh').onclick=async e=>{e.currentTarget.disabled=true;await loadAdmin();render();};}

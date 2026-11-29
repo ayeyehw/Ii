@@ -56,9 +56,11 @@ export async function syncGmail(db,env,owner,budget=SUBREQUEST_BUDGET){
    try{if(JSON.stringify(next)!==JSON.stringify(current.data))await saveJournal(db,owner,next,current.revision,{actor:'gmail',connectionVersion:c.version});break;}catch(e){if(attempt===0&&(e.status===409||e.status===423))continue;throw e;}
   }
   try{await notifyAfterSync(db,env,owner,{newShifts:lastIncoming,data:lastNext});}catch(e){console.error('notify failed',e?.message);}
+  const geoParsed=marks.length,geoRead=geoMail.length,breikRead=breikMail.length;
+  const formatError=breikRead>0&&weeks.size===0?'No se pudo interpretar el formato de los correos de Breik.':(geoRead>=5&&geoParsed===0?'No se pudo interpretar el formato de los correos de GeoVictoria.':null);
   const limited=!!(geoMail.limited||breikMail.limited),more=limited||geoPending.length>geoBatch.length,nextSeen=[...new Set([...seen,...newlySeen])].slice(-SEEN_LIMIT);
   const partial=geoList.partial||breikList.partial||unparsed>0;
-  await db.prepare('UPDATE gmail_connections SET last_synced = ?, last_error = ?, seen_ids = ? WHERE owner_id = ? AND version = ?').bind(new Date().toISOString(),more?null:(unparsed>0?'Algunos correos de GeoVictoria no se pudieron interpretar.':null),JSON.stringify(nextSeen),owner,c.version).run();
+  await db.prepare('UPDATE gmail_connections SET last_synced = ?, last_error = ?, seen_ids = ? WHERE owner_id = ? AND version = ?').bind(new Date().toISOString(),formatError||(more?null:(unparsed>0?'Algunos correos de GeoVictoria no se pudieron interpretar.':null)),JSON.stringify(nextSeen),owner,c.version).run();
   return {ok:true,newMarks:marks.length,weeks:weeks.size,partial,more,pending:Math.max(0,geoPending.length-geoBatch.length)};
  }catch(e){console.error('gmail-sync failed',e?.status||'',e?.message);await db.prepare('UPDATE gmail_connections SET last_error = ? WHERE owner_id = ? AND version = ?').bind(e.status?e.message:'No se pudo completar la sincronización de Gmail.',owner,c.version).run();throw e;}
 }
