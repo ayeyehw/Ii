@@ -67,6 +67,7 @@ const AppShowcase = () => {
                 <li key={s} className="glass rounded-full px-3.5 py-1.5 text-[14px]">{s}</li>
               ))}
             </ul>
+            <a href={A.demoUrl} target="_blank" rel="noreferrer" className="pill pill-light mt-6 inline-flex">{t(A.tryIt)} ↗</a>
           </div>
         </div>
         <div data-reveal className="mt-12">

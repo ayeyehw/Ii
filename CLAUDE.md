@@ -14,7 +14,7 @@
   - NO usar la pieza "cheesecake 2" (personaje feo + error "CABA MORDIDA").
 - **Akiba Cookies**: marca de cookies con gato pastelero. Solo hay 1 imagen (logo). Falta año y más piezas.
 - **Mi Jornada** (app web de turnos y horas que él diseñó y construyó con IA): sección propia `components/app-showcase.tsx` (después de Proyectos) con demo interactiva hecha en HTML/CSS/JS `components/mijornada-demo.tsx` (Semana, Importar desde Gmail, Marcas, Horas extra, Cierre/Excel-PDF), datos de ejemplo. **Sin Capri** (ni mascota, ni juego, ni Mimikyu) y sin capturas; el sitio real (chatgpt.site) está bloqueado en este entorno.
-  - Alejandro prefiere **video** (PC y celular según la pantalla): poner los mp4 en `portfolio/public/work/mijornada/` y sus rutas en `COPY.app.video` (`desktop` horizontal, `mobile` vertical) → reemplaza la demo automáticamente. Carpeta en Drive: "Mi Jornada — video de presentación" → ya están: `pc.mp4` (1280×720) y `movil.mp4` (720×1280), 45 s con música, empiezan en silencio con botón "Activar sonido".
+  - Alejandro prefiere **video** (PC y celular según la pantalla): poner los mp4 en `portfolio/public/work/mijornada/` y sus rutas en `COPY.app.video` (`desktop` horizontal, `mobile` vertical) → reemplaza la demo automáticamente. Carpeta en Drive: "Mi Jornada — video de presentación" → ya están: `pc.mp4` (1280×720) y `movil.mp4` (720×1280), 45 s con música, empiezan en silencio con botón "Activar sonido". Botón "Probar la app" → https://app.mijornada.workers.dev/demo (`COPY.app.demoUrl`).
 - Pendiente: **Macarons Café** (no se pudo descargar su imagen; pedir que la adjunte en el chat).
 
 ## Decisiones de diseño (no cambiar sin preguntar)

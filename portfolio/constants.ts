@@ -112,6 +112,8 @@ export const COPY = {
       mobile: "/work/mijornada/movil.mp4",
       mobilePoster: "/work/mijornada/movil-poster.webp",
     },
+    demoUrl: "https://app.mijornada.workers.dev/demo",
+    tryIt: { es: "Probar la app", pt: "Testar o app", en: "Try the app" } as T,
     soundOn: { es: "Activar sonido", pt: "Ativar som", en: "Sound on" } as T,
     soundOff: { es: "Silenciar", pt: "Silenciar", en: "Mute" } as T,
     demo: { es: "Demo interactiva con datos de ejemplo · toca las secciones", pt: "Demo interativa com dados de exemplo · toque nas seções", en: "Interactive demo with sample data · tap the sections" } as T,
