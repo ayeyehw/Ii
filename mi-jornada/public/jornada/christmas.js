@@ -1,6 +1,10 @@
 // Escena de Navidad: noche de invierno con cordillera, bosque, luna y nieve en capas.
 // Solo decorativa: no intercepta interacción y respeta prefers-reduced-motion (ver christmas.css).
-if(!document.getElementById('christmasBackdrop')){
+// Temporada: del 15 de noviembre al 6 de enero (hora de Chile). Fuera de esas fechas se quita sola.
+const xmasDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',month:'2-digit',day:'2-digit'}).format(new Date()).replace('/','-');
+const inSeason=xmasDay>='11-15'||xmasDay<='01-06';
+if(!inSeason){document.querySelector('link[href*="christmas.css"]')?.remove();}
+else if(!document.getElementById('christmasBackdrop')){
  // Aleatorio con semilla: la escena es siempre la misma.
  let seed=1225;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  const r=(a,b)=>a+rnd()*(b-a),f=n=>n.toFixed(1);

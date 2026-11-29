@@ -11,7 +11,8 @@ export async function healthReport(db){
   else if(r.last_error&&!TRANSIENT.test(r.last_error))problem={kind:'error',text:r.last_error};
   else if(age===null||age>180)problem={kind:'stale',text:age===null?'Nunca se ha sincronizado':`Sin sincronizar hace ${Math.round(age/60)} h`};
   return {name:r.name||'',email:r.email||'',lastSynced:r.last_synced,minutesAgo:age,problem};});
- return {users,connected:people.filter(p=>!p.problem||p.problem.kind!=='reauth').length,people,problems:people.filter(p=>p.problem)};
+ const feedback=(await db.prepare('SELECT f.body,f.page,f.created_at,f.email,u.name FROM feedback f LEFT JOIN mj_users u ON u.journal_owner=f.owner_id ORDER BY f.created_at DESC LIMIT 10').all()).results;
+ return {feedback,users,connected:people.filter(p=>!p.problem||p.problem.kind!=='reauth').length,people,problems:people.filter(p=>p.problem)};
 }
 export async function checkHealth(db,env){
  if(!env.ADMIN_OWNER_ID)return;

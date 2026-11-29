@@ -12,6 +12,7 @@ export async function initExtras(options){
  if('serviceWorker' in navigator&&!isDemo()){try{registration=await navigator.serviceWorker.register('/jornada/sw.js',{scope:'/jornada/'});}catch(e){console.warn('SW',e);}}
  push.supported=!!(registration&&'PushManager' in window&&'Notification' in window);
  await Promise.all([loadPush(),loadCalendar(),loadAdmin()]);render();
+ welcome();
  window.addEventListener('online',paintOffline);window.addEventListener('offline',paintOffline);paintOffline();
 }
 export function clearOfflineData(){navigator.serviceWorker?.controller?.postMessage('clear-data');}
@@ -93,6 +94,28 @@ export function adminHtml(){
  const ago=m=>m===null?'nunca':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`;
  const rows=admin.people.map(p=>`<li class="health-row ${p.problem?'is-bad':''}"><span><b>${esc(p.name||p.email)}</b><small>${esc(p.email)}</small></span><span>${p.problem?esc(p.problem.text):'✓ '+ago(p.minutesAgo)}</span></li>`).join('');
  const ok=!admin.problems.length;
- return `<section class="connection" id="adminPanel"><div class="connection-label"><div><div class="eyebrow">SOLO TÚ VES ESTO</div><h2>Estado del sistema</h2></div><span class="pill ${ok?'':'neutral'}">${ok?'Todo bien':admin.problems.length+' con problemas'}</span></div><p class="muted">${admin.users} persona${admin.users===1?'':'s'} registrada${admin.users===1?'':'s'} · ${admin.connected} con Gmail conectado. Si algo falla te llega una notificación (actívalas abajo en este dispositivo). Copia de seguridad: cada domingo en tu Drive, carpeta "Mi Jornada — respaldos automáticos".</p><ul class="health-list">${rows||'<li class="health-row"><span>Aún no hay cuentas conectadas.</span></li>'}</ul><div class="button-row"><button class="secondary" id="adminRefresh">Actualizar estado</button></div></section>`;
+ return `<section class="connection" id="adminPanel"><div class="connection-label"><div><div class="eyebrow">SOLO TÚ VES ESTO</div><h2>Estado del sistema</h2></div><span class="pill ${ok?'':'neutral'}">${ok?'Todo bien':admin.problems.length+' con problemas'}</span></div><p class="muted">${admin.users} persona${admin.users===1?'':'s'} registrada${admin.users===1?'':'s'} · ${admin.connected} con Gmail conectado. Si algo falla te llega una notificación (actívalas abajo en este dispositivo). Copia de seguridad: cada domingo en tu Drive, carpeta "Mi Jornada — respaldos automáticos".</p><ul class="health-list">${rows||'<li class="health-row"><span>Aún no hay cuentas conectadas.</span></li>'}</ul>${admin.feedback?.length?`<h3 class="health-sub">Reportes recientes</h3><ul class="health-list">${admin.feedback.map(f=>`<li class="health-row"><span><b>${esc(f.name||f.email||'Alguien')}</b><small>${esc(new Date(f.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${f.page?' · '+esc(f.page):''}</small></span><span class="feedback-text">${esc(f.body)}</span></li>`).join('')}</ul>`:''}<div class="button-row"><button class="secondary" id="adminRefresh">Actualizar estado</button></div></section>`;
 }
 export function bindAdmin(){if($('#adminRefresh'))$('#adminRefresh').onclick=async e=>{e.currentTarget.disabled=true;await loadAdmin();render();};}
+
+// ---------- bienvenida (una sola vez por dispositivo) ----------
+function welcome(){
+ let seen=false;try{seen=localStorage.getItem('mj-bienvenida-1')==='ok';}catch{}if(seen||isDemo())return;
+ const d=document.createElement('dialog');d.className='welcome-dialog';d.setAttribute('aria-labelledby','welcomeTitle');
+ d.innerHTML=`<div class="eyebrow">BIENVENIDO/A A MI JORNADA</div><h2 id="welcomeTitle">Así funciona</h2><ol class="welcome-steps"><li><b>📅 Tus turnos y marcas llegan solos</b><span>Leemos tus correos de Breik y GeoVictoria. No tienes que hacer nada.</span></li><li><b>⏱️ Tus horas, calculadas</b><span>En “Mis horas” ves lo programado, lo trabajado y tus horas extra con su pago estimado.</span></li><li><b>🔔 Avisos al celular</b><span>Te avisamos cuando llega tu horario o si olvidas marcar. Actívalos en Conexiones.</span></li></ol><div class="button-row"><button class="secondary" data-go="conexiones">Activar avisos</button><button class="primary" data-close>Empezar</button></div>`;
+ const done=()=>{try{localStorage.setItem('mj-bienvenida-1','ok');}catch{}d.close();d.remove();};
+ d.querySelector('[data-close]').onclick=done;d.querySelector('[data-go]').onclick=()=>{done();location.hash='conexiones';document.querySelector('[data-page="conexiones"]')?.click();};
+ d.addEventListener('cancel',done);document.body.append(d);d.showModal();
+}
+
+// ---------- reportar un problema ----------
+export function openReport(){
+ const d=document.createElement('dialog');d.setAttribute('aria-labelledby','reportTitle');
+ d.innerHTML=`<form method="dialog" id="reportForm"><div class="dialog-header"><h2 id="reportTitle">Reportar un problema</h2><button type="button" class="icon-button" data-x aria-label="Cerrar">×</button></div><p class="muted">Cuéntanos qué pasó o qué mejorarías. Le llega directo a quien administra la app.</p><label>Mensaje<textarea name="body" rows="5" minlength="5" maxlength="2000" required placeholder="Ej.: no me aparece el turno del martes…"></textarea></label><p class="error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">Enviar</button></div></form>`;
+ const close=()=>{d.close();d.remove();};d.querySelector('[data-x]').onclick=close;d.addEventListener('cancel',close);
+ d.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button[type=submit]');b.disabled=true;
+  if(isDemo()){close();toast('En la demostración los reportes no se envían.');return;}
+  try{const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:e.target.elements.body.value,page:location.hash.slice(1)})}),j=await r.json();if(!r.ok)throw Error(j.error);close();toast('¡Gracias! Tu reporte fue enviado.');}catch(err){d.querySelector('.error').textContent=err.message||'No se pudo enviar.';b.disabled=false;}};
+ document.body.append(d);d.showModal();
+}
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-report]');if(t){e.preventDefault();openReport();}});

@@ -31,6 +31,7 @@ export async function DELETE(r){
     env.DB.prepare('DELETE FROM push_subscriptions WHERE owner_id=?').bind(u.journal_owner),
     env.DB.prepare('DELETE FROM push_log WHERE owner_id=?').bind(u.journal_owner),
     env.DB.prepare('DELETE FROM calendar_tokens WHERE owner_id=?').bind(u.journal_owner),
+    env.DB.prepare('DELETE FROM feedback WHERE owner_id=?').bind(u.journal_owner),
    ]);
    for(const m of media)await photoStore(env).delete(m.id);
   }else{const s=cookie(r,COOKIE);if(s)await env.DB.prepare('DELETE FROM mj_sessions WHERE id=?').bind(await hash(s)).run();}

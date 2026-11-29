@@ -29,3 +29,19 @@ body{background:radial-gradient(ellipse at 95% 0,#cedcff80,transparent 45%),var(
  html body:not(.pet-game-mode) .sidebar nav button>span svg{width:26px;height:26px}
  html body.nav-hidden:not(.pet-game-mode) .sidebar nav{transform:translate(-50%,calc(100% + 30px));opacity:0;pointer-events:none}
 }
+/* Botón flotante "+" en el celular */
+@media(max-width:650px){
+ html body #newShift{position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:40;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;font-size:0;display:grid;place-items:center;box-shadow:0 4px 0 #9e854f,0 10px 26px #0b122055}
+ html body #newShift::before{content:'+';font-size:32px;font-weight:600;line-height:1}
+ .demo-bar{left:12px!important;transform:none!important;max-width:calc(100vw - 100px)}
+ .demo-bar i{display:none}
+}
+/* Accesibilidad: foco visible con teclado */
+:focus-visible{outline:3px solid #155ee8;outline-offset:2px;border-radius:6px}
+/* Pago estimado, sugerencias, bienvenida */
+.pay-box{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;padding:14px 16px;border-radius:16px;background:#f3f8ef;border:1px solid #dbe8d2}.pay-box>div{display:flex;flex-direction:column;gap:2px}.pay-box span{font-size:11px;letter-spacing:.08em;color:#5f7a62;font-weight:700}.pay-box strong{font-size:26px;color:#2b6a3f}.pay-box small{color:#5d6b72}.pay-box .helper{grid-column:1/-1;margin:0}
+@media(max-width:650px){.pay-box{grid-template-columns:1fr}}
+.suggest-extra{display:block;width:100%;margin:-4px 0 8px;padding:8px 12px;border:1px dashed #8fb9a6;border-radius:12px;background:#f1f8f4;color:#2f6f55;font:600 13px var(--font);text-align:left;cursor:pointer}
+.welcome-dialog{max-width:440px}.welcome-steps{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}.welcome-steps li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:#f4f6fb}.welcome-steps span{color:#5d6b72;font-size:14px}
+.welcome-banner{background:#eaf4ee;color:#25503f}
+.health-sub{margin:16px 0 6px;font-size:14px}.feedback-text{max-width:60%;text-align:left!important;color:var(--text)!important;white-space:pre-wrap}

@@ -11,7 +11,7 @@ export async function saveCloud(change){
  if(saving)throw Error('Hay un guardado en curso. Espera un momento y vuelve a intentar.');
  saving=true;
  try{
-  const next={shifts:cache.shifts,overtime:cache.overtime,marks:cache.marks||[],googleClientId:cache.googleClientId,...change};
+  const next={shifts:cache.shifts,overtime:cache.overtime,marks:cache.marks||[],googleClientId:cache.googleClientId,settings:cache.settings||{overtimeRate:5000},...change};
   const response=await fetch('/api/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({baseRevision:cache.revision,data:next})});
   const result=await response.json();
   if(!response.ok)throw Error(response.status===409?'Tus datos cambiaron desde otro dispositivo. Recarga antes de volver a editar.':result.error||'No se pudo guardar en la nube. Tus cambios no se han confirmado.');

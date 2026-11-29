@@ -1,12 +1,13 @@
 import {validate,validateOvertime} from './validation.mjs';
 import {validateMarks} from './geo-validation.mjs';
 export class JournalError extends Error {constructor(message,status=400){super(message);this.status=status;}}
-export const emptyState=()=>({shifts:[],overtime:[],marks:[],googleClientId:''});
+export const emptyState=()=>({shifts:[],overtime:[],marks:[],googleClientId:'',settings:{overtimeRate:5000}});
+function validateSettings(x){const rate=x?.overtimeRate??5000;if(!Number.isInteger(rate)||rate<0||rate>200000)throw new JournalError('Valor de hora extra inválido.');return {overtimeRate:rate};}
 export function validateState(s){
  if(!s||!Array.isArray(s.shifts)||s.shifts.length>5000)throw new JournalError('Turnos inválidos.');s.shifts.forEach(validate);validateOvertime(s.overtime);validateMarks(s.marks||[]);
  if(new Set(s.shifts.map(x=>x.date)).size!==s.shifts.length||new Set(s.shifts.map(x=>x.id)).size!==s.shifts.length)throw new JournalError('Hay turnos duplicados.');
  if(typeof s.googleClientId!=='string'||s.googleClientId.length>200||(s.googleClientId&&!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(s.googleClientId)))throw new JournalError('Configuración de Google inválida.');
- const data={shifts:s.shifts,overtime:s.overtime,marks:s.marks||[],googleClientId:s.googleClientId};if(new TextEncoder().encode(JSON.stringify(data)).length>900000)throw new JournalError('El registro supera el tamaño admitido.',413);return data;
+ const data={shifts:s.shifts,overtime:s.overtime,marks:s.marks||[],googleClientId:s.googleClientId,settings:validateSettings(s.settings)};if(new TextEncoder().encode(JSON.stringify(data)).length>900000)throw new JournalError('El registro supera el tamaño admitido.',413);return data;
 }
 export async function readJournal(db,owner){const row=await db.prepare('SELECT state, revision FROM journals WHERE owner_id = ?').bind(owner).first();return row?{data:JSON.parse(row.state),revision:row.revision}:{data:emptyState(),revision:0};}
 export function diffRecords(before,after){const changes=[],deleted=[],months=new Set();for(const [collection,type] of [['shifts','turno'],['overtime','horas extra']]){const old=new Map((before[collection]||[]).map(x=>[x.id,x])),next=new Map((after[collection]||[]).map(x=>[x.id,x]));for(const id of new Set([...old.keys(),...next.keys()])){const a=old.get(id),b=next.get(id);if(JSON.stringify(a)===JSON.stringify(b))continue;if(a?.date)months.add(a.date.slice(0,7));if(b?.date)months.add(b.date.slice(0,7));changes.push({collection,type,date:b?.date||a?.date,action:!a?'added':!b?'deleted':'edited',before:a||null,after:b||null});if(a&&!b)deleted.push({id:crypto.randomUUID(),entity_type:collection,entity_id:a.id,date:a.date,record:JSON.stringify(a)});}}return {changes,deleted,months:[...months]};}

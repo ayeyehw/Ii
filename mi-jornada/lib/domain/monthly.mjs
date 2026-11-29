@@ -18,7 +18,7 @@ export function attendanceAlerts(data,now=new Date()){
   if(a.duplicates.length)alerts.push({id:s.id+'-duplicate',date:s.date,kind:'duplicate',message:`${a.duplicates.length} comprobantes duplicados; no se cuentan dos veces.`});
   if(a.warnings.some(x=>x.includes('consecutiv')||x.includes('orden')))alerts.push({id:s.id+'-sequence',date:s.date,kind:'sequence',message:'Revisa la secuencia de ingresos y salidas.'});
   if(a.entryDelta>0)alerts.push({id:s.id+'-late',date:s.date,kind:'late',message:`Ingreso ${a.entryDelta} min después del horario.`});
-  if(a.exitDelta>0)alerts.push({id:s.id+'-over',date:s.date,kind:'over',message:`Salida ${a.exitDelta} min después del horario. Revisa si corresponde registrar horas extra.`});
+  if(a.exitDelta>0)alerts.push({id:s.id+'-over',date:s.date,kind:'over',minutes:a.exitDelta,message:`Salida ${a.exitDelta} min después del horario. Revisa si corresponde registrar horas extra.`});
  }
  return alerts.sort((a,b)=>b.date.localeCompare(a.date));
 }
