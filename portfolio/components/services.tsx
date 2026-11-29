@@ -1,6 +1,7 @@
 import React from "react";
 import { COPY, whatsappHref } from "../constants";
 import { useLang, useT } from "../lib/lang";
+import { scrollToId } from "../lib/motion";
 
 const S = COPY.services;
 
@@ -14,7 +15,7 @@ const Services = () => {
       <div className="wrap">
         <p data-reveal className="kicker">{t(S.kicker)}</p>
         <h2 data-reveal className="display max-w-3xl text-[clamp(2.2rem,5vw,4.4rem)]">{t(S.title)}</h2>
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
+        <div className="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {S.packages.map((p) => {
             const featured = (p as any).featured;
             const name = t(p.name);
@@ -46,6 +47,17 @@ const Services = () => {
                 <a href={ask(name)} target="_blank" rel="noreferrer" className={`pill mt-9 w-full ${featured ? "pill-blue" : "pill-line"}`}>
                   {t(S.choose)}
                 </a>
+                {(p as any).example && (
+                  <a
+                    href={(p as any).example.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToId((p as any).example.href);
+                    }}
+                    className="mt-3 text-center text-[14px] text-fg/60 underline-offset-4 transition-colors hover:text-fg hover:underline">
+                    {t((p as any).example.label)} →
+                  </a>
+                )}
               </article>
             );
           })}

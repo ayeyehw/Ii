@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { COPY } from "../constants";
+import { COPY, whatsappHref } from "../constants";
 import { useLang, useT } from "../lib/lang";
 import MiJornadaDemo from "./mijornada-demo";
 
@@ -60,6 +60,7 @@ const AppShowcase = () => {
       <div className="wrap">
         <p data-reveal className="kicker">{t(A.kicker)}</p>
         <h2 data-reveal className="display text-[clamp(2.2rem,5vw,4.4rem)]">{t(A.title)}</h2>
+        <p data-reveal className="mt-5 max-w-2xl text-[17px] leading-relaxed text-fg/75">{t(A.intro)}</p>
 
         <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-14">
           <div data-reveal className="max-w-xl lg:order-1">
@@ -86,7 +87,8 @@ const AppShowcase = () => {
               ))}
             </ul>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={A.demoUrl} target="_blank" rel="noreferrer" className="pill pill-light">{t(A.tryIt)} ↗</a>
+              <a href={whatsappHref(lang, t(A.wantMsg))} target="_blank" rel="noreferrer" className="pill pill-light">{t(A.want)}</a>
+              <a href={A.demoUrl} target="_blank" rel="noreferrer" className="pill glass">{t(A.tryIt)} ↗</a>
             </div>
           </div>
           <div data-reveal className="lg:order-2">

@@ -92,8 +92,13 @@ export const COPY = {
   },
 
   app: {
-    kicker: { es: "Producto digital", pt: "Produto digital", en: "Digital product" } as T,
-    title: { es: "También diseño productos digitales", pt: "Também desenho produtos digitais", en: "I design digital products too" } as T,
+    kicker: { es: "Web y apps", pt: "Sites e apps", en: "Web and apps" } as T,
+    title: { es: "Tu marca también en la web", pt: "Sua marca também na web", en: "Your brand on the web too" } as T,
+    intro: {
+      es: "Además de la marca, diseño la web o la app de tu negocio: carta digital, pedidos, reservas o una tarjeta de clientes frecuentes. Este es mi propio proyecto, de la idea a la app terminada.",
+      pt: "Além da marca, desenho o site ou o app do seu negócio: cardápio digital, pedidos, reservas ou um cartão fidelidade. Este é o meu próprio projeto, da ideia ao app pronto.",
+      en: "Beyond the brand, I design your business website or app: digital menu, orders, bookings or a loyalty card. This is my own project, from idea to finished app.",
+    } as T,
     meta: { es: "App web · Celular y PC", pt: "App web · Celular e PC", en: "Web app · Phone and desktop" } as T,
     own: { es: "Proyecto propio", pt: "Projeto próprio", en: "Own project" } as T,
     name: "Mi Jornada",
@@ -122,6 +127,12 @@ export const COPY = {
     },
     demoUrl: "https://app.mijornada.workers.dev/demo",
     tryIt: { es: "Probar la app", pt: "Testar o app", en: "Try the app" } as T,
+    want: { es: "Quiero una web o app", pt: "Quero um site ou app", en: "I want a website or app" } as T,
+    wantMsg: {
+      es: "¡Hola Alejandro! Vi Mi Jornada en tu portafolio y quiero una web o app para mi negocio.",
+      pt: "Oi Alejandro! Vi o Mi Jornada no seu portfólio e quero um site ou app para o meu negócio.",
+      en: "Hi Alejandro! I saw Mi Jornada in your portfolio and I'd like a website or app for my business.",
+    } as T,
     soundOn: { es: "Activar sonido", pt: "Ativar som", en: "Sound on" } as T,
     soundOff: { es: "Silenciar", pt: "Silenciar", en: "Mute" } as T,
     demo: { es: "Demo interactiva con datos de ejemplo · toca las secciones", pt: "Demo interativa com dados de exemplo · toque nas seções", en: "Interactive demo with sample data · tap the sections" } as T,
@@ -158,6 +169,18 @@ export const COPY = {
           pt: ["Tudo da Identidade essencial", "Personagem ou ilustração da marca", "Manual da marca", "Cardápio, embalagem ou sinalização", "10 templates para redes"],
           en: ["Everything in Essential identity", "Brand character or illustration", "Brand guidelines", "Menu, packaging or signage", "10 social media templates"],
         } as L,
+      },
+      {
+        name: { es: "Web para tu local", pt: "Site para o seu negócio", en: "Website for your business" } as T,
+        for: { es: "Para que te encuentren y te escriban", pt: "Para te encontrarem e te chamarem", en: "So people find you and message you" } as T,
+        time: { es: "1 a 2 semanas", pt: "1 a 2 semanas", en: "1 to 2 weeks" } as T,
+        price: "US$ 300",
+        items: {
+          es: ["Diseño con tu marca, sin plantillas", "Carta digital con código QR", "Botón de WhatsApp y ubicación", "Perfecta en celular y PC"],
+          pt: ["Design com a sua marca, sem templates", "Cardápio digital com QR code", "Botão de WhatsApp e localização", "Perfeito no celular e no PC"],
+          en: ["Designed around your brand, no templates", "Digital menu with QR code", "WhatsApp button and location", "Looks great on phone and desktop"],
+        } as L,
+        example: { href: "#app", label: { es: "Ver un ejemplo", pt: "Ver um exemplo", en: "See an example" } as T },
       },
       {
         name: { es: "Redes mensual", pt: "Redes mensal", en: "Monthly social" } as T,
@@ -259,9 +282,9 @@ export const COPY = {
       {
         q: { es: "¿Cuánto tarda un proyecto?", pt: "Quanto tempo leva um projeto?", en: "How long does a project take?" } as T,
         a: {
-          es: "Una identidad esencial toma de 2 a 3 semanas y una marca completa de 4 a 6. Te doy fechas exactas en la propuesta.",
-          pt: "Uma identidade essencial leva de 2 a 3 semanas e uma marca completa de 4 a 6. Passo as datas exatas na proposta.",
-          en: "An essential identity takes 2 to 3 weeks and a full brand 4 to 6. You get exact dates in the proposal.",
+          es: "Una identidad esencial toma de 2 a 3 semanas, una marca completa de 4 a 6 y una web de 1 a 2. Te doy fechas exactas en la propuesta.",
+          pt: "Uma identidade essencial leva de 2 a 3 semanas, uma marca completa de 4 a 6 e um site de 1 a 2. Passo as datas exatas na proposta.",
+          en: "An essential identity takes 2 to 3 weeks, a full brand 4 to 6 and a website 1 to 2. You get exact dates in the proposal.",
         } as T,
       },
       {
@@ -270,6 +293,14 @@ export const COPY = {
           es: "Dos rondas de cambios en cada etapa. Si necesitas más, lo conversamos.",
           pt: "Duas rodadas de ajustes em cada etapa. Se precisar de mais, a gente conversa.",
           en: "Two rounds of changes at each stage. If you need more, we'll talk it through.",
+        } as T,
+      },
+      {
+        q: { es: "¿También haces páginas web o apps?", pt: "Você também faz sites ou apps?", en: "Do you also build websites or apps?" } as T,
+        a: {
+          es: "Sí. Una web para tu local, con carta digital, QR y WhatsApp, parte en US$ 300. Una app a medida (pedidos, reservas o clientes frecuentes) se cotiza según lo que necesites. Y si la haces junto con tu marca, todo queda con el mismo estilo.",
+          pt: "Sim. Um site para o seu negócio, com cardápio digital, QR e WhatsApp, começa em US$ 300. Um app sob medida (pedidos, reservas ou fidelidade) é orçado conforme o que você precisa. E se você fizer junto com a marca, tudo fica no mesmo estilo.",
+          en: "Yes. A website for your business, with a digital menu, QR code and WhatsApp, starts at US$ 300. A custom app (orders, bookings or loyalty) is quoted based on what you need. And if you do it together with your brand, everything shares the same look.",
         } as T,
       },
       {

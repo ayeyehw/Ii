@@ -13,7 +13,8 @@ export const scrollToId = (href: string) => {
   const el = document.querySelector(href);
   if (!el) return;
   const lenis = (window as any).__lenis;
-  if (lenis) lenis.scrollTo(el, { offset: -80 });
+  // Absolute target: Lenis' element lookup can stop short while lazy media changes the page height.
+  if (lenis) lenis.scrollTo(el.getBoundingClientRect().top + window.scrollY - 80);
   else el.scrollIntoView({ behavior: "smooth" });
 };
 
