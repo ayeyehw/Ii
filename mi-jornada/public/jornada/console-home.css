@@ -1,0 +1,82 @@
+/* A playful console shell; the pet game keeps its own immersive scene. */
+body:not(.pet-game-mode){--mint:#117f87;--bg:#f5f4ec;--text:#263e4b;background-color:#f5f4ec;background-image:radial-gradient(#d8ded5 1px,transparent 1px);background-size:20px 20px;color:#263e4b}
+body:not(.pet-game-mode) .sidebar{position:static;width:0;height:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+body:not(.pet-game-mode) .brand{position:absolute;top:25px;left:max(32px,calc((100vw - 1200px)/2));font-size:23px;color:#293f4d;gap:10px;z-index:6}
+body:not(.pet-game-mode) .brand-icon{background:#ff816c;color:#fff;width:39px;height:42px;border-radius:14px 14px 18px 14px;box-shadow:0 4px 0 #df6258;transform:rotate(-6deg)}
+body:not(.pet-game-mode) .workspace,body:not(.pet-game-mode) .local-indicator{display:none}
+body:not(.pet-game-mode) .sidebar-bottom{position:absolute;right:max(32px,calc((100vw - 1200px)/2));top:25px;z-index:6;margin:0}
+body:not(.pet-game-mode) .sidebar .profile{padding:0;border:0;gap:10px;color:#2b414f}
+body:not(.pet-game-mode) .sidebar .profile small{font-size:11px;color:#6a7d81}
+body:not(.pet-game-mode) .sidebar .profile strong{font-size:13px}
+body:not(.pet-game-mode) .sidebar .avatar{width:41px;height:41px;border-radius:50%;border:3px solid white;box-shadow:0 2px 0 #cdd8d5}
+body:not(.pet-game-mode) main{margin-left:0;padding-bottom:150px}
+body:not(.pet-game-mode) .topbar{height:91px;padding:0 32px;background:transparent;border:0;justify-content:center}
+body:not(.pet-game-mode) #breadcrumb{display:none}
+body:not(.pet-game-mode) .topbar .today-label{margin:0;color:#647b80;font-size:12px}
+body:not(.pet-game-mode) .content{max-width:1200px;padding:21px 32px 0}
+body:not(.pet-game-mode) .page-heading{margin-bottom:24px}
+body:not(.pet-game-mode) .page-heading h1{font-size:36px;font-weight:800;letter-spacing:-1.4px;color:#273f4d}
+body:not(.pet-game-mode) .page-heading p{color:#6a7d83;font-size:14px}
+body:not(.pet-game-mode) .primary{background:#ff806c;border:2px solid #ec705f;color:#fff;border-radius:16px;box-shadow:0 4px 0 #cf584d;font-size:13px;padding:11px 20px;font-weight:750;min-height:46px}
+body:not(.pet-game-mode) .primary:hover{background:#ff917e;box-shadow:0 5px 0 #cf584d}
+body:not(.pet-game-mode) .primary:active{transform:translateY(3px);box-shadow:0 1px 0 #cf584d}
+body:not(.pet-game-mode) .secondary{background:#fff;border:2px solid #dce5df;border-radius:12px;box-shadow:0 3px 0 #dce5df;color:#365764}
+body:not(.pet-game-mode) .secondary:hover{background:#eef8f1;border-color:#b9d9cf}
+body:not(.pet-game-mode) .sidebar nav{position:fixed;z-index:20;left:50%;bottom:21px;transform:translateX(-50%);display:flex;flex-direction:row;gap:8px;align-items:center;background:#fffef9ed;border:2px solid #fff;padding:12px 20px 10px;border-radius:30px;box-shadow:0 7px 0 #dce3d9,0 12px 40px #324f4c18;backdrop-filter:blur(16px);width:max-content;height:auto}
+body:not(.pet-game-mode) .sidebar nav button{--tile:#a6dbd4;--ink:#267578;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 7px;min-width:87px;min-height:84px;background:none;color:#687b80;border-radius:14px;font-size:11px;font-weight:650;position:relative;line-height:1.3}
+body:not(.pet-game-mode) .sidebar nav button[data-page=horas]{--tile:#f8d37a;--ink:#9c692b}
+body:not(.pet-game-mode) .sidebar nav button[data-page=mascota]{--tile:#cdc4ec;--ink:#77639e}
+body:not(.pet-game-mode) .sidebar nav button[data-page=comunidad]{--tile:#f5aea1;--ink:#b35f55}
+body:not(.pet-game-mode) .sidebar nav button[data-page=conexiones]{--tile:#b7d6ec;--ink:#457fa0}
+body:not(.pet-game-mode) .sidebar nav button>span{display:grid;place-items:center;width:51px;height:51px;border:2px solid #ffffffc9;border-radius:17px;background:var(--tile);color:var(--ink);box-shadow:0 3px 0 color-mix(in srgb,var(--tile),#294543 18%);position:relative;transform:rotate(-3deg)}
+body:not(.pet-game-mode) .sidebar nav button>span svg{width:37px;height:37px}
+body:not(.pet-game-mode) .sidebar nav button.active{background:none;box-shadow:none;color:#254b54}
+body:not(.pet-game-mode) .sidebar nav button.active>span{outline:3px solid var(--ink);outline-offset:4px;transform:translateY(-3px) rotate(0)}
+body:not(.pet-game-mode) .sidebar nav button:hover>span{transform:translateY(-5px) rotate(3deg)}
+body:not(.pet-game-mode) .sidebar nav button:focus-visible{outline:2px solid var(--ink);outline-offset:5px}
+.week-dashboard{grid-template-columns:minmax(0,1fr) 260px;gap:24px}
+.today-card{position:relative;isolation:isolate;overflow:hidden;min-height:181px;background:#d9efe3;color:#273f4d;border:2px solid #c5e1d1;border-radius:23px;padding:25px 26px;box-shadow:0 5px 0 #bfd9cb}
+.today-card:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent,transparent 16px,#fff2 16px,#fff2 18px);z-index:-1}
+.today-card-label{color:#37705f;font-size:11px;letter-spacing:1.2px}
+.today-dot{background:#ff806c;box-shadow:0 0 0 4px #ffffff7a}
+.today-card h2{color:#244b4e;font-size:36px;font-weight:800;letter-spacing:-1.3px}
+.today-card h2 span{color:#65978a}
+.today-card p{color:#52796d;font-size:13px;max-width:390px}
+.today-card-main{padding-right:170px;display:block;margin-top:12px}
+.today-detail{position:relative;margin-top:14px;background:#fffaf0;color:#37695b;border:2px solid #c4d8c8;border-radius:11px;box-shadow:0 3px 0 #b0caba;min-height:38px;padding:7px 12px;font-weight:650}
+.today-detail:hover{background:white}
+.console-illustration{position:absolute;width:230px;height:165px;right:10px;bottom:8px;pointer-events:none;transform:rotate(3deg)}
+.console-illustration svg{width:100%;height:100%;filter:drop-shadow(0 5px 0 #6c8c6d12)}
+body.week-mode .schedule{border:2px solid #dce4dc;border-radius:22px;overflow:hidden;box-shadow:0 5px 0 #e1e5db;background:#fffefb}
+.week-mode .schedule-header{background:#fffefb;padding:20px 22px;border-color:#e4e9df}
+.week-mode .schedule-header h2{font-size:15px;color:#314d58;font-weight:800}
+.week-mode .week-sub{font-size:11px;color:#81908a}
+.week-mode .day-item{border-color:#e9ede5}
+body.week-mode .day-item.is-today{background:#edf6e5;border-left:4px solid #76b780}
+body.week-mode .day-item.is-worked .day-date b{color:#439b91}
+body.week-mode .day-row:hover{background:#eff7ee}
+body.week-mode .day-info strong{font-weight:750}
+body.week-mode .pill{border-radius:7px;background:#ddefd4;color:#4b7a50;font-size:10px}
+body.week-mode .pill.overtime-flag{background:#e3eef8;color:#4a7595}
+.week-summary{border:2px solid #e2ddd0;border-radius:22px;background:#fffdf5;padding:21px;box-shadow:0 5px 0 #e7e2d5}
+.week-summary h2{font-size:16px;color:#615b40}
+.week-summary>p{color:#8b8368;font-size:12px}
+.week-summary .stat{border-color:#ece7d7!important}
+.week-summary .stat .stat-value{color:#586c50!important;font-size:31px!important;font-weight:800}
+.week-summary .stat:first-child .stat-value{color:#319487!important}
+.week-summary .stat:nth-child(2) .stat-value{color:#b1873e!important}
+.week-summary .stat:nth-child(3) .stat-value{color:#7971a5!important}
+.week-aside .sync-banner{border:2px solid #dbe4ec;background:#eaf2f9;border-radius:20px;box-shadow:0 4px 0 #dbe5ed}
+body:not(.pet-game-mode) .sync-banner strong{color:#4b718c}
+.week-import{padding:6px 8px}
+.week-import h2{font-size:15px}
+.week-pet{border:2px solid #e1d8eb;border-radius:18px;padding:15px;background:#eee9f5;box-shadow:0 4px 0 #ded5e9;color:#71608c}
+.week-pet-icon{color:#ac9bc5;width:43px;height:43px}
+.week-pet small{color:#8b7c9e}
+body:not(.pet-game-mode) footer{border:0;color:#8c998e;margin-top:24px;font-size:10px;padding-bottom:5px}
+body:not(.pet-game-mode) .connection,body:not(.pet-game-mode) .report-card,body:not(.pet-game-mode) .forum-post,body:not(.pet-game-mode) .composer{border-radius:22px;border:2px solid #e0e5dc;box-shadow:0 4px 0 #e2e7dc}
+@media(min-width:651px){body:not(.pet-game-mode) .top-profile{display:none}}
+@media(max-width:1000px) and (min-width:901px){.today-card-main{padding-right:130px}.console-illustration{width:170px;right:0}.today-card h2{font-size:30px}}
+@media(max-width:900px){.week-dashboard{grid-template-columns:1fr}.week-aside{grid-template-columns:1fr 1fr}.week-summary{grid-column:1/-1}.week-pet{grid-column:1/-1}.today-card-main{padding-right:210px}.console-illustration{width:245px}}
+@media(max-width:650px){body:not(.pet-game-mode) main{padding-bottom:130px}body:not(.pet-game-mode) .brand{display:flex;position:absolute;top:18px;left:20px;font-size:19px;gap:8px}body:not(.pet-game-mode) .brand-icon{width:31px;height:34px;font-size:20px;border-radius:11px}body:not(.pet-game-mode) .sidebar-bottom{display:none}body:not(.pet-game-mode) .topbar{height:77px;padding:0 20px;justify-content:flex-end;gap:10px}body:not(.pet-game-mode) .topbar .today-label{display:none}body:not(.pet-game-mode) .top-profile{display:flex;margin-left:auto}body:not(.pet-game-mode) .top-profile img{border-radius:50%;border:3px solid white;width:38px;height:38px;box-shadow:0 2px 0 #d6ded3}body:not(.pet-game-mode) .content{padding:12px 17px 0}body:not(.pet-game-mode) .page-heading h1{font-size:29px}body:not(.pet-game-mode) .page-heading p{font-size:12px;max-width:190px}body:not(.pet-game-mode) .page-heading>.primary{font-size:11px;padding:9px 11px;border-radius:12px;min-height:41px}body:not(.pet-game-mode) .page-heading{margin-bottom:22px}body:not(.pet-game-mode) .sidebar nav{bottom:calc(13px + env(safe-area-inset-bottom));width:calc(100% - 24px);gap:0;padding:9px 5px 7px;border-radius:23px;justify-content:space-around;box-shadow:0 5px 0 #dce3d9,0 6px 24px #324f4c20}body:not(.pet-game-mode) .sidebar nav button{width:20%;min-width:0;font-size:9px;gap:8px;padding:0 1px;min-height:71px;white-space:nowrap}body:not(.pet-game-mode) .sidebar nav button>span{width:39px;height:39px;padding:0!important;border-radius:13px}body:not(.pet-game-mode) .sidebar nav button>span svg{height:29px;width:29px}body:not(.pet-game-mode) .sidebar nav button.active>span{outline-width:2px;outline-offset:3px;background:var(--tile);color:var(--ink)}.today-card{padding:21px 19px;min-height:190px;border-radius:21px}.today-card h2{font-size:29px;white-space:nowrap}.today-card-main{padding-right:0}.today-card p{font-size:12px;max-width:205px;padding-right:0}.today-card-label{font-size:10px}.console-illustration{width:135px;height:105px;bottom:5px;right:-9px;opacity:.95}.today-detail{font-size:11px;margin-top:12px}.week-mode .schedule-header{padding:17px 12px}.week-mode .schedule-header h2{font-size:12px;max-width:180px}.week-mode .week-controls .secondary{min-height:35px}.week-summary{padding:20px 17px}.week-summary .stat .stat-value{font-size:24px!important}.week-aside{display:flex}.week-dashboard{gap:23px}.week-summary .stat .stat-label{font-size:9px!important}.week-pet{padding:14px}body:not(.pet-game-mode) .day-info strong{font-size:13px}body:not(.pet-game-mode) .day-info small{font-size:11px}body:not(.pet-game-mode) #toast{bottom:125px}}
+@media(prefers-reduced-motion:no-preference){body:not(.pet-game-mode) .sidebar nav button>span{transition:transform .2s,outline-offset .2s}body:not(.pet-game-mode) .primary,body:not(.pet-game-mode) .secondary{transition:transform .12s,background .18s,box-shadow .12s}.console-illustration{animation:console-bob 5s ease-in-out infinite}.today-card{animation:home-enter .4s ease-out}.week-summary{animation:home-enter .5s ease-out}@keyframes console-bob{50%{transform:translateY(-5px) rotate(-1deg)}}@keyframes home-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}

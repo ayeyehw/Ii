@@ -1,0 +1,70 @@
+import {seal,unseal,randomString,digest} from './gmail-vault.mjs';
+import {readJournal,saveJournal,JournalError} from './journal.mjs';
+import {parseBreik,inferWeek,mergeShifts} from './domain/core.mjs';
+import {parseGeo,mergeMarks} from './domain/geo-core.mjs';
+const scope='https://www.googleapis.com/auth/gmail.readonly';
+const context=(owner,client,type)=>`mi-jornada|${owner}|${client}|${type}`;
+export function originFor(request,env){const origin=env.PUBLIC_SITE_ORIGIN||new URL(request.url).origin;if(new URL(request.url).origin!==origin)throw new JournalError('Origen no permitido.',403);return origin;}
+async function connection(db,owner){return db.prepare('SELECT * FROM gmail_connections WHERE owner_id = ?').bind(owner).first();}
+export async function gmailStatus(db,env,owner,request){const c=await connection(db,owner);return {vaultReady:!!env.GMAIL_VAULT_KEY,configured:!!c,connected:!!(c?.refresh_blob&&c?.enabled),email:c?.email||null,lastSynced:c?.last_synced||null,lastError:c?.last_error||null,redirectUri:originFor(request,env)+'/api/gmail/callback'};}
+export async function configureGmail(db,env,owner,input){
+ if(!env.GMAIL_VAULT_KEY)throw new JournalError('El almacenamiento seguro de Gmail aún no está configurado.',503);
+ if(typeof input.clientId!=='string'||!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(input.clientId)||typeof input.clientSecret!=='string'||input.clientSecret.length<16||input.clientSecret.length>512||/[\s\x00-\x1f]/.test(input.clientSecret))throw new JournalError('Revisa el ID y el secreto de cliente de Google.');
+ const current=await readJournal(db,owner);if(current.data.googleClientId!==input.clientId)await saveJournal(db,owner,{...current.data,googleClientId:input.clientId},current.revision);
+ const encrypted=await seal(input.clientSecret,env.GMAIL_VAULT_KEY,context(owner,input.clientId,'client'));
+ await db.prepare('INSERT INTO gmail_connections (owner_id,client_id,secret_blob,enabled,version) VALUES (?,?,?,1,1) ON CONFLICT(owner_id) DO UPDATE SET client_id = excluded.client_id, secret_blob = excluded.secret_blob, refresh_blob = NULL, email = NULL, enabled = 1, version = gmail_connections.version + 1, last_error = NULL').bind(owner,input.clientId,encrypted).run();
+ return {ok:true,requiresAuthorization:true};
+}
+export async function startGmail(db,env,owner,request){
+ const c=await connection(db,owner);if(!c||!env.GMAIL_VAULT_KEY)throw new JournalError('Configura primero el acceso persistente de Gmail.',409);
+ const verifier=randomString(),state=randomString(),now=new Date().toISOString(),expires=new Date(Date.now()+600000).toISOString();
+ await db.batch([db.prepare('DELETE FROM gmail_oauth_states WHERE expires_at < ?').bind(now),db.prepare('INSERT INTO gmail_oauth_states (state_hash,owner_id,verifier_blob,expires_at,connection_version) VALUES (?,?,?,?,?)').bind(await digest(state),owner,await seal(verifier,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'verifier')),expires,c.version)]);
+ const redirect=originFor(request,env)+'/api/gmail/callback';const params=new URLSearchParams({client_id:c.client_id,redirect_uri:redirect,response_type:'code',scope,access_type:'offline',prompt:'consent',state,code_challenge:await digest(verifier),code_challenge_method:'S256',include_granted_scopes:'false'});
+ return new Response(null,{status:302,headers:{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+params,'Set-Cookie':`__Host-jornada_oauth=${state}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+}
+function returnToApp(request,env,status){return new Response(null,{status:303,headers:{Location:originFor(request,env)+'/jornada/?gmail='+status+'#conexiones','Set-Cookie':'__Host-jornada_oauth=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});}
+export async function finishGmail(db,env,owner,request){
+ const params=new URL(request.url).searchParams,state=params.get('state'),cookie=request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-jornada_oauth='))?.split('=')[1];
+ if(!state||state!==cookie)return returnToApp(request,env,'expired');
+ const pending=await db.prepare('DELETE FROM gmail_oauth_states WHERE state_hash = ? AND owner_id = ? AND expires_at > ? RETURNING verifier_blob,connection_version').bind(await digest(state),owner,new Date().toISOString()).first();
+ if(!pending)return returnToApp(request,env,'expired');if(params.get('error'))return returnToApp(request,env,'denied');
+ const code=params.get('code'),c=await connection(db,owner);if(!code||code.length>4096||!c||c.version!==pending.connection_version)return returnToApp(request,env,'expired');
+ try{
+  const secret=await unseal(c.secret_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'client')),verifier=await unseal(pending.verifier_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'verifier'));
+  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code,client_id:c.client_id,client_secret:secret,redirect_uri:originFor(request,env)+'/api/gmail/callback',code_verifier:verifier})});
+  const tokens=await response.json();if(!response.ok||!tokens.access_token||!tokens.refresh_token||(tokens.scope&&!tokens.scope.split(' ').includes(scope)))return returnToApp(request,env,'failed');
+  const profile=await googleGet(tokens.access_token,'profile');const encrypted=await seal(tokens.refresh_token,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'refresh'));
+  const updated=await db.prepare('UPDATE gmail_connections SET refresh_blob = ?, email = ?, enabled = 1, version = version + 1, last_error = NULL WHERE owner_id = ? AND version = ? RETURNING owner_id').bind(encrypted,profile.emailAddress||null,owner,c.version).first();
+  return returnToApp(request,env,updated?'connected':'expired');
+ }catch{return returnToApp(request,env,'failed');}
+}
+async function accessToken(db,env,c){
+ if(!c.refresh_blob||!c.enabled)throw new JournalError('Vuelve a conectar Gmail para activar la sincronización.',409);
+ const secret=await unseal(c.secret_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'client')),refresh=await unseal(c.refresh_blob,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'refresh'));
+ const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:refresh,client_id:c.client_id,client_secret:secret})}),result=await response.json();
+ if(!response.ok||!result.access_token){if(result.error==='invalid_grant'){await db.prepare('UPDATE gmail_connections SET enabled = 0, last_error = ? WHERE owner_id = ? AND version = ?').bind('La autorización venció o fue revocada. Reconecta Gmail.',c.owner_id,c.version).run();}throw new JournalError('Google requiere que vuelvas a autorizar Gmail.',409);}
+ if(result.refresh_token)await db.prepare('UPDATE gmail_connections SET refresh_blob = ? WHERE owner_id = ? AND version = ?').bind(await seal(result.refresh_token,env.GMAIL_VAULT_KEY,context(c.owner_id,c.client_id,'refresh')),c.owner_id,c.version).run();return result.access_token;
+}
+async function googleGet(token,path){const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!response.ok)throw new JournalError(response.status===429?'Google limitó temporalmente las consultas. Se volverá a intentar más tarde.':'No se pudo leer Gmail. Revisa la conexión y sus permisos.',response.status===429?429:503);return response.json();}
+function mailText(mail){const parts=[];function walk(p){if(p?.body?.data)parts.push(p);for(const child of p?.parts||[])walk(child);}walk(mail.payload);const part=parts.find(x=>x.mimeType==='text/html')||parts.find(x=>x.mimeType==='text/plain');if(!part)throw Error('No body');const raw=atob(part.body.data.replace(/-/g,'+').replace(/_/g,'/')),html=new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0)));return html.replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&#(x[0-9a-f]+|\d+);/gi,(_,n)=>{const v=n[0].toLowerCase()==='x'?parseInt(n.slice(1),16):Number(n);return v>0&&v<=0x10ffff?String.fromCodePoint(v):'';}).replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/\s+/g,' ');}
+async function listIds(token,q,limit){let pageToken='',ids=[];do{const result=await googleGet(token,'messages?'+new URLSearchParams({q,maxResults:String(Math.min(100,limit-ids.length)),...(pageToken?{pageToken}:{})}));ids.push(...(result.messages||[]).map(x=>x.id));pageToken=result.nextPageToken||'';}while(pageToken&&ids.length<limit);return {ids,partial:!!pageToken};}
+async function readMany(token,ids){const result=[];for(let i=0;i<ids.length;i+=8)result.push(...await Promise.all(ids.slice(i,i+8).map(id=>googleGet(token,'messages/'+encodeURIComponent(id)+'?format=full'))));return result;}
+export async function syncGmail(db,env,owner){
+ const c=await connection(db,owner);if(!c||!env.GMAIL_VAULT_KEY)throw new JournalError('Configura y autoriza primero Gmail.',409);
+ try{
+  const token=await accessToken(db,env,c),initial=await readJournal(db,owner),known=new Set((initial.data.marks||[]).map(m=>m.id));
+  const geoList=await listIds(token,'from:no-reply@geovictoria.com subject:"Notificación por Marca" newer_than:120d',300),breikList=await listIds(token,'from:info@breik.app subject:Turnos newer_than:90d',20);
+  const geoMail=await readMany(token,geoList.ids.filter(id=>!known.has(id))),breikMail=await readMany(token,breikList.ids);const marks=[],weeks=new Map();let unparsed=0;
+  for(const mail of geoMail){try{marks.push(parseGeo(mailText(mail),mail.id));}catch{unparsed++;}}
+  breikMail.sort((a,b)=>Number(b.internalDate)-Number(a.internalDate));for(const mail of breikMail){try{const text=mailText(mail),subject=mail.payload.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'',anchor=inferWeek(subject+' '+text,Number(mail.internalDate));if(!anchor||weeks.has(anchor))continue;weeks.set(anchor,parseBreik(text,anchor).map(s=>({...s,breikMessageId:mail.id})));}catch{unparsed++;}}
+  for(let attempt=0;attempt<2;attempt++){
+   const current=attempt?await readJournal(db,owner):initial;const closures=await db.prepare("SELECT month FROM month_closures WHERE owner_id = ? AND status = 'closed'").bind(owner).all(),closed=new Set(closures.results.map(x=>x.month)),currentDays=new Map(current.data.shifts.map(s=>[s.date,s]));
+   const incoming=[...weeks.values()].flat().filter(s=>!closed.has(s.date.slice(0,7))&&currentDays.get(s.date)?.breikMessageId!==s.breikMessageId);
+   const next={...current.data,shifts:mergeShifts(current.data.shifts,incoming),marks:mergeMarks(current.data.marks||[],marks)};
+   try{if(JSON.stringify(next)!==JSON.stringify(current.data))await saveJournal(db,owner,next,current.revision,{actor:'gmail',connectionVersion:c.version});break;}catch(e){if(attempt===0&&(e.status===409||e.status===423))continue;throw e;}
+  }
+  const partial=geoList.partial||breikList.partial||unparsed>0;await db.prepare('UPDATE gmail_connections SET last_synced = ?, last_error = ? WHERE owner_id = ? AND version = ?').bind(new Date().toISOString(),partial?'Sincronización parcial: hay correos fuera del límite o no interpretados.':null,owner,c.version).run();return {ok:true,newMarks:marks.length,weeks:weeks.size,partial};
+ }catch(e){await db.prepare('UPDATE gmail_connections SET last_error = ? WHERE owner_id = ? AND version = ?').bind(e.status?e.message:'No se pudo completar la sincronización de Gmail.',owner,c.version).run();throw e;}
+}
+export async function disconnectGmail(db,env,owner){const c=await connection(db,owner);if(c?.refresh_blob){try{const token=await unseal(c.refresh_blob,env.GMAIL_VAULT_KEY,context(owner,c.client_id,'refresh'));await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token})});}catch{}}await db.batch([db.prepare('DELETE FROM gmail_connections WHERE owner_id = ?').bind(owner),db.prepare('DELETE FROM gmail_oauth_states WHERE owner_id = ?').bind(owner)]);return {ok:true};}
+export async function runGmailJob(db,env){const rows=await db.prepare('SELECT owner_id FROM gmail_connections WHERE enabled = 1 AND refresh_blob IS NOT NULL').all();const results=[];for(const row of rows.results.slice(0,10)){try{const result=await syncGmail(db,env,row.owner_id);results.push({ok:true,partial:result.partial});}catch(e){results.push({ok:false,needsAuthorization:e.status===409});}}return {ok:true,connections:rows.results.length,synced:results.filter(x=>x.ok).length,needsAuthorization:results.filter(x=>x.needsAuthorization).length,partial:results.some(x=>x.partial),failed:results.filter(x=>!x.ok).length};}

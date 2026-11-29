@@ -1,0 +1,31 @@
+/* Decorative, non-interactive scenery behind the entire application. */
+body:not(.pet-game-mode){background:#231d39;background-image:none;isolation:isolate}
+#halloweenBackdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 88% 12%,#795b6670,transparent 45%),linear-gradient(170deg,#302544 0%,#39304e 48%,#211f36 100%)}
+.hw-stars{position:absolute;inset:0;background-image:radial-gradient(circle,#ffe5b5b3 1px,transparent 2px),radial-gradient(circle,#c5badf70 1px,transparent 1.5px);background-size:147px 163px,83px 109px;background-position:24px 51px,58px 17px;opacity:.5}
+.hw-moon{position:absolute;right:-35px;top:85px;width:190px;height:190px;border-radius:50%;background:#f3dba2;box-shadow:0 0 70px #ecc68c30,inset -17px -8px 0 #d7b88280;opacity:.9}
+.hw-moon i{position:absolute;width:30px;height:30px;background:#d3b88670;border-radius:50%;left:50px;top:30px}.hw-moon i:nth-child(2){width:43px;height:43px;left:98px;top:90px}.hw-moon i:nth-child(3){width:17px;height:17px;left:40px;top:115px}
+.hw-cloud{position:absolute;width:380px;height:95px;border-radius:50%;background:radial-gradient(ellipse,#70627a55,transparent 70%);filter:blur(8px);transform:rotate(-8deg)}
+.cloud-one{top:180px;right:-80px}.cloud-two{top:55px;left:14%;width:520px;opacity:.6}
+.hw-landscape{position:absolute;bottom:0;width:100%;height:340px;opacity:.9}
+.hw-pumpkin{position:absolute;width:108px;height:94px;bottom:22px;filter:drop-shadow(0 0 14px #ff9c3435)}.hw-pumpkin svg{width:100%;height:100%}.pumpkin-left{left:9px;transform:rotate(-8deg)}.pumpkin-right{right:18px;width:80px;height:73px;bottom:35px;transform:rotate(8deg)}
+.hw-ghost{position:absolute;right:22px;top:47%;width:47px;opacity:.45;transform:rotate(9deg)}.hw-ghost svg{width:100%;height:auto}
+.hw-bat{position:absolute;width:60px;height:30px;color:#17172c;left:-100px;top:15%;opacity:.85}.hw-bat svg{width:100%;height:100%;transform-origin:center}
+.bat-1{top:28%;width:38px}.bat-2{top:8%;width:43px}.bat-3{top:62%;width:35px}.bat-4{top:38%;width:48px}
+.hw-mist{position:absolute;left:-30%;bottom:-55px;width:160%;height:220px;background:radial-gradient(ellipse,#a68fa41f,transparent 65%);filter:blur(22px)}
+body:not(.pet-game-mode) .brand{color:#fff0d9}body:not(.pet-game-mode) .brand-icon{background:#e88a44;box-shadow:0 4px 0 #b46036}
+body:not(.pet-game-mode) .topbar .today-label{color:#d2c1db}
+body:not(.pet-game-mode) .sidebar .profile{color:#f7e9da}body:not(.pet-game-mode) .sidebar .profile small{color:#c9b9d2}
+body:not(.pet-game-mode) .page-heading h1{color:#fff1db}body:not(.pet-game-mode) .page-heading p{color:#d1c1d7}
+body:not(.pet-game-mode) .primary{background:#e88a44;border-color:#d87a37;box-shadow:0 4px 0 #b75c30}body:not(.pet-game-mode) .primary:hover{background:#f39c55}
+.today-card{background:#f7e8cf;border-color:#dfcaa7;box-shadow:0 5px 0 #a3826b;color:#563b4d;min-height:0}.today-card:before{display:none}.today-card-main{padding-right:0;display:flex;align-items:center;justify-content:space-between}.today-card h2{color:#563b4d}.today-card h2 span{color:#a58386}.today-card p{color:#866778;max-width:none}.today-card-label{color:#966138}.today-dot{background:#d87e3e}.today-detail{margin:0 0 0 16px;background:#fff9eb;color:#73513e;border-color:#e1cbaa;box-shadow:0 3px 0 #d4b996;flex-shrink:0}
+.console-illustration{display:none!important}
+body:not(.pet-game-mode) .week-import h2{color:#f1debd}body:not(.pet-game-mode) .week-import p{color:#cdbbd3}body:not(.pet-game-mode) .text-button{color:#e9b981}
+body:not(.pet-game-mode) footer{color:#c4afcb}
+body:not(.pet-game-mode) .sidebar nav{background:#fff6eaf5;border-color:#f6e9d8;box-shadow:0 6px 0 #a293a4,0 12px 40px #100c2438}
+body:not(.pet-game-mode) .sidebar nav button[data-page=semana]{--tile:#f4bd7b;--ink:#9e5e33}
+body:not(.pet-game-mode) .sidebar nav button[data-page=horas]{--tile:#cfbfeb;--ink:#7c64a5}
+body:not(.pet-game-mode) .sidebar nav button[data-page=mascota]{--tile:#e8d98c;--ink:#95823b}
+.pet-game-mode #halloweenBackdrop{display:none}
+@media(prefers-reduced-motion:no-preference){.hw-bat{animation:hw-fly 27s linear infinite}.bat-0{animation-delay:-3s}.bat-1{animation-delay:-17s;animation-duration:34s}.bat-2{animation-delay:-11s;animation-duration:31s}.bat-3{animation-delay:-23s;animation-duration:39s}.bat-4{animation-delay:-20s;animation-duration:29s}.hw-bat svg{animation:hw-wings .65s ease-in-out infinite alternate}.hw-ghost{animation:hw-haunt 7s ease-in-out infinite}.hw-cloud{animation:hw-cloud 24s ease-in-out infinite alternate}.hw-mist{animation:hw-mist 17s ease-in-out infinite alternate}.hw-pumpkin{animation:hw-glow 4s ease-in-out infinite alternate}.hw-stars{animation:hw-twinkle 6s ease-in-out infinite alternate}@keyframes hw-fly{0%{transform:translate(-100px,20px) rotate(-8deg)}25%{transform:translate(28vw,-25px) rotate(5deg)}50%{transform:translate(57vw,30px) rotate(-6deg)}75%{transform:translate(85vw,-20px) rotate(5deg)}100%{transform:translate(calc(100vw + 180px),15px) rotate(-5deg)}}@keyframes hw-wings{to{transform:scaleY(.5)}}@keyframes hw-haunt{50%{transform:translate(-18px,-32px) rotate(-7deg);opacity:.7}}@keyframes hw-cloud{to{translate:-90px 12px}}@keyframes hw-mist{to{translate:12% -10px;opacity:.4}}@keyframes hw-glow{to{filter:drop-shadow(0 0 22px #ff9c3480)}}@keyframes hw-twinkle{to{opacity:.25}}}
+@media(prefers-reduced-motion:reduce){.hw-bat{left:7%;transform:rotate(-12deg)}.bat-1{left:80%}.bat-2{left:46%}.bat-3{left:93%}.bat-4{left:2%}}
+@media(max-width:650px){.hw-moon{width:125px;height:125px;right:-40px;top:95px}.hw-landscape{width:160%;left:-30%;height:260px}.hw-pumpkin{width:68px;height:62px;bottom:120px;left:-17px;opacity:.8}.pumpkin-right{left:auto;right:-15px;bottom:135px;width:62px}.hw-ghost{width:33px;right:-5px;top:52%}.today-card{padding:21px 19px;min-height:0}.today-card-main{display:block}.today-detail{margin:14px 0 0}.today-card p{max-width:none}.hw-bat{width:35px}.hw-moon i:nth-child(2){left:65px;top:72px}.hw-moon i:nth-child(3){top:85px;left:25px}}

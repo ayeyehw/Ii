@@ -1,0 +1,1 @@
+ALTER TABLE `mj_pets` ADD `extra` text DEFAULT '{}' NOT NULL;

@@ -1,0 +1,4 @@
+import {mkdirSync,copyFileSync} from 'node:fs';
+const files=['core.mjs','geo-core.mjs','attendance.mjs','monthly.mjs'];
+mkdirSync('lib/domain',{recursive:true});
+for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);

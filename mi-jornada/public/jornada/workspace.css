@@ -1,0 +1,93 @@
+/* Shared workspace: restrained color, readable controls, useful hierarchy. */
+body:not(.pet-game-mode){--bg:#f3f5f7;--line:#dde4e8;--mint:#16736e;--muted:#617180;background:#f3f5f7}
+body:not(.pet-game-mode) .sidebar{background:#142731}
+body:not(.pet-game-mode) .brand-icon{background:#a6e3ce;box-shadow:none}
+body:not(.pet-game-mode) nav button{border-radius:10px;color:#b7c7cc;min-height:48px}
+body:not(.pet-game-mode) nav button.active{background:#27453f;color:#c0f3df;box-shadow:none}
+body:not(.pet-game-mode) .sidebar .local-indicator i{background:#a6e3ce}
+body:not(.pet-game-mode) .workspace{color:#8fa6ae}
+body:not(.pet-game-mode) .topbar{height:64px;background:#f9fafb;border-bottom:1px solid #e2e7eb;backdrop-filter:none;font-size:12px}
+@media(min-width:651px){body:not(.pet-game-mode) .top-profile{display:none}}
+body:not(.pet-game-mode) .content{max-width:1440px;padding-top:27px}
+body:not(.pet-game-mode) .primary{background:#16736e;border-color:#16736e;box-shadow:none;border-radius:9px;font-size:13px}
+body:not(.pet-game-mode) .primary:hover{background:#105d59}
+body:not(.pet-game-mode) .secondary{background:#f5f7f8;border-color:#d6e0e3;border-radius:8px;color:#294952;font-size:12px}
+body:not(.pet-game-mode) .secondary:hover{background:#e9f1ef;border-color:#a5c4bd}
+body:not(.pet-game-mode) .page-heading h1{font-size:30px;letter-spacing:-1px}
+body:not(.pet-game-mode) .page-heading h1 span{display:none}
+body:not(.pet-game-mode) .page-heading .eyebrow{display:none}
+body:not(.pet-game-mode) .page-heading p{font-size:13px;margin-top:6px}
+body:not(.pet-game-mode) .page-heading{margin-bottom:22px;align-items:center}
+body:not(.pet-game-mode) .schedule,body:not(.pet-game-mode) .side-card,body:not(.pet-game-mode) .stat,body:not(.pet-game-mode) .connection,body:not(.pet-game-mode) .report-card{border-radius:13px;box-shadow:none}
+body:not(.pet-game-mode) .stat.highlight{background:#e5f2ec;border-color:#cce2d8}
+body:not(.pet-game-mode) .stat.highlight:after{display:none}
+body:not(.pet-game-mode) .stat:hover{transform:none}
+body:not(.pet-game-mode) .day-row.today{background:transparent}
+body:not(.pet-game-mode) .day-item.is-today{background:#edf6f2;border-left:3px solid #16736e}
+body:not(.pet-game-mode) .day-item.is-worked .day-date b{color:#16736e}
+body:not(.pet-game-mode) .day-row:hover{background:#eaf1ef}
+body:not(.pet-game-mode) .day-line{background:#89b9a9}
+body:not(.pet-game-mode) .off .day-line,body:not(.pet-game-mode) .empty .day-line{background:#d1dadd}
+body:not(.pet-game-mode) .pill{background:#d4eadf;color:#245e49;font-size:10px}
+body:not(.pet-game-mode) .pill.neutral{background:#e8edf0;color:#516876}
+body:not(.pet-game-mode) .pill.overtime-flag{background:#e6eef7;color:#3c617e}
+body:not(.pet-game-mode) .mark-summary{color:#536d76;font-size:11px}
+body:not(.pet-game-mode) .day-info small{font-size:12px;color:#617480}
+body:not(.pet-game-mode) .day-info strong{font-size:14px}
+body:not(.pet-game-mode) .day-total{font-size:12px;color:#526b76}
+body:not(.pet-game-mode) .day-date small{font-size:10px}
+body:not(.pet-game-mode) footer{font-size:11px}
+body:not(.pet-game-mode) .sync-banner strong{font-size:13px;color:#284f54}
+body:not(.pet-game-mode) .sync-banner small{font-size:12px;line-height:1.65;color:#617580}
+body:not(.pet-game-mode) label{color:#415b67;font-size:13px}
+body:not(.pet-game-mode) .helper{font-size:12px}
+body:not(.pet-game-mode) .pet-hud{display:none!important}
+.week-dashboard{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:24px;align-items:start}
+.week-main{min-width:0;display:flex;flex-direction:column;gap:20px}
+.today-card{background:#19353d;color:#f6faf9;padding:22px 24px;border-radius:13px;border:1px solid #254a51}
+.today-card-label{display:flex;gap:8px;align-items:center;text-transform:uppercase;letter-spacing:1px;font-size:11px;color:#a9d4c6;font-weight:650}
+.today-dot{width:6px;height:6px;border-radius:50%;background:#a6e3ce}
+.today-card-main{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:13px}
+.today-card h2{color:#fff;font-size:28px;letter-spacing:-.6px;font-variant-numeric:tabular-nums;line-height:1.3}
+.today-card h2 span{color:#7da4a9}
+.today-card p{color:#bfced0;font-size:12px;line-height:1.6;margin:7px 0 0}
+.today-detail{background:#ffffff0d;border:1px solid #789a9c66;color:#e3f5ed;padding:10px 13px;border-radius:8px;font-size:12px;white-space:nowrap;min-height:42px}
+.today-detail:hover{background:#ffffff18}
+.today-detail span{margin-left:10px}
+.week-aside{display:flex;flex-direction:column;gap:20px;min-width:0}
+.week-summary{padding:19px 20px;background:#fff;border:1px solid #dde4e8;border-radius:13px}
+.week-summary h2,.week-import h2{font-size:15px;letter-spacing:-.3px;color:#25424c}
+.week-summary>p{font-size:12px;color:#617580;margin:6px 0 3px}
+.week-summary .stats{display:block;margin:0}
+.week-summary .stat{background:transparent!important;color:#25424c!important;min-height:0;border:0!important;border-bottom:1px solid #e5ebed!important;border-radius:0!important;padding:19px 0!important;overflow:visible}
+.week-summary .stat:last-child{border-bottom:0!important;padding-bottom:0!important}
+.week-summary .stat .stat-label{font-size:10px!important;letter-spacing:.4px;color:#506975!important}
+.week-summary .stat-icon{display:none}
+.week-summary .stat .stat-value{font-size:29px!important;margin:6px 0;color:#244b4e!important;letter-spacing:-.8px}
+.week-summary .stat-value small{font-size:14px}
+.week-summary .stat-detail{font-size:12px!important;line-height:1.5;color:#647880!important}
+.week-aside .sync-banner{display:block;padding:18px 20px;margin:0;border:1px solid #d6e3de;background:#edf4f0;border-radius:12px;box-shadow:none}
+.week-aside .sync-banner small{margin:8px 0 13px}
+.week-aside .sync-banner .secondary{width:100%;background:#fff}
+.week-import{padding:0 3px}
+.week-import p{font-size:12px;line-height:1.7;color:#617580;margin:8px 0 13px}
+.week-import .secondary{width:100%}
+.text-button{display:block;background:none;color:#366d69;padding:12px 0;font-size:12px;min-height:40px;text-align:left}
+.week-pet{display:flex;align-items:center;gap:10px;color:#315653;border-top:1px solid #dce5e5;padding:18px 0}
+.week-pet-icon{height:36px;width:36px;flex-shrink:0;color:#a4bdae}
+.week-pet-icon svg{width:100%;height:100%}
+.week-pet strong{font-size:12px;display:block;line-height:1.5}
+.week-pet small{font-size:11px;color:#687d80;display:block;margin-top:3px}
+.week-pet>span:last-child{margin-left:auto}
+.week-mode .schedule-header{padding:18px 20px}
+.week-mode .schedule-header h2{font-size:14px;line-height:1.5}
+.week-mode .week-sub{font-size:11px}
+.week-mode .day-row{min-height:86px}
+.week-mode .day-item{border-color:#e7ecee}
+.week-mode .day-item.off{opacity:.8}
+.week-mode .week-controls{gap:2px}
+.week-mode .week-controls button{min-height:38px;min-width:38px;font-size:13px}
+.week-mode .week-controls .icon-button{font-size:24px}
+@media(max-width:1150px) and (min-width:901px){.week-dashboard{grid-template-columns:minmax(0,1fr) 225px;gap:18px}.today-card{padding:20px}.today-card h2{font-size:25px}.today-card-main{flex-wrap:wrap}.week-mode .day-row{gap:9px;padding-right:13px}.week-mode .day-total{font-size:11px}}
+@media(max-width:900px){.week-dashboard{grid-template-columns:1fr}.week-aside{display:grid;grid-template-columns:1fr 1fr;gap:20px}.week-summary{grid-column:1/-1}.week-summary .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.week-summary .stat{border-bottom:0!important;padding:15px 0 0!important}.week-pet{grid-column:1/-1}}
+@media(max-width:650px){body:not(.pet-game-mode) .sidebar{background:#142731;border-radius:0}body:not(.pet-game-mode) .sidebar nav button{width:20%;font-size:10px;gap:6px;color:#a9c0c7}body:not(.pet-game-mode) .sidebar nav button.active{background:transparent;color:#c0f3df}body:not(.pet-game-mode) .sidebar nav button.active>span{background:#27453f;color:#c0f3df;border-radius:8px;padding:5px}body:not(.pet-game-mode) .content{padding:21px 16px 0}body:not(.pet-game-mode) .page-heading{display:flex;gap:10px;align-items:center;margin-bottom:18px}body:not(.pet-game-mode) .page-heading h1{font-size:26px}body:not(.pet-game-mode) .page-heading p{font-size:12px;max-width:200px}body:not(.pet-game-mode) .page-heading>.primary{margin:0;font-size:12px;padding:10px 12px;min-height:42px}body:not(.pet-game-mode) .day-info small{font-size:11px}body:not(.pet-game-mode) .day-info strong{font-size:13px}body:not(.pet-game-mode) .day-total{font-size:11px}.today-card{padding:19px 18px}.today-card-main{gap:10px;flex-wrap:wrap}.today-card h2{font-size:27px}.today-card p{font-size:12px}.today-card-label{font-size:10px}.today-detail{min-height:38px;padding:8px 12px}.week-mode .schedule-header{padding:16px 12px;align-items:flex-start}.week-mode .schedule-header h2{font-size:12px;max-width:175px}.week-mode .day-row{min-height:90px;padding-right:10px;gap:8px}.week-mode .day-date{width:28px}.week-mode .worked-switch,.week-mode .worked-spacer{width:27px;flex-basis:27px}.week-mode .day-line{display:none}.week-mode .day-info small{max-width:none}.week-mode .day-total{font-size:10px}.week-mode .mark-summary{font-size:10px}.week-aside{display:flex;gap:20px}.week-summary .stats{gap:10px}.week-summary{padding:18px 16px}.week-summary .stat .stat-value{font-size:22px!important}.week-summary .stat .stat-label{font-size:9px!important;line-height:1.5;min-height:28px}.week-summary .stat-detail{font-size:10px!important}.week-summary .stat-value small{font-size:11px}.week-main{gap:16px}.week-dashboard{gap:22px}}

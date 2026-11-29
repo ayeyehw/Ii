@@ -1,0 +1,17 @@
+.capri-stage{position:absolute;left:50%;top:19%;height:54%;width:auto;aspect-ratio:2/3;transform:translateX(-50%);touch-action:none;cursor:pointer;isolation:isolate}
+.capri-stage>svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 5px #ff075238) drop-shadow(0 0 1px #00ff6366);opacity:.94;transform:translateX(var(--signal-shift,0));transition:opacity .3s}
+.capri-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0,transparent 3px,#06122428 3px,#06122428 4px);mask-image:linear-gradient(transparent,#000a 20%,#0006 80%,transparent);opacity:.32;mix-blend-mode:multiply}
+.capri-signal{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font:9px ui-monospace,monospace;letter-spacing:2px;color:#a8f9c4;white-space:nowrap;text-shadow:0 1px 5px #03190e}
+.capri-signal i{display:inline-block;width:4px;height:4px;background:#00ff63;margin-right:5px;vertical-align:middle;box-shadow:0 0 8px #00ff63}
+.capri-signal{display:none}.capri-stage:before{content:'';position:absolute;inset:20% 8% 15%;z-index:-1;background:radial-gradient(ellipse,#ff005b13,transparent 70%);filter:blur(20px);pointer-events:none}.capri-stage[data-room=mint]:before{background:radial-gradient(ellipse,#00ff6322,transparent 70%)}.capri-stage[data-room=sunset]:before{background:radial-gradient(ellipse,#ff844822,transparent 70%)}.capri-stage[data-room=midnight]:before{background:radial-gradient(ellipse,#498dff24,transparent 70%)}
+.capri-stage.is-sleeping>svg{opacity:.62}.capri-stage.is-sleeping .capri-signal{color:#8baaaa}.capri-stage.is-sleeping .capri-signal i{background:#9ca8d1}
+.capri-stage.is-glitch>svg{filter:drop-shadow(-5px 0 #f4006055) drop-shadow(6px 0 #00ff5d66);clip-path:polygon(0 0,100% 0,100% 29%,97% 29%,97% 31%,100% 31%,100% 67%,3% 67%,3% 70%,100% 70%,100% 100%,0 100%);opacity:.72}
+.pet-game .pg-identity>strong{letter-spacing:1.5px;color:#d8ffe8}.pet-game .pg-identity>strong>span{color:#a6d7ba}.pet-game .pg-bubble:before{content:'CAPRI / LINK ACTIVE';color:#849a82}.pet-game .pg-needs{border-color:#16ff733d}.pet-game .pg-need progress::-webkit-progress-value{background:#a5d8a8}
+.pet-game .pg-zzz{top:46%;left:56%;color:#ff6894;font-family:ui-monospace,monospace}
+@media(max-width:650px){.capri-stage{top:24%;height:53%;max-width:98vw}.capri-signal{font-size:7px;letter-spacing:1.5px}.pet-game .pg-bubble:before{display:none}}
+@media(max-height:650px) and (min-width:651px){.capri-stage{top:19%;height:55%}.capri-signal{display:none}}
+@media(prefers-reduced-motion:reduce){.capri-stage>svg{filter:none;transition:none;transform:none}.capri-stage:after{display:none}}
+
+/* Approved illustration: full silhouette and quiet projection light. */
+.capri-stage{top:17%;height:59%;aspect-ratio:2/3}.capri-stage>svg{opacity:1;filter:drop-shadow(0 0 5px #ff075230)}.capri-stage:after{opacity:.12}.capri-stage.is-sleeping>svg{opacity:.55}@media(max-width:650px){.capri-stage{top:23%;height:53%}}
+.capri-stage{top:19%;height:52%}@media(max-width:650px){.capri-stage{top:24%;height:49%}}
