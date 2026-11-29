@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Galaxia de notas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, quiet night
+   IDEA an Obsidian vault seen as a star chart: every note a star, every [[link]] a thread of light
+   PICTURE the live 3D galaxy graph filling the screen behind the panels
+   COLOUR deep space #05060d, starlight ink #e8e9f3, gold #ffc861, cyan #5fd4ff, rose #ff7a9c
+   TYPE Instrument Sans 700 + Instrument Sans, JetBrains Mono for the editor
+   LAYOUT laptop: graph full-bleed, notes rail left, editor panel right; phone: graph top half, tabbed sheet below */
+:root{color-scheme:dark;--bg:#05060d;--panel:rgba(12,14,28,.82);--line:rgba(160,170,230,.16);--ink:#e8e9f3;--dim:#9aa0bf;--gold:#ffc861;--cyan:#5fd4ff;--rose:#ff7a9c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif;overflow:hidden}
+#graph{position:fixed;inset:0}
+.app{position:fixed;inset:0;display:grid;grid-template-columns:270px 1fr 440px;pointer-events:none;padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));gap:14px}
+.app.closed{grid-template-columns:270px 1fr 0}
+.app.closed #editor{display:none}
+.panel{pointer-events:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+h1{font-size:22px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.head{padding:16px 16px 10px}
+.head p{margin:4px 0 0;color:var(--dim);font-size:13px}
+.search{margin:0 16px 10px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:16px}
+.row{display:flex;gap:8px;padding:0 16px 12px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:14px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover,.btn:hover{background:rgba(255,255,255,.12)}
+button.primary{background:var(--gold);color:#1b1404;border-color:transparent;font-weight:600}
+button.primary:hover{background:#ffd88a}
+button.danger{color:var(--rose)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.list{overflow:auto;flex:1;padding:0 8px 8px}
+.item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:14px}
+.item:hover{background:rgba(255,255,255,.06)}
+.item.on{background:rgba(255,200,97,.14)}
+.item i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;background:currentColor}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small{color:var(--dim);font-variant-numeric:tabular-nums}
+.tags{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.tag{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);cursor:pointer;background:transparent;min-height:0}
+.tag.on{border-color:currentColor;background:rgba(255,255,255,.08)}
+#editor .bar{display:flex;gap:8px;align-items:center;padding:12px 12px 0}
+#title{flex:1;font:700 22px/1.1 "Instrument Sans",sans-serif;letter-spacing:-.02em;background:transparent;border:0;color:var(--ink);padding:6px 4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:34px;padding:6px 10px}
+.seg button.on{background:rgba(95,212,255,.18);color:var(--cyan)}
+#body{flex:1;resize:none;background:transparent;border:0;color:var(--ink);font:14px/1.65 "JetBrains Mono",ui-monospace,monospace;padding:12px 16px}
+#preview{flex:1;overflow:auto;padding:4px 18px 12px;font-size:16px}
+#preview h1,#preview h2,#preview h3{line-height:1.15;letter-spacing:-.02em;margin:.8em 0 .3em}
+#preview h1{font-size:26px}#preview h2{font-size:20px}#preview h3{font-size:17px}
+#preview code{font-family:"JetBrains Mono",monospace;font-size:13px;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px}
+#preview a.wl{color:var(--gold);text-decoration:none;border-bottom:1px dashed rgba(255,200,97,.5);cursor:pointer}
+#preview a.wl.ghost{color:var(--dim);border-bottom-color:var(--dim)}
+#preview a.ht{color:var(--cyan);text-decoration:none}
+#preview blockquote{margin:.6em 0;padding-left:12px;border-left:2px solid var(--cyan);color:var(--dim)}
+.back{border-top:1px solid var(--line);padding:10px 16px 14px;font-size:13px;color:var(--dim);max-height:30%;overflow:auto}
+.back b{color:var(--ink);font-weight:600}
+.back a{color:var(--gold);cursor:pointer;margin-right:10px;white-space:nowrap}
+.foot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:0 12px 12px}
+.hint{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:var(--dim);font-size:13px;pointer-events:none;white-space:nowrap}
+.tabs{display:none}
+#err{position:fixed;inset:auto 0 50% 0;text-align:center;color:var(--dim)}
+@media(max-width:900px){
+.app{grid-template-columns:1fr;grid-template-rows:42% auto 1fr;gap:10px}
+.app.closed{grid-template-columns:1fr}
+.tabs{display:flex;gap:8px;pointer-events:auto;grid-row:2}
+.tabs button{flex:1;background:var(--panel)}
+.tabs button.on{border-color:var(--gold);color:var(--gold)}
+#side,#editor{grid-row:3;grid-column:1}
+.app[data-tab=edit] #side{display:none}
+.app[data-tab=list] #editor{display:none}
+.app.closed #editor{display:none}
+.hint{display:none}
+.tags{max-height:84px;overflow:auto}
+.list{min-height:120px}
+#graph{bottom:auto;height:calc(42% + 14px)}
+}
+</style>
+
+<div id="graph"></div>
+<div class="app" id="app" data-tab="list">
+  <aside class="panel" id="side">
+    <div class="head"><h1>Galaxia de notas</h1><p id="stats"></p></div>
+    <input class="search" id="q" placeholder="Buscar notas…" autocomplete="off">
+    <div class="row">
+      <button class="primary" id="new">Nueva nota</button>
+      <label class="btn" for="imp">Importar .md</label>
+      <input type="file" id="imp" accept=".md,.markdown,.txt" multiple hidden>
+      <button id="orbit" aria-pressed="true">Órbita</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="tags" id="tags"></div>
+  </aside>
+  <div></div>
+  <section class="panel" id="editor">
+    <div class="bar">
+      <input id="title" aria-label="Título de la nota">
+      <div class="seg"><button id="mEdit">Editar</button><button id="mRead" class="on">Leer</button></div>
+      <button id="close" aria-label="Cerrar">✕</button>
+    </div>
+    <textarea id="body" spellcheck="false" hidden></textarea>
+    <div id="preview"></div>
+    <div class="back" id="back"></div>
+    <div class="foot"><small id="saved" style="color:var(--dim)"></small><button class="danger" id="del">Borrar nota</button></div>
+  </section>
+  <div class="tabs" id="tabs"><button data-t="list" class="on">Notas</button><button data-t="edit">Nota</button></div>
+</div>
+<div class="hint">Arrastra para girar · rueda para acercar · clic en una estrella para abrirla</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.73.4/dist/3d-force-graph.min.js"></script>
+<script>
+{
+const KEY='galaxia-notas-v1';
+const PAL=['#ffc861','#5fd4ff','#ff7a9c','#7ee0a1','#c9a2ff','#ff9a5c','#8fb3ff'];
+const SEED={
+'Bienvenida':`# Bienvenida a tu galaxia\n\nCada nota es una estrella. Cada enlace entre notas es un hilo de luz.\n\n- Escribe \`[[Nombre de nota]]\` para conectar dos notas.\n- Si la nota no existe aparece como estrella apagada: haz clic y se crea.\n- Las \`#etiquetas\` dan color a las constelaciones.\n\nEmpieza por [[Cómo tomar notas]] o explora [[Proyectos]]. #inicio`,
+'Cómo tomar notas':`# Cómo tomar notas\n\nUna idea por nota, con enlaces a lo que se relaciona. Así crece la red sola.\n\n> Las notas atómicas se combinan mejor que los documentos largos.\n\nVer [[Zettelkasten]] y [[Notas diarias]]. #método`,
+'Zettelkasten':`# Zettelkasten\n\nMétodo de Niklas Luhmann: fichas cortas, numeradas y enlazadas entre sí.\n\nRelacionado: [[Cómo tomar notas]], [[Segundo cerebro]]. #método`,
+'Segundo cerebro':`# Segundo cerebro\n\nGuardar fuera de la cabeza lo que vale la pena recordar. Se organiza por [[Proyectos]], áreas y recursos.\n\nInspirado en [[Zettelkasten]]. #método`,
+'Notas diarias':`# Notas diarias\n\nUna nota por día. Lo que salga importante se enlaza a su tema: [[Ideas]], [[Proyectos]].\n\n#diario`,
+'Proyectos':`# Proyectos\n\n- [[Video Vice City]]\n- [[Galaxia de notas]]\n- [[Viaje a Cartagena]]\n\n#proyectos`,
+'Video Vice City':`# Video Vice City\n\nEdición del camino a Vice City para Trini, con versión 3D.\n\nPendiente: música final, ver [[Ideas]]. Parte de [[Proyectos]]. #proyectos #video`,
+'Galaxia de notas':`# Galaxia de notas\n\nEste mismo entorno: notas Markdown con un grafo 3D hecho con **3d-force-graph** (código abierto, MIT) y **three.js**.\n\nSe parece a la vista de grafo de [[Obsidian]]. #proyectos #código`,
+'Obsidian':`# Obsidian\n\nApp de notas en Markdown local con vista de grafo. Alternativas de código abierto: [[Logseq]], Foam, SilverBullet, Quartz. #herramientas`,
+'Logseq':`# Logseq\n\nOutliner de código abierto (AGPL) con grafo y notas diarias. Ver [[Notas diarias]]. #herramientas`,
+'Ideas':`# Ideas\n\n- Mapa de recuerdos con Trini, cada lugar enlazado a [[Viaje a Cartagena]]\n- Grafo de canciones para el [[Video Vice City]]\n- [[Lecturas pendientes]]\n\n#ideas`,
+'Viaje a Cartagena':`# Viaje a Cartagena\n\nCiudad amurallada, Getsemaní, islas del Rosario. Fotos para [[Ideas]]. #viajes #proyectos`,
+'Lecturas pendientes':`# Lecturas pendientes\n\n- *How to Take Smart Notes*, Sönke Ahrens, sobre [[Zettelkasten]]\n- *Building a Second Brain*, Tiago Forte, sobre [[Segundo cerebro]]\n\n#ideas #lecturas`
+};
+let notes;
+try{notes=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!notes||typeof notes!=='object'||!Object.keys(notes).length)notes={...SEED};
+let cur=null,mode='read',tagFilter=null,query='',hoverId=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LINK=/\[\[([^\]|#]+?)(?:[#|][^\]]*)?\]\]/g;
+const TAG=/(^|\s)#([\p{L}\p{N}_\-/]+)/gu;
+const strip=b=>b.replace(/`[^`]*`/g,'');
+const linksOf=b=>[...new Set([...strip(b).matchAll(LINK)].map(m=>m[1].trim()))];
+const tagsOf=b=>[...new Set([...strip(b).matchAll(TAG)].map(m=>m[2].toLowerCase()))];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(notes))}catch(e){}}
+
+/* colour per tag */
+let tagColor={};
+function computeTags(){
+  const count={};
+  for(const b of Object.values(notes))for(const t of tagsOf(b))count[t]=(count[t]||0)+1;
+  const sorted=Object.keys(count).sort((a,b)=>count[b]-count[a]||a.localeCompare(b));
+  tagColor={};sorted.forEach((t,i)=>tagColor[t]=PAL[i%PAL.length]);
+  return sorted.map(t=>[t,count[t]]);
+}
+const colorOf=id=>{const b=notes[id];if(b==null)return '#5a6080';const t=tagsOf(b)[0];return t?tagColor[t]:'#e8e9f3'};
+
+/* graph data, reusing node objects so positions persist */
+const nodeMap=new Map();
+function buildData(){
+  const links=[],deg={};
+  const ids=new Set(Object.keys(notes));
+  for(const [id,b] of Object.entries(notes))for(const l of linksOf(b)){
+    if(l===id)continue;ids.add(l);links.push({source:id,target:l});
+    deg[id]=(deg[id]||0)+1;deg[l]=(deg[l]||0)+1;
+  }
+  const nodes=[...ids].map(id=>{
+    const ghost=notes[id]==null,dg=deg[id]||0,color=colorOf(id),key=color+ghost+Math.round(Math.sqrt(dg)*2);
+    let n=nodeMap.get(id);
+    if(!n||n.key!==key){n=n?{id,x:n.x,y:n.y,z:n.z,vx:n.vx,vy:n.vy,vz:n.vz}:{id};nodeMap.set(id,n)}
+    n.ghost=ghost;n.deg=dg;n.color=color;n.key=key;n.tags=ghost?[]:tagsOf(notes[id]);
+    return n;
+  });
+  for(const k of [...nodeMap.keys()])if(!ids.has(k))nodeMap.delete(k);
+  return {nodes,links};
+}
+
+/* three objects */
+let G=null;
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.2,'rgba(255,255,255,.55)');g.addColorStop(.5,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return c})();
+function textSprite(text){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),f=40;
+  x.font=`500 ${f}px "Instrument Sans", sans-serif`;
+  const w=Math.ceil(x.measureText(text).width)+20;c.width=w;c.height=f+20;
+  x.font=`500 ${f}px "Instrument Sans", sans-serif`;x.fillStyle='#e8e9f3';x.textBaseline='middle';x.fillText(text,10,c.height/2);
+  const tex=new THREE.CanvasTexture(c);tex.minFilter=THREE.LinearFilter;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  const h=4.2;s.scale.set(h*w/c.height,h,1);return s;
+}
+function nodeObj(n){
+  const r=2+Math.sqrt(n.deg)*1.6,col=new THREE.Color(n.color);
+  const grp=new THREE.Group();
+  const core=new THREE.Mesh(new THREE.SphereGeometry(r*.55,16,12),new THREE.MeshBasicMaterial({color:n.ghost?col.clone().multiplyScalar(.6):col.clone().lerp(new THREE.Color('#fff'),.35),transparent:true}));
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(glowTex),color:col,transparent:true,opacity:n.ghost?.25:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  glow.scale.set(r*5,r*5,1);
+  const label=textSprite(n.id);label.position.y=-(r+3.4);
+  grp.add(glow,core,label);
+  n.__mats=[core.material,glow.material,label.material];n.__base=[1,n.ghost?.25:.9,n.ghost?.5:.85];
+  label.material.opacity=n.__base[2];
+  return grp;
+}
+function starfield(scene){
+  const N=4000,p=new Float32Array(N*3),c=new Float32Array(N*3);let s=42;const r=()=>(s=s*16807%2147483647)/2147483647;
+  const tints=[[1,1,1],[1,.85,.6],[.6,.8,1],[1,.6,.75]];
+  for(let i=0;i<N;i++){const R=900+r()*2600,t=r()*6.283,u=Math.acos(2*r()-1);p.set([R*Math.sin(u)*Math.cos(t),R*Math.sin(u)*Math.sin(t)*.55,R*Math.cos(u)],i*3);const k=tints[(r()*4)|0],b=.4+r()*.6;c.set([k[0]*b,k[1]*b,k[2]*b],i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2.2,vertexColors:true,map:new THREE.CanvasTexture(glowTex),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:false})));
+}
+const neighbors=id=>{const s=new Set([id]);if(!G)return s;for(const l of G.graphData().links){const a=l.source.id??l.source,b=l.target.id??l.target;if(a===id)s.add(b);if(b===id)s.add(a)}return s};
+function paint(){
+  if(!G)return;
+  const focus=hoverId||cur;const nb=focus?neighbors(focus):null;
+  const match=n=>(!tagFilter||n.tags.includes(tagFilter))&&(!query||n.id.toLowerCase().includes(query));
+  for(const n of G.graphData().nodes){if(!n.__mats)continue;
+    let k=1;if(!match(n))k=.12;else if(nb&&!nb.has(n.id))k=.35;
+    n.__mats.forEach((m,i)=>m.opacity=n.__base[i]*k);
+  }
+  G.linkColor(G.linkColor());G.linkWidth(G.linkWidth());G.linkDirectionalParticles(G.linkDirectionalParticles());
+}
+const lid=(l,k)=>l[k].id??l[k];
+function isHot(l){const f=hoverId||cur;return f&&(lid(l,'source')===f||lid(l,'target')===f)}
+
+function initGraph(){
+  if(typeof ForceGraph3D!=='function'||typeof THREE==='undefined'){$('graph').innerHTML='<p id="err">No se pudo cargar la librería del grafo.</p>';return}
+  G=ForceGraph3D({controlType:'orbit'})($('graph'))
+    .backgroundColor('#05060d').showNavInfo(false)
+    .nodeThreeObject(nodeObj).nodeLabel(()=>'')
+    .linkColor(l=>isHot(l)?'#ffe2a3':'rgba(150,165,255,0.22)')
+    .linkWidth(l=>isHot(l)?0.7:0.3).linkOpacity(.7)
+    .linkDirectionalParticles(l=>isHot(l)?3:0).linkDirectionalParticleWidth(1.1).linkDirectionalParticleSpeed(.006).linkDirectionalParticleColor(()=>'#ffe2a3')
+    .onNodeHover(n=>{hoverId=n?n.id:null;$('graph').style.cursor=n?'pointer':'';paint()})
+    .onNodeClick(n=>{if(n.ghost){notes[n.id]=`# ${n.id}\n\n`;save();refresh();open(n.id,'edit')}else open(n.id);fly(n)})
+    .onBackgroundClick(()=>{hoverId=null;paint()});
+  G.d3Force('charge').strength(-90);G.d3Force('link').distance(38);
+  starfield(G.scene());
+  G.graphData(buildData());
+  G.cameraPosition({x:0,y:40,z:260});
+  const ctl=G.controls();ctl.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotateSpeed=.45;ctl.enableDamping=true;
+  $('orbit').setAttribute('aria-pressed',ctl.autoRotate);
+  new ResizeObserver(()=>{const e=$('graph');G.width(e.clientWidth).height(e.clientHeight)}).observe($('graph'));
+}
+function fly(n){if(!G||n.x==null)return;const d=170,r=1+d/Math.hypot(n.x||1,n.y||1,n.z||1);G.cameraPosition({x:n.x*r,y:n.y*r,z:n.z*r},n,1200)}
+
+/* markdown */
+function md(src){
+  const lines=esc(src).split('\n');let out='',inList=false;
+  const inline=s=>{const cs=[];s=s.replace(/`([^`]+)`/g,(m,c)=>(cs.push(c),`\u0000${cs.length-1}\u0000`));return s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>')
+    .replace(/\[\[([^\]|#]+?)(?:[#|]([^\]]*))?\]\]/g,(m,t,a)=>{t=t.trim();return `<a class="wl${notes[t]==null?' ghost':''}" data-n="${t}">${a||t}</a>`})
+    .replace(/(^|\s)#([\p{L}\p{N}_\-/]+)/gu,'$1<a class="ht" data-t="$2">#$2</a>').replace(/\u0000(\d+)\u0000/g,(m,i)=>`<code>${cs[i]}</code>`)};
+  for(const l of lines){
+    const li=l.match(/^\s*[-*] (.*)/);
+    if(li){if(!inList){out+='<ul>';inList=true}out+=`<li>${inline(li[1])}</li>`;continue}
+    if(inList){out+='</ul>';inList=false}
+    const h=l.match(/^(#{1,3}) (.*)/);
+    if(h)out+=`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+    else if(/^&gt; /.test(l))out+=`<blockquote>${inline(l.slice(5))}</blockquote>`;
+    else if(l.trim())out+=`<p>${inline(l)}</p>`;
+  }
+  return out+(inList?'</ul>':'');
+}
+
+/* UI */
+function renderList(){
+  const ids=Object.keys(notes).sort((a,b)=>a.localeCompare(b,'es'));
+  const back={};for(const [id,b] of Object.entries(notes))for(const l of linksOf(b))back[l]=(back[l]||0)+1;
+  const vis=ids.filter(id=>(!query||id.toLowerCase().includes(query)||notes[id].toLowerCase().includes(query))&&(!tagFilter||tagsOf(notes[id]).includes(tagFilter)));
+  $('list').innerHTML=vis.map(id=>`<div class="item${id===cur?' on':''}" data-n="${esc(id)}"><i style="color:${colorOf(id)}"></i><span>${esc(id)}</span><small>${(back[id]||0)+linksOf(notes[id]).length}</small></div>`).join('')||'<p style="color:var(--dim);padding:8px 10px">Sin resultados.</p>';
+  const nl=Object.values(notes).reduce((s,b)=>s+linksOf(b).length,0);
+  $('stats').textContent=`${ids.length} notas · ${nl} enlaces`;
+}
+function renderTags(list){$('tags').innerHTML=list.map(([t,c])=>`<button class="tag${t===tagFilter?' on':''}" data-t="${esc(t)}" style="color:${tagColor[t]}">#${esc(t)} ${c}</button>`).join('')}
+function renderNote(){
+  if(cur==null||notes[cur]==null){$('app').classList.add('closed');return}
+  $('app').classList.remove('closed');
+  if(document.activeElement!==$('title'))$('title').value=cur;
+  if(document.activeElement!==$('body'))$('body').value=notes[cur];
+  $('body').hidden=mode!=='edit';$('preview').hidden=mode==='edit';
+  $('mEdit').classList.toggle('on',mode==='edit');$('mRead').classList.toggle('on',mode!=='edit');
+  if(mode!=='edit')$('preview').innerHTML=md(notes[cur]);
+  const inc=Object.keys(notes).filter(id=>id!==cur&&linksOf(notes[id]).includes(cur));
+  $('back').innerHTML=`<b>Enlaces entrantes (${inc.length})</b><br>`+(inc.map(id=>`<a data-n="${esc(id)}">${esc(id)}</a>`).join(' ')||'Ninguna nota apunta aquí todavía.');
+  $('del').textContent='Borrar nota';delArm=false;
+}
+function refresh(){const t=computeTags();renderTags(t);renderList();if(G)G.graphData(buildData());renderNote();paint()}
+function open(id,m){cur=id;mode=m||'read';$('app').dataset.tab='edit';setTab('edit');renderList();renderNote();paint()}
+function setTab(t){$('app').dataset.tab=t;for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===t)}
+
+let tm;$('body').addEventListener('input',()=>{notes[cur]=$('body').value;save();$('saved').textContent='Guardado';clearTimeout(tm);tm=setTimeout(()=>{refresh();$('saved').textContent=''},500)});
+$('title').addEventListener('change',()=>{
+  const nt=$('title').value.trim();if(!nt||nt===cur)return($('title').value=cur);
+  if(notes[nt]!=null){$('saved').textContent='Ya existe una nota con ese nombre';$('title').value=cur;return}
+  const re=new RegExp('\\[\\['+cur.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=[\\]#|])','g');
+  for(const k of Object.keys(notes))notes[k]=notes[k].replace(re,'[['+nt);
+  notes[nt]=notes[cur];delete notes[cur];nodeMap.delete(cur);
+  cur=nt;save();refresh();
+});
+$('mEdit').onclick=()=>{mode='edit';renderNote();$('body').focus()};
+$('mRead').onclick=()=>{mode='read';renderNote()};
+$('close').onclick=()=>{cur=null;setTab('list');refresh()};
+let delArm=false;
+$('del').onclick=()=>{if(!delArm){delArm=true;$('del').textContent='¿Seguro? Pulsa otra vez';return}delete notes[cur];cur=null;save();setTab('list');refresh()};
+$('new').onclick=()=>{let i=1,t='Nota nueva';while(notes[t]!=null)t=`Nota nueva ${++i}`;notes[t]=`# ${t}\n\nEscribe aquí. Enlaza con [[Bienvenida]].`;save();refresh();open(t,'edit');const n=nodeMap.get(t);setTimeout(()=>n&&fly(n),600)};
+$('q').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();renderList();paint()});
+$('orbit').onclick=()=>{if(!G)return;const c=G.controls();c.autoRotate=!c.autoRotate;$('orbit').setAttribute('aria-pressed',c.autoRotate);$('orbit').classList.toggle('on',c.autoRotate)};
+$('imp').addEventListener('change',async e=>{
+  for(const f of e.target.files){const t=f.name.replace(/\.(md|markdown|txt)$/i,'');notes[t]=await f.text()}
+  e.target.value='';save();refresh();
+});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-n]');
+  if(a&&!a.closest('#graph')){const id=a.dataset.n;if(notes[id]==null){notes[id]=`# ${id}\n\n`;save();refresh();open(id,'edit')}else open(id);const n=nodeMap.get(id);if(n)fly(n);return}
+  const t=e.target.closest('[data-t]');
+  if(t&&t.closest('#tabs')){setTab(t.dataset.t);return}
+  if(t&&(t.classList.contains('tag')||t.classList.contains('ht'))){const v=t.dataset.t.toLowerCase();tagFilter=tagFilter===v?null:v;refresh()}
+});
+$('app').addEventListener('mouseover',e=>{const a=e.target.closest('[data-n]');const v=a?a.dataset.n:null;if(v!==hoverId){hoverId=v;paint()}});
+
+computeTags();
+initGraph();
+refresh();
+open('Bienvenida');
+if(innerWidth<=900)setTab('list');
+}
+</script>
+</html>
