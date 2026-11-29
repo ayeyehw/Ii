@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aviso Marketplace</title>
+<style>
+@font-face{font-family:Figtree;src:url(assets/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Figtree;src:url(assets/figtree-latin-ext-wght-normal.woff2) format("woff2");font-weight:300 900}
+:root{--bg:#08090A;--fg:#EDEFEA;--blue:#2F6BFF;--green:#0F4D3A;--green-lt:#3FA37C;--line:rgba(237,239,234,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1080px;overflow:hidden}
+body{background:var(--bg);font-family:Figtree,sans-serif;color:var(--fg);-webkit-font-smoothing:antialiased}
+body.transparent{background:transparent}
+.L{position:absolute}
+
+/* Fondo */
+#fondo{inset:0;background:var(--bg)}
+#luces{inset:0;background:
+  radial-gradient(620px 520px at 88% 30%, rgba(47,107,255,.42), transparent 70%),
+  radial-gradient(560px 460px at 62% 96%, rgba(15,77,58,.85), transparent 70%),
+  radial-gradient(420px 380px at 4% 4%, rgba(47,107,255,.16), transparent 70%)}
+#particulas{inset:0}
+#particulas i{position:absolute;border-radius:50%;background:var(--fg)}
+
+/* Textos */
+#marca{left:72px;top:68px;font-size:30px;font-weight:300;letter-spacing:-.03em}
+#marca b{color:var(--blue);font-weight:300}
+#etiqueta{left:72px;top:150px;font-size:17px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:rgba(237,239,234,.62);display:flex;align-items:center;gap:12px}
+#etiqueta::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue)}
+#titulo{left:68px;top:196px;width:560px;font-size:84px;line-height:.98;font-weight:300;letter-spacing:-.045em}
+#bajada{left:72px;top:478px;width:440px;font-size:25px;line-height:1.42;color:rgba(237,239,234,.74)}
+#incluye{left:72px;top:612px;width:430px;display:grid;gap:14px}
+#incluye div{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:500}
+#incluye div::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--green-lt);flex:none}
+#oferta{left:72px;top:790px;width:480px;padding:24px 28px;border-radius:24px;background:rgba(47,107,255,.16);border:1px solid rgba(47,107,255,.5)}
+#oferta p{font-size:26px;line-height:1.25;font-weight:600;letter-spacing:-.01em}
+#oferta span{display:block;margin-top:6px;font-size:19px;font-weight:400;color:rgba(237,239,234,.7)}
+#contacto{left:72px;top:960px;display:flex;align-items:center;gap:16px;font-size:21px;color:rgba(237,239,234,.8)}
+#contacto strong{font-weight:600;color:var(--fg)}
+#contacto .dot{width:10px;height:10px;border-radius:50%;background:#3FA37C;box-shadow:0 0 0 6px rgba(63,163,124,.2)}
+
+/* Ventana de navegador (PC) */
+#web-pc{left:560px;top:150px;width:620px;height:430px;border-radius:18px;overflow:hidden;background:#FFF8F2;box-shadow:0 50px 120px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08)}
+#web-pc .bar{height:38px;background:#1A1D22;display:flex;align-items:center;gap:8px;padding:0 16px}
+#web-pc .bar i{width:11px;height:11px;border-radius:50%;background:#3A3F47}
+#web-pc .bar span{margin-left:18px;height:22px;width:240px;border-radius:6px;background:#2A2E35;color:#9AA0A8;font-size:12px;line-height:22px;padding-left:12px}
+#web-pc nav{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;color:#7A2E44;font-weight:700;font-size:13px}
+#web-pc nav img{height:40px}
+#web-pc nav div{display:flex;gap:22px}
+#web-pc .hero{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:6px 28px 0}
+#web-pc h4{font-size:34px;line-height:1.02;letter-spacing:-.03em;color:#5B1F33;font-weight:800;margin-top:18px}
+#web-pc .hero p{font-size:13px;color:#8C5A68;margin-top:12px;line-height:1.45}
+#web-pc .btn{display:inline-block;margin-top:16px;background:#D94F7A;color:#fff;font-weight:700;font-size:13px;padding:10px 18px;border-radius:99px}
+#web-pc .foto{height:300px;border-radius:14px;overflow:hidden;background:#1F8C88}#web-pc .foto img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;transform:scale(1.35);transform-origin:50% 72%}
+
+/* Celular */
+#celular{left:770px;top:462px;width:300px;height:620px;transform:scale(.9);transform-origin:0 0;border-radius:46px;background:#0E0F11;padding:11px;box-shadow:0 60px 120px -20px rgba(0,0,0,.9),0 0 0 2px #2A2C30,0 0 80px -10px rgba(47,107,255,.35)}
+#celular .scr{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#FFF8F2;color:#5B1F33}
+#celular .isla{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:20px;background:#0E0F11;z-index:3}
+#celular .top{display:flex;align-items:center;justify-content:space-between;padding:44px 16px 8px}
+#celular .top img{height:44px}
+#celular .menu{width:22px;display:grid;gap:4px}
+#celular .menu i{height:2.5px;border-radius:2px;background:#7A2E44}
+#celular .portada{margin:4px 12px 0;height:168px;border-radius:18px;overflow:hidden;position:relative}
+#celular .portada{background:#F6D9E0}#celular .portada img{width:100%;height:100%;object-fit:cover;object-position:50% 58%;transform:scale(2.3);transform-origin:64% 60%}
+#celular .portada span{position:absolute;left:12px;bottom:10px;color:#fff;font-weight:800;font-size:17px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+#celular h5{font-size:15px;font-weight:800;margin:14px 16px 8px;letter-spacing:-.01em}
+#celular .item{display:flex;align-items:center;gap:10px;margin:0 12px 8px;padding:7px;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(122,46,68,.08)}
+#celular .item img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+#celular .item b{font-size:13px;display:block}
+#celular .item small{font-size:11px;color:#9B6B78}
+#celular .wa{position:absolute;left:12px;right:12px;bottom:14px;background:#1F9D57;color:#fff;font-weight:700;font-size:14px;text-align:center;padding:13px;border-radius:16px}
+#celular .ubic{position:absolute;left:16px;right:16px;bottom:66px;font-size:11px;color:#9B6B78;text-align:center}
+
+#nota{left:765px;top:1032px;width:272px;text-align:center;font-size:14px;color:rgba(237,239,234,.5)}
+</style>
+</head>
+<body>
+<div class="L" id="fondo" data-layer="Fondo negro"></div>
+<div class="L" id="luces" data-layer="Luces azul y verde"></div>
+<div class="L" id="particulas" data-layer="Particulas"></div>
+
+<div class="L" id="web-pc" data-layer="Web en PC (ejemplo Mimi)">
+  <div class="bar"><i></i><i></i><i></i><span>mimicafe.com.br</span></div>
+  <nav><img src="assets/logo.webp" alt=""><div><span>Cardápio</span><span>Sobre</span><span>Contato</span></div></nav>
+  <div class="hero">
+    <div>
+      <h4>Seu cantinho de café e carinho.</h4>
+      <p>Cafés, doces e salgados feitos com carinho em Itajubá.</p>
+      <span class="btn">Ver cardápio</span>
+    </div>
+    <div class="foto"><img src="assets/rolinho.webp" alt=""></div>
+  </div>
+</div>
+
+<div class="L" id="celular" data-layer="Web en celular (ejemplo Mimi)">
+  <div class="scr">
+    <div class="isla"></div>
+    <div class="top"><img src="assets/logo.webp" alt=""><div class="menu"><i></i><i></i><i></i></div></div>
+    <div class="portada"><img src="assets/cappuccino.webp" alt=""><span>Cappuccino Canela</span></div>
+    <h5>Cardápio</h5>
+    <div class="item"><img src="assets/rolinho.webp" style="object-position:50% 85%" alt=""><div><b>Rolinho de canela</b><small>Com cobertura cremosa</small></div></div>
+    <div class="item"><img src="assets/cookie-brownie.webp" alt=""><div><b>Cookie Brownie</b><small>Triple chocolate</small></div></div>
+    <div class="item"><img src="assets/bubble-waffle.webp" alt=""><div><b>Bubble Waffle</b><small>Feito na hora</small></div></div>
+    <div class="ubic">Rua da Floresta, 220 · Itajubá</div>
+    <div class="wa">Pedir pelo WhatsApp</div>
+  </div>
+</div>
+<div class="L" id="nota" data-layer="Nota ejemplo">Ejemplo: web para Mimi Café</div>
+
+<div class="L" id="marca" data-layer="Logo alejandro">alejandro<b>.</b></div>
+<div class="L" id="etiqueta" data-layer="Etiqueta">Para cafeterías y restaurantes</div>
+<h1 class="L" id="titulo" data-layer="Titulo">La web de tu local, con tu marca.</h1>
+<p class="L" id="bajada" data-layer="Bajada">Diseño hecho para tu negocio, no una plantilla más.</p>
+<div class="L" id="incluye" data-layer="Lista incluye">
+  <div>Carta digital con código QR</div>
+  <div>Botón de WhatsApp y ubicación</div>
+  <div>Perfecta en celular y computador</div>
+</div>
+<div class="L" id="oferta" data-layer="Oferta"><p>Te muestro cómo se vería tu web.</p><span>Sin costo y sin compromiso.</span></div>
+<div class="L" id="contacto" data-layer="Contacto"><span class="dot"></span><span>WhatsApp <strong>+56 9 7366 2392</strong></span></div>
+
+<script>
+// Partículas suaves (posiciones fijas para que el render sea siempre igual)
+let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+const box = document.getElementById("particulas");
+for (let i = 0; i < 46; i++) {
+  const d = document.createElement("i"), r = 1 + rnd() * 2.4;
+  Object.assign(d.style, { left: rnd() * 1080 + "px", top: rnd() * 1080 + "px", width: r + "px", height: r + "px", opacity: (0.12 + rnd() * 0.4).toFixed(2) });
+  box.appendChild(d);
+}
+</script>
+</body>
+</html>
