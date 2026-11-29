@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi Jornada · video (JS)</title>
+<style>
+@font-face{font-family:'DM Sans Variable';src:url(../public/fonts/dm-sans-latin-wght-normal.woff2) format('woff2');font-weight:100 1000;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'DM Sans Variable';src:url(../public/fonts/dm-sans-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 1000;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+html,body{margin:0;height:100%;background:#0b0f19;color:#eee;font-family:system-ui,sans-serif}
+#wrap{position:absolute;inset:0 0 56px;display:grid;place-items:center;overflow:hidden}
+#stage{width:1920px;height:1080px;transform-origin:center}
+#bar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#141a28}
+#bar button{padding:8px 14px;border:0;border-radius:8px;background:#c8f26b;font-weight:700;cursor:pointer}
+#seek{flex:1}#time{font-variant-numeric:tabular-nums;min-width:110px}
+body.capture #bar{display:none}body.capture #wrap{inset:0}body.capture{background:transparent}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"></div></div>
+<div id="bar"><button id="play">Reproducir</button><input id="seek" type="range" min="0" step="0.001"><span id="time"></span></div>
+<script type="module">
+import {h} from './render-html.js';
+import {createVideo} from '../shared/video.js';
+const video = createVideo(h), stage = document.getElementById('stage'), seek = document.getElementById('seek'), time = document.getElementById('time');
+seek.max = video.DURATION;
+const fit = () => { const box = document.getElementById('wrap').getBoundingClientRect(); stage.style.transform = `scale(${Math.min(box.width / video.W, box.height / video.H)})`; };
+addEventListener('resize', fit); fit();
+let t = 0, playing = false, last = 0;
+function draw(at) { t = Math.max(0, Math.min(video.DURATION, at)); stage.innerHTML = video.frame(t).html; seek.value = t; time.textContent = t.toFixed(2) + ' / ' + video.DURATION + ' s'; }
+// Sonido opcional en la vista previa: narración, efectos y música.
+let ctx, buffers = {}, sources = [];
+async function loadAudio() { ctx ??= new AudioContext(); const srcs = new Set(['audio/musica.mp3', ...video.CUES.map((c) => c.src)]); await Promise.all([...srcs].map(async (s) => { if (!buffers[s]) buffers[s] = await ctx.decodeAudioData(await (await fetch('../public/' + s)).arrayBuffer()); })); }
+function startAudio(from) { stopAudio(); const now = ctx.currentTime; for (const c of video.CUES) { if (c.at + buffers[c.src].duration < from) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffers[c.src]; g.gain.value = c.volume; s.connect(g).connect(ctx.destination); const delay = c.at - from; s.start(now + Math.max(0, delay), Math.max(0, -delay)); sources.push(s); }
+  const m = ctx.createBufferSource(), mg = ctx.createGain(); m.buffer = buffers['audio/musica.mp3']; m.loop = true; m.connect(mg).connect(ctx.destination); m.start(now, from % m.buffer.duration); sources.push(m);
+  for (let k = 0; k < (video.DURATION - from) * 10; k++) mg.gain.setValueAtTime(video.musicVolume(from + k / 10), now + k / 10); }
+function stopAudio() { sources.forEach((s) => { try { s.stop(); } catch {} }); sources = []; }
+function loop(ts) { if (!playing) return; const dt = (ts - last) / 1000; last = ts; draw(t + dt); if (t >= video.DURATION) { playing = false; play.textContent = 'Reproducir'; stopAudio(); return; } requestAnimationFrame(loop); }
+const play = document.getElementById('play');
+play.onclick = async () => { playing = !playing; play.textContent = playing ? 'Pausa' : 'Reproducir'; if (playing) { if (t >= video.DURATION) t = 0; await loadAudio(); startAudio(t); last = performance.now(); requestAnimationFrame(loop); } else stopAudio(); };
+seek.oninput = () => { draw(Number(seek.value)); if (playing) startAudio(t); };
+// Para capturas automáticas.
+window.__render = (at) => { document.body.classList.add('capture'); stage.style.transform = 'none'; draw(at); };
+window.__video = video;
+draw(0);
+</script>
+</body>
+</html>
