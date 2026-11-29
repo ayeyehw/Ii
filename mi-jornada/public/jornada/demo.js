@@ -97,7 +97,7 @@ function startDemo(){
   ['00000000-0000-4000-8000-0000000000a4',avatarSvg('V','#8a3fd1')],
   ['00000000-0000-4000-8000-0000000000b1',photoSvg('#155ee8','#c8f26b','Equipo del turno tarde')],
  ]);
- const people={me:['Usuario demo','00000000-0000-4000-8000-0000000000a1'],c:['Camila','00000000-0000-4000-8000-0000000000a2'],d:['Diego','00000000-0000-4000-8000-0000000000a3'],v:['Valentina','00000000-0000-4000-8000-0000000000a4']};
+ const people={me:['Alex','00000000-0000-4000-8000-0000000000a1'],c:['Camila','00000000-0000-4000-8000-0000000000a2'],d:['Diego','00000000-0000-4000-8000-0000000000a3'],v:['Valentina','00000000-0000-4000-8000-0000000000a4']};
  const uuid=()=>crypto.randomUUID?crypto.randomUUID():'00000000-0000-4000-8000-'+String(Date.now()).slice(-12).padStart(12,'0');
  const ago=h=>Date.now()-h*3600000;
  let posts=[
@@ -105,7 +105,7 @@ function startDemo(){
   {id:uuid(),who:'v',body:'Recordatorio: este mes cierran las horas extra el día 25. Revisen sus registros en "Mis horas".',created_at:ago(20),photos:[],comments:[]},
   {id:uuid(),who:'d',body:'Buen cierre de semana, equipo 💪',created_at:ago(46),photos:['00000000-0000-4000-8000-0000000000b1'],comments:[{who:'c',body:'¡Grande!',created_at:ago(45)},{who:'v',body:'🔥',created_at:ago(44)}]},
  ];
- const user={id:'demo',email:'demo@ejemplo.cl',name:people.me[0],avatar:people.me[1],complete:true};
+ const user={id:'demo',email:'demo@ejemplo.cl',name:'Alex',avatar:people.me[1],complete:true};
 
  // ---------- respuestas simuladas ----------
  const ok=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});

@@ -1,3 +1,5 @@
+import {maybeWelcome,playWelcome} from './welcome.js';
+import {account} from './account.js';
 // Notificaciones, calendario suscribible y modo sin conexión.
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let admin=null;
@@ -12,7 +14,7 @@ export async function initExtras(options){
  if('serviceWorker' in navigator&&!isDemo()){try{registration=await navigator.serviceWorker.register('/jornada/sw.js',{scope:'/jornada/'});}catch(e){console.warn('SW',e);}}
  push.supported=!!(registration&&'PushManager' in window&&'Notification' in window);
  await Promise.all([loadPush(),loadCalendar(),loadAdmin()]);render();
- welcome();
+ maybeWelcome(welcomeOptions());
  window.addEventListener('online',paintOffline);window.addEventListener('offline',paintOffline);paintOffline();
 }
 export function clearOfflineData(){navigator.serviceWorker?.controller?.postMessage('clear-data');}
@@ -98,15 +100,6 @@ export function adminHtml(){
 }
 export function bindAdmin(){if($('#adminRefresh'))$('#adminRefresh').onclick=async e=>{e.currentTarget.disabled=true;await loadAdmin();render();};}
 
-// ---------- bienvenida (una sola vez por dispositivo) ----------
-function welcome(){
- let seen=false;try{seen=localStorage.getItem('mj-bienvenida-1')==='ok';}catch{}if(seen||isDemo())return;
- const d=document.createElement('dialog');d.className='welcome-dialog';d.setAttribute('aria-labelledby','welcomeTitle');
- d.innerHTML=`<div class="eyebrow">BIENVENIDO/A A MI JORNADA</div><h2 id="welcomeTitle">Así funciona</h2><ol class="welcome-steps"><li><b>📅 Tus turnos y marcas llegan solos</b><span>Leemos tus correos de Breik y GeoVictoria. No tienes que hacer nada.</span></li><li><b>⏱️ Tus horas, calculadas</b><span>En “Mis horas” ves lo programado, lo trabajado y tus horas extra con su pago estimado.</span></li><li><b>🔔 Avisos al celular</b><span>Te avisamos cuando llega tu horario o si olvidas marcar. Actívalos en Conexiones.</span></li></ol><div class="button-row"><button class="secondary" data-go="conexiones">Activar avisos</button><button class="primary" data-close>Empezar</button></div>`;
- const done=()=>{try{localStorage.setItem('mj-bienvenida-1','ok');}catch{}d.close();d.remove();};
- d.querySelector('[data-close]').onclick=done;d.querySelector('[data-go]').onclick=()=>{done();location.hash='conexiones';document.querySelector('[data-page="conexiones"]')?.click();};
- d.addEventListener('cancel',done);document.body.append(d);d.showModal();
-}
 
 // ---------- reportar un problema ----------
 export function openReport(){
@@ -119,3 +112,8 @@ export function openReport(){
  document.body.append(d);d.showModal();
 }
 document.addEventListener('click',e=>{const t=e.target.closest?.('[data-report]');if(t){e.preventDefault();openReport();}});
+
+// ---------- bienvenida animada ----------
+const goNotifications=()=>{location.hash='conexiones';document.querySelector('[data-page="conexiones"]')?.click();setTimeout(()=>document.getElementById('notificationsPanel')?.scrollIntoView({behavior:'smooth',block:'center'}),300);};
+const welcomeOptions=()=>({name:account()?.name||'',onNotifications:goNotifications});
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-replay-welcome]');if(t){e.preventDefault();playWelcome(welcomeOptions());}});
