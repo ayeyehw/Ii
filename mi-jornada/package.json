@@ -14,7 +14,8 @@
     "prebuild": "node scripts/sync-domain.mjs",
     "deploy": "npm run build && wrangler deploy --config dist/server/wrangler.json",
     "db:migrate": "wrangler d1 migrations apply mijornada-db --remote --config dist/server/wrangler.json",
-    "postbuild": "node scripts/inline-assets.mjs"
+    "postbuild": "node scripts/inline-assets.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

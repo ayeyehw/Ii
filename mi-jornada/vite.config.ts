@@ -24,6 +24,8 @@ const workerConfig = {
   vars: {
     GOOGLE_CLIENT_ID,
     PUBLIC_SITE_ORIGIN: SITE_ORIGIN,
+    // Clave pública VAPID para notificaciones (la privada es el secreto VAPID_PRIVATE_JWK).
+    VAPID_PUBLIC_KEY: "BF8EsASjQ9jyCgi10rhtoA6YJFXhdgElftavL6B3G2gK7xCvFb4s97iwsxBsq5HqHNoPkYY1K73wFdyy3xgn9Jw",
   },
   triggers: { crons: ["* * * * *"] },
   observability: { enabled: true },

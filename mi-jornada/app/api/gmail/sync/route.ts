@@ -1,6 +1,6 @@
 // @ts-nocheck
 import {env} from 'cloudflare:workers';
 import {authenticated,sameOrigin,body,json,failure} from '../../../../lib/http.mjs';
-import {gmailStatus,configureGmail,startGmail,finishGmail,syncGmail,disconnectGmail,runGmailJob} from '../../../../lib/gmail-server.mjs';
+import {gmailStatus,syncGmail,disconnectGmail} from '../../../../lib/gmail-server.mjs';
 export const dynamic='force-dynamic';
 export async function POST(request){try{const owner=await authenticated(request);sameOrigin(request);return json(await syncGmail(env.DB,env,owner));}catch(e){return failure(e);}}
