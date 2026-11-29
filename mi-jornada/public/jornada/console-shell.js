@@ -8,3 +8,6 @@ const icons={
 for(const button of document.querySelectorAll('.sidebar [data-page]')){const span=button.querySelector('span');span.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[button.dataset.page]+'</svg>';button.title=button.textContent.trim();}
 function paint(){document.querySelectorAll('.sidebar [data-page]').forEach(b=>b.setAttribute('aria-current',b.classList.contains('active')?'page':'false'));}
 new MutationObserver(paint).observe(document.querySelector('#view'),{childList:true});paint();
+// En pantallas grandes la barra flotante se esconde al bajar y vuelve al subir (o al llegar al final),
+// para no tapar el contenido mientras lees.
+if(matchMedia('(min-width:651px)').matches){let last=scrollY,ticking=false;addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{const y=scrollY,bottom=innerHeight+y>=document.documentElement.scrollHeight-80;document.body.classList.toggle('nav-hidden',y>last&&y>120&&!bottom);last=y;ticking=false;});},{passive:true});}
