@@ -93,16 +93,24 @@ export const COPY = {
 
   app: {
     kicker: { es: "Producto digital", pt: "Produto digital", en: "Digital product" } as T,
-    title: { es: "Mi Jornada: una app que diseñé y construí", pt: "Mi Jornada: um app que desenhei e construí", en: "Mi Jornada: an app I designed and built" } as T,
+    title: { es: "También diseño productos digitales", pt: "Também desenho produtos digitais", en: "I design digital products too" } as T,
+    meta: { es: "App web · Celular y PC", pt: "App web · Celular e PC", en: "Web app · Phone and desktop" } as T,
+    own: { es: "Proyecto propio", pt: "Projeto próprio", en: "Own project" } as T,
+    name: "Mi Jornada",
     summary: {
-      es: "Una app web para controlar turnos y horas de trabajo. Importa el horario desde el correo, cruza las marcas de asistencia, registra horas extra y cierra el mes con exportación a Excel y PDF. Diseño de interfaz, flujo y desarrollo con IA.",
-      pt: "Um app web para controlar turnos e horas de trabalho. Importa o horário do e-mail, cruza as marcações de ponto, registra horas extras e fecha o mês com exportação para Excel e PDF. Design de interface, fluxo e desenvolvimento com IA.",
-      en: "A web app to track shifts and working hours. It imports the schedule from email, matches clock-in records, logs overtime and closes the month with Excel and PDF export. Interface design, user flow and AI-assisted development.",
+      es: "Nació de un problema mío: saber cuántas horas trabajé de verdad. Los turnos llegan solos desde el correo, las horas se calculan al minuto y la app avisa antes de que se te olvide marcar. Me encargué de la marca, la interfaz y la experiencia de uso.",
+      pt: "Nasceu de um problema meu: saber quantas horas eu trabalhei de verdade. Os turnos chegam sozinhos pelo e-mail, as horas são calculadas no minuto e o app avisa antes que você esqueça de bater o ponto. Cuidei da marca, da interface e da experiência de uso.",
+      en: "It started with a problem of my own: knowing how many hours I actually worked. Shifts arrive on their own from email, hours are counted to the minute and the app reminds you before you forget to clock out. I handled the brand, the interface and the user experience.",
     } as T,
+    highlights: [
+      { value: { es: "Solos", pt: "Sozinhos", en: "Automatic" } as T, label: { es: "los turnos llegan desde el correo", pt: "os turnos chegam pelo e-mail", en: "shifts arrive from your inbox" } as T },
+      { value: { es: "Al minuto", pt: "No minuto", en: "To the minute" } as T, label: { es: "horas trabajadas y horas extra", pt: "horas trabalhadas e horas extras", en: "hours worked and overtime" } as T },
+      { value: { es: "Avisos", pt: "Avisos", en: "Reminders" } as T, label: { es: "antes de que se te olvide", pt: "antes que você esqueça", en: "before you forget" } as T },
+    ],
     scope: {
-      es: ["Diseño UI/UX", "Desarrollo web con IA", "Integración con Gmail", "Datos en la nube"],
-      pt: ["Design UI/UX", "Desenvolvimento web com IA", "Integração com Gmail", "Dados na nuvem"],
-      en: ["UI/UX design", "AI-assisted web development", "Gmail integration", "Cloud data"],
+      es: ["Marca", "Diseño de interfaz", "Experiencia de uso", "Celular y PC"],
+      pt: ["Marca", "Design de interface", "Experiência de uso", "Celular e PC"],
+      en: ["Brand", "Interface design", "User experience", "Phone and desktop"],
     } as L,
     // Videos de presentación (mp4 sin audio). Vacío = se muestra la demo interactiva.
     // desktop: horizontal (PC) · mobile: vertical (celular). Se elige solo según la pantalla.
