@@ -1,0 +1,40 @@
+@font-face {
+  font-family: 'Shippori Mincho';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url(ShipporiMincho-0.woff2) format('woff2');
+  unicode-range: U+a, U+20-3b, U+3d-5d, U+5f-7d, U+a1, U+b7, U+bf, U+c1, U+c3-c4, U+c9, U+cb, U+cd, U+cf, U+d1, U+d3, U+d5-d7, U+da, U+dc-dd, U+e1, U+e3-e4, U+e9, U+eb, U+ed, U+ef, U+f1, U+f3, U+f5-f6, U+fa, U+fc-fd, U+ff, U+106-107, U+128-129, U+139-13a, U+143-144, U+154-155, U+15a-15b, U+168-169, U+178-17a, U+1d7-1d8, U+1f4-1f5, U+301, U+303, U+308, U+1e26-1e27, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e4f, U+1e54-1e55, U+1e78-1e79, U+1e7c-1e7d, U+1e82-1e85, U+1e8c-1e8d, U+1e97, U+1ebc-1ebd, U+1ef8-1ef9, U+2013-2014, U+273f, U+304a, U+304d-304e, U+3068-3069, U+3099-309a, U+30a2, U+30a4, U+30a7, U+30ab-30ac, U+30af-30b0, U+30b9-30bc, U+30bf-30c0, U+30c8-30c9, U+30d5-30d7, U+30e0, U+30e9, U+30f3, U+30fb-30fc, U+548c, U+54c1, U+5b50, U+5b63, U+5b9a, U+66f8, U+73c8, U+7432, U+7bc0, U+82b1, U+83d3, U+898b, U+9650;
+}
+@font-face {
+  font-family: 'Shippori Mincho';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url(ShipporiMincho-1.woff2) format('woff2');
+  unicode-range: U+a, U+20-3b, U+3d-5d, U+5f-7d, U+a1, U+b7, U+bf, U+c1, U+c3-c4, U+c9, U+cb, U+cd, U+cf, U+d1, U+d3, U+d5-d7, U+da, U+dc-dd, U+e1, U+e3-e4, U+e9, U+eb, U+ed, U+ef, U+f1, U+f3, U+f5-f6, U+fa, U+fc-fd, U+ff, U+106-107, U+128-129, U+139-13a, U+143-144, U+154-155, U+15a-15b, U+168-169, U+178-17a, U+1d7-1d8, U+1f4-1f5, U+301, U+303, U+308, U+1e26-1e27, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e4f, U+1e54-1e55, U+1e78-1e79, U+1e7c-1e7d, U+1e82-1e85, U+1e8c-1e8d, U+1e97, U+1ebc-1ebd, U+1ef8-1ef9, U+2013-2014, U+273f, U+304a, U+304d-304e, U+3068-3069, U+3099-309a, U+30a2, U+30a4, U+30a7, U+30ab-30ac, U+30af-30b0, U+30b9-30bc, U+30bf-30c0, U+30c8-30c9, U+30d5-30d7, U+30e0, U+30e9, U+30f3, U+30fb-30fc, U+548c, U+54c1, U+5b50, U+5b63, U+5b9a, U+66f8, U+73c8, U+7432, U+7bc0, U+82b1, U+83d3, U+898b, U+9650;
+}
+@font-face {
+  font-family: 'Zen Maru Gothic';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url(ZenMaruGothic-0.woff2) format('woff2');
+  unicode-range: U+a, U+20-3b, U+3d-5d, U+5f-7d, U+a1, U+b7, U+bf, U+c1, U+c3-c4, U+c9, U+cb, U+cd, U+cf, U+d1, U+d3, U+d5-d7, U+da, U+dc-dd, U+e1, U+e3-e4, U+e9, U+eb, U+ed, U+ef, U+f1, U+f3, U+f5-f6, U+fa, U+fc-fd, U+ff, U+106-107, U+128-129, U+139-13a, U+143-144, U+154-155, U+15a-15b, U+168-169, U+178-17a, U+1d7-1d8, U+1f4-1f5, U+301, U+303, U+308, U+1e26-1e27, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e4f, U+1e54-1e55, U+1e78-1e79, U+1e7c-1e7d, U+1e82-1e85, U+1e8c-1e8d, U+1e97, U+1ebc-1ebd, U+1ef8-1ef9, U+2013-2014, U+273f, U+304a, U+304d-304e, U+3068-3069, U+3099-309a, U+30a2, U+30a4, U+30a7, U+30ab-30ac, U+30af-30b0, U+30b9-30bc, U+30bf-30c0, U+30c8-30c9, U+30d5-30d7, U+30e0, U+30e9, U+30f3, U+30fb-30fc, U+548c, U+54c1, U+5b50, U+5b63, U+5b9a, U+66f8, U+73c8, U+7432, U+7bc0, U+82b1, U+83d3, U+898b, U+9650;
+}
+@font-face {
+  font-family: 'Zen Maru Gothic';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url(ZenMaruGothic-1.woff2) format('woff2');
+  unicode-range: U+a, U+20-3b, U+3d-5d, U+5f-7d, U+a1, U+b7, U+bf, U+c1, U+c3-c4, U+c9, U+cb, U+cd, U+cf, U+d1, U+d3, U+d5-d7, U+da, U+dc-dd, U+e1, U+e3-e4, U+e9, U+eb, U+ed, U+ef, U+f1, U+f3, U+f5-f6, U+fa, U+fc-fd, U+ff, U+106-107, U+128-129, U+139-13a, U+143-144, U+154-155, U+15a-15b, U+168-169, U+178-17a, U+1d7-1d8, U+1f4-1f5, U+301, U+303, U+308, U+1e26-1e27, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e4f, U+1e54-1e55, U+1e78-1e79, U+1e7c-1e7d, U+1e82-1e85, U+1e8c-1e8d, U+1e97, U+1ebc-1ebd, U+1ef8-1ef9, U+2013-2014, U+273f, U+304a, U+304d-304e, U+3068-3069, U+3099-309a, U+30a2, U+30a4, U+30a7, U+30ab-30ac, U+30af-30b0, U+30b9-30bc, U+30bf-30c0, U+30c8-30c9, U+30d5-30d7, U+30e0, U+30e9, U+30f3, U+30fb-30fc, U+548c, U+54c1, U+5b50, U+5b63, U+5b9a, U+66f8, U+73c8, U+7432, U+7bc0, U+82b1, U+83d3, U+898b, U+9650;
+}
+@font-face {
+  font-family: 'Zen Maru Gothic';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url(ZenMaruGothic-2.woff2) format('woff2');
+  unicode-range: U+a, U+20-3b, U+3d-5d, U+5f-7d, U+a1, U+b7, U+bf, U+c1, U+c3-c4, U+c9, U+cb, U+cd, U+cf, U+d1, U+d3, U+d5-d7, U+da, U+dc-dd, U+e1, U+e3-e4, U+e9, U+eb, U+ed, U+ef, U+f1, U+f3, U+f5-f6, U+fa, U+fc-fd, U+ff, U+106-107, U+128-129, U+139-13a, U+143-144, U+154-155, U+15a-15b, U+168-169, U+178-17a, U+1d7-1d8, U+1f4-1f5, U+301, U+303, U+308, U+1e26-1e27, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e4f, U+1e54-1e55, U+1e78-1e79, U+1e7c-1e7d, U+1e82-1e85, U+1e8c-1e8d, U+1e97, U+1ebc-1ebd, U+1ef8-1ef9, U+2013-2014, U+273f, U+304a, U+304d-304e, U+3068-3069, U+3099-309a, U+30a2, U+30a4, U+30a7, U+30ab-30ac, U+30af-30b0, U+30b9-30bc, U+30bf-30c0, U+30c8-30c9, U+30d5-30d7, U+30e0, U+30e9, U+30f3, U+30fb-30fc, U+548c, U+54c1, U+5b50, U+5b63, U+5b9a, U+66f8, U+73c8, U+7432, U+7bc0, U+82b1, U+83d3, U+898b, U+9650;
+}
