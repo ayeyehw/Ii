@@ -1,5 +1,4 @@
-import {maybeWelcome,playWelcome} from './welcome.js';
-import {account} from './account.js';
+import {maybeIntro,openVideo} from './video-player.js';
 // Notificaciones, calendario suscribible y modo sin conexión.
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let admin=null;
@@ -14,7 +13,7 @@ export async function initExtras(options){
  if('serviceWorker' in navigator&&!isDemo()){try{registration=await navigator.serviceWorker.register('/jornada/sw.js',{scope:'/jornada/'});}catch(e){console.warn('SW',e);}}
  push.supported=!!(registration&&'PushManager' in window&&'Notification' in window);
  await Promise.all([loadPush(),loadCalendar(),loadAdmin()]);render();
- maybeWelcome(welcomeOptions());
+ maybeIntro();
  window.addEventListener('online',paintOffline);window.addEventListener('offline',paintOffline);paintOffline();
 }
 export function clearOfflineData(){navigator.serviceWorker?.controller?.postMessage('clear-data');}
@@ -114,6 +113,4 @@ export function openReport(){
 document.addEventListener('click',e=>{const t=e.target.closest?.('[data-report]');if(t){e.preventDefault();openReport();}});
 
 // ---------- bienvenida animada ----------
-const goNotifications=()=>{location.hash='conexiones';document.querySelector('[data-page="conexiones"]')?.click();setTimeout(()=>document.getElementById('notificationsPanel')?.scrollIntoView({behavior:'smooth',block:'center'}),300);};
-const welcomeOptions=()=>({name:account()?.name||'',onNotifications:goNotifications});
-document.addEventListener('click',e=>{const t=e.target.closest?.('[data-replay-welcome]');if(t){e.preventDefault();playWelcome(welcomeOptions());}});
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-replay-welcome]');if(t){e.preventDefault();openVideo();}});
