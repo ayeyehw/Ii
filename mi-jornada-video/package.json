@@ -5,7 +5,8 @@
   "scripts": {
     "preview:js": "npx -y serve@14.2.4 -l 4321 .",
     "studio": "remotion studio remotion/index.jsx",
-    "render": "remotion render remotion/index.jsx MiJornada out/mi-jornada.mp4"
+    "render": "remotion render remotion/index.jsx MiJornada out/mi-jornada.mp4",
+    "render:movil": "remotion render remotion/index.jsx MiJornadaMovil out/mi-jornada-movil.mp4"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",

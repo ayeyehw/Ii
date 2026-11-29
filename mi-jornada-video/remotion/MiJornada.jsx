@@ -3,7 +3,7 @@ import {AbsoluteFill, Audio, Sequence, continueRender, delayRender, staticFile, 
 import {createVideo, CUES, musicVolume} from '../shared/video.js';
 
 // Las escenas son las mismas de la versión JavaScript: aquí h = React.createElement.
-const video = createVideo(React.createElement);
+const horizontal = createVideo(React.createElement), vertical = createVideo(React.createElement, {portrait: true});
 
 // Carga DM Sans desde /public antes de dibujar el primer fotograma.
 function useFont() {
@@ -17,8 +17,9 @@ function useFont() {
   }, [handle]);
 }
 
-export const MiJornada = () => {
+export const MiJornada = ({portrait = false}) => {
   useFont();
+  const video = portrait ? vertical : horizontal;
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   return (

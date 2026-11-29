@@ -9,7 +9,7 @@
 @font-face{font-family:'DM Sans Variable';src:url(../public/fonts/dm-sans-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 1000;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 html,body{margin:0;height:100%;background:#0b0f19;color:#eee;font-family:system-ui,sans-serif}
 #wrap{position:absolute;inset:0 0 56px;display:grid;place-items:center;overflow:hidden}
-#stage{width:1920px;height:1080px;transform-origin:center}
+#stage{transform-origin:center}
 #bar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#141a28}
 #bar button{padding:8px 14px;border:0;border-radius:8px;background:#c8f26b;font-weight:700;cursor:pointer}
 #seek{flex:1}#time{font-variant-numeric:tabular-nums;min-width:110px}
@@ -22,8 +22,8 @@ body.capture #bar{display:none}body.capture #wrap{inset:0}body.capture{backgroun
 <script type="module">
 import {h} from './render-html.js';
 import {createVideo} from '../shared/video.js';
-const video = createVideo(h), stage = document.getElementById('stage'), seek = document.getElementById('seek'), time = document.getElementById('time');
-seek.max = video.DURATION;
+const movil = new URLSearchParams(location.search).has('movil'), video = createVideo(h, {portrait: movil}), stage = document.getElementById('stage'), seek = document.getElementById('seek'), time = document.getElementById('time');
+seek.max = video.DURATION; stage.style.width = video.W + 'px'; stage.style.height = video.H + 'px';
 const fit = () => { const box = document.getElementById('wrap').getBoundingClientRect(); stage.style.transform = `scale(${Math.min(box.width / video.W, box.height / video.H)})`; };
 addEventListener('resize', fit); fit();
 let t = 0, playing = false, last = 0;
