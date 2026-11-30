@@ -5,6 +5,7 @@
   "showAttachments": false,
   "hideUnresolved": true,
   "showOrphans": false,
+  "collapse-color-groups": true,
   "colorGroups": [
     {
       "query": "path:Decisiones",
@@ -35,7 +36,7 @@
       }
     },
     {
-      "query": "path:Dise\u00f1o",
+      "query": "path:Diseño",
       "color": {
         "a": 1,
         "rgb": 11832575
@@ -76,10 +77,10 @@
   "nodeSizeMultiplier": 1.25,
   "lineSizeMultiplier": 1.1,
   "collapse-forces": false,
-  "centerStrength": 0.5,
+  "centerStrength": 0.605095541401274,
   "repelStrength": 12,
   "linkStrength": 1,
   "linkDistance": 220,
-  "scale": 0.9,
+  "scale": 0.641947916360197,
   "close": false
 }

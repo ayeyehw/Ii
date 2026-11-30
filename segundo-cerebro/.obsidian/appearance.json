@@ -6,5 +6,6 @@
     "segundo-cerebro"
   ],
   "interfaceFontFamily": "",
-  "textFontFamily": ""
+  "textFontFamily": "",
+  "showRibbon": true
 }
