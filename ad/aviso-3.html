@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Aviso 3</title><link rel="stylesheet" href="v2.css">
+<style>
+#titulo{left:70px;top:110px;font-size:64px;line-height:1.02;font-weight:300;letter-spacing:-.04em}
+#pasos{left:72px;top:262px;width:480px;display:grid;gap:26px}
+#pasos div{display:grid;grid-template-columns:76px 1fr;gap:6px 18px;padding:34px 26px 34px 22px;border-radius:22px;background:rgba(237,239,234,.05);border:1px solid rgba(237,239,234,.12)}
+#pasos div.gratis{background:rgba(47,107,255,.16);border-color:rgba(47,107,255,.5)}
+#pasos i{grid-row:span 2;font-style:normal;font-size:64px;line-height:.9;font-weight:300;letter-spacing:-.05em;color:rgba(237,239,234,.45)}
+#pasos div.gratis i{color:var(--fg)}
+#pasos b{font-size:25px;font-weight:600;letter-spacing:-.01em}
+#pasos span{font-size:17px;line-height:1.45;color:rgba(237,239,234,.68)}
+#web-pc{left:600px;top:322px;width:560px}
+#etiqueta{left:600px;top:262px;display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 18px;border-radius:99px;background:var(--blue);font-size:17px;font-weight:600}
+#etiqueta::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+#cel{left:860px;top:500px;transform:scale(.66);transform-origin:0 0}
+#contacto{left:72px;top:975px}
+#nota{left:600px;top:925px}
+</style></head><body>
+<div class="L" id="fondo" data-layer="Fondo negro"></div>
+<div class="L" id="luces" data-layer="Luces azul y verde"></div>
+<div class="L" id="particulas" data-layer="Particulas"></div>
+<h1 class="L" id="titulo" data-layer="Titulo">Cómo funciona</h1>
+<div class="L" id="pasos" data-layer="Pasos">
+  <div><i>1</i><b>Me escribes</b><span>Cuéntame de tu negocio y mándame tu logo o unas fotos.</span></div>
+  <div class="gratis"><i>2</i><b>Te muestro tu web, gratis</b><span>En 1 a 2 días ves una vista previa con tu marca. Sin compromiso.</span></div>
+  <div><i>3</i><b>Si te gusta, la terminamos</b><span>En 1 a 2 semanas tu web queda lista y publicada.</span></div>
+</div>
+<div class="L" id="etiqueta" data-layer="Etiqueta vista previa">Vista previa</div>
+<div class="L pc" id="web-pc" data-layer="Web en PC"><div class="bar"><i></i><i></i><i></i><span>hanamicafe.cl</span></div><img src="hanami/shots/pc.png" alt=""></div>
+<div class="L cel" id="cel" data-layer="Web en celular"><div class="scr"><img src="hanami/shots/movil-carta.png" alt=""><div class="isla"></div></div></div>
+<div class="L" id="contacto" data-layer="Contacto"><span class="dot"></span><span>Escríbeme por aquí o al WhatsApp <strong>+56 9 7366 2392</strong></span></div>
+<div class="L nota" id="nota" data-layer="Nota ejemplo">Ejemplo: Hanami Café, marca de muestra</div>
+<script src="particulas.js"></script>
+</body></html>
