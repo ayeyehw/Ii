@@ -13,3 +13,6 @@ Video vertical (1080×1920) en español, portugués e inglés sobre **lo que hag
 
 > [!warning] Pendiente
 > Regenerar la voz con **7.800** (los videos actuales dicen 7.000; no subirlos).
+
+## Decisiones
+- [[Sin precios en los videos]]

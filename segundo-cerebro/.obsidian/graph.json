@@ -1,11 +1,18 @@
 {
   "collapse-filter": false,
-  "search": "-path:Plantillas -path:Adjuntos",
+  "search": "-path:Plantillas -path:Adjuntos -path:Conversaciones",
   "showTags": false,
   "showAttachments": false,
   "hideUnresolved": true,
   "showOrphans": false,
   "colorGroups": [
+    {
+      "query": "path:Decisiones",
+      "color": {
+        "a": 1,
+        "rgb": 14707871
+      }
+    },
     {
       "query": "path:Proyectos",
       "color": {

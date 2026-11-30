@@ -1,0 +1,11 @@
+{
+  "renderNullAs": "\u2014",
+  "taskCompletionTracking": false,
+  "warnOnEmptyResult": true,
+  "refreshEnabled": true,
+  "refreshInterval": 2500,
+  "defaultDateFormat": "dd-MM-yyyy",
+  "enableDataviewJs": false,
+  "enableInlineDataview": true,
+  "prettyRenderInlineFields": true
+}

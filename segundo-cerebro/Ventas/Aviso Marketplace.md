@@ -16,3 +16,6 @@ Carrusel de 3 imágenes (JPG para subir + PSD por capas), estilo de mi portafoli
 - Sin precio en la imagen; en la publicación precio **"Gratis"** y aclarar que lo gratis es la vista previa.
 - Título: *Diseño de páginas web para tu negocio – Vista previa gratis*.
 - Sirve para **cualquier tipo de negocio**.
+
+## Decisiones
+- [[No usar el gancho del 30% de las apps]]

@@ -13,6 +13,30 @@ tags: [inicio]
 - [ ] Publicar el [[Portafolio]] en Vercel y comprar dominio.
 - [ ] Volver a generar el video [[Reel TikTok]] con el dato de 7.800.
 
+## Prospectos (se actualiza solo)
+```dataview
+TABLE estado AS "Estado", lugar AS "Dónde", whatsapp AS "WhatsApp"
+FROM "Proyectos"
+WHERE tipo = "prospecto"
+SORT file.mtime DESC
+```
+
+## Todas las tareas pendientes
+```dataview
+TASK
+FROM -"Plantillas" AND -"Conversaciones"
+WHERE !completed
+GROUP BY file.link
+```
+
+## Últimas decisiones
+```dataview
+TABLE proyecto AS "Proyecto", fecha AS "Fecha"
+FROM "Decisiones"
+SORT fecha DESC
+LIMIT 6
+```
+
 ## Proyectos
 | Proyecto | Qué es | Estado |
 |---|---|---|
@@ -29,10 +53,13 @@ tags: [inicio]
 ## Negocio
 - [[Precios]] · [[Estrategia de ventas]] · [[Guiones de mensajes]] · [[Competencia en Chile]] · [[Aviso Marketplace]] · [[Prospectos]]
 
+## Decisiones
+- Cada decisión importante tiene su nota corta en la carpeta **Decisiones** (por qué se hizo y de dónde salió).
+
 ## Cómo trabajo
 - [[Gustos de diseño]] — lo que me gusta y lo que no
 - [[Sistema visual del portafolio]]
-- [[Stack técnico]] · [[Cómo publicar]] · [[Voz y sonido con ElevenLabs]] · [[Remotion]]
+- [[Stack técnico]] · [[Sincronización]] · [[Cómo publicar]] · [[Voz y sonido con ElevenLabs]] · [[Remotion]]
 
 ## Conversaciones completas
 - [[Mi Jornada — conversación completa]]

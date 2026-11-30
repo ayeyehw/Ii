@@ -32,3 +32,6 @@ Mi web para conseguir clientes que paguen, sobre todo **marketing mensual**. Nic
 - [ ] Testimonio de [[Mimi Café]].
 
 Ver también: [[Cómo publicar]] · [[Portafolio — conversación con Claude]]
+
+## Decisiones
+- [[Estilo PS5 para mi portafolio]]

@@ -1,218 +1,231 @@
 {
  "nodes": [
   {
-   "id": "gP",
-   "type": "group",
-   "label": "Proyectos",
-   "x": -40,
-   "y": -260,
-   "width": 760,
-   "height": 860,
+   "id": "tit",
+   "type": "text",
+   "text": "# Segundo cerebro\nProyectos → ventas → cómo trabajo.\nAbre cualquier tarjeta para entrar a la nota.",
+   "x": -700,
+   "y": -120,
+   "width": 520,
+   "height": 220,
    "color": "5"
-  },
-  {
-   "id": "gV",
-   "type": "group",
-   "label": "Ventas",
-   "x": 820,
-   "y": -260,
-   "width": 420,
-   "height": 860,
-   "color": "4"
-  },
-  {
-   "id": "gD",
-   "type": "group",
-   "label": "Cómo trabajo",
-   "x": 1320,
-   "y": -260,
-   "width": 400,
-   "height": 560,
-   "color": "6"
   },
   {
    "id": "ini",
    "type": "file",
    "file": "00 Inicio/Inicio.md",
-   "x": -480,
-   "y": 140,
-   "width": 360,
-   "height": 200,
+   "x": -700,
+   "y": 160,
+   "width": 520,
+   "height": 520,
    "color": "1"
+  },
+  {
+   "id": "gp",
+   "type": "group",
+   "label": "Proyectos",
+   "x": -80,
+   "y": -200,
+   "width": 1020,
+   "height": 1640,
+   "color": "5"
   },
   {
    "id": "port",
    "type": "file",
    "file": "Proyectos/Portafolio.md",
-   "x": 0,
-   "y": -220,
-   "width": 320,
-   "height": 140,
-   "color": "5"
-  },
-  {
-   "id": "mimi",
-   "type": "file",
-   "file": "Proyectos/Mimi Café.md",
-   "x": 0,
-   "y": -40,
-   "width": 320,
-   "height": 120
-  },
-  {
-   "id": "akc",
-   "type": "file",
-   "file": "Proyectos/Akiba Cookies.md",
-   "x": 0,
-   "y": 120,
-   "width": 320,
-   "height": 100
-  },
-  {
-   "id": "brasa",
-   "type": "file",
-   "file": "Proyectos/BRASA Smash Burgers.md",
-   "x": 0,
-   "y": 260,
-   "width": 320,
-   "height": 100
-  },
-  {
-   "id": "reel",
-   "type": "file",
-   "file": "Proyectos/Reel TikTok.md",
-   "x": 0,
-   "y": 400,
-   "width": 320,
-   "height": 100
+   "x": -40,
+   "y": -140,
+   "width": 460,
+   "height": 320
   },
   {
    "id": "mj",
    "type": "file",
    "file": "Proyectos/Mi Jornada.md",
-   "x": 370,
-   "y": -220,
-   "width": 320,
-   "height": 140
+   "x": 460,
+   "y": -140,
+   "width": 440,
+   "height": 320
+  },
+  {
+   "id": "mimi",
+   "type": "file",
+   "file": "Proyectos/Mimi Café.md",
+   "x": -40,
+   "y": 220,
+   "width": 460,
+   "height": 300
   },
   {
    "id": "ah",
    "type": "file",
    "file": "Proyectos/Akiba's Heaven.md",
-   "x": 370,
-   "y": -40,
-   "width": 320,
-   "height": 120
+   "x": 460,
+   "y": 220,
+   "width": 440,
+   "height": 300
   },
   {
    "id": "az",
    "type": "file",
    "file": "Proyectos/Sushi Azamy Rich.md",
-   "x": 370,
-   "y": 120,
-   "width": 320,
-   "height": 160,
+   "x": -40,
+   "y": 560,
+   "width": 940,
+   "height": 420,
    "color": "1"
   },
   {
    "id": "han",
    "type": "file",
    "file": "Proyectos/Hanami Café.md",
-   "x": 370,
-   "y": 320,
-   "width": 320,
-   "height": 120
+   "x": -40,
+   "y": 1020,
+   "width": 300,
+   "height": 360
+  },
+  {
+   "id": "brasa",
+   "type": "file",
+   "file": "Proyectos/BRASA Smash Burgers.md",
+   "x": 300,
+   "y": 1020,
+   "width": 300,
+   "height": 360
+  },
+  {
+   "id": "reel",
+   "type": "file",
+   "file": "Proyectos/Reel TikTok.md",
+   "x": 640,
+   "y": 1020,
+   "width": 260,
+   "height": 360
+  },
+  {
+   "id": "gv",
+   "type": "group",
+   "label": "Ventas",
+   "x": 1020,
+   "y": -200,
+   "width": 560,
+   "height": 1640,
+   "color": "4"
   },
   {
    "id": "pre",
    "type": "file",
    "file": "Ventas/Precios.md",
-   "x": 860,
-   "y": -220,
-   "width": 340,
-   "height": 120
-  },
-  {
-   "id": "est",
-   "type": "file",
-   "file": "Ventas/Estrategia de ventas.md",
-   "x": 860,
-   "y": -60,
-   "width": 340,
-   "height": 100
+   "x": 1060,
+   "y": -140,
+   "width": 480,
+   "height": 340
   },
   {
    "id": "gui",
    "type": "file",
    "file": "Ventas/Guiones de mensajes.md",
-   "x": 860,
-   "y": 80,
-   "width": 340,
-   "height": 100
+   "x": 1060,
+   "y": 240,
+   "width": 480,
+   "height": 380
   },
   {
    "id": "pro",
    "type": "file",
    "file": "Ventas/Prospectos.md",
-   "x": 860,
-   "y": 220,
-   "width": 340,
-   "height": 100
+   "x": 1060,
+   "y": 660,
+   "width": 480,
+   "height": 260
   },
   {
    "id": "av",
    "type": "file",
    "file": "Ventas/Aviso Marketplace.md",
-   "x": 860,
-   "y": 360,
-   "width": 340,
-   "height": 100
+   "x": 1060,
+   "y": 960,
+   "width": 480,
+   "height": 420
   },
   {
-   "id": "com",
-   "type": "file",
-   "file": "Ventas/Competencia en Chile.md",
-   "x": 860,
-   "y": 480,
-   "width": 340,
-   "height": 90
+   "id": "gd",
+   "type": "group",
+   "label": "Cómo trabajo",
+   "x": 1660,
+   "y": -200,
+   "width": 520,
+   "height": 1060,
+   "color": "6"
   },
   {
    "id": "gus",
    "type": "file",
    "file": "Diseño/Gustos de diseño.md",
-   "x": 1360,
-   "y": -220,
-   "width": 320,
-   "height": 120,
+   "x": 1700,
+   "y": -140,
+   "width": 440,
+   "height": 380,
    "color": "6"
   },
   {
    "id": "sis",
    "type": "file",
    "file": "Diseño/Sistema visual del portafolio.md",
-   "x": 1360,
-   "y": -60,
-   "width": 320,
-   "height": 100
+   "x": 1700,
+   "y": 280,
+   "width": 440,
+   "height": 240
   },
   {
    "id": "stk",
    "type": "file",
    "file": "Herramientas/Stack técnico.md",
-   "x": 1360,
-   "y": 80,
-   "width": 320,
-   "height": 100
+   "x": 1700,
+   "y": 560,
+   "width": 440,
+   "height": 260
   },
   {
-   "id": "pub",
+   "id": "gdc",
+   "type": "group",
+   "label": "Decisiones clave",
+   "x": 1660,
+   "y": 920,
+   "width": 520,
+   "height": 520,
+   "color": "2"
+  },
+  {
+   "id": "d0",
    "type": "file",
-   "file": "Herramientas/Cómo publicar.md",
-   "x": 1360,
-   "y": 200,
-   "width": 320,
-   "height": 80
+   "file": "Decisiones/Vender con vista previa gratis.md",
+   "x": 1700,
+   "y": 960,
+   "width": 440,
+   "height": 130,
+   "color": "2"
+  },
+  {
+   "id": "d1",
+   "type": "file",
+   "file": "Decisiones/Nada de animaciones dopamínicas.md",
+   "x": 1700,
+   "y": 1110,
+   "width": 440,
+   "height": 130,
+   "color": "2"
+  },
+  {
+   "id": "d2",
+   "type": "file",
+   "file": "Decisiones/No usar el gancho del 30% de las apps.md",
+   "x": 1700,
+   "y": 1260,
+   "width": 440,
+   "height": 130,
+   "color": "2"
   }
  ],
  "edges": [
@@ -220,21 +233,6 @@
    "id": "ini-port",
    "fromNode": "ini",
    "toNode": "port",
-   "fromSide": "right",
-   "toSide": "left"
-  },
-  {
-   "id": "ini-az",
-   "fromNode": "ini",
-   "toNode": "az",
-   "fromSide": "right",
-   "toSide": "left",
-   "label": "ahora"
-  },
-  {
-   "id": "port-mimi",
-   "fromNode": "port",
-   "toNode": "mimi",
    "fromSide": "right",
    "toSide": "left"
   },
@@ -259,7 +257,8 @@
    "fromNode": "az",
    "toNode": "gui",
    "fromSide": "right",
-   "toSide": "left"
+   "toSide": "left",
+   "label": "contacto"
   },
   {
    "id": "az-pro",
@@ -281,14 +280,22 @@
    "fromNode": "port",
    "toNode": "pre",
    "fromSide": "right",
-   "toSide": "left"
+   "toSide": "left",
+   "label": "servicios"
   },
   {
    "id": "gus-az",
    "fromNode": "gus",
    "toNode": "az",
-   "fromSide": "right",
-   "toSide": "left"
+   "fromSide": "left",
+   "toSide": "right"
+  },
+  {
+   "id": "d0-az",
+   "fromNode": "d0",
+   "toNode": "az",
+   "fromSide": "left",
+   "toSide": "right"
   }
  ]
 }

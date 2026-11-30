@@ -23,3 +23,7 @@ tags: [proyecto, marca, comida, brasil]
 - Pie de foto en portugués con **5 hashtags** en total.
 
 Relacionado: [[Portafolio]] · [[Reel TikTok]] · [[Menú TV]]
+
+## Decisiones
+- [[Mimi se presenta como negocio familiar]]
+- [[7.800 son visualizaciones, no visitas]]

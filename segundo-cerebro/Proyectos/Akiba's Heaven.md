@@ -24,3 +24,6 @@ Barra con 6 ingredientes y recetas: Persiana abajo, Último tren, Azotea 4 (alte
 - Sin radio pirata.
 
 Fuente: respaldo en Drive (12-11-2026). Ver [[Mi Jornada — conversación completa]].
+
+## Decisiones
+- [[La ciudad aprobada de Akiba's Heaven]]

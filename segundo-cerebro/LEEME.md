@@ -1,9 +1,22 @@
-# Cómo abrir este segundo cerebro
+# Cómo usar este segundo cerebro
 
-1. Instala **Obsidian** (gratis): https://obsidian.md
-2. Descarga esta carpeta `segundo-cerebro` (desde GitHub o el ZIP que te mandó Claude) y descomprímela.
-3. En Obsidian: **Abrir carpeta como bóveda** → elige `segundo-cerebro`.
-4. Si pregunta, toca **Confiar en el autor** (solo hay ajustes y un estilo, no código).
-5. Empieza por **00 Inicio → Inicio**. El grafo se abre con `Ctrl+G`.
+## Opción recomendada: que se actualice solo (GitHub)
+1. Doble clic en **`Instalar segundo cerebro (Windows).bat`** (está en esta carpeta).
+   - Si no tienes Git, abre la página para instalarlo: instálalo con todo por defecto y vuelve a abrir el `.bat`.
+   - La primera vez puede pedir **iniciar sesión en GitHub** en el navegador: acepta.
+2. Queda instalado en `Documentos\SegundoCerebro\segundo-cerebro`.
+3. En Obsidian: **Administrar bóvedas → Abrir carpeta como bóveda** → elige esa carpeta.
+4. Toca **"Confiar en el autor y habilitar complementos"**.
 
-El tema oscuro azul/verde y las animaciones suaves vienen activados (Ajustes → Apariencia → Fragmentos CSS → `segundo-cerebro`).
+Desde ahí:
+- Al abrir Obsidian **baja solo** lo que Claude actualizó, y cada 10 minutos revisa de nuevo.
+- Lo que escribas tú **se guarda y se sube solo** cada 10 minutos, así Claude también lo puede leer.
+- Para hacerlo al instante: `Ctrl+P` → escribe **"Git: Commit-and-sync"**.
+
+## Opción simple (sin GitHub)
+Descomprime el ZIP y en Obsidian elige **Abrir carpeta como bóveda**. No se actualiza solo: tendrías que bajar un ZIP nuevo cada vez.
+
+## Qué trae
+- **Inicio** se abre solo al entrar, con tablas que se arman solas (prospectos, tareas pendientes, últimas decisiones).
+- Tema oscuro azul y verde con animaciones suaves: Ajustes → Apariencia → Fragmentos CSS → `segundo-cerebro` (ya viene activado).
+- Complementos incluidos: **Dataview** (tablas automáticas), **Homepage** (abre Inicio) y **Git** (sincronización).

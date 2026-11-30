@@ -36,3 +36,15 @@
 .canvas-node-container{border-radius:16px;transition:box-shadow .3s ease}
 .canvas-node:hover .canvas-node-container{box-shadow:0 0 0 2px rgba(91,140,255,.35)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Refuerzo: aplica el tema en toda la ventana (también grafo y lienzo) */
+body.theme-dark,.theme-dark .workspace,.theme-dark .graph-view.color-fill{--background-primary:#08090A}
+.theme-dark .workspace-split.mod-root,.theme-dark .view-content{background-color:#08090A}
+.theme-dark .workspace-ribbon,.theme-dark .workspace-split.mod-left-split,.theme-dark .workspace-split.mod-right-split,.theme-dark .workspace-tab-header-container{background-color:#0B0D10}
+.theme-dark .workspace-leaf-content[data-type="graph"] .view-content,.theme-dark .workspace-leaf-content[data-type="canvas"] .view-content{
+  background:radial-gradient(900px 700px at 85% 10%,rgba(47,107,255,.14),transparent 60%),radial-gradient(900px 700px at 10% 100%,rgba(15,77,58,.28),transparent 60%),#08090A}
+/* Tablas automáticas (Dataview) */
+.markdown-rendered .dataview.table-view-table{border-radius:12px;overflow:hidden}
+.markdown-rendered .dataview.table-view-table thead th{color:#9AA3AD;font-weight:600}
+.markdown-rendered .dataview.table-view-table tbody tr{transition:background-color .2s ease}
+.markdown-rendered .dataview.table-view-table tbody tr:hover{background:rgba(47,107,255,.08)}

@@ -33,3 +33,8 @@ Primer prospecto real para el servicio de webs. Lo encontré por su letrero en l
 - [ ] Compartir la vista previa con "cualquiera con el enlace" si la piden.
 
 Guiones: [[Guiones de mensajes]] · Lista: [[Prospectos]]
+
+## Decisiones
+- [[Azamy en estilo callejero]]
+- [[Nada de animaciones dopamínicas]]
+- [[Vender con vista previa gratis]]

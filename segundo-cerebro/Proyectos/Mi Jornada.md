@@ -36,3 +36,10 @@ App web para controlar **mis turnos y horas de trabajo**. Nació de un problema 
 - Es la prueba del servicio "Web para tu local" → [[Precios]].
 
 Conversación completa: [[Mi Jornada — conversación completa]]
+
+## Decisiones
+- [[Sin Capri en el portafolio]]
+- [[No decir programado con IA]]
+- [[Mi Mascota fuera de Mi Jornada]]
+- [[No cambiar el enlace de Mi Jornada]]
+- [[Horas extra se ingresan a mano]]
