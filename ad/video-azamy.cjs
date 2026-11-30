@@ -16,7 +16,7 @@ const { chromium } = require("playwright");
   await p.click('button[aria-label="Agregar Gyosas x 6"]'); await p.waitForTimeout(1200);
   await p.click('.tabs button[data-f="todo"]'); await p.waitForTimeout(500);
   await scroll(await top("#tablas"), 1800); await p.waitForTimeout(1600);
-  await scroll(await top("#ubicacion"), 1800); await p.waitForTimeout(1500);
+  await scroll(await top("#donde"), 1800); await p.waitForTimeout(1500);
   await p.click("#barra"); await p.waitForTimeout(2600);
   await ctx.close(); await b.close();
 })();
