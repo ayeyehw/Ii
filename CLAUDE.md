@@ -28,6 +28,9 @@
 - Estado: "Aceptando nuevos clientes".
 - **Aviso Marketplace (`ad/`):** gancho: "La primera impresión de tu negocio ya no es tu local. Es tu web." **NO usar el gancho del 30% de las apps** (Alejandro solo hace la página, no es intermediario ni maneja pedidos/pagos). Webs para **cualquier tipo de negocio**; Hanami es solo el ejemplo. Sin precio en la imagen. Ejemplo = **Hanami Café** (marca ficticia de cafetería japonesa rosa, Barrio Italia; fotos CC0 en `ad/hanami/fotos/CREDITOS.json`), web real en `ad/hanami/index.html` (carta con pedido por WhatsApp, abierto ahora, temporada, tarjeta de sellos, mapa, QR). Vista: https://claude.ai/artifact/8fNS3zndaZ8YsbCHEYKuyz. Capturas: `node ad/shot-hanami.cjs`; aviso: `node ad/render.mjs <html> <nombre>` → PNG/JPG/PSD por capas.
 
+## Prospectos (vistas previas gratis)
+- **Sushi Azamy Rich** (@sushiazamyrich, Francisco Javier 20, Estación Central, 13:00–00:00, WhatsApp +56 9 9919 4596 / +56 9 4416 1461, delivery y retiro, también pollo asado). Web en `ad/azamy/index.html` (negro/rojo/dorado como su logo; carta = su catálogo de WhatsApp; pedido arma mensaje a su WhatsApp). Vista: https://claude.ai/artifact/5NKmtuVoWs3m5SLejjwGFj. Video celular: `node ad/video-azamy.cjs`.
+
 ## "Tu marca conmigo" (restaurante 3D conceptual)
 - Marca ficticia **BRASA · Smash Burgers**, piezas provisionales dibujadas con canvas (`portfolio/lib/concept-art.ts`), escena Three.js (`portfolio/lib/restaurant.ts`), UI en `portfolio/components/concept.tsx`.
 - Es solo un **esquema**: más adelante Alejandro hará el modelo en **Blender** → exportar `.glb` con objetos nombrados (letrero, pantalla_menu, individual, caja, bolsa…) y reemplazar la escena manteniendo puntos, tour y panel.

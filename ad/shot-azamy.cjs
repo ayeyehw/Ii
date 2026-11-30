@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
   p = await page({ width: 390, height: 844 }, 3);
   await p.screenshot({ path: "azamy/shots/movil.png" });
   await p.screenshot({ path: "azamy/shots/movil-full.png", fullPage: true }); console.log("movil", p.errs, await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
-  await p.evaluate(() => { agregar("p70"); agregar("gp"); });
+  await p.evaluate(() => { agregar("m70"); agregar("gy"); });
   await p.evaluate(() => window.scrollTo(0, document.querySelector("#promos").offsetTop - 66)); await p.waitForTimeout(1800);
   await p.screenshot({ path: "azamy/shots/movil-promos.png" });
   await p.evaluate(() => abrir()); await p.waitForTimeout(700); await p.screenshot({ path: "azamy/shots/movil-pedido.png" });

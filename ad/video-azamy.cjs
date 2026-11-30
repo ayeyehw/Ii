@@ -2,7 +2,7 @@
 const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, recordVideo: { dir: "azamy/video", size: { width: 780, height: 1688 } } });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, recordVideo: { dir: "azamy/video", size: { width: 390, height: 844 } } });
   await ctx.addInitScript(() => { window.__demoAbierto = true; });
   const p = await ctx.newPage();
   await p.goto("file://" + __dirname + "/azamy/index.html"); await p.evaluate(() => document.fonts.ready);
@@ -10,10 +10,10 @@ const { chromium } = require("playwright");
   const top = (sel) => p.evaluate((s) => document.querySelector(s).getBoundingClientRect().top + scrollY - 70, sel);
   await p.waitForTimeout(2200);
   await scroll(await top("#promos")); await p.waitForTimeout(900);
-  await p.click('button[aria-label="Agregar 70 piezas"]'); await p.waitForTimeout(1200);
+  await p.click('button[aria-label="Agregar Sushi 70 mixta"]'); await p.waitForTimeout(1200);
   await scroll(await top("#carta")); await p.waitForTimeout(700);
-  await p.click('.tabs button[data-f="gohan"]'); await p.waitForTimeout(1100);
-  await p.click('button[aria-label="Agregar Gohan pollo"]'); await p.waitForTimeout(1200);
+  await p.click('.tabs button[data-f="entrada"]'); await p.waitForTimeout(1100);
+  await p.click('button[aria-label="Agregar Gyosas x 6"]'); await p.waitForTimeout(1200);
   await p.click('.tabs button[data-f="todo"]'); await p.waitForTimeout(500);
   await scroll(await top("#tablas"), 1800); await p.waitForTimeout(1600);
   await scroll(await top("#ubicacion"), 1800); await p.waitForTimeout(1500);
