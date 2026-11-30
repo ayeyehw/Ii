@@ -1060,7 +1060,7 @@ Tu ventaja es muy clara: haces **marcas con personaje para cafeterías y pastele
 ## 🥇 Donde más clientes vas a conseguir
 
 **1. Instagram, escribiendo directo a cafeterías y pastelerías**
-- Busca hashtags como #cafeteria, #confeitaria, #bakery, #cafeitajuba o #pasteleria + tu ciudad.
+- Busca hashtags como \#cafeteria, \#confeitaria, \#bakery, \#cafeitajuba o \#pasteleria + tu ciudad.
 - Elige negocios con **buen producto pero marca débil**: sin logo claro y con un feed desordenado.
 - Mándales un mensaje corto y personal: *"Vi tus cookies, se ven increíbles. Hice la marca de Mimi Café, que hoy tiene 7.000 visitas al mes. Se me ocurrió una idea para tu marca, ¿te la muestro?"* y el enlace a tu portafolio.
 - 10 mensajes al día durante un mes suele dar los primeros clientes.
@@ -2558,14 +2558,14 @@ Usa el mismo prompt, pero cambia la parte del **PRODUCT** por una sola fatia, y 
 - **Escribe mal alguna palabra:**
   `Same image, fix the text, it must read exactly: "Fatia de Panetone".`
 - **El rojo se ve muy oscuro:**
-  `Same image, make the red background a bit brighter and warmer (#B8323A).`
+  `Same image, make the red background a bit brighter and warmer (\#B8323A).`
 
 ---
 
 ## 🎨 Si no quieres rojo
 Cambia la línea del **BACKGROUND** por una de estas:
-- **Verde navideño:** `deep Christmas green (#1F4D3A)`, con el texto en crema.
-- **Dorado / caramelo:** `warm golden caramel (#C8873A)`, con el texto en café oscuro (#4A2214).
+- **Verde navideño:** `deep Christmas green (\#1F4D3A)`, con el texto en crema.
+- **Dorado / caramelo:** `warm golden caramel (\#C8873A)`, con el texto en café oscuro (\#4A2214).
 
 Cualquiera de los tres se ve bien al lado del rosa, el morado y el turquesa que ya tiene tu feed.
 
@@ -2809,7 +2809,7 @@ Busqué, pero hay algo importante que tienes que saber: **no pude ver el Instagr
 
 **Cómo comprobar cuáles sirven:** en Instagram busca cada hashtag (pestaña "Etiquetas") y mira:
 - Si tiene **menos de 1.000 publicaciones**, nadie lo usa: cámbialo.
-- Si tiene **millones** (como #nutella), es para alcance general, pero te pierdes entre tantos.
+- Si tiene **millones** (como \#nutella), es para alcance general, pero te pierdes entre tantos.
 - **Los mejores para Mimi son los locales**, con miles de publicaciones y actividad reciente. Mira qué usan [Doce Cafeteria](https://www.instagram.com/docecafeteria.itajuba/) y [Equipão](https://www.instagram.com/panificadoraequipao/), dos cafeterías de Itajubá, y copia los locales que se repitan.
 
 **⚠️ Lo que más pesa hoy en Instagram no son los hashtags**, sino:
@@ -2868,8 +2868,8 @@ Abajo, en el **enlace de la bio**, pon el WhatsApp de Mimi o el menú. Si me pas
 Sources:
 - [Doce Cafeteria (@docecafeteria.itajuba)](https://www.instagram.com/docecafeteria.itajuba/)
 - [Cafeteria e Confeitaria Equipão (@panificadoraequipao)](https://www.instagram.com/panificadoraequipao/)
-- [Best #doceria Hashtags](https://best-hashtags.com/hashtag/doceria/)
-- [Best #doce Hashtags](https://best-hashtags.com/hashtag/doce/)
+- [Best \#doceria Hashtags](https://best-hashtags.com/hashtag/doceria/)
+- [Best \#doce Hashtags](https://best-hashtags.com/hashtag/doce/)
 
 ### Alejandro · 2026-11-28 02:15
 

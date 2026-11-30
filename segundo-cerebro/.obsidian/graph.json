@@ -1,7 +1,7 @@
 {
   "collapse-filter": false,
-  "search": "-path:Plantillas",
-  "showTags": true,
+  "search": "-path:Plantillas -path:Adjuntos",
+  "showTags": false,
   "showAttachments": false,
   "hideUnresolved": true,
   "showOrphans": false,
