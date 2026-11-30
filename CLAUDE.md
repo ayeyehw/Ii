@@ -55,7 +55,7 @@
 ## Segundo cerebro (Obsidian)
 - Bóveda en `segundo-cerebro/` (abrir la carpeta como bóveda). Inicio: `00 Inicio/Inicio.md`; notas por proyecto, ventas, diseño, herramientas, diario, plantillas; mapa `.canvas`.
 - Conversaciones completas en `Conversaciones/` (Mi Jornada desde Drive, limpiada; portafolio desde la sesión de Claude).
-- Tema PS5 + animaciones suaves en `.obsidian/snippets/segundo-cerebro.css`. **Actualizar el diario y las notas cuando haya avances** (p. ej. prospectos).
+- Tema PS5 + animaciones suaves en `.obsidian/snippets/segundo-cerebro.css`. Complementos incluidos: Dataview, Homepage, Obsidian Git (pull al abrir y cada 10 min, commit+push cada 10 min). Notas cortas en `Decisiones/`. Alejandro lo instala con `Instalar segundo cerebro (Windows).bat` (clon parcial solo de esta carpeta) → si edita desde su PC, hacer `git pull` antes de tocar notas. **Actualizar el diario y las notas cuando haya avances** (p. ej. prospectos).
 
 ## Cómo publicar
 - **Vista previa (Artifact):** https://claude.ai/artifact/SgqF9kkqPZ8JqpKhCtBFrE — compartido "cualquiera con el enlace".
