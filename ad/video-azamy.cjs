@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 1, recordVideo: { dir: "azamy/video", size: { width: 405, height: 720 } } });
-  await ctx.addInitScript(() => { window.__demoAbierto = true; window.__sinIntro = true; });
+  await ctx.addInitScript(() => { window.__demoAbierto = true; });
   const p = await ctx.newPage();
   await p.goto("file://" + __dirname + "/azamy/index.html"); await p.evaluate(() => document.fonts.ready);
   const scroll = async (y, ms = 1400) => { await p.evaluate(([y, ms]) => new Promise((r) => { const s = scrollY, t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; scrollTo(0, s + (y - s) * e); k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }), [y, ms]); };

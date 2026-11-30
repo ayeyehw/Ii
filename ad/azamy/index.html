@@ -201,9 +201,30 @@ footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;fo
   .barra.fuera{transform:translateY(160%);opacity:0;pointer-events:none}
 }
 @media (prefers-reduced-motion:reduce){.revela{opacity:1}*{transition:none!important}}
+
+/* ===== Movimiento: afiche que cobra vida (una vez, sin rebotes) ===== */
+@keyframes sello{0%{transform:translateY(-38%);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes entra{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes cae{from{transform:translateY(-26px) rotate(-7deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes sube{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes aparece{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.anim .hero h1 .s1{animation:sello .55s cubic-bezier(.2,.9,.1,1) both}
+.anim .hero h1 .s2{animation:entra .6s .22s cubic-bezier(.2,.9,.1,1) both}
+.anim .hero .etq{animation:sube .5s .05s ease both}
+.anim .hero p{animation:sube .6s .42s ease both}
+.anim .hero .ctas{animation:sube .6s .52s ease both}
+.anim .hero .datos{animation:sube .6s .62s ease both}
+.anim .hero .der img{animation:aparece .9s .15s ease both}
+.anim .ticket{animation:cae .55s .7s cubic-bezier(.2,.9,.1,1) both}
+.kanji{will-change:transform}
+.titulo{clip-path:inset(0 0 -12% 0)}
+.anim .titulo{clip-path:inset(100% 0 -12% 0);transform:translateY(.35em);transition:clip-path .8s cubic-bezier(.7,0,.2,1),transform .8s cubic-bezier(.7,0,.2,1)}
+.anim .titulo.visto{clip-path:inset(0 0 -12% 0);transform:none}
+@media (prefers-reduced-motion:reduce){.anim *{animation:none!important}.anim .titulo{clip-path:none;transform:none}}
 </style>
 </head>
 <body>
+<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.body.classList.add("anim")</script>
 <header class="g">
   <div class="in">
     <a class="marca" href="#"><img src="ig/logo-dorado.png" alt=""><b>Azamy Rich</b></a>
@@ -234,7 +255,7 @@ footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;fo
 
 <section class="sec g" id="promos">
   <div class="in">
-    <div class="tit"><div><span class="k">おすすめ</span><h2 class="A">Las que más piden</h2></div><p>Las promos favoritas de la casa. Toca + y se suman a tu pedido.</p></div>
+    <div class="tit"><div><span class="k">おすすめ</span><h2 class="A titulo">Las que más piden</h2></div><p>Las promos favoritas de la casa. Toca + y se suman a tu pedido.</p></div>
     <div class="promos">
       <article class="promo"><div class="foto"><img src="cat/mixta70.jpg" alt=""></div><div class="cuerpo"><span class="chip">LA MÁS PEDIDA</span><h3 class="A">Sushi 70 mixta</h3>
         <ul><li>20 pollo panko · 20 kanikama panko</li><li>10 pollo queso crema</li><li>10 camarón palta · 10 kanikama sésamo</li></ul>
@@ -248,7 +269,7 @@ footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;fo
 
 <section class="sec g carta-sec" id="carta">
   <div class="in">
-    <div class="tit"><div><span class="k">お品書き</span><h2 class="A">La carta</h2></div><p>Elige, suma y envía. Te llega a WhatsApp con el detalle y el total.</p></div>
+    <div class="tit"><div><span class="k">お品書き</span><h2 class="A titulo">La carta</h2></div><p>Elige, suma y envía. Te llega a WhatsApp con el detalle y el total.</p></div>
     <div class="tabs"><button class="on" data-f="todo">Todo</button><button data-f="clasica">Clásicas</button><button data-f="premium">Premium</button><button data-f="entrada">Entradas</button><button data-f="gohan">Gohan</button></div>
     <div class="lista" id="lista"></div>
   </div>
@@ -256,7 +277,7 @@ footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;fo
 
 <section class="sec g tablas" id="tablas">
   <div class="in">
-    <div class="tit"><div><span class="k" style="color:var(--negro)">お祝い</span><h2 class="A">Tablas para celebrar</h2></div><p>Cumpleaños, aniversarios y juntas. Dinos para cuántas personas y la armamos.</p></div>
+    <div class="tit"><div><span class="k" style="color:var(--negro)">お祝い</span><h2 class="A titulo">Tablas para celebrar</h2></div><p>Cumpleaños, aniversarios y juntas. Dinos para cuántas personas y la armamos.</p></div>
     <div class="mosaico">
       <div class="alto"><img src="ig/tabla-1.jpg" alt=""></div><div><img src="ig/corazon-2.jpg" alt=""></div><div><img src="ig/tabla-3.jpg" alt=""></div><div class="alto"><img src="ig/corazon-1.jpg" alt=""></div>
       <div><img src="ig/tabla-2.jpg" alt=""></div><div><img src="ig/tabla-4.jpg" alt=""></div>
@@ -268,14 +289,14 @@ footer .in{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;fo
 <section class="sec g pollo" id="pollo">
   <div class="in">
     <div class="foto"><img src="ig/pollo-asado.jpg" alt="Pollo asado"></div>
-    <div><h2 class="A">También <em>pollo asado</em></h2><p>Dorado y jugoso, listo para llevar. Pregunta por porciones y acompañamientos del día.</p><a class="btn b-papel" id="pollo-wa" href="#" target="_blank" rel="noreferrer">Preguntar por WhatsApp</a></div>
+    <div><h2 class="A titulo">También <em>pollo asado</em></h2><p>Dorado y jugoso, listo para llevar. Pregunta por porciones y acompañamientos del día.</p><a class="btn b-papel" id="pollo-wa" href="#" target="_blank" rel="noreferrer">Preguntar por WhatsApp</a></div>
   </div>
 </section>
 
 <section class="sec g donde" id="donde">
   <div class="in">
     <span class="k" style="font-family:var(--K);color:var(--rojo);font-size:clamp(22px,2.6vw,34px);letter-spacing:.1em">アクセス</span>
-    <h2 class="A dir">Francisco Javier 20</h2>
+    <h2 class="A dir titulo">Francisco Javier 20</h2>
     <p class="comuna">Estación Central · Santiago</p>
     <div class="tabla-datos">
       <div><span>HORARIO</span><b>13:00 a 00:00</b></div>
@@ -363,6 +384,20 @@ setTimeout(() => document.querySelectorAll(".revela").forEach((el) => el.classLi
 
 // Abierto / cerrado (13:00 a 00:00)
 if (new Date().getHours() < 13 && !window.__demoAbierto) $("#estado").textContent = "CERRADO AHORA · ABRIMOS A LAS 13:00";
+// Títulos que se revelan como un cartel al llegar a ellos
+const it = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("visto"); it.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
+document.querySelectorAll(".titulo").forEach((el) => it.observe(el));
+
+// Parallax suave del kanji (solo mientras se ve la portada)
+const kanji = $(".kanji"), der = $(".hero .der");
+let tick = 0;
+const mover = () => { tick = 0; const r = der.getBoundingClientRect(); if (r.bottom < 0) return; kanji.style.transform = `translateY(calc(-50% + ${(-r.top * 0.22).toFixed(1)}px))`; };
+if (document.body.classList.contains("anim")) addEventListener("scroll", () => { if (!tick) tick = requestAnimationFrame(mover); }, { passive: true });
+
+// Al agregar: la barra del pedido da un pequeño golpe
+const golpe = () => { const t = [$("#barra"), $(".bolsa")].find((x) => x && getComputedStyle(x).display !== "none" && !x.classList.contains("fuera")); if (t && document.body.classList.contains("anim")) t.animate([{ transform: "translateY(0)" }, { transform: "translateY(-5px)" }, { transform: "translateY(0)" }], { duration: 260, easing: "ease-out" }); };
+const agregarBase = window.agregar;
+window.agregar = (id) => { agregarBase(id); requestAnimationFrame(golpe); };
 }
 </script>
 </body>
