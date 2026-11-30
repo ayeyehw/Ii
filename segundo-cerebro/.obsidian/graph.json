@@ -1,0 +1,78 @@
+{
+  "collapse-filter": false,
+  "search": "-path:Plantillas",
+  "showTags": true,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": false,
+  "colorGroups": [
+    {
+      "query": "path:Proyectos",
+      "color": {
+        "a": 1,
+        "rgb": 3107839
+      }
+    },
+    {
+      "query": "path:Ventas",
+      "color": {
+        "a": 1,
+        "rgb": 4170620
+      }
+    },
+    {
+      "query": "tag:#prospecto",
+      "color": {
+        "a": 1,
+        "rgb": 14882076
+      }
+    },
+    {
+      "query": "path:Dise\u00f1o",
+      "color": {
+        "a": 1,
+        "rgb": 11832575
+      }
+    },
+    {
+      "query": "path:Herramientas",
+      "color": {
+        "a": 1,
+        "rgb": 9085880
+      }
+    },
+    {
+      "query": "path:Diario",
+      "color": {
+        "a": 1,
+        "rgb": 16102724
+      }
+    },
+    {
+      "query": "path:Conversaciones",
+      "color": {
+        "a": 1,
+        "rgb": 6187896
+      }
+    },
+    {
+      "query": "path:\"00 Inicio\"",
+      "color": {
+        "a": 1,
+        "rgb": 16777215
+      }
+    }
+  ],
+  "collapse-display": false,
+  "showArrow": false,
+  "textFadeMultiplier": -0.6,
+  "nodeSizeMultiplier": 1.25,
+  "lineSizeMultiplier": 1.1,
+  "collapse-forces": false,
+  "centerStrength": 0.5,
+  "repelStrength": 12,
+  "linkStrength": 1,
+  "linkDistance": 220,
+  "scale": 0.9,
+  "close": false
+}

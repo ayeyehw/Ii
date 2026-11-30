@@ -1,0 +1,38 @@
+/* Segundo cerebro · tema PS5 (negro vivo, azul y verde) con movimiento suave.
+   Se activa en Ajustes → Apariencia → Fragmentos CSS. Respeta "reducir movimiento". */
+.theme-dark{
+  --background-primary:#08090A; --background-primary-alt:#0D0F12; --background-secondary:#0B0D10; --background-secondary-alt:#101318;
+  --interactive-accent:#2F6BFF; --interactive-accent-hover:#4A7EFF; --text-accent:#5B8CFF; --text-accent-hover:#7FA6FF;
+  --text-normal:#EDEFEA; --text-muted:#9AA3AD; --background-modifier-border:rgba(237,239,234,.09);
+  --h1-color:#F4F6F2; --h2-color:#DDE3EA; --link-color:#6C97FF; --link-unresolved-color:#5E6B78;
+  --checkbox-color:#3FA37C; --tag-color:#7FD1AE; --tag-background:rgba(63,163,124,.12); --tag-background-hover:rgba(63,163,124,.22);
+  --graph-node:#5B8CFF; --graph-line:rgba(91,140,255,.22); --graph-node-focused:#3FA37C;
+  --font-interface-theme:"Figtree","Inter",system-ui,sans-serif; --font-text-theme:"Figtree","Inter",system-ui,sans-serif;
+}
+/* Fondo vivo: luces suaves detrás de las notas */
+.theme-dark .workspace-leaf-content[data-type="markdown"] .view-content{
+  background:radial-gradient(900px 600px at 100% -10%,rgba(47,107,255,.10),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(15,77,58,.22),transparent 60%),var(--background-primary);
+}
+/* Al abrir una nota, el contenido aparece suave (una vez) */
+@keyframes sc-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.markdown-preview-sizer,.cm-sizer{animation:sc-entra .45s cubic-bezier(.2,.8,.2,1) both}
+/* Paneles, pestañas y vista previa al pasar el mouse */
+.workspace-tab-header,.nav-file-title,.nav-folder-title,.tree-item-self,.clickable-icon,.internal-link,.tag,button{transition:background-color .25s ease,color .25s ease,transform .25s ease,box-shadow .25s ease}
+.nav-file-title:hover,.tree-item-self:hover{transform:translateX(2px)}
+.popover.hover-popover{animation:sc-entra .25s ease both;border-radius:14px;border:1px solid rgba(91,140,255,.25);box-shadow:0 24px 60px -20px rgba(0,0,0,.8)}
+.modal,.prompt,.menu{animation:sc-entra .22s ease both;border-radius:14px}
+/* Enlaces y títulos */
+.markdown-rendered .internal-link{text-decoration:none;border-bottom:1px solid rgba(91,140,255,.35)}
+.markdown-rendered .internal-link:hover{border-bottom-color:#7FA6FF}
+.markdown-rendered h1{letter-spacing:-.02em;font-weight:700}
+/* Tablas y llamadas con bordes suaves */
+.markdown-rendered table{border-radius:12px;overflow:hidden}
+.callout{border-radius:14px;transition:transform .25s ease}
+.callout:hover{transform:translateY(-1px)}
+.markdown-rendered img{border-radius:14px}
+/* Scroll suave */
+.markdown-preview-view,.cm-scroller{scroll-behavior:smooth}
+/* Lienzo (canvas) con tarjetas redondeadas */
+.canvas-node-container{border-radius:16px;transition:box-shadow .3s ease}
+.canvas-node:hover .canvas-node-container{box-shadow:0 0 0 2px rgba(91,140,255,.35)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

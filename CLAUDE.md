@@ -52,6 +52,11 @@
   - Render: `cd reel && COMP=TikTok REMOTION_BROWSER=<ruta a chrome-headless-shell> node render.mjs es,pt,en` → `reel/out/tiktok-*.mp4`.
   - En la nube: `ls -d /opt/pw-browsers/chromium_headless_shell-*/*/chrome-headless-shell`.
 
+## Segundo cerebro (Obsidian)
+- Bóveda en `segundo-cerebro/` (abrir la carpeta como bóveda). Inicio: `00 Inicio/Inicio.md`; notas por proyecto, ventas, diseño, herramientas, diario, plantillas; mapa `.canvas`.
+- Conversaciones completas en `Conversaciones/` (Mi Jornada desde Drive, limpiada; portafolio desde la sesión de Claude).
+- Tema PS5 + animaciones suaves en `.obsidian/snippets/segundo-cerebro.css`. **Actualizar el diario y las notas cuando haya avances** (p. ej. prospectos).
+
 ## Cómo publicar
 - **Vista previa (Artifact):** https://claude.ai/artifact/SgqF9kkqPZ8JqpKhCtBFrE — compartido "cualquiera con el enlace".
   - Exportar: `bash portfolio/scripts/export-artifact.sh /tmp/portfolio-export` y publicar `site/page.html` con sus archivos (la carpeta `_next` se renombra a `nx` porque el servicio no acepta rutas que empiezan con `_`).

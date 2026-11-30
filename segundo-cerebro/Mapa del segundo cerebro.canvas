@@ -1,0 +1,294 @@
+{
+ "nodes": [
+  {
+   "id": "gP",
+   "type": "group",
+   "label": "Proyectos",
+   "x": -40,
+   "y": -260,
+   "width": 760,
+   "height": 860,
+   "color": "5"
+  },
+  {
+   "id": "gV",
+   "type": "group",
+   "label": "Ventas",
+   "x": 820,
+   "y": -260,
+   "width": 420,
+   "height": 860,
+   "color": "4"
+  },
+  {
+   "id": "gD",
+   "type": "group",
+   "label": "Cómo trabajo",
+   "x": 1320,
+   "y": -260,
+   "width": 400,
+   "height": 560,
+   "color": "6"
+  },
+  {
+   "id": "ini",
+   "type": "file",
+   "file": "00 Inicio/Inicio.md",
+   "x": -480,
+   "y": 140,
+   "width": 360,
+   "height": 200,
+   "color": "1"
+  },
+  {
+   "id": "port",
+   "type": "file",
+   "file": "Proyectos/Portafolio.md",
+   "x": 0,
+   "y": -220,
+   "width": 320,
+   "height": 140,
+   "color": "5"
+  },
+  {
+   "id": "mimi",
+   "type": "file",
+   "file": "Proyectos/Mimi Café.md",
+   "x": 0,
+   "y": -40,
+   "width": 320,
+   "height": 120
+  },
+  {
+   "id": "akc",
+   "type": "file",
+   "file": "Proyectos/Akiba Cookies.md",
+   "x": 0,
+   "y": 120,
+   "width": 320,
+   "height": 100
+  },
+  {
+   "id": "brasa",
+   "type": "file",
+   "file": "Proyectos/BRASA Smash Burgers.md",
+   "x": 0,
+   "y": 260,
+   "width": 320,
+   "height": 100
+  },
+  {
+   "id": "reel",
+   "type": "file",
+   "file": "Proyectos/Reel TikTok.md",
+   "x": 0,
+   "y": 400,
+   "width": 320,
+   "height": 100
+  },
+  {
+   "id": "mj",
+   "type": "file",
+   "file": "Proyectos/Mi Jornada.md",
+   "x": 370,
+   "y": -220,
+   "width": 320,
+   "height": 140
+  },
+  {
+   "id": "ah",
+   "type": "file",
+   "file": "Proyectos/Akiba's Heaven.md",
+   "x": 370,
+   "y": -40,
+   "width": 320,
+   "height": 120
+  },
+  {
+   "id": "az",
+   "type": "file",
+   "file": "Proyectos/Sushi Azamy Rich.md",
+   "x": 370,
+   "y": 120,
+   "width": 320,
+   "height": 160,
+   "color": "1"
+  },
+  {
+   "id": "han",
+   "type": "file",
+   "file": "Proyectos/Hanami Café.md",
+   "x": 370,
+   "y": 320,
+   "width": 320,
+   "height": 120
+  },
+  {
+   "id": "pre",
+   "type": "file",
+   "file": "Ventas/Precios.md",
+   "x": 860,
+   "y": -220,
+   "width": 340,
+   "height": 120
+  },
+  {
+   "id": "est",
+   "type": "file",
+   "file": "Ventas/Estrategia de ventas.md",
+   "x": 860,
+   "y": -60,
+   "width": 340,
+   "height": 100
+  },
+  {
+   "id": "gui",
+   "type": "file",
+   "file": "Ventas/Guiones de mensajes.md",
+   "x": 860,
+   "y": 80,
+   "width": 340,
+   "height": 100
+  },
+  {
+   "id": "pro",
+   "type": "file",
+   "file": "Ventas/Prospectos.md",
+   "x": 860,
+   "y": 220,
+   "width": 340,
+   "height": 100
+  },
+  {
+   "id": "av",
+   "type": "file",
+   "file": "Ventas/Aviso Marketplace.md",
+   "x": 860,
+   "y": 360,
+   "width": 340,
+   "height": 100
+  },
+  {
+   "id": "com",
+   "type": "file",
+   "file": "Ventas/Competencia en Chile.md",
+   "x": 860,
+   "y": 480,
+   "width": 340,
+   "height": 90
+  },
+  {
+   "id": "gus",
+   "type": "file",
+   "file": "Diseño/Gustos de diseño.md",
+   "x": 1360,
+   "y": -220,
+   "width": 320,
+   "height": 120,
+   "color": "6"
+  },
+  {
+   "id": "sis",
+   "type": "file",
+   "file": "Diseño/Sistema visual del portafolio.md",
+   "x": 1360,
+   "y": -60,
+   "width": 320,
+   "height": 100
+  },
+  {
+   "id": "stk",
+   "type": "file",
+   "file": "Herramientas/Stack técnico.md",
+   "x": 1360,
+   "y": 80,
+   "width": 320,
+   "height": 100
+  },
+  {
+   "id": "pub",
+   "type": "file",
+   "file": "Herramientas/Cómo publicar.md",
+   "x": 1360,
+   "y": 200,
+   "width": 320,
+   "height": 80
+  }
+ ],
+ "edges": [
+  {
+   "id": "ini-port",
+   "fromNode": "ini",
+   "toNode": "port",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "ini-az",
+   "fromNode": "ini",
+   "toNode": "az",
+   "fromSide": "right",
+   "toSide": "left",
+   "label": "ahora"
+  },
+  {
+   "id": "port-mimi",
+   "fromNode": "port",
+   "toNode": "mimi",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "port-mj",
+   "fromNode": "port",
+   "toNode": "mj",
+   "fromSide": "right",
+   "toSide": "left",
+   "label": "web y apps"
+  },
+  {
+   "id": "mj-ah",
+   "fromNode": "mj",
+   "toNode": "ah",
+   "fromSide": "right",
+   "toSide": "left",
+   "label": "se separó"
+  },
+  {
+   "id": "az-gui",
+   "fromNode": "az",
+   "toNode": "gui",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "az-pro",
+   "fromNode": "az",
+   "toNode": "pro",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "han-av",
+   "fromNode": "han",
+   "toNode": "av",
+   "fromSide": "right",
+   "toSide": "left",
+   "label": "ejemplo"
+  },
+  {
+   "id": "port-pre",
+   "fromNode": "port",
+   "toNode": "pre",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "gus-az",
+   "fromNode": "gus",
+   "toNode": "az",
+   "fromSide": "right",
+   "toSide": "left"
+  }
+ ]
+}

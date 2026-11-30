@@ -1,0 +1,10 @@
+{
+  "attachmentFolderPath": "Adjuntos",
+  "newFileLocation": "folder",
+  "newFileFolderPath": "Diario",
+  "alwaysUpdateLinks": true,
+  "showLineNumber": false,
+  "readableLineLength": true,
+  "defaultViewMode": "preview",
+  "livePreview": true
+}
