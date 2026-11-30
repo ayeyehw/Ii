@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch();
   const url = "file://" + __dirname + "/azamy/index.html";
-  const page = async (vp, scale) => { const p = await b.newPage({ viewport: vp, deviceScaleFactor: scale }); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.addInitScript(() => { window.__demoAbierto = true; }); await p.goto(url); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); p.errs = errs; return p; };
+  const page = async (vp, scale) => { const p = await b.newPage({ viewport: vp, deviceScaleFactor: scale }); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.addInitScript(() => { window.__demoAbierto = true; window.__sinIntro = true; }); await p.goto(url); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); p.errs = errs; return p; };
   let p = await page({ width: 1440, height: 900 }, 1);
   await p.screenshot({ path: "azamy/shots/pc-full.png", fullPage: true }); console.log("pc", p.errs, await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
   p = await page({ width: 1440, height: 900 }, 1.5); await p.screenshot({ path: "azamy/shots/pc.png" });
