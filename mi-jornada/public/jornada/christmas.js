@@ -50,3 +50,5 @@ else if(!document.getElementById('christmasBackdrop')){
  atmosphere.innerHTML=lights+snow;
  document.body.prepend(backdrop,atmosphere);
 }
+// Efectos interactivos (nieve acumulada, aurora, trineo, destellos, cuenta regresiva).
+if(inSeason)import('./christmas-fx.js?v=2');
