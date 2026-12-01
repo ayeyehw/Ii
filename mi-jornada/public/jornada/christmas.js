@@ -47,8 +47,8 @@ else if(!document.getElementById('christmasBackdrop')){
  const backdrop=document.createElement('div');backdrop.id='christmasBackdrop';backdrop.setAttribute('aria-hidden','true');
  backdrop.innerHTML=`<div class="xmas-sky">${stars}<span class="xmas-shooting"></span></div><div class="xmas-moon"></div>${mountains}${woods}${ground}<div class="xmas-tree tree-left">${tree}</div><div class="xmas-tree tree-right">${tree}</div>`;
  const atmosphere=document.createElement('div');atmosphere.id='christmasAtmosphere';atmosphere.setAttribute('aria-hidden','true');
- atmosphere.innerHTML=lights+snow;
+ atmosphere.innerHTML=snow; // la guirnalda la dibuja christmas-fx.js
  document.body.prepend(backdrop,atmosphere);
 }
 // Efectos interactivos (nieve acumulada, aurora, trineo, destellos, cuenta regresiva).
-if(inSeason)import('./christmas-fx.js?v=2');
+if(inSeason)import('./christmas-fx.js?v=5');

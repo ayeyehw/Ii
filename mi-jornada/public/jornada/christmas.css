@@ -48,3 +48,15 @@ body:not(.pet-game-mode) .primary{background:#d5bc83;border-color:#c8ab6b;box-sh
 .xmas-countdown{display:inline-flex;align-items:center;gap:6px;margin-left:12px;padding:5px 12px;border-radius:999px;background:rgba(245,215,142,.16);border:1px solid rgba(245,215,142,.45);color:#f5d78e;font:700 12px var(--font,'DM Sans',sans-serif);letter-spacing:.02em;white-space:nowrap}
 .xmas-countdown svg{width:13px;height:13px}
 @media(max-width:650px){.xmas-sleigh{width:110px}.xmas-countdown{display:none}}
+/* Guirnalda de pino con luces (christmas-fx.js) */
+.xmas-garland{display:none}
+.xmas-pine{position:absolute;top:env(safe-area-inset-top);left:0;right:0;pointer-events:none;transform-origin:top center;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.xmas-pine svg{display:block;overflow:visible}
+.xmas-pine.is-compact{transform:scale(.7) translateY(-8px);opacity:.9}
+.xb-halos{mix-blend-mode:screen}
+@media(prefers-reduced-motion:no-preference){.xmas-pine svg{animation:xmas-sway 6s ease-in-out infinite alternate;transform-origin:50% 0}}
+@keyframes xmas-sway{0%{transform:translateY(0) scaleY(1)}100%{transform:translateY(1.5px) scaleY(1.05)}}
+
+/* Deja sitio a la guirnalda sobre la cabecera */
+body:not(.pet-game-mode):not(.account-locked){padding-top:22px}
+@media(max-width:650px){body:not(.pet-game-mode):not(.account-locked) .sidebar .brand{top:40px}body:not(.pet-game-mode):not(.account-locked){padding-top:14px}}

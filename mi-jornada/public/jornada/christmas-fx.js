@@ -163,7 +163,82 @@ function sleigh() {
   setTimeout(fly, 6000);
 }
 
+// ---------- guirnalda de pino con luces ----------
+function garland() {
+  const host = document.getElementById('christmasAtmosphere');
+  if (!host || document.querySelector('.xmas-pine')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'xmas-pine'; wrap.setAttribute('aria-hidden', 'true');
+  host.prepend(wrap);
+  const PALETTE = [['#ffd27a', '#e0a63a'], ['#ff8f8f', '#d9535b'], ['#8ff0c4', '#3fbf8a'], ['#9fd2ff', '#4a8fd6'], ['#e2ff86', '#9ccf3a']];
+  let bulbs = [];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const build = () => {
+    seed = 7;
+    const W = innerWidth, SEG = MOBILE ? 120 : 170, SAG = MOBILE ? 9 : 13, TOP = 4, n = Math.max(2, Math.round(W / SEG)), seg = W / n;
+    const needles = ['', '', ''], tones = ['#1d5642', '#2b7356', '#3f8f6a'];
+    let lights = '', bows = '', halos = '';
+    bulbs = [];
+    // Curva de cada tramo (parábola entre dos anclajes).
+    const at = (i, t) => { const x0 = i * seg, x = x0 + seg * t, y = TOP + 4 * SAG * t * (1 - t); return [x, y]; };
+    for (let i = 0; i < n; i++) {
+      // Agujas de pino a lo largo de la curva.
+      for (let t = 0; t <= 1; t += 3.5 / seg) {
+        const [x, y] = at(i, t);
+        for (let k = 0; k < (MOBILE ? 4 : 6); k++) {
+          const ang = rnd() * Math.PI * 2, len = 4 + rnd() * 5.5, tone = Math.floor(rnd() * 3);
+          needles[tone] += `M${x.toFixed(1)} ${y.toFixed(1)}l${(Math.cos(ang) * len).toFixed(1)} ${(Math.sin(ang) * len * 0.75).toFixed(1)}`;
+        }
+      }
+      // Bombillas colgando del tramo.
+      const count = MOBILE ? 3 : 4;
+      for (let k = 1; k <= count; k++) {
+        const t = k / (count + 1), [x, y] = at(i, t), c = PALETTE[(i * count + k) % PALETTE.length], id = bulbs.length, tilt = (t - 0.5) * 24;
+        halos += `<circle class="xb-halo" data-b="${id}" cx="${x.toFixed(1)}" cy="${(y + 13).toFixed(1)}" r="${MOBILE ? 10 : 12}" fill="url(#xg-halo-${(i * count + k) % PALETTE.length})"/>`;
+        lights += `<g transform="translate(${x.toFixed(1)} ${(y + 2).toFixed(1)}) rotate(${tilt.toFixed(1)}) scale(.78)"><path d="M0 -4v6" stroke="#244a3c" stroke-width="1.4"/><rect x="-3.2" y="1" width="6.4" height="5" rx="1.2" fill="url(#xg-cap)"/><path class="xb-glass" data-b="${id}" d="M0 5c-5.2 0-6.6 6.4-6.6 9.8 0 4.6 3.3 8.4 6.6 9.8 3.3-1.4 6.6-5.2 6.6-9.8C6.6 11.4 5.2 5 0 5Z" fill="url(#xg-glass-${(i * count + k) % PALETTE.length})"/><ellipse cx="-2.4" cy="11.5" rx="1.4" ry="3" fill="#fff" opacity=".75"/></g>`;
+      }
+      // Moño rojo en cada anclaje.
+      const bx = i * seg;
+      bows += `<g transform="translate(${bx.toFixed(1)} ${TOP}) scale(.75)"><path d="M0 0C-7-9-17-7-15 0-17 7-7 9 0 0Z" fill="#c8424e"/><path d="M0 0C7-9 17-7 15 0 17 7 7 9 0 0Z" fill="#c8424e"/><path d="M0 0C-5-5-11-4-11 0" stroke="#8f2533" stroke-width="1.2" fill="none"/><path d="M0 0C5-5 11-4 11 0" stroke="#8f2533" stroke-width="1.2" fill="none"/><path d="M-1 2-6 15-3 14-1 17 0 3Z M1 2 6 15 3 14 1 17 0 3Z" fill="#a8323e"/><circle r="3.4" fill="#e05a66"/></g>`;
+    }
+    const grads = PALETTE.map(([light, dark], j) => `<radialGradient id="xg-glass-${j}" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient><radialGradient id="xg-halo-${j}"><stop offset="0" stop-color="${light}" stop-opacity=".75"/><stop offset=".45" stop-color="${light}" stop-opacity=".22"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>`).join('');
+    wrap.innerHTML = `<svg width="${W}" height="${TOP + SAG + 30}" viewBox="0 0 ${W} ${TOP + SAG + 30}"><defs>${grads}<linearGradient id="xg-cap" x1="0" x2="1"><stop offset="0" stop-color="#8a6a2a"/><stop offset=".5" stop-color="#f1d58e"/><stop offset="1" stop-color="#7a5a20"/></linearGradient></defs>
+      <g class="xb-halos">${halos}</g>
+      ${needles.map((d, k) => `<path d="${d}" stroke="${tones[k]}" stroke-width="${MOBILE ? 1.7 : 1.9}" stroke-linecap="round" fill="none"/>`).join('')}
+      <g class="xb-lights">${lights}</g>${bows}</svg>`;
+    const haloEls = [...wrap.querySelectorAll('.xb-halo')];
+    bulbs = [...wrap.querySelectorAll('.xb-glass')].map((glass, i) => ({glass, halo: haloEls[i], phase: rnd() * 6.28, speed: 0.6 + rnd() * 1.4}));
+  };
+  build();
+  let resizeTimer; addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(build, 200); });
+  // Más delgada al hacer scroll, para no tapar contenido.
+  const compact = () => wrap.classList.toggle('is-compact', scrollY > 40);
+  addEventListener('scroll', compact, {passive: true}); compact();
+  if (REDUCED) return; // luces fijas encendidas
+  // Patrones de luz: titileo, ola que recorre la guirnalda, respiración y destello.
+  const MODES = ['twinkle', 'chase', 'breathe', 'twinkle', 'chase', 'sparkle'];
+  let last = 0;
+  function lightsTick(now) {
+    if (now - last > 50) {
+      last = now; const t = now / 1000, mode = MODES[Math.floor(t / 7) % MODES.length], local = t % 7;
+      bulbs.forEach((b, i) => {
+        let v;
+        if (mode === 'twinkle') v = 0.55 + 0.45 * Math.sin(t * b.speed * 2.2 + b.phase);
+        else if (mode === 'chase') v = 0.3 + 0.7 * Math.pow(Math.max(0, Math.cos((i * 0.55 - t * 4.2) % (Math.PI * 2))), 3);
+        else if (mode === 'breathe') v = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.6));
+        else v = local < 1.2 ? (Math.floor(local * 8) % 2 ? 1 : 0.35) : 0.55 + 0.45 * Math.sin(t * b.speed * 2 + b.phase);
+        b.glass.style.opacity = (0.45 + 0.55 * v).toFixed(2);
+        b.halo.style.opacity = (v * v).toFixed(2);
+      });
+    }
+    if (!document.hidden) requestAnimationFrame(lightsTick);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) requestAnimationFrame(lightsTick); });
+  requestAnimationFrame(lightsTick);
+}
+
 countdown();
+garland();
 if (!REDUCED) { snow(); aurora(); sleigh(); }
 // La cuenta regresiva vuelve a colocarse si la barra superior se redibuja.
 new MutationObserver(() => countdown()).observe(document.body, {childList: true, subtree: false});
