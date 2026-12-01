@@ -1,0 +1,130 @@
+/* Tema Consola: inspirado en las pantallas de inicio de consolas modernas.
+   Oscuro y profundo, cristal, mosaicos con foco luminoso y movimiento suave.
+   Todo bajo html.tema-consola para no afectar al tema normal. */
+html.tema-consola{
+  --c-bg0:#01040c;--c-bg1:#04102a;--c-bg2:#0a2257;--c-ink:#f3f6ff;--c-muted:#9eabcb;--c-dim:#6f7ca0;
+  --c-accent:#3d8bff;--c-accent2:#7fc4ff;--c-glass:rgba(255,255,255,.065);--c-glass2:rgba(255,255,255,.1);--c-line:rgba(255,255,255,.12);
+  --c-ease:cubic-bezier(.2,.8,.2,1);--c-spring:cubic-bezier(.34,1.4,.64,1);
+  color-scheme:dark;
+}
+html.tema-consola body{background:radial-gradient(ellipse 120% 80% at 70% -10%,var(--c-bg2),transparent 60%),radial-gradient(ellipse 90% 70% at 0% 110%,#06205a66,transparent 60%),linear-gradient(180deg,var(--c-bg1),var(--c-bg0))!important;background-attachment:fixed!important;color:var(--c-ink)!important;font-family:'DM Sans',system-ui,sans-serif;padding-top:0!important}
+html.tema-consola #christmasBackdrop,html.tema-consola #christmasAtmosphere,html.tema-consola #xmasCountdown,html.tema-consola .move-notice{display:none!important}
+html.tema-consola .cs-ambient{position:fixed;inset:0;z-index:-1;pointer-events:none}
+
+/* ---------- Barra superior: secciones como mosaicos ---------- */
+html.tema-consola .sidebar{position:fixed!important;inset:0 0 auto 0!important;width:auto!important;height:auto!important;background:none!important;border:0!important;padding:22px 40px 0!important;z-index:30;display:flex!important;align-items:flex-start;pointer-events:none;box-shadow:none!important}
+html.tema-consola .sidebar>*{pointer-events:auto}
+html.tema-consola .sidebar .brand,html.tema-consola .sidebar .workspace,html.tema-consola .sidebar-bottom{display:none!important}
+html.tema-consola .sidebar nav{position:static!important;transform:none!important;display:flex!important;flex-direction:row!important;align-items:center;gap:14px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;width:auto!important;height:auto!important;border-radius:0!important}
+html.tema-consola .sidebar nav button{--size:62px;position:relative;display:flex!important;flex-direction:row!important;align-items:center;gap:16px!important;min-width:0!important;min-height:0!important;width:auto!important;height:var(--size)!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;color:transparent!important;font:600 0px 'DM Sans',sans-serif!important;letter-spacing:.01em;cursor:pointer;transition:all .45s var(--c-ease)}
+html.tema-consola .sidebar nav button>span{display:grid!important;place-items:center;width:var(--size)!important;height:var(--size)!important;border-radius:18px!important;background:var(--c-glass2)!important;border:1px solid var(--c-line)!important;box-shadow:none!important;color:var(--c-ink)!important;transform:none!important;outline:none!important;transition:all .45s var(--c-spring);backdrop-filter:blur(12px)}
+html.tema-consola .sidebar nav button>span svg{width:30px;height:30px;stroke:currentColor!important;fill:none}
+html.tema-consola .sidebar nav button>span svg *{fill:none!important;stroke:currentColor!important}
+html.tema-consola .sidebar nav button:hover>span{background:rgba(255,255,255,.16)!important;transform:translateY(-2px)!important}
+html.tema-consola .sidebar nav button.active{--size:80px;color:var(--c-ink)!important;font-size:19px!important;padding-right:10px!important}
+html.tema-consola .sidebar nav button.active>span{background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.08))!important;box-shadow:0 0 0 3px #fff,0 0 28px 6px rgba(61,139,255,.55),0 18px 40px rgba(0,0,0,.45)!important}
+html.tema-consola .sidebar nav button.active>span svg{width:38px;height:38px}
+html.tema-consola .sidebar nav button:focus-visible{outline:none!important}
+html.tema-consola .sidebar nav button:focus-visible>span{box-shadow:0 0 0 3px var(--c-accent2),0 0 24px rgba(127,196,255,.6)!important}
+
+/* Arriba a la derecha: hora y perfil */
+html.tema-consola .topbar{position:fixed!important;top:22px;right:40px;left:auto!important;height:62px!important;padding:0!important;margin:0!important;z-index:31;display:flex!important;align-items:center;gap:18px;background:none!important;border:0!important}
+html.tema-consola #breadcrumb,html.tema-consola .today-label{display:none!important}
+html.tema-consola .cs-clock{font:300 26px/1 'DM Sans',sans-serif;color:var(--c-ink);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+html.tema-consola .top-profile{display:flex!important;align-items:center;gap:10px;padding:4px 14px 4px 4px!important;border-radius:999px!important;background:var(--c-glass)!important;border:1px solid var(--c-line)!important;color:var(--c-ink)!important;box-shadow:none!important;transition:all .35s var(--c-ease)}
+html.tema-consola .top-profile:hover{background:var(--c-glass2)!important;box-shadow:0 0 0 2px #fff!important}
+html.tema-consola .top-profile img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+
+/* ---------- Contenido ---------- */
+html.tema-consola main{margin:0!important;padding:150px 0 120px!important;background:none!important}
+html.tema-consola .content{max-width:1280px!important;padding:0 40px!important}
+html.tema-consola .page-heading{align-items:flex-end!important;margin-bottom:30px!important}
+html.tema-consola .page-heading .eyebrow{color:var(--c-accent2)!important;letter-spacing:.24em!important}
+html.tema-consola .page-heading h1{font:300 clamp(40px,5vw,64px)/1.05 'DM Sans',sans-serif!important;letter-spacing:-.025em!important;color:var(--c-ink)!important}
+html.tema-consola .page-heading h1 span{color:var(--c-accent)!important}
+html.tema-consola .page-heading p{color:var(--c-muted)!important;font-size:17px!important}
+
+/* Tarjetas de cristal con foco */
+html.tema-consola :is(.connection,.today-card,.schedule,.week-summary,.alerts-panel,.report-card,.stat,.post,.composer,.sync-banner,.week-import,.pay-box,.overtime-panel,.community-intro,.history-item){background:var(--c-glass)!important;border:1px solid var(--c-line)!important;border-radius:22px!important;box-shadow:0 20px 50px rgba(0,0,0,.35)!important;color:var(--c-ink)!important;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);transition:transform .45s var(--c-ease),box-shadow .45s var(--c-ease),background .45s var(--c-ease)}
+html.tema-consola :is(.connection,.today-card,.week-summary,.alerts-panel,.report-card,.stat,.post,.pay-box):hover{transform:translateY(-3px) scale(1.006);background:rgba(255,255,255,.085)!important;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 34px rgba(61,139,255,.28),0 26px 60px rgba(0,0,0,.45)!important}
+html.tema-consola .today-card{background:linear-gradient(135deg,rgba(61,139,255,.35),rgba(255,255,255,.05))!important}
+html.tema-consola .today-card:before{display:none!important}
+html.tema-consola :is(h1,h2,h3,strong,b,.stat-value,.today-card h2){color:var(--c-ink)!important}
+html.tema-consola :is(.muted,.helper,p,small,.stat-detail,.stat-label,.today-card p,.today-card-label,.day-date small,.week-sub,.section-subtitle){color:var(--c-muted)!important}
+html.tema-consola .eyebrow,html.tema-consola .group-title{color:var(--c-accent2)!important}
+html.tema-consola .stat-value,html.tema-consola .overtime-totals strong,html.tema-consola .pay-box strong{color:var(--c-ink)!important;font-weight:300!important;letter-spacing:-.02em}
+html.tema-consola .pay-box span{color:var(--c-accent2)!important}
+
+/* Semana */
+html.tema-consola .schedule{padding:6px!important}
+html.tema-consola .day-item{border-color:var(--c-line)!important;background:none!important}
+html.tema-consola .day-row{background:none!important;color:var(--c-ink)!important;border-radius:16px!important;transition:background .35s var(--c-ease),box-shadow .35s var(--c-ease)}
+html.tema-consola .day-row:hover,html.tema-consola .day-row:focus-visible{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7);outline:none}
+html.tema-consola .day-item.is-today .day-row{background:rgba(61,139,255,.18)!important}
+html.tema-consola .day-date b,html.tema-consola .day-info strong{color:var(--c-ink)!important}
+html.tema-consola .day-line{background:var(--c-line)!important}
+
+/* Botones */
+html.tema-consola button.primary,html.tema-consola a.primary,html.tema-consola .primary{background:#fff!important;color:#06102a!important;border:0!important;border-radius:999px!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important;font-weight:700!important;transition:transform .3s var(--c-spring),box-shadow .3s var(--c-ease)!important}
+html.tema-consola .primary:hover{transform:scale(1.04);box-shadow:0 0 0 3px rgba(127,196,255,.6),0 12px 30px rgba(0,0,0,.4)!important}
+html.tema-consola :is(.secondary,button.secondary,a.secondary,.today-detail,.video-link){background:var(--c-glass2)!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:999px!important;box-shadow:none!important;transition:all .3s var(--c-ease)!important}
+html.tema-consola :is(.secondary,.today-detail):hover{background:rgba(255,255,255,.18)!important;box-shadow:0 0 0 2px rgba(255,255,255,.6)!important}
+html.tema-consola .text-button,html.tema-consola a{color:var(--c-accent2)!important}
+html.tema-consola .pill{background:rgba(127,196,255,.15)!important;color:var(--c-accent2)!important;border:0!important}
+html.tema-consola .pill.warning{background:rgba(255,190,90,.16)!important;color:#ffcf7a!important}
+html.tema-consola #newShift{box-shadow:0 0 0 0 rgba(255,255,255,0)!important}
+
+/* Formularios y diálogos */
+html.tema-consola :is(input,select,textarea){background:rgba(255,255,255,.07)!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:12px!important}
+html.tema-consola :is(input,select,textarea):focus{outline:none!important;box-shadow:0 0 0 2px var(--c-accent2)!important}
+html.tema-consola dialog{background:rgba(8,18,44,.82)!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:26px!important;box-shadow:0 40px 120px rgba(0,0,0,.6)!important;backdrop-filter:blur(26px)}
+html.tema-consola dialog[open]{animation:cs-dialog .45s var(--c-spring)}
+@keyframes cs-dialog{from{opacity:0;transform:scale(.94) translateY(12px)}}
+html.tema-consola dialog::backdrop{background:rgba(1,4,12,.6);backdrop-filter:blur(6px)}
+html.tema-consola label{color:var(--c-muted)!important}
+html.tema-consola footer{color:var(--c-dim)!important}
+html.tema-consola footer button{color:var(--c-muted)!important;background:none!important}
+html.tema-consola :is(.health-row,.extra-row,.alert-item,.report-line){border-color:var(--c-line)!important;color:var(--c-ink)!important;background:none!important}
+html.tema-consola .alert-item:hover,html.tema-consola .extra-row:hover{background:rgba(255,255,255,.06)!important}
+html.tema-consola #toast{background:rgba(255,255,255,.95)!important;color:#06102a!important;border-radius:999px!important}
+html.tema-consola .demo-bar{background:rgba(255,255,255,.12)!important;color:var(--c-ink)!important;border:1px solid var(--c-line);backdrop-filter:blur(12px)}
+html.tema-consola .demo-bar a{background:#fff!important;color:#06102a!important}
+
+/* Arranque */
+.cs-boot{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:#000;pointer-events:none}
+.cs-boot svg{width:120px;height:120px;overflow:visible}
+
+/* Celular: mosaicos abajo, como barra de control */
+@media(max-width:760px){
+  html.tema-consola .sidebar{inset:auto 0 0 0!important;padding:0 0 max(14px,env(safe-area-inset-bottom))!important;justify-content:center;background:linear-gradient(transparent,rgba(1,4,12,.92) 45%)!important}
+  html.tema-consola .sidebar nav{gap:10px!important;padding:14px 12px 0!important}
+  html.tema-consola .sidebar nav button{--size:52px}
+  html.tema-consola .sidebar nav button.active{--size:60px;font-size:0px!important;padding-right:0!important}
+  html.tema-consola .topbar{top:max(16px,env(safe-area-inset-top));right:16px}
+  html.tema-consola .cs-clock{font-size:20px}
+  html.tema-consola main{padding:86px 0 150px!important}
+  html.tema-consola .content{padding:0 16px!important}
+  html.tema-consola .cs-section-name{display:block}
+}
+.cs-section-name{display:none;position:fixed;top:max(22px,calc(env(safe-area-inset-top) + 8px));left:18px;z-index:31;font:600 15px 'DM Sans',sans-serif;color:#fff;letter-spacing:.02em}
+@media(prefers-reduced-motion:reduce){html.tema-consola *{transition:none!important;animation:none!important}}
+/* Piezas adicionales */
+html.tema-consola .schedule-header{background:none!important;border-bottom:1px solid var(--c-line)!important;color:var(--c-ink)!important}
+html.tema-consola :is(.icon-button,.week-controls button){background:var(--c-glass2)!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;box-shadow:none!important;transition:all .3s var(--c-ease)}
+html.tema-consola :is(.icon-button,.week-controls button):hover{box-shadow:0 0 0 2px #fff!important}
+html.tema-consola :is(.forum-post,.forum-aside,.comment,.comment-form,.comments,.feed-empty){background:var(--c-glass)!important;border:1px solid var(--c-line)!important;color:var(--c-ink)!important;box-shadow:none!important}
+html.tema-consola :is(.forum-post,.forum-aside){border-radius:22px!important;backdrop-filter:blur(18px)}
+html.tema-consola .forum-post:hover{box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 30px rgba(61,139,255,.25)!important}
+html.tema-consola .orbit-art{filter:saturate(.8) brightness(.9)}
+html.tema-consola .post-text{color:var(--c-ink)!important}
+html.tema-consola :is(.week-summary .stat,.stats .stat){background:rgba(255,255,255,.05)!important;border:1px solid var(--c-line)!important}
+html.tema-consola :is(.week-summary h2,.stat-value,.week-summary strong,.stat-value span){color:var(--c-ink)!important}
+html.tema-consola .stat.highlight{background:linear-gradient(135deg,rgba(61,139,255,.28),rgba(255,255,255,.04))!important}
+html.tema-consola .worked-caption{color:var(--c-dim)!important}
+html.tema-consola .live-dot{background:var(--c-accent2)!important;box-shadow:0 0 10px var(--c-accent2)}
+html.tema-consola .member-avatar{box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+/* Fondo bajo los mosaicos al hacer scroll y comentarios */
+html.tema-consola .sidebar:before{content:'';position:fixed;inset:0 0 auto 0;height:130px;background:linear-gradient(rgba(1,4,14,.92),rgba(1,4,14,.6) 60%,transparent);pointer-events:none;z-index:-1}
+html.tema-consola .comment>div{background:rgba(255,255,255,.06)!important;color:var(--c-ink)!important;border-radius:16px!important}
+html.tema-consola .comment p{color:var(--c-ink)!important}
+@media(max-width:760px){html.tema-consola .sidebar:before{display:none}html.tema-consola .topbar:before{content:'';position:fixed;inset:0 0 auto 0;height:80px;background:linear-gradient(rgba(1,4,14,.92),transparent);z-index:-1;pointer-events:none}}

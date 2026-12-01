@@ -7,13 +7,15 @@ const SITE_ORIGIN = "https://app.mijornada.workers.dev";
 const GOOGLE_CLIENT_ID =
   "228324033621-jb0ljnngkvhhticul7l8ja5qkc4ot3t9.apps.googleusercontent.com";
 
+// PREVIEW=1: versión de prueba separada (preview.mijornada.workers.dev), sin base de datos ni tareas programadas.
+const PREVIEW = process.env.PREVIEW === "1";
 const workerConfig = {
-  name: "app",
+  name: PREVIEW ? "preview" : "app",
   main: "./worker/index.ts",
   compatibility_date: "2026-05-15",
   compatibility_flags: ["nodejs_compat"],
   workers_dev: true,
-  d1_databases: [
+  d1_databases: PREVIEW ? [] : [
     {
       binding: "DB",
       database_name: "mijornada-db",
@@ -27,7 +29,7 @@ const workerConfig = {
     // Clave pública VAPID para notificaciones (la privada es el secreto VAPID_PRIVATE_JWK).
     VAPID_PUBLIC_KEY: "BF8EsASjQ9jyCgi10rhtoA6YJFXhdgElftavL6B3G2gK7xCvFb4s97iwsxBsq5HqHNoPkYY1K73wFdyy3xgn9Jw",
   },
-  triggers: { crons: ["* * * * *"] },
+  triggers: { crons: PREVIEW ? [] : ["* * * * *"] },
   observability: { enabled: true },
 };
 

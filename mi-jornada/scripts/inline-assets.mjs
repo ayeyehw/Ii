@@ -6,7 +6,8 @@ import {createHash} from 'node:crypto';
 const root='dist/client',server='dist/server';
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg','.woff2':'font/woff2','.woff':'font/woff'};
 const files={};
-(function walk(dir){for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else{const path='/'+relative(root,p).split('\\').join('/');const buf=readFileSync(p);files[path]=[types[extname(p).toLowerCase()]||'application/octet-stream',buf.toString('base64'),createHash('sha1').update(buf).digest('hex').slice(0,16)];}}})(root);
+const PREVIEW=process.env.PREVIEW==='1';
+(function walk(dir){for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else{if(!PREVIEW&&/theme-/.test(name))continue;const path='/'+relative(root,p).split('\\').join('/');let buf=readFileSync(p);if(!PREVIEW&&name.endsWith('.html'))buf=Buffer.from(buf.toString().replace(/<script src="\.\/theme-loader\.js[^"]*"><\/script>/g,''));files[path]=[types[extname(p).toLowerCase()]||'application/octet-stream',buf.toString('base64'),createHash('sha1').update(buf).digest('hex').slice(0,16)];}}})(root);
 writeFileSync(join(server,'static-assets.js'),'export default '+JSON.stringify(files)+';\n');
 writeFileSync(join(server,'entry.js'),`import app from './index.js';
 import files from './static-assets.js';
@@ -25,7 +26,7 @@ function serve(request){
 const ASSETS={fetch(input,init){const req=input instanceof Request?input:new Request(input,init);return serve(req)||new Response('Not found',{status:404});}};
 export default {
  ...app,
- fetch(request,env,ctx){const hit=serve(request);if(hit)return hit;return app.fetch(request,{...env,ASSETS},ctx);},
+ fetch(request,env,ctx){${PREVIEW?"const u=new URL(request.url);if(u.pathname==='/'||u.pathname==='/jornada/'&&!u.search)return Response.redirect(u.origin+'/jornada/?demo=1',302);":''}const hit=serve(request);if(hit)return hit;return app.fetch(request,{...env,ASSETS},ctx);},
 };
 `);
 const cfgPath=join(server,'wrangler.json'),cfg=JSON.parse(readFileSync(cfgPath,'utf8'));
