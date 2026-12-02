@@ -1,5 +1,7 @@
 import {seal,unseal,randomString,digest} from './gmail-vault.mjs';
 import {notifyAfterSync} from './push.mjs';
+import {applyAutoOvertime} from './domain/overtime-auto.mjs';
+import {chileClock} from './domain/attendance.mjs';
 import {readJournal,saveJournal,JournalError} from './journal.mjs';
 import {parseBreik,inferWeek,mergeShifts} from './domain/core.mjs';
 import {parseGeo,mergeMarks} from './domain/geo-core.mjs';
@@ -47,15 +49,16 @@ export async function syncGmail(db,env,owner,budget=SUBREQUEST_BUDGET){
   const geoMail=await readMany(token,geoBatch),breikMail=needBreik?await readMany(token,breikList.ids):[];const marks=[],weeks=new Map(),newlySeen=[...(geoMail.gone||[]),...(breikMail.gone||[])];let unparsed=0;
   for(const mail of geoMail){try{marks.push(parseGeo(mailText(mail),mail.id));}catch{unparsed++;newlySeen.push(mail.id);}}
   if(!breikMail.limited){breikMail.sort((a,b)=>Number(b.internalDate)-Number(a.internalDate));for(const mail of breikMail){newlySeen.push(mail.id);try{const text=mailText(mail),subject=mail.payload.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'',anchor=inferWeek(subject+' '+text,Number(mail.internalDate));if(!anchor||weeks.has(anchor))continue;weeks.set(anchor,parseBreik(text,anchor).map(s=>({...s,breikMessageId:mail.id})));}catch{}}}
-  let lastIncoming=[],lastNext=initial.data;
+  let lastIncoming=[],lastNext=initial.data,lastAuto=[];
   for(let attempt=0;attempt<2;attempt++){
    const current=attempt?await readJournal(db,owner):initial;const closures=await db.prepare("SELECT month FROM month_closures WHERE owner_id = ? AND status = 'closed'").bind(owner).all(),closed=new Set(closures.results.map(x=>x.month)),currentDays=new Map(current.data.shifts.map(s=>[s.date,s]));
    const incoming=[...weeks.values()].flat().filter(s=>!closed.has(s.date.slice(0,7))&&currentDays.get(s.date)?.breikMessageId!==s.breikMessageId);
    const next={...current.data,shifts:mergeShifts(current.data.shifts,incoming),marks:mergeMarks(current.data.marks||[],marks)};
+   {const clock=chileClock(),auto=applyAutoOvertime(next,{today:clock.slice(0,10),nowClock:clock,closedMonths:[...closed]});if(auto.changed)next.overtime=auto.overtime;lastAuto=auto.added;}
    lastIncoming=incoming;lastNext=next;
    try{if(JSON.stringify(next)!==JSON.stringify(current.data))await saveJournal(db,owner,next,current.revision,{actor:'gmail',connectionVersion:c.version});break;}catch(e){if(attempt===0&&(e.status===409||e.status===423))continue;throw e;}
   }
-  try{await notifyAfterSync(db,env,owner,{newShifts:lastIncoming,data:lastNext});}catch(e){console.error('notify failed',e?.message);}
+  try{await notifyAfterSync(db,env,owner,{newShifts:lastIncoming,data:lastNext,newOvertime:lastAuto});}catch(e){console.error('notify failed',e?.message);}
   const geoParsed=marks.length,geoRead=geoMail.length,breikRead=breikMail.length;
   const formatError=breikRead>0&&weeks.size===0?'No se pudo interpretar el formato de los correos de Breik.':(geoRead>=5&&geoParsed===0?'No se pudo interpretar el formato de los correos de GeoVictoria.':null);
   const limited=!!(geoMail.limited||breikMail.limited),more=limited||geoPending.length>geoBatch.length,nextSeen=[...new Set([...seen,...newlySeen])].slice(-SEEN_LIMIT);

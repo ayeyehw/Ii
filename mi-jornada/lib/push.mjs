@@ -55,11 +55,12 @@ export async function notifyOwner(db,env,owner,key,message){
 const dayName=date=>new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
 
 // Avisos tras una sincronización: horario nuevo de Breik y marcas olvidadas.
-export async function notifyAfterSync(db,env,owner,{newShifts=[],data}){
+export async function notifyAfterSync(db,env,owner,{newShifts=[],data,newOvertime=[]}){
  if(!pushReady(env))return;
  const clock=chileClock(),today=clock.slice(0,10),now=new Date();
  const weeks=new Map();for(const s of newShifts){if(s.off||s.date<today)continue;const id=s.breikMessageId||s.date;(weeks.get(id)||weeks.set(id,[]).get(id)).push(s);}
  for(const [id,list] of weeks){list.sort((a,b)=>a.date.localeCompare(b.date));await notifyOwner(db,env,owner,'breik:'+id,{title:'📅 Llegó tu horario',body:`${list.length} turno${list.length===1?'':'s'} desde el ${dayName(list[0].date)}. Toca para verlos.`,url:'/jornada/#semana',tag:'horario'});}
+ for(const x of newOvertime){const h=Math.floor(x.minutes/60),m=x.minutes%60;await notifyOwner(db,env,owner,'auto-extra:'+x.date,{title:'Horas extra detectadas',body:`${h?h+' h ':''}${m?m+' min ':''}el ${dayName(x.date)}. Ya quedaron registradas en Mis horas.`,url:'/jornada/#horas',tag:'extra-'+x.date});}
  const yesterday=addDays(today,-1);
  for(const shift of (data?.shifts||[])){
   if(shift.off||(shift.date!==today&&shift.date!==yesterday)||shift.attendanceMode==='manual')continue;

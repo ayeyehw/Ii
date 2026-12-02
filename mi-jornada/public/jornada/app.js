@@ -10,7 +10,7 @@ import './video-player.js';
 import {initExtras,notificationsHtml,calendarHtml,bindExtras,adminHtml} from './extras.js';
 import {marksForShift,suggestAttendance,mergeMarks} from './geo-core.mjs';
 import {loadCloud,saveCloud,cloudState} from './cloud.js';
-import {overtimeHtml,bindOvertime,exportOvertime,validateOvertime,mergeOvertime,commitOvertime,hydrateOvertime,openOvertimeForDate,extrasForDate} from './overtime.js';
+import {autoApply,overtimeHtml,bindOvertime,exportOvertime,validateOvertime,mergeOvertime,commitOvertime,hydrateOvertime,openOvertimeForDate,extrasForDate} from './overtime.js';
 import {isoDate,asDate,addDays,monday,planned,actual,duration,validate,example,parseBreik,inferWeek,mergeShifts} from './core.mjs';
 const $=s=>document.querySelector(s), KEY='mi-jornada-web-v1', CLIENT='mi-jornada-google-client';
 const today=chileClock().slice(0,10);let week=monday(today),page='semana',shifts=[],storageError='',draft=[],busy=false;
@@ -62,7 +62,7 @@ async function syncAll(){if(persistentState()?.connected)await syncPersistent(fa
 
 
 
-{const t=new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Santiago'});$('#todayLabel').textContent=t[0].toUpperCase()+t.slice(1);}page=currentPage();render();initializeAccount().then(()=>loadCloud()).then(data=>{shifts=data.shifts;hydrateOvertime(data.overtime);cloudReady=true;$('#newShift').disabled=false;render();initPersistent({render,reload:reloadCloud,toast:say});initExtras({render,toast:say});}).catch(e=>{$('#view').innerHTML='<section class="connection"><h2>No pudimos abrir tu espacio</h2><p class="error">'+esc(e.message)+'</p><a href="/jornada/">Continuar con Google</a><p><button class="secondary" id="retryLoad">Volver a intentar</button></p></section>';$('#retryLoad').onclick=()=>location.reload();});
+{const t=new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Santiago'});$('#todayLabel').textContent=t[0].toUpperCase()+t.slice(1);}page=currentPage();render();initializeAccount().then(()=>loadCloud()).then(data=>{shifts=data.shifts;hydrateOvertime(data.overtime);cloudReady=true;$('#newShift').disabled=false;render();initPersistent({render,reload:reloadCloud,toast:say});initExtras({render,toast:say});autoApply(say).then(n=>{if(n!==null)render();});}).catch(e=>{$('#view').innerHTML='<section class="connection"><h2>No pudimos abrir tu espacio</h2><p class="error">'+esc(e.message)+'</p><a href="/jornada/">Continuar con Google</a><p><button class="secondary" id="retryLoad">Volver a intentar</button></p></section>';$('#retryLoad').onclick=()=>location.reload();});
 
 function showShiftMarks(shift){showAttendanceDetail(shift);}
 form.elements.attendanceMode.onchange=()=>lockAttendanceForm(form);

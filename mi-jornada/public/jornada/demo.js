@@ -55,6 +55,9 @@ function startDemo(){
  });
  const todayShift=shifts.find(s=>s.date===today&&!s.off);
  if(todayShift&&now.minutes>mins(todayShift.start))addMark(today,mins(todayShift.start)+between(-6,3),'in');
+ // Un compañero vino en su día libre: la app lo detecta como horas extra.
+ const offWorked=shifts.filter(s=>s.off&&s.date<today).slice(-2)[0];
+ if(offWorked){addMark(offWorked.date,11*60+2,'in');addMark(offWorked.date,19*60+40,'out');}
  marks.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 
  // ---------- horas extra ----------
@@ -73,7 +76,8 @@ function startDemo(){
  let data={shifts,overtime,marks,googleClientId:''};
  const closures=new Map();
  const close=month=>closures.set(month,{closedAt:new Date(Date.now()-3*86400000).toISOString(),report:{...monthlyReport(data,month),sourceRevision:revision}});
- if(prevMonth<thisMonth)close(prevMonth);
+ // Mes cerrado de ejemplo: el anterior al pasado (el pasado queda abierto para mostrar las horas extra automáticas).
+ const closedMonth=addDays(prevMonth+'-01',-1).slice(0,7);close(closedMonth);
 
  // ---------- historial y papelera ----------
  const stamp=d=>new Date(Date.now()-d*3600000).toISOString();
@@ -82,7 +86,7 @@ function startDemo(){
   {id:'demo-h1',revision:12,created_at:stamp(2),actor:'gmail',summary:'Marcas: +4',details:{changes:[],totalChanges:0}},
   {id:'demo-h2',revision:11,created_at:stamp(26),actor:'gmail',summary:'Añadidos: 7',details:{changes:sample.map(s=>({collection:'shifts',type:'turno',date:s.date,action:'added',before:null,after:s})),totalChanges:7}},
   {id:'demo-h3',revision:10,created_at:stamp(50),actor:'user',summary:'Modificados: 1',details:{changes:overtime.slice(-1).map(x=>({collection:'overtime',type:'horas extra',date:x.date,action:'edited',before:{...x,minutes:x.minutes-30},after:x})),totalChanges:1}},
-  {id:'demo-h4',revision:9,created_at:stamp(76),actor:'user',summary:'Mes cerrado: '+prevMonth,details:{changes:[],totalChanges:0,month:prevMonth}},
+  {id:'demo-h4',revision:9,created_at:stamp(76),actor:'user',summary:'Mes cerrado: '+closedMonth,details:{changes:[],totalChanges:0,month:closedMonth}},
  ];
  const removed={id:'demo-extra-borrada',date:workedPast.at(-6)?.date||today,minutes:40,status:'registered',paidDate:'',note:'Registro duplicado por error.'};
  const trash=[{id:'demo-trash-1',entity_type:'overtime',date:removed.date,deleted_at:stamp(30),record:removed}];
