@@ -1,9 +1,11 @@
 // Detección automática de horas extra a partir de las marcas de GeoVictoria.
 // Se usa igual en el servidor (sincronización con la app cerrada) y en el navegador.
-//  - Día libre o sin turno con marcas completas: todo lo trabajado es extra (menos 30 min de colación si pasa de 6 h).
-//  - Día con turno: si la salida es N minutos o más después del horario, esos minutos son extra.
+//  - Día libre o sin turno con marcas completas: todo lo trabajado es extra. Con 4 marcas (entrada, salida a colación,
+//    vuelta de colación, salida) la colación real ya queda fuera; con solo 2 marcas se descuentan 30 min si pasa de 6 h.
+//  - Día con turno: si la salida es N minutos o más después del horario, esos minutos son extra; si marcó colación,
+//    no cuenta más que lo trabajado de verdad por sobre el turno (una colación larga compensa la salida tarde).
 // Respeta: registros editados o creados a mano, aprobados/pagados, descartados por la persona y meses cerrados.
-import {addDays, minutes as toMin} from './core.mjs';
+import {addDays, minutes as toMin, planned, periodOf} from './core.mjs';
 import {analyzeAttendance} from './attendance.mjs';
 
 export const AUTO_DEFAULTS = {autoOvertime: true, autoThreshold: 15};
@@ -22,7 +24,7 @@ function dayPairs(marks, date) {
     if (a.type !== 'in' || b.type !== 'out') return null;
     worked += (new Date(`${date}T${b.time}`) - new Date(`${date}T${a.time}`)) / 60000;
   }
-  return {worked: Math.round(worked), first: events[0].time, last: events.at(-1).time};
+  return {worked: Math.round(worked), first: events[0].time, last: events.at(-1).time, pairs: events.length / 2};
 }
 
 // Calcula las horas extra automáticas. today = 'AAAA-MM-DD' (hora de Chile), nowClock = 'AAAA-MM-DDTHH:MM:SS'.
@@ -36,14 +38,15 @@ export function detectAutoOvertime(data, {today, nowClock, closedMonths = []} = 
   const closed = new Set(closedMonths);
   const dates = new Set([...markDates, ...(data.shifts || []).map((s) => s.date)]);
   for (const date of dates) {
-    if (date < from || date > today || closed.has(date.slice(0, 7))) continue;
+    if (date < from || date > today || closed.has(periodOf(date))) continue;
     const s = shiftByDate.get(date);
     if (!s || s.off) {
       if (!markDates.has(date)) continue;
       const p = dayPairs(marks, date);
       if (!p || p.worked < threshold) continue;
-      const minutes = p.worked > 360 ? p.worked - 30 : p.worked;
-      found.set(date, {minutes, note: `${s ? 'Trabajaste en tu día libre' : 'Marcaste en un día sin turno programado'} (${hm(p.first)}–${hm(p.last)}${p.worked > 360 ? ', sin 30 min de colación' : ''}) · detectado por tus marcas`});
+      const assumed = p.pairs === 1 && p.worked > 360, minutes = assumed ? p.worked - 30 : p.worked;
+      if (minutes < threshold) continue;
+      found.set(date, {minutes, note: `${s ? 'Trabajaste en tu día libre' : 'Marcaste en un día sin turno programado'} (${hm(p.first)}–${hm(p.last)}${p.pairs > 1 ? ', sin la colación que marcaste' : assumed ? ', sin 30 min de colación' : ''}) · detectado por tus marcas`});
       continue;
     }
     if (s.attendanceMode === 'manual') continue;
@@ -51,7 +54,14 @@ export function detectAutoOvertime(data, {today, nowClock, closedMonths = []} = 
     if (nowClock < `${endDate}T${s.end}:00`) continue; // el turno aún no termina
     const a = analyzeAttendance(s, marks, new Date());
     if (!a.closed || a.exitDelta === null || a.exitDelta < threshold) continue;
-    found.set(date, {minutes: a.exitDelta, note: `Saliste ${fmtDur(a.exitDelta)} después del horario (${s.end} → ${hm(a.last.time)}) · detectado por tus marcas`});
+    const p = dayPairs(marks, date);
+    let minutes = a.exitDelta, colacion = '';
+    if (p && p.pairs > 1 && endDate === date) {
+      const over = p.worked - planned(s); // lo trabajado de verdad (sin la colación marcada) menos el turno
+      if (over < minutes) { minutes = over; colacion = ', descontando tu colación marcada'; }
+    }
+    if (minutes < threshold) continue;
+    found.set(date, {minutes, note: `Saliste ${fmtDur(a.exitDelta)} después del horario (${s.end} → ${hm(a.last.time)})${colacion} · detectado por tus marcas`});
   }
   return found;
 }
@@ -69,7 +79,7 @@ export function applyAutoOvertime(data, ctx) {
   const next = [];
   for (const x of current) {
     if (!x.auto) { next.push(x); continue; }
-    const editable = (x.status || 'registered') === 'registered' && x.date >= from && !closed.has(x.date.slice(0, 7));
+    const editable = (x.status || 'registered') === 'registered' && x.date >= from && !closed.has(periodOf(x.date));
     const hit = found.get(x.date);
     if (!editable) { next.push(x); continue; }
     if (!hit || manualDates.has(x.date) || dismissed.has(x.date) || !settings.autoOvertime) { changed = true; continue; } // ya no corresponde

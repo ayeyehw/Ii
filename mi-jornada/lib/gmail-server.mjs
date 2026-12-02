@@ -3,7 +3,7 @@ import {notifyAfterSync} from './push.mjs';
 import {applyAutoOvertime} from './domain/overtime-auto.mjs';
 import {chileClock} from './domain/attendance.mjs';
 import {readJournal,saveJournal,JournalError} from './journal.mjs';
-import {parseBreik,inferWeek,mergeShifts} from './domain/core.mjs';
+import {parseBreik,inferWeek,mergeShifts,periodOf} from './domain/core.mjs';
 import {parseGeo,mergeMarks} from './domain/geo-core.mjs';
 const scope='https://www.googleapis.com/auth/gmail.readonly';
 const context=(owner,client,type)=>`mi-jornada|${owner}|${client}|${type}`;
@@ -52,7 +52,7 @@ export async function syncGmail(db,env,owner,budget=SUBREQUEST_BUDGET){
   let lastIncoming=[],lastNext=initial.data,lastAuto=[];
   for(let attempt=0;attempt<2;attempt++){
    const current=attempt?await readJournal(db,owner):initial;const closures=await db.prepare("SELECT month FROM month_closures WHERE owner_id = ? AND status = 'closed'").bind(owner).all(),closed=new Set(closures.results.map(x=>x.month)),currentDays=new Map(current.data.shifts.map(s=>[s.date,s]));
-   const incoming=[...weeks.values()].flat().filter(s=>!closed.has(s.date.slice(0,7))&&currentDays.get(s.date)?.breikMessageId!==s.breikMessageId);
+   const incoming=[...weeks.values()].flat().filter(s=>!closed.has(periodOf(s.date))&&currentDays.get(s.date)?.breikMessageId!==s.breikMessageId);
    const next={...current.data,shifts:mergeShifts(current.data.shifts,incoming),marks:mergeMarks(current.data.marks||[],marks)};
    {const clock=chileClock(),auto=applyAutoOvertime(next,{today:clock.slice(0,10),nowClock:clock,closedMonths:[...closed]});if(auto.changed)next.overtime=auto.overtime;lastAuto=auto.added;}
    lastIncoming=incoming;lastNext=next;

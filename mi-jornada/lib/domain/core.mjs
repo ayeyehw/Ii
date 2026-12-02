@@ -49,3 +49,10 @@ export function inferWeek(text,received) {
 export function mergeShifts(current,incoming) {
  const map=new Map(current.map(s=>[s.date,s]));for(const s of incoming){validate(s);const old=map.get(s.date);map.set(s.date,old?{...s,id:old.id,actualIn:s.off?'':old.actualIn,actualOut:s.off?'':old.actualOut,actualBreak:old.actualBreak,note:old.note,completion:old.completion||'auto',attendanceMode:old.attendanceMode||(old.actualIn?'manual':'auto')}:s);}return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+
+// Periodo de pago: corte el día 20. El periodo "AAAA-MM" va del 21 del mes anterior al 20 de ese mes
+// y se nombra por el mes en que termina (ej.: 2026-12 = 21 nov – 20 dic).
+export const PAY_CUTOFF=20;
+export function periodOf(date){const y=Number(date.slice(0,4)),m=Number(date.slice(5,7)),d=Number(date.slice(8,10));if(d<=PAY_CUTOFF)return date.slice(0,7);return m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;}
+export function periodRange(month){const y=Number(month.slice(0,4)),m=Number(month.slice(5,7)),py=m===1?y-1:y,pm=m===1?12:m-1;return {start:`${py}-${String(pm).padStart(2,'0')}-${PAY_CUTOFF+1}`,end:`${month}-${String(PAY_CUTOFF).padStart(2,'0')}`};}
+export function periodLabel(month){const {start,end}=periodRange(month),f=d=>new Date(d+'T12:00:00').toLocaleDateString('es-CL',{day:'numeric',month:'short',timeZone:'UTC'}).replace('.','');return `${f(start)} – ${f(end)}`;}

@@ -29,3 +29,21 @@ test('marcas incompletas o detección apagada: no registra; corregir marcas actu
  assert.equal(again.added.length,0);assert.equal(again.overtime[0].minutes,300);
  assert.equal(applyAutoOvertime({...base,overtime:again.overtime,marks:[mark('2026-12-05','11:00:00','in'),mark('2026-12-05','16:00:00','out')]},ctx).changed,false,'estable');
 });
+test('colación marcada (4 marcas): día libre no descuenta 30 min extra; colación larga compensa salida tarde',()=>{
+ const off=applyAutoOvertime({...base,marks:[mark('2026-12-05','11:00:00','in'),mark('2026-12-05','15:00:00','out'),mark('2026-12-05','15:45:00','in'),mark('2026-12-05','20:00:00','out')]},ctx);
+ assert.equal(off.added[0].minutes,4*60+4*60+15);assert.match(off.added[0].note,/colación que marcaste/);
+ // turno 11–20 con 30 de colación = 510 min; sale 20:40 pero tomó 60 min de colación → real 520 → 10 min (< 15, no cuenta)
+ const long=applyAutoOvertime({...base,marks:[mark('2026-12-04','11:00:00','in'),mark('2026-12-04','15:00:00','out'),mark('2026-12-04','16:00:00','in'),mark('2026-12-04','20:40:00','out')]},ctx);
+ assert.equal(long.added.length,0);
+ // colación normal (30) y sale 20:40 → 40 min
+ const ok=applyAutoOvertime({...base,marks:[mark('2026-12-04','11:00:00','in'),mark('2026-12-04','15:00:00','out'),mark('2026-12-04','15:30:00','in'),mark('2026-12-04','20:40:00','out')]},ctx);
+ assert.deepEqual(ok.added.map(x=>[x.date,x.minutes]),[['2026-12-04',40]]);
+});
+test('periodo de pago con corte el 20',async()=>{
+ const {periodOf,periodRange}=await import('../lib/domain/core.mjs');
+ assert.equal(periodOf('2026-12-20'),'2026-12');assert.equal(periodOf('2026-12-21'),'2027-01');assert.equal(periodOf('2026-11-21'),'2026-12');assert.equal(periodOf('2026-01-05'),'2026-01');
+ assert.deepEqual(periodRange('2026-12'),{start:'2026-11-21',end:'2026-12-20'});assert.deepEqual(periodRange('2027-01'),{start:'2026-12-21',end:'2027-01-20'});
+ const {monthlyReport}=await import('../lib/domain/monthly.mjs');
+ const r=monthlyReport({shifts:[shift('2026-11-21','11:00','20:00'),shift('2026-12-20','11:00','20:00'),shift('2026-12-21','11:00','20:00')],marks:[],overtime:[{id:'a',date:'2026-11-25',minutes:60},{id:'b',date:'2026-12-22',minutes:60}]},'2026-12');
+ assert.deepEqual(r.rows.map(x=>x.date),['2026-11-21','2026-12-20']);assert.deepEqual(r.extras.map(x=>x.id),['a']);
+});

@@ -2,6 +2,7 @@
 // Se activa con /jornada/?demo=1. Intercepta las llamadas a /api/* y responde con datos de ejemplo
 // generados alrededor de la fecha de hoy. Todo vive en memoria: al recargar, la demo vuelve a empezar.
 import {monthlyReport} from './monthly.mjs';
+import {periodOf,periodRange} from './core.mjs';
 
 const FLAG='mj-demo';
 const params=new URLSearchParams(location.search);
@@ -61,8 +62,8 @@ function startDemo(){
  marks.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 
  // ---------- horas extra ----------
- const prevMonth=addDays(today.slice(0,7)+'-01',-1).slice(0,7),thisMonth=today.slice(0,7);
- const pick=(month,n)=>workedPast.filter(s=>s.date.startsWith(month)).slice(n,n+1)[0]?.date;
+ const thisMonth=periodOf(today),prevMonth=periodOf(addDays(periodRange(thisMonth).start,-1));
+ const pick=(month,n)=>workedPast.filter(s=>periodOf(s.date)===month).slice(n,n+1)[0]?.date;
  const overtime=[
   {date:pick(prevMonth,2),minutes:60,status:'paid',paidDate:thisMonth+'-05',note:'Cierre de caja con alta demanda.'},
   {date:pick(prevMonth,6),minutes:90,status:'paid',paidDate:thisMonth+'-05',note:'Evento especial en tienda.'},
@@ -77,7 +78,7 @@ function startDemo(){
  const closures=new Map();
  const close=month=>closures.set(month,{closedAt:new Date(Date.now()-3*86400000).toISOString(),report:{...monthlyReport(data,month),sourceRevision:revision}});
  // Mes cerrado de ejemplo: el anterior al pasado (el pasado queda abierto para mostrar las horas extra automáticas).
- const closedMonth=addDays(prevMonth+'-01',-1).slice(0,7);close(closedMonth);
+ const closedMonth=periodOf(addDays(periodRange(prevMonth).start,-1));close(closedMonth);
 
  // ---------- historial y papelera ----------
  const stamp=d=>new Date(Date.now()-d*3600000).toISOString();
