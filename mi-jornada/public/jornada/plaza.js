@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=8';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=8';
-import {Audio} from './plaza-audio.js?v=9';
+import {Audio} from './plaza-audio.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -544,7 +544,7 @@ function drawSky(t) {
   // sonido de lluvia
   const rainOn = w === 'lluvia' && S.mode === 'game' && Audio.sfxOn;
   if (rainOn && S.rainSnd && !S.rainSnd.file && Audio.files.lluvia) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; } // ya cargó la grabación
-  if (rainOn && !S.rainSnd) S.rainSnd = Audio.loop('lluvia', 0.45);
+  if (rainOn && !S.rainSnd) S.rainSnd = Audio.loop('lluvia', 0.2);
   if (!rainOn && S.rainSnd) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; }
   // Luz con mapa multiplicado: de noche todo toma un tono azul-morado y los faroles
   // tiñen el suelo de naranjo suave. Multiplicar nunca aclara, así que nada se quema.

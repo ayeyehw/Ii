@@ -18,7 +18,7 @@ export const Audio = {
           this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
         } catch { this.buf = null; }
         this.loadFile('grito', './plaza/grito.mp3?v=1');
-        this.loadFile('lluvia', './plaza/lluvia.mp3?v=1');
+        this.loadFile('lluvia', './plaza/lluvia.mp3?v=2');
       }
     }
     if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
