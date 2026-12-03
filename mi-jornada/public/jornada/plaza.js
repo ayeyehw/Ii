@@ -1380,7 +1380,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 if (DEMO) window.__pz = {S, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
-if (DEMO) { $('bagBtn').hidden = false; import('./plaza-inv.js?v=2').then((m) => m.initInv()); } // maqueta del inventario
+if (DEMO) { $('bagBtn').hidden = false; import('./plaza-inv.js?v=4').then((m) => m.initInv()); } // maqueta del inventario
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

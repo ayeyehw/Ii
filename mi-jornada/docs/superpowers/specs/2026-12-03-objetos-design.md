@@ -98,15 +98,14 @@ Efecto en la plaza hoy: Aguante → corazones extra (máx. +3); Fuerza → daño
 
 ## Interfaz
 
-Referencia: la interfaz de WoW clásico, en pixel art, tranquila.
-- Paneles oscuros semitransparentes con borde fino de bronce o piedra hecho de píxeles, sin esquinas redondeadas suaves.
-- Casillas cuadradas oscuras con el ícono pixel encima y el borde del color de la calidad.
-- Tooltip compacto: nombre en el color de la calidad, líneas pequeñas en blanco o gris, estadísticas positivas en verde, texto de ambientación en dorado tenue y cursiva pixel.
-- Ventanas: **Personaje** (casillas de equipo alrededor del personaje, más los totales de estadísticas), **Mochila** (cuadrícula, con pestañas o filtros por categoría), **Intercambio**, **Subasta** (lista con columnas, búsqueda y filtros), **Vendedor**.
-- Barra rápida abajo para consumibles y lanzables (reemplaza las 6 casillas).
-- En celular: ventanas a pantalla casi completa con cierre grande; mantener pulsado muestra el tooltip.
-- Sonidos suaves de abrir, cerrar, equipar y vender (con chirp).
-- Antes de construirla se muestran maquetas para que Alejandro elija el estilo.
+Referencia elegida por Alejandro: **Moonlighter** (la interfaz de WoW en CSS se veía "hecha por IA").
+- La interfaz es **arte, no cajas**: el inventario es un **cuaderno abierto** dibujado en pixel art (`art/objetos/cuaderno.px.js`), con la mochila en la página izquierda y el personaje con su equipo en la derecha.
+- **Misma escala de pixel que el juego.** Todo se pinta en un canvas a escala entera (pixeles físicos enteros por pixel del juego); nada de bordes CSS finos ni texto a otra escala.
+- **Paleta corta:** papel crema, turquesa de acento, tinta oscura y la cinta roja.
+- **Íconos en vez de palabras:** estadísticas en pestañas turquesa con ícono y número; categorías como marcadores con ícono; siluetas en las casillas de equipo vacías.
+- **Descripción en un papelito recortado** (9-slice), con el nombre en el color de la calidad (versión oscura legible sobre papel) y botones de papel.
+- El HUD del juego se oculta mientras el cuaderno está abierto. Después se pasa el HUD al mismo estilo (medallones, sin cajas).
+- Maqueta jugable en la demo (`plaza-inv.js`): botón de la mochila o tecla I.
 
 ## Decisiones tomadas en la revisión (decididas por Claude; Alejandro puede corregirlas)
 
