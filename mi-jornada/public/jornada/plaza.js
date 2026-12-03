@@ -38,7 +38,7 @@ const S = {
   path: null, goal: null, lastSend: 0, sentX: 0, sentY: 0, warping: false, keys: new Set(), joy: null, joyUsed: (() => { try { return localStorage.getItem('pz-joy') === '1'; } catch { return false; } })(), aim: null, sel: -1,
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
-  ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0,
+  ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
 };
 const MAGO = new Image(); MAGO.src = './plaza/mago.png?v=1'; // la cabeza del mago (foto pasada a pixel, con su permiso)
 const meP = () => S.players.get(S.me);
@@ -498,12 +498,15 @@ function render(t) {
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) drawFx(f, t);
   // mira para lanzar
-  if (S.aim !== null && S.pointer && meP()) {
-    const me = meP(), [wx, wy] = toWorld(S.pointer[0], S.pointer[1]), d = Math.hypot(wx - me.x, wy - me.y), k = d > 150 ? 150 / d : 1;
-    const tx = me.x + (wx - me.x) * k, ty = me.y + (wy - me.y) * k;
+  if (S.aim !== null && meP()) {
+    const me = meP(), [tx, ty] = aimTarget(), r = S.inv[S.aim] === 'fuego' ? 18 : 26, live = !S.aimTouch || S.aimHold !== null || S.slotDrag?.on;
+    // zona donde explota (anillo de puntos) y el arco del lanzamiento
+    ctx.fillStyle = live ? 'rgba(224,70,79,.25)' : 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.ellipse(tx, ty, r, r * 0.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = live ? '#e0464f' : '#fff8e6';
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t / 900; if (i % 2) ctx.fillRect(Math.round(tx + Math.cos(a) * r), Math.round(ty + Math.sin(a) * r * 0.5), 1, 1); }
     ctx.fillStyle = '#fff8e6';
     for (let i = 1; i < 10; i++) { const q = i / 10; ctx.fillRect(Math.round(me.x + (tx - me.x) * q), Math.round(me.y - 14 + (ty - me.y + 14) * q - Math.sin(q * Math.PI) * 30), 2, 2); }
-    ctx.strokeStyle = '#e0464f'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(tx) - 6.5, Math.round(ty) - 3.5, 13, 7);
+    drawFrame(ctx, 'item_' + S.inv[S.aim], tx - 8, ty - 12 - Math.abs(Math.sin(t / 200)) * 3);
   }
   // pantalla: nombres, vida, globos, textos flotantes
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -898,6 +901,11 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   closePop(); $('gestos').hidden = true;
+  if (S.aim !== null && e.pointerType !== 'mouse') { // en celular: arrastra para apuntar y suelta para lanzar
+    S.aimTouch = true; S.aimHold = e.pointerId; $('aimText').textContent = 'Suelta para lanzar';
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    return;
+  }
   if (e.pointerType === 'touch' && S.aim === null && !S.joy && e.clientX < innerWidth * 0.5) {
     S.joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: now0(), active: false};
     try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -926,10 +934,45 @@ function joyEnd(e) {
   else flushMove(now0(), true);
 }
 cv.addEventListener('pointerup', joyEnd);
+cv.addEventListener('pointerup', (e) => { if (S.aimHold === e.pointerId) { S.aimHold = null; S.pointer = [e.clientX, e.clientY]; throwAim(); } });
+cv.addEventListener('pointercancel', (e) => { if (S.aimHold === e.pointerId) { S.aimHold = null; $('aimText').textContent = aimHint(); } });
+// Apuntar: en celular el blanco queda un poco más arriba del dedo para que se vea.
+const AIM_LIFT = 48;
+function aimTarget() {
+  const me = meP(); let wx, wy;
+  if (S.pointer && (!S.aimTouch || S.aimHold !== null || S.slotDrag?.on)) [wx, wy] = toWorld(S.pointer[0], S.pointer[1] - (S.aimTouch ? AIM_LIFT : 0));
+  else { wx = me.x + (me.flip ? -60 : 60); wy = me.y; } // sin dedo todavía: muestra un tiro hacia donde miras
+  const d = Math.hypot(wx - me.x, wy - me.y), k = d > 150 ? 150 / d : 1;
+  return [me.x + (wx - me.x) * k, me.y + (wy - me.y) * k];
+}
+function throwAim() {
+  if (S.aim === null || !meP()) return;
+  const [x, y] = aimTarget(); send({t: 'throw', slot: S.aim, x: Math.round(x), y: Math.round(y)}); endAim();
+}
+const aimHint = () => (S.aimTouch ? 'Arrastra en la pantalla y suelta para lanzar' : 'Toca dónde lanzar');
+function startAim(i, touch) {
+  closePop(); S.aim = i; S.aimTouch = touch; S.aimHold = null; S.pointer = null;
+  $('aimText').textContent = aimHint(); $('aim').hidden = false; renderHud(); Audio.play('abrir');
+}
+// Arrastrar una bomba desde la mochila hasta el suelo (como lanzar con el dedo).
+addEventListener('pointermove', (e) => {
+  const d = S.slotDrag; if (!d || e.pointerId !== d.id) return;
+  if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 16) { d.on = true; startAim(d.i, true); $('aimText').textContent = 'Suelta donde quieres lanzar'; }
+  if (d.on) S.pointer = [e.clientX, e.clientY];
+});
+addEventListener('pointerup', (e) => {
+  const d = S.slotDrag; if (!d || e.pointerId !== d.id) return;
+  S.slotDrag = null; if (!d.on) return;
+  S.dragEnd = now0();
+  const inv = $('inv').getBoundingClientRect();
+  if (e.clientX <= inv.right + 10 && e.clientY >= inv.top - 10) { endAim(); toast('Lanzamiento cancelado'); } // soltaste sobre la mochila
+  else { S.pointer = [e.clientX, e.clientY]; throwAim(); }
+});
+addEventListener('pointercancel', (e) => { if (S.slotDrag?.id === e.pointerId) { if (S.slotDrag.on) endAim(); S.slotDrag = null; } });
 cv.addEventListener('pointercancel', joyEnd);
 function tapAt(cx, cy) {
   const [wx, wy] = toWorld(cx, cy), me = meP(); if (!me) return;
-  if (S.aim !== null) { send({t: 'throw', slot: S.aim, x: Math.round(wx), y: Math.round(wy)}); endAim(); return; }
+  if (S.aim !== null) { throwAim(); return; }
   for (const c of S.chicks.values()) if (Math.hypot(c.x - wx, c.y - 6 - wy) < 9) { // gallina: salta (y si la tocas mucho, te sigue)
     c.hopAt = now0(); c.taps++; Audio.play(Math.random() < 0.5 ? 'cloc' : 'cloc2');
     if (c.taps === 5) { c.follow = !c.follow; toast(c.follow ? 'La gallina ahora te sigue' : 'La gallina vuelve a pasear'); c.taps = 0; }
@@ -991,7 +1034,8 @@ function renderHud() {
     const k = S.inv[i], b = document.createElement('button');
     b.type = 'button'; b.className = 'px-btn slot' + (k ? '' : ' empty') + (S.aim === i || S.sel === i ? ' sel' : '');
     if (k && G.A) {
-      b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', ITEM_NAMES[k]); b.onclick = () => slotTap(i);
+      b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', ITEM_NAMES[k]); b.onclick = () => { if (now0() - (S.dragEnd || 0) > 350) slotTap(i); };
+      if (k === 'bomba' || k === 'fuego') b.onpointerdown = (e) => { if (e.pointerType !== 'mouse') S.slotDrag = {i, id: e.pointerId, x: e.clientX, y: e.clientY, on: false}; };
       if (k === 'espada' && S.weapon === 'espada') { const s = document.createElement('span'); s.className = 'eq'; s.textContent = 'EN MANO'; b.append(s); }
     } else { b.disabled = true; b.setAttribute('aria-label', 'Espacio vacío'); }
     box.append(b);
@@ -1013,11 +1057,11 @@ function slotTap(i) {
 function closePop() { if (!$('itemPop').hidden) { $('itemPop').hidden = true; S.sel = -1; renderHud(); } }
 $('itemUse').onclick = () => {
   const i = S.sel, k = S.inv[i]; closePop(); if (!k) return;
-  if (k === 'bomba' || k === 'fuego') { S.aim = i; $('aim').hidden = false; renderHud(); Audio.play('abrir'); return; }
+  if (k === 'bomba' || k === 'fuego') { startAim(i, matchMedia('(pointer:coarse)').matches); return; }
   send({t: 'use', slot: i});
 };
 $('itemDrop').onclick = () => { const i = S.sel; closePop(); if (S.inv[i]) { send({t: 'drop', slot: i}); Audio.play('cerrar'); } };
-function endAim() { S.aim = null; $('aim').hidden = true; renderHud(); }
+function endAim() { S.aim = null; S.aimHold = null; $('aim').hidden = true; renderHud(); }
 $('aimCancel').onclick = endAim;
 
 function openSheet(id) {

@@ -32,7 +32,7 @@
     <input id="chatText" maxlength="80" placeholder="Di algo…" enterkeyhint="send">
     <button class="px-btn" type="submit">Enviar</button>
   </form>
-  <div class="aim" id="aim" hidden>Toca dónde lanzar <button class="px-btn" type="button" id="aimCancel">Cancelar</button></div>
+  <div class="aim" id="aim" hidden><span id="aimText">Toca dónde lanzar</span> <button class="px-btn" type="button" id="aimCancel">Cancelar</button></div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -91,6 +91,6 @@
 
 <div class="rotate" id="rotate"><canvas id="rotateIcon" width="96" height="96"></canvas><p>Gira tu celular para jugar</p></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
-<script type="module" src="./plaza.js?v=6"></script>
+<script type="module" src="./plaza.js?v=7"></script>
 </body>
 </html>
