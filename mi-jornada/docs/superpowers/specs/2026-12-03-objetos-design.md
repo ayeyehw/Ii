@@ -1,6 +1,6 @@
 # Sistema de objetos de La Plaza: diseño
 
-Fecha: 2026-12-03 · Estado: borrador para aprobar
+Fecha: 2026-12-03 · Estado: aprobado por Alejandro
 
 ## Intención
 
@@ -23,7 +23,7 @@ Lo que hace que valga la pena: que tu mochila cuente tu historia ("Espada del Ha
 5. **Intercambio en persona** seguro: ventana con dos lados, ambos confirman, es atómico.
 6. **Casa de subastas** en la plaza: publicar, buscar y filtrar por categoría y calidad, comprar al precio fijo y cobrar aunque estés desconectado. Comisión pequeña como sumidero de monedas.
 7. **Vendedor** (NPC) que compra basura y objetos a precio fijo y vende consumibles básicos.
-8. **Fuentes de objetos que existen hoy:** aparición en el mapa (ya existe), fuente de los deseos, premios de los eventos (lluvia de bombas, carrera, huevos) y cofres nuevos escondidos en los mapas. Pesca y excavación quedan para después.
+8. **Fuentes de objetos que existen hoy:** aparición en el mapa (ya existe), premios de los eventos (lluvia de bombas, carrera, huevos) y cofres nuevos escondidos en los mapas. Pesca y excavación quedan para después.
 9. **Migración** de los perfiles actuales: el `inv` de nombres pasa a instancias, sin perder nada.
 10. **Estadísticas que importan ya:** el combate de la plaza (golpe, bombas, espada) usa las estadísticas del equipo (ver Estadísticas). Así el equipo tiene un sentido antes de que existan las mazmorras.
 
@@ -121,7 +121,8 @@ Referencia elegida por Alejandro: **Moonlighter** (la interfaz de WoW en CSS se 
   - diamante → Materiales / Naturaleza (gema).
   - huevo → Semillas y crías.
   - Los objetos migrados son apilables, así que no llevan serie.
-- **De dónde sale el equipo:** lo que aparece suelto en el mapa da basura, comunes y materiales. Lo verde hacia arriba sale de cofres escondidos, premios de eventos y (según la respuesta pendiente) la fuente. Así conseguir algo bueno tiene mérito.
+- **Fuente de los deseos (decidido por Alejandro al aprobar):** sigue siendo solo de personajes; no da objetos.
+- **De dónde sale el equipo:** lo que aparece suelto en el mapa da basura, comunes y materiales. Lo verde hacia arriba sale de cofres escondidos y premios de eventos. Así conseguir algo bueno tiene mérito.
 - **Orden del trabajo:** primero servidor, protocolo y pruebas; la interfaz se construye después de que Alejandro elija entre maquetas.
 
 ## Lo que queda a criterio del constructor
