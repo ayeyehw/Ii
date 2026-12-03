@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2a1c28">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=1">
+<link rel="stylesheet" href="./casa.css?v=2">
 </head>
 <body>
 <canvas id="cuarto" aria-label="Tu casa"></canvas>
@@ -14,20 +14,21 @@
 <header class="top">
   <a class="btn" href="./plaza.html" aria-label="Volver a la plaza">← Plaza</a>
   <span class="titulo">Mi casa</span>
-  <span class="ayuda" id="ayuda">Toca un mueble para moverlo o girarlo</span>
+  <span class="ayuda" id="ayuda">Toca el piso para caminar · toca un mueble para usarlo</span>
 </header>
 
 <div class="acciones" id="acciones" hidden>
+  <button class="btn ok" id="sentarBtn" type="button" hidden>Sentarse <kbd>S</kbd></button>
   <button class="btn" id="girarBtn" type="button">Girar <kbd>R</kbd></button>
   <button class="btn" id="moverBtn" type="button">Mover <kbd>M</kbd></button>
   <button class="btn" id="guardarBtn" type="button">Guardar <kbd>G</kbd></button>
-  <button class="btn ok" id="listoBtn" type="button">Listo</button>
+  <button class="btn" id="listoBtn" type="button">Listo</button>
 </div>
 
 <footer class="bandeja" aria-label="Muebles guardados">
   <div class="cajon" id="cajon"></div>
 </footer>
 
-<script type="module" src="./casa.js?v=1"></script>
+<script type="module" src="./casa.js?v=3"></script>
 </body>
 </html>

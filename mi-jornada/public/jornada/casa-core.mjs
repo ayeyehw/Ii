@@ -22,9 +22,10 @@ export function cellsOf({tpl, i, j, dir}) {
   return out;
 }
 
-export function canPlace(casa, m, ignoreUid = null) {
+// blocked: casillas donde hay alguien parado (no se le puede poner un mueble encima).
+export function canPlace(casa, m, ignoreUid = null, blocked = []) {
   if (!MUEBLES[m.tpl]) return false;
-  const taken = new Set();
+  const taken = new Set(blocked.map(([a, b]) => a + ',' + b));
   for (const o of casa.items.values()) if (o.uid !== ignoreUid) for (const [a, b] of cellsOf(o)) taken.add(a + ',' + b);
   for (const [a, b] of cellsOf(m)) {
     if (a < 0 || b < 0 || a >= casa.w || b >= casa.h) return false;
@@ -70,3 +71,35 @@ export function drawOrder(casa) {
   const key = (m) => { const [ni, nj] = fpOf(m.tpl, m.dir); return m.i + ni + m.j + nj; };
   return [...casa.items.values()].sort((a, b) => key(a) - key(b) || a.i - b.i);
 }
+
+// ¿Qué mueble ocupa la casilla (i, j)?
+export function at(casa, i, j) {
+  for (const m of casa.items.values()) for (const [a, b] of cellsOf(m)) if (a === i && b === j) return m;
+  return null;
+}
+
+export const isFree = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && !at(casa, i, j);
+
+// Camino más corto por casillas libres (pasos de una casilla). Con seat: true, la meta puede ser un asiento.
+export function findPath(casa, from, to, {seat = false} = {}) {
+  const [ti, tj] = to, goal = ti + ',' + tj;
+  const okGoal = isFree(casa, ti, tj) || (seat && ti >= 0 && tj >= 0 && ti < casa.w && tj < casa.h && MUEBLES[at(casa, ti, tj)?.tpl]?.sentar);
+  if (!okGoal) return null;
+  const prev = new Map([[from[0] + ',' + from[1], null]]), q = [from];
+  while (q.length) {
+    const [i, j] = q.shift(), k = i + ',' + j;
+    if (k === goal) {
+      const path = []; for (let c = k; c; c = prev.get(c)) path.unshift(c.split(',').map(Number));
+      return path;
+    }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj, kk = a + ',' + b;
+      if (prev.has(kk) || !(kk === goal || isFree(casa, a, b))) continue;
+      prev.set(kk, k); q.push([a, b]);
+    }
+  }
+  return null;
+}
+
+// Hacia dónde queda el frente de un asiento en cada vista (paso en casillas: [di, dj]).
+export const seatFacing = (dir) => [[1, 0], [0, 1], [-1, 0], [0, -1]][dir & 3];

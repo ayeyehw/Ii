@@ -90,6 +90,7 @@ function onMsg(m) {
       Object.assign(S, {bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity});
       quickbar();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
+      if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       invMod?.redraw();
       if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
       renderHud(); if (!$('coleccion').hidden) renderCollection(); if (!$('fuente').hidden) renderWish();
@@ -1355,7 +1356,7 @@ function renderCollection() {
     b.append(charCanvas(c, {locked: !owned, size: 48}));
     const s = document.createElement('span'); s.textContent = owned ? RARITY_NAMES[RARITY[c]] : '???'; b.append(s);
     b.setAttribute('aria-label', owned ? `Personaje ${c + 1}, ${RARITY_NAMES[RARITY[c]]}` : 'Bloqueado');
-    if (owned) b.onclick = () => { if (S.look?.c === c) return; send({t: 'look', c}); Audio.play('brillo'); S.look = {c}; renderCollection(); };
+    if (owned) b.onclick = () => { if (S.look?.c === c) return; send({t: 'look', c}); Audio.play('brillo'); S.look = {c}; if (!DEMO) try { localStorage.setItem('pz-look', String(c)); } catch {} renderCollection(); };
     grid.append(b);
   }
 }

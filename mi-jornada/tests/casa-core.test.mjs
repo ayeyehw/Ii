@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder} from '../lib/casa-core.mjs';
+import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing} from '../lib/casa-core.mjs';
 
 test('fpOf: la huella se voltea en las vistas impares', () => {
   assert.deepEqual(MUEBLES.sofa_gato.fp, [1, 3]);
@@ -54,4 +54,28 @@ test('drawOrder: lo de atrás primero', () => {
   place(c, {uid: 'adelante', tpl: 'sofa_gato', i: 5, j: 2, dir: 0});
   place(c, {uid: 'atras', tpl: 'sofa_gato', i: 0, j: 0, dir: 1});
   assert.deepEqual(drawOrder(c).map((m) => m.uid), ['atras', 'adelante']);
+});
+
+test('findPath: rodea muebles y se queda en el cuarto', () => {
+  const c = createCasa({w: 4, h: 4, door: [0, 0]});
+  place(c, {uid: 'a', tpl: 'sofa_gato', i: 1, j: 0, dir: 0});          // pared en la fila i = 1, j 0..2
+  const p = findPath(c, [0, 0], [2, 0]);
+  assert.deepEqual(p[0], [0, 0]); assert.deepEqual(p.at(-1), [2, 0]);
+  assert.equal(p.length, 1 + 2 + 3 + 3, 'da la vuelta por j = 3');
+  for (const [i, j] of p) assert.ok(isFree(c, i, j), `${i},${j} libre`);
+  for (let k = 1; k < p.length; k++) assert.equal(Math.abs(p[k][0] - p[k - 1][0]) + Math.abs(p[k][1] - p[k - 1][1]), 1, 'pasos de una casilla');
+  assert.equal(findPath(c, [0, 0], [1, 1]), null, 'no se pisa un sofá');
+  assert.deepEqual(findPath(c, [0, 0], [1, 1], {seat: true}).at(-1), [1, 1], 'pero sí se sienta en él');
+  assert.deepEqual(findPath(c, [3, 3], [3, 3]), [[3, 3]]);
+  assert.equal(findPath(c, [0, 0], [9, 9]), null);
+});
+
+test('canPlace: no encima de alguien parado', () => {
+  const c = createCasa({w: 6, h: 6, door: [5, 5]});
+  assert.equal(canPlace(c, {tpl: 'sofa_gato', i: 0, j: 0, dir: 0}, null, [[0, 2]]), false);
+  assert.ok(canPlace(c, {tpl: 'sofa_gato', i: 0, j: 0, dir: 0}, null, [[1, 2]]));
+});
+
+test('seatFacing: hacia dónde mira quien se sienta', () => {
+  assert.deepEqual([0, 1, 2, 3].map(seatFacing), [[1, 0], [0, 1], [-1, 0], [0, -1]]);
 });
