@@ -29,6 +29,11 @@ const workerConfig = {
     // Clave pública VAPID para notificaciones (la privada es el secreto VAPID_PRIVATE_JWK).
     VAPID_PUBLIC_KEY: "BF8EsASjQ9jyCgi10rhtoA6YJFXhdgElftavL6B3G2gK7xCvFb4s97iwsxBsq5HqHNoPkYY1K73wFdyy3xgn9Jw",
   },
+  // Plaza: sala en vivo (Durable Object con SQLite, disponible en el plan gratis).
+  ...(PREVIEW ? {} : {
+    durable_objects: { bindings: [{ name: "PLAZA", class_name: "PlazaRoom" }] },
+    migrations: [{ tag: "v1", new_sqlite_classes: ["PlazaRoom"] }],
+  }),
   triggers: { crons: PREVIEW ? [] : ["* * * * *"] },
   observability: { enabled: true },
 };

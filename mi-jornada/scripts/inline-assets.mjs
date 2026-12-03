@@ -10,6 +10,7 @@ const PREVIEW=process.env.PREVIEW==='1';
 (function walk(dir){for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else{if(!PREVIEW&&/theme-/.test(name))continue;const path='/'+relative(root,p).split('\\').join('/');let buf=readFileSync(p);if(!PREVIEW&&name.endsWith('.html'))buf=Buffer.from(buf.toString().replace(/<script src="\.\/theme-loader\.js[^"]*"><\/script>/g,''));files[path]=[types[extname(p).toLowerCase()]||'application/octet-stream',buf.toString('base64'),createHash('sha1').update(buf).digest('hex').slice(0,16)];}}})(root);
 writeFileSync(join(server,'static-assets.js'),'export default '+JSON.stringify(files)+';\n');
 writeFileSync(join(server,'entry.js'),`import app from './index.js';
+export * from './index.js';
 import files from './static-assets.js';
 const cache=new Map();
 function bytes(b64){let v=cache.get(b64);if(!v){const s=atob(b64);v=new Uint8Array(s.length);for(let i=0;i<s.length;i++)v[i]=s.charCodeAt(i);cache.set(b64,v);}return v;}

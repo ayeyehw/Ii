@@ -3,9 +3,41 @@ import handler from "vinext/server/fetch-handler";
 import { runGmailJob } from "../lib/gmail-server.mjs";
 // @ts-ignore - módulo JS sin tipos
 import { checkHealth } from "../lib/health.mjs";
+// @ts-ignore - módulo JS sin tipos
+import { PlazaRoom } from "../lib/plaza-room.mjs";
+// @ts-ignore - módulo JS sin tipos
+import { validLook } from "../lib/plaza-core.mjs";
+import { user } from "../lib/session";
+
+export { PlazaRoom };
+
+// Plaza: autentica la sesión y entrega la identidad al Durable Object en cabeceras internas.
+async function plazaSocket(request: Request, env: Cloudflare.Env): Promise<Response> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const e = env as any;
+  if (!e.PLAZA) return new Response("La plaza no está disponible aquí.", { status: 503 });
+  if (request.headers.get("Upgrade") !== "websocket") return new Response("Se esperaba WebSocket", { status: 426 });
+  if (request.headers.get("origin") !== new URL(request.url).origin) return new Response("Origen no permitido.", { status: 403 });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const u: any = await user(request);
+  if (!u) return new Response("Inicia sesión para continuar.", { status: 401 });
+  const owner = u.journal_owner;
+  let look = null;
+  try {
+    const row = await e.DB.prepare("SELECT look FROM plaza_avatars WHERE owner_id = ?").bind(owner).first();
+    if (row) look = validLook(JSON.parse(row.look));
+  } catch { /* tabla aún no creada */ }
+  const headers = new Headers(request.headers);
+  headers.set("X-Plaza-Owner", owner);
+  headers.set("X-Plaza-Name", encodeURIComponent(u.name || ""));
+  headers.set("X-Plaza-Look", JSON.stringify(look));
+  headers.set("X-Plaza-Admin", e.ADMIN_OWNER_ID && owner === e.ADMIN_OWNER_ID ? "1" : "0");
+  return e.PLAZA.get(e.PLAZA.idFromName("plaza")).fetch(new Request(request.url, { headers }));
+}
 
 const worker = {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext) {
+    if (new URL(request.url).pathname === "/api/plaza/ws") return plazaSocket(request, env);
     return handler.fetch(request, env, ctx);
   },
   // Sincronización de Gmail cada hora (sustituye la automatización que existía en ChatGPT).
