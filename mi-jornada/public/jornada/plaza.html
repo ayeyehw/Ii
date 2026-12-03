@@ -9,6 +9,7 @@
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./plaza.css?v=4">
+<link rel="stylesheet" href="./plaza-inv.css?v=1">
 </head>
 <body class="en-menu">
 <canvas id="world" aria-label="La Plaza"></canvas>
@@ -22,7 +23,7 @@
     <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
     <button class="px-btn px-icon" id="chatBtn" type="button" aria-label="Escribir en el chat" data-icon="chat"></button>
   </div>
-  <div class="hud-bl"><div class="inv" id="inv" aria-label="Tu mochila"></div></div>
+  <div class="hud-bl"><button class="px-btn" id="bagBtn" type="button" aria-label="Inventario" hidden><canvas id="bagIcon" width="32" height="32"></canvas></button><div class="inv" id="inv" aria-label="Tu mochila"></div></div>
   <div class="hud-br">
     <div class="gestos" id="gestos" hidden></div>
     <button class="px-btn px-round small" id="gestoBtn" type="button" aria-label="Gestos" data-icon="gesto"></button>
@@ -110,8 +111,29 @@
   </div>
 </section>
 
+<section class="iv-sheet" id="inventario" hidden aria-label="Inventario">
+  <div class="iv-box" id="ivBox">
+    <div class="iv-panel iv-char">
+      <div class="iv-head"><h3>Personaje</h3><small id="ivIlvl"></small></div>
+      <div class="iv-doll">
+        <div class="iv-col" id="iv-izq"></div>
+        <div class="iv-mid"><canvas id="ivChar" width="96" height="96"></canvas><ul class="iv-stats" id="ivStats"></ul></div>
+        <div class="iv-col" id="iv-der"></div>
+      </div>
+      <div class="iv-low" id="iv-abajo"></div>
+    </div>
+    <div class="iv-panel iv-bag">
+      <div class="iv-head"><h3>Mochila</h3><button class="iv-x" type="button" id="ivClose" aria-label="Cerrar">×</button></div>
+      <div class="iv-tabs" id="ivTabs"></div>
+      <div class="iv-grid" id="ivGrid"></div>
+      <div class="iv-foot"><span id="ivUsed"></span><span class="oro" id="ivCoins"></span></div>
+    </div>
+  </div>
+  <div class="iv-tip" id="ivTip" hidden></div>
+</section>
+
 <div class="rotate" id="rotate"><canvas id="rotateIcon" width="96" height="96"></canvas><p>Gira tu celular para jugar</p></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
-<script type="module" src="./plaza.js?v=10"></script>
+<script type="module" src="./plaza.js?v=12"></script>
 </body>
 </html>
