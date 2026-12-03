@@ -9,15 +9,15 @@ export const SPRITES = {
   arbol: [31, 43, 22, 10], arbolAncho: [44, 43, 34, 10], arbolClaro: [31, 43, 22, 10], arbolClaroAncho: [44, 43, 34, 10],
   arbolAlto: [24, 54, 16, 9], arbolGrande: [46, 76, 30, 12], arbolGrande2: [47, 76, 30, 12],
   rosa: [31, 43, 22, 10], rosaAncho: [44, 43, 34, 10], rosaAlto: [24, 54, 16, 9], rosaGrande: [46, 75, 30, 12],
-  maceta: [16, 27, 14, 6], macetaRosa: [16, 30, 14, 6], banca: [32, 22, 30, 8], farol: [12, 45, 6, 4], letrero: [24, 25, 14, 5],
+  maceta: [16, 27, 14, 6], macetaRosa: [16, 30, 14, 6], banca: [32, 22, 30, 8], farol: [12, 45, 6, 4], letrero: [16, 18, 12, 5],
   tablon: [54, 46, 50, 6], roca: [23, 32, 20, 9], rocaChica: [23, 23, 20, 8], cerca: [30, 13, 30, 6], poste: [6, 45, 6, 45],
   espada: [23, 24, 21, 9], fuente: [48, 64, 44, 22],
   hongo: [16, 16, 0, 0], hongoRojo: [16, 16, 0, 0], pasto: [16, 16, 0, 0], flores: [16, 16, 0, 0], floresRosa: [16, 16, 0, 0],
 };
 
 // Ítems que se pueden recoger y usar.
-export const ITEM_KINDS = ['rosa', 'corazon', 'estrella', 'bomba', 'huevo', 'diamante', 'fuego', 'hongo'];
-export const ITEM_NAMES = {rosa: 'Rosa', corazon: 'Corazón', estrella: 'Estrella', bomba: 'Bomba', huevo: 'Huevo', diamante: 'Diamante', fuego: 'Fuego', hongo: 'Hongo'};
+export const ITEM_KINDS = ['rosa', 'corazon', 'estrella', 'bomba', 'huevo', 'diamante', 'fuego', 'hongo', 'espada'];
+export const ITEM_NAMES = {rosa: 'Rosa', corazon: 'Corazón', estrella: 'Estrella', bomba: 'Bomba', huevo: 'Huevo', diamante: 'Diamante', fuego: 'Fuego', hongo: 'Hongo', espada: 'Espada legendaria', moneda: 'Moneda'};
 
 const border = (keys, y, xs) => xs.map((x, i) => [keys[i % keys.length], x, y]);
 const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
@@ -87,6 +87,14 @@ export const MAPS = {
   },
 };
 export const MAP_IDS = Object.keys(MAPS);
+
+// Cosas con las que se puede interactuar.
+export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
+export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
+export const SECRETS = [{id: 'arbol', map: 'plaza', x: 100, y: 100, r: 10}]; // escondite detrás del árbol rosado
+export const READABLE = {letrero: 1, tablon: 1};
+// Asientos de una banca (dos lugares por banca).
+export const seatsOf = (x, y) => [[x - 7, y - 3], [x + 7, y - 3]];
 
 // Rectángulos que chocan, calculados una vez por mapa.
 const blockCache = new Map();

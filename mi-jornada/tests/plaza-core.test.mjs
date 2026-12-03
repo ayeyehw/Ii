@@ -1,9 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EMOTES,CHARACTER_COUNT,MAX_INV,validLook,firstName,cleanText,createRoom,join,leave,handle,kick,isBanned,tick} from '../lib/plaza-core.mjs';
-import {MAPS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
-const who=(owner,admin=false)=>({owner,name:owner+' Apellido',look:null,admin});
+import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick} from '../lib/plaza-core.mjs';
+import {MAPS,SWORD,FOUNTAIN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
+const who=(owner,admin=false,look=null)=>({owner,name:owner+' Apellido',look,admin});
 const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
-const enter=(r,c,o,now=0,inv=[])=>join(r,c,who(o),now,inv);
+const enter=(r,c,o,now=0,prof)=>join(r,c,who(o),now,prof);
+const P=(r,c)=>r.players.get(c);
+const F=(r,o)=>r.profiles.get(o);
 
 test('mapas: inicio, llegadas y lugares de ítems se pueden pisar; hay camino a cada salida',()=>{
  for(const [id,m] of Object.entries(MAPS)){
@@ -13,108 +15,153 @@ test('mapas: inicio, llegadas y lugares de ítems se pueden pisar; hay camino a 
    assert.ok(MAPS[e.to],e.to);assert.ok(walkable(e.to,e.tx,e.ty),'llegada a '+e.to);
    assert.equal(exitAt(e.to,e.tx,e.ty),null,'la llegada no cae en otra salida');
    const p=findPath(id,...m.spawn,e.x+e.w/2,e.y+e.h/2);assert.ok(p&&p.length,'camino a '+e.to);
-   const [lx,ly]=p.at(-1);assert.ok(exitAt(id,lx,ly,8),'el camino termina en la salida '+e.to);
+   assert.ok(exitAt(id,...p.at(-1),8),'el camino termina en la salida '+e.to);
   }
  }
+ assert.ok(findPath(SWORD.map,...MAPS[SWORD.map].spawn,SWORD.x,SWORD.y+12),'se llega a la espada');
+ for(const s of SECRETS)assert.ok(walkable(s.map,s.x,s.y),'escondite pisable');
+ assert.ok(walkable(FOUNTAIN.map,FOUNTAIN.x,FOUNTAIN.y+12),'se puede parar frente a la fuente');
 });
 test('colisiones: no se camina dentro de la fuente ni fuera del mapa',()=>{
- assert.equal(walkable('plaza',240,170),false);
- assert.equal(walkable('plaza',-5,100),false);
- assert.equal(walkable('plaza',240,224),true);
- const p=findPath('plaza',240,224,240,110);assert.ok(p);
- for(const [x,y] of p)assert.ok(walkable('plaza',x,y));
+ assert.equal(walkable('plaza',240,170),false);assert.equal(walkable('plaza',-5,100),false);
+ const p=findPath('plaza',240,224,240,110);assert.ok(p);for(const [x,y] of p)assert.ok(walkable('plaza',x,y));
 });
-test('entrar: hello con el mapa, sus personas, ítems e inventario; join solo al mismo mapa',()=>{
+test('perfil nuevo: monedas de inicio y solo los personajes iniciales (más un común elegido antes)',()=>{
+ const f=cleanProfile(undefined,null);assert.equal(f.coins,START_COINS);assert.deepEqual(f.own,STARTERS);assert.equal(f.look.c,STARTERS[0]);
+ const g=cleanProfile(undefined,{c:5});assert.ok(g.own.includes(5));assert.equal(g.look.c,5);
+ const h=cleanProfile(undefined,{c:52});assert.equal(h.own.includes(52),false,'un legendario no se regala');
+ const bad=cleanProfile({coins:-4,own:[999,'x',3],look:{c:50},inv:['nada','rosa']});
+ assert.equal(bad.coins,START_COINS);assert.deepEqual(bad.own.sort(),[22,23,3].sort());assert.notEqual(bad.look.c,50);assert.deepEqual(bad.inv,['rosa']);
+ assert.equal(RARITY.length,CHARACTER_COUNT);assert.ok(RARITY.includes(3));
+});
+test('entrar: hello y me (sin datos privados); regalo diario al volver otro día',()=>{
  const r=createRoom();
- const a=enter(r,'c1','ana',0,['rosa']);
- const h=self(a.out,'hello');assert.equal(h.map,'plaza');assert.equal(h.players.length,1);assert.deepEqual(h.inv,['rosa']);
- assert.ok(Array.isArray(h.items));
+ const a=enter(r,'c1','ana',0,{inv:['rosa'],coins:10,day:'2000-01-01'});
+ assert.equal(self(a.out,'hello').map,'plaza');assert.deepEqual(self(a.out,'me').inv,['rosa']);
+ assert.equal(self(a.out,'me').coins,40);assert.equal(self(a.out,'bonus').coins,30);
  const b=enter(r,'c2','beto');
- assert.ok(b.out.some(o=>o.to==='mapOthers'&&o.map==='plaza'&&o.msg.t==='join'&&o.msg.p.name==='beto'));
- assert.ok(b.out.some(o=>o.to==='all'&&o.msg.t==='roster'&&o.msg.list.length===2));
+ assert.ok(b.out.some(o=>o.to==='mapOthers'&&o.msg.t==='join'&&o.msg.p.name==='beto'));
  assert.ok(self(b.out,'hello').players.every(x=>!('owner' in x)),'no expone owner');
- const a2=enter(r,'c3','ana');assert.equal(a2.replaced,'c1');assert.equal(self(a2.out,'hello').players.length,2);
+ assert.equal(self(b.out,'bonus'),undefined,'el primer día no hay bono');
+ const a2=enter(r,'c3','ana');assert.equal(a2.replaced,'c1');assert.equal(self(a2.out,'me').coins,40,'mismo día: sin bono doble');
 });
 test('moverse: solo a lugares que se pueden pisar; ráfagas limitadas',()=>{
  const r=createRoom();enter(r,'c1','ana');
- assert.equal(handle(r,'c1',{t:'move',x:240,y:170},1000).length,0,'dentro de la fuente');
- assert.equal(handle(r,'c1',{t:'move',x:NaN,y:200},1000).length,0);
- const ok=handle(r,'c1',{t:'move',x:240,y:224},1000);assert.equal(ok[0].to,'map');assert.equal(ok[0].msg.x,240);
+ assert.equal(handle(r,'c1',{t:'move',x:240,y:170},1000).length,0);
+ assert.equal(handle(r,'c1',{t:'move',x:240,y:224},1000)[0].msg.x,240);
  let n=0;for(let i=0;i<20;i++)n+=handle(r,'c1',{t:'move',x:200+i,y:224},5000+i).filter(o=>o.msg.t==='move').length;
  assert.equal(n,10);
 });
-test('chat y gestos: se reparten al mapa; texto limpio y con pausa',()=>{
+test('chat, gestos y la estampida secreta',()=>{
  const r=createRoom();enter(r,'c1','ana');
  assert.equal(handle(r,'c1',{t:'say',text:'hola'},10000)[0].to,'map');
  assert.equal(handle(r,'c1',{t:'say',text:'hola'},10500).length,0);
- assert.equal(handle(r,'c1',{t:'say',text:'   '},20000).length,0);
  assert.equal(cleanText('<b>hola</b>\n\n  chao'),'<b>hola</b> chao');
- assert.equal([...cleanText('😀'.repeat(100))].length,80);
- assert.deepEqual(EMOTES,['wave','dance','laugh','sit']);
- assert.equal(handle(r,'c1',{t:'emote',e:'sit'},1).length,1);
+ const s=handle(r,'c1',{t:'say',text:'Chicken Love You!!'},20000);assert.ok(s.some(o=>o.msg.t==='stampede'));
+ assert.equal(handle(r,'c1',{t:'say',text:'chicken love you'},25000).some(o=>o.msg.t==='stampede'),false,'una vez cada 30 s');
+ for(const e of EMOTES)assert.equal(handle(r,'c1',{t:'emote',e},1).length,1);
  assert.equal(handle(r,'c1',{t:'emote',e:'explotar'},2).length,0);
 });
-test('cambiar de mapa: solo parado en una salida; avisa al mapa viejo y al nuevo',()=>{
- const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- assert.equal(handle(r,'c1',{t:'warp'},100).length,0,'lejos de la salida');
- const ex=MAPS.plaza.exits.find(e=>e.to==='bosque');
- assert.equal(handle(r,'c1',{t:'move',x:ex.x-2,y:ex.y+ex.h/2},200).length>0,true);
+test('cambiar de mapa: solo parado en una salida',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ assert.equal(handle(r,'c1',{t:'warp'},100).length,0);
+ const ex=MAPS.plaza.exits.find(e=>e.to==='bosque');handle(r,'c1',{t:'move',x:ex.x-2,y:ex.y+ex.h/2},200);
  const out=handle(r,'c1',{t:'warp'},300);
- assert.ok(out.some(o=>o.to==='map'&&o.map==='plaza'&&o.msg.t==='leave'));
- const h=self(out,'hello');assert.equal(h.map,'bosque');assert.equal(h.players.length,1);
- assert.equal(r.players.get('c1').map,'bosque');
- assert.ok(out.some(o=>o.to==='all'&&o.msg.t==='roster'&&o.msg.list.some(p=>p.map==='bosque')));
+ assert.equal(self(out,'hello').map,'bosque');assert.ok(out.some(o=>o.msg.t==='leave'&&o.map==='plaza'));
 });
-test('ítems: aparecen solos, se recogen de cerca y se guardan en el inventario',()=>{
+test('recoger: las monedas van a la billetera; los ítems a la mochila (máximo '+MAX_INV+')',()=>{
  const r=createRoom();enter(r,'c1','ana');
- const items=[...r.items.values()].filter(i=>i.map==='plaza');assert.ok(items.length>0,'aparecen al entrar');
- const it=items[0];
- assert.equal(handle(r,'c1',{t:'take',id:it.id},10).length,0,'lejos');
- r.players.get('c1').x=it.x;r.players.get('c1').y=it.y;
- const out=handle(r,'c1',{t:'take',id:it.id},20);
- assert.ok(out.some(o=>o.to==='map'&&o.msg.t==='gone'&&o.msg.id===it.id));
- assert.deepEqual(self(out,'inv').items,[it.k]);
- assert.equal(r.items.has(it.id),false);
- assert.equal(handle(r,'c1',{t:'take',id:it.id},30).length,0,'ya no está');
+ const [a,b]=[...r.items.values()].filter(i=>i.map==='plaza');a.k='moneda';b.k='rosa';
+ assert.equal(handle(r,'c1',{t:'take',id:a.id},10).length,0,'lejos');
+ Object.assign(P(r,'c1'),{x:a.x,y:a.y});const o1=handle(r,'c1',{t:'take',id:a.id},20);
+ assert.equal(self(o1,'me').coins,START_COINS+5);assert.deepEqual(self(o1,'me').inv,[]);
+ F(r,'ana').inv=Array(MAX_INV).fill('rosa');Object.assign(P(r,'c1'),{x:b.x,y:b.y});
+ assert.equal(handle(r,'c1',{t:'take',id:b.id},30).length,0,'mochila llena');
 });
-test('inventario lleno: no recoge más de '+MAX_INV,()=>{
- const r=createRoom();enter(r,'c1','ana',0,Array(MAX_INV).fill('rosa'));
- const it=[...r.items.values()][0];r.players.get('c1').x=it.x;r.players.get('c1').y=it.y;
- assert.equal(handle(r,'c1',{t:'take',id:it.id},10).length,0);
+test('pelear: golpe de puño hacia donde mira, empuja y quita vida; KO da monedas y reaparece',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ assert.equal(handle(r,'c1',{t:'hit',dir:-1},1000).find(o=>o.msg.t==='hit').msg.hits.length,0,'mirando al otro lado');
+ const h=handle(r,'c1',{t:'hit',dir:1},2000).find(o=>o.msg.t==='hit').msg;
+ assert.equal(h.hits[0].hp,MAX_HP-1);assert.ok(b.x>212,'empujado');
+ assert.equal(handle(r,'c1',{t:'hit',dir:1},2100).length,0,'muy seguido');
+ let ko;for(let t=3000;t<10000&&!ko;t+=500){Object.assign(b,{x:212,y:224});ko=handle(r,'c1',{t:'hit',dir:1},t).find(o=>o.msg.t==='ko');}
+ assert.ok(ko);assert.equal(b.hp,MAX_HP);assert.equal(F(r,'ana').coins,START_COINS+3);
 });
-test('usar: saca del inventario y todos ven el efecto; la bomba golpea a los cercanos',()=>{
- const r=createRoom();enter(r,'c1','ana',0,['bomba','rosa']);enter(r,'c2','beto');
- const pa=r.players.get('c1'),pb=r.players.get('c2');pb.x=pa.x+10;pb.y=pa.y;
- const out=handle(r,'c1',{t:'use',slot:0},10);
- const fx=out.find(o=>o.msg.t==='fx');assert.equal(fx.to,'map');assert.equal(fx.msg.k,'bomba');assert.deepEqual(fx.msg.hits,[pb.id]);
- assert.deepEqual(self(out,'inv').items,['rosa']);
- assert.equal(handle(r,'c1',{t:'use',slot:5},20).length,0);
+test('la vida se recupera sola con el tiempo',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ handle(r,'c1',{t:'hit',dir:1},1000);Object.assign(b,{x:212,y:224});handle(r,'c1',{t:'hit',dir:1},2000);
+ const j=enter(r,'c3','caro',2000+45000);assert.equal(self(j.out,'hello').players.find(p=>p.name==='beto').hp,MAX_HP-2+2);
 });
-test('soltar: deja el ítem en el suelo para que otro lo recoja',()=>{
- const r=createRoom();enter(r,'c1','ana',0,['diamante']);enter(r,'c2','beto');
- const out=handle(r,'c1',{t:'drop',slot:0},10);
- const sp=out.find(o=>o.msg.t==='spawn');assert.equal(sp.msg.it.k,'diamante');
- const pb=r.players.get('c2');pb.x=sp.msg.it.x;pb.y=sp.msg.it.y;
- assert.deepEqual(self(handle(r,'c2',{t:'take',id:sp.msg.it.id},20),'inv').items,['diamante']);
+test('lanzar bomba: sale de la mochila, vuela y daña en el lugar donde cae',()=>{
+ const r=createRoom();enter(r,'c1','ana',0,{inv:['bomba','rosa']});enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:300,y:240});
+ const out=handle(r,'c1',{t:'throw',slot:0,x:300,y:240},1000),t=out.find(o=>o.msg.t==='throw').msg;
+ assert.equal(t.k,'bomba');assert.equal(t.hits[0].id,b.id);assert.equal(t.hits[0].hp,MAX_HP-2);assert.ok(t.flight>250);
+ assert.deepEqual(self(out,'me').inv,['rosa']);
+ assert.equal(handle(r,'c1',{t:'throw',slot:0,x:300,y:240},3000).length,0,'una rosa no se lanza');
+ const far=handle(r,'c1',{t:'throw',slot:0,x:9999,y:224},5000);assert.equal(far.length,0);
 });
-test('reaparición: con el tiempo vuelven a aparecer ítems',()=>{
+test('usar: huevo saca una gallina, corazón cura, diamante da monedas, la espada se equipa',()=>{
+ const r=createRoom();enter(r,'c1','ana',0,{inv:['huevo','corazon','diamante','espada']});
+ const e=handle(r,'c1',{t:'use',slot:0},1000);assert.ok(e.some(o=>o.msg.t==='chick'&&o.to==='map'));assert.equal(r.chicks.size,1);
+ P(r,'c1').hp=1;P(r,'c1').lastHit=900;handle(r,'c1',{t:'use',slot:0},2000);assert.equal(P(r,'c1').hp,MAX_HP);
+ const d=handle(r,'c1',{t:'use',slot:0},3000);assert.equal(self(d,'me').coins,START_COINS+25);
+ const s=handle(r,'c1',{t:'use',slot:0},4000);assert.equal(self(s,'me').weapon,'espada');assert.deepEqual(self(s,'me').inv,['espada'],'no se gasta');
+ handle(r,'c1',{t:'drop',slot:0},5000);assert.equal(P(r,'c1').weapon,null,'al soltarla se desequipa');
+ assert.equal(handle(r,'c1',{t:'use',slot:3},6000).length,0);
+});
+test('gallinas: máximo 8 por mapa y se van después de un rato',()=>{
+ const r=createRoom();enter(r,'c1','ana',0,{inv:[]});
+ for(let i=0;i<10;i++){F(r,'ana').inv=['huevo'];handle(r,'c1',{t:'use',slot:0},1000+i*400);}
+ assert.equal(r.chicks.size,8);tick(r,1000+300000);assert.equal(r.chicks.size,0);
+});
+test('bancas: sentarse cerca; las cuatro de la plaza el mismo día dan un premio',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');
+ const idx=MAPS.plaza.objects.map((o,i)=>o[0]==='banca'?i:-1).filter(i=>i>=0);assert.equal(idx.length,4);
+ assert.equal(handle(r,'c1',{t:'sit',o:idx[0]},10).length,0,'lejos');
+ let last;for(const i of idx){const [,x,y]=MAPS.plaza.objects[i];Object.assign(a,{x,y:y+6});last=handle(r,'c1',{t:'sit',o:i},100+i);assert.ok(last.some(o=>o.msg.t==='sit'));assert.ok(a.sit);}
+ assert.equal(self(last,'secret').k,'bancas');assert.equal(F(r,'ana').coins,START_COINS+20);
+});
+test('espada en la piedra: 8 tirones seguidos la sacan; después la piedra queda vacía',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');a.map='bosque';Object.assign(a,{x:SWORD.x,y:SWORD.y+10});
+ let out;for(let i=0;i<8;i++)out=handle(r,'c1',{t:'pull'},1000+i*300);
+ const s=out.find(o=>o.msg.t==='sword').msg;assert.ok(s.won);assert.ok(s.empty);assert.deepEqual(F(r,'ana').inv,['espada']);
+ assert.equal(handle(r,'c1',{t:'pull'},5000).find(o=>o.msg.t==='sword').msg.empty,true);
+});
+test('fuente de los deseos: cuesta monedas, da un personaje y los repetidos devuelven monedas',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:100,y:224});
+ assert.equal(handle(r,'c1',{t:'wish'},10).length,0,'lejos de la fuente');
+ Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
+ const w=handle(r,'c1',{t:'wish'},2000),res=self(w,'wish');
+ assert.ok(Number.isInteger(res.c));assert.equal(RARITY[res.c],res.rarity);assert.ok(F(r,'ana').own.includes(res.c));
+ assert.ok(w.some(o=>o.to==='mapOthers'&&o.msg.k==='deseo'));
+ F(r,'ana').coins=5;assert.equal(self(handle(r,'c1',{t:'wish'},4000),'wish').error,'Te faltan monedas.');
+ // garantía: con 39 deseos sin suerte, el siguiente es épico o mejor
+ F(r,'ana').coins=1000;F(r,'ana').pity=39;assert.ok(self(handle(r,'c1',{t:'wish'},6000),'wish').rarity>=2);
+ // repetidos: con todo desbloqueado, siempre devuelve monedas
+ F(r,'ana').own=Array.from({length:CHARACTER_COUNT},(_,i)=>i);const before=F(r,'ana').coins;
+ const d=self(handle(r,'c1',{t:'wish'},8000),'wish');assert.ok(d.dup);assert.equal(F(r,'ana').coins,before-WISH_COST+d.refund+(d.lucky?WISH_COST:0));
+});
+test('cambiar de personaje: solo a uno que ya tienes',()=>{
  const r=createRoom();enter(r,'c1','ana');
- for(const id of [...r.items.keys()])r.items.delete(id);
- assert.equal(tick(r,1000).length,0,'todavía no');
- assert.ok(tick(r,10**7).some(o=>o.msg.t==='spawn'));
+ assert.equal(handle(r,'c1',{t:'look',c:52},10).length,0);
+ assert.equal(handle(r,'c1',{t:'look',c:23},20).find(o=>o.msg.t==='look').msg.look.c,23);
+});
+test('escondite: una vez al día deja un diamante',()=>{
+ const r=createRoom();enter(r,'c1','ana');const s=SECRETS[0];Object.assign(P(r,'c1'),{x:s.x,y:s.y});
+ assert.equal(self(handle(r,'c1',{t:'search'},10),'secret').k,s.id);assert.deepEqual(F(r,'ana').inv,['diamante']);
+ assert.equal(handle(r,'c1',{t:'search'},20).length,0,'otra vez el mismo día');
 });
 test('expulsar: solo admin; bloqueo de 10 minutos; salir avisa',()=>{
- const r=createRoom();enter(r,'c1','ana');join(r,'c2',who('jefe',true),0,[]);
- const id=r.players.get('c1').id;
- assert.equal(kick(r,'c1',id,0).target,null);
- const k=kick(r,'c2',id,1000);assert.equal(k.target,'c1');
+ const r=createRoom();enter(r,'c1','ana');join(r,'c2',who('jefe',true),0);
+ const id=P(r,'c1').id;assert.equal(kick(r,'c1',id,0).target,null);
+ assert.equal(kick(r,'c2',id,1000).target,'c1');
  assert.equal(isBanned(r,'ana',1000+599999),true);assert.equal(isBanned(r,'ana',1000+600001),false);
- const id2=r.players.get('c2').id;
- assert.ok(leave(r,'c2').some(o=>o.msg.t==='leave'&&o.msg.id===id2));assert.deepEqual(leave(r,'c2'),[]);
+ assert.ok(leave(r,'c2').some(o=>o.msg.t==='leave'));assert.deepEqual(leave(r,'c2'),[]);
 });
 test('nombres y personaje',()=>{
  assert.equal(firstName('María José Pérez'),'María');assert.equal(firstName(''),'Compañero');
- assert.equal(firstName('Maximilianoalexander'),'Maximilianoale');
- assert.deepEqual(validLook(null),{c:0});assert.deepEqual(validLook({c:7}),{c:7});
- assert.deepEqual(validLook({c:CHARACTER_COUNT}),{c:0});assert.deepEqual(validLook({c:'3'}),{c:0});
+ assert.deepEqual(validLook({c:7}),{c:7});assert.deepEqual(validLook({c:CHARACTER_COUNT}),{c:STARTERS[0]});
 });

@@ -1,11 +1,11 @@
 // Durable Object de la Plaza: una sola sala en vivo con WebSockets en hibernación, con varios mapas dentro.
 // El worker autentica y entrega la identidad en cabeceras internas; aquí nunca llega una petición pública directa.
-// El inventario de cada persona se guarda en el almacenamiento del objeto; el chat no se guarda.
+// El perfil de cada persona (mochila, monedas, personajes) se guarda en el almacenamiento del objeto; el chat no se guarda.
 import {createRoom, join, leave, handle, kick, isBanned} from './plaza-core.mjs';
 
 const MAX_MSG = 1000;
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
-const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin});
+const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin, hp: p.hp, lastHit: p.lastHit, weapon: p.weapon || null});
 
 export class PlazaRoom {
   constructor(ctx, env) {
@@ -14,8 +14,8 @@ export class PlazaRoom {
       const a = ws.deserializeAttachment();
       if (!a?.conn || !a.p) continue;
       this.socks.set(a.conn, ws);
-      this.room.players.set(a.conn, {...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity});
-      if (Array.isArray(a.inv)) this.room.inv.set(a.p.owner, a.inv);
+      this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
+      if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
     }
     if (ctx.storage) ctx.blockConcurrencyWhile?.(async () => {
       const bans = (await ctx.storage.get('bans')) || {};
@@ -41,17 +41,33 @@ export class PlazaRoom {
       ws.send(JSON.stringify({t: 'kicked'})); ws.close(4001, 'Fuera de la plaza por ahora');
       return;
     }
-    const inv = this.room.inv.has(who.owner) ? undefined : ((await this.ctx.storage?.get('inv:' + who.owner)) || []);
-    const conn = newConn(), {replaced, out} = join(this.room, conn, who, Date.now(), inv);
+    let stored;
+    if (!this.room.profiles.has(who.owner)) {
+      stored = (await this.ctx.storage?.get('pl:' + who.owner)) ?? null;
+      if (!stored) { const inv = await this.ctx.storage?.get('inv:' + who.owner); if (Array.isArray(inv)) stored = {inv}; }
+      if (stored === null) stored = undefined; // perfil nuevo
+    }
+    const conn = newConn(), {replaced, out} = join(this.room, conn, who, Date.now(), stored);
     if (replaced) { const old = this.socks.get(replaced); this.socks.delete(replaced); try { old?.close(4000, 'Abriste la plaza en otro lugar'); } catch {} }
     this.socks.set(conn, ws);
-    this.save(conn, ws);
+    await this.persist(conn, out, true);
     this.send(conn, out);
   }
 
-  save(conn, ws) {
-    const p = this.room.players.get(conn);
-    if (p) ws.serializeAttachment({conn, p: snapshot(p), inv: this.room.inv.get(p.owner) || []});
+  save(conn) {
+    const p = this.room.players.get(conn), ws = this.socks.get(conn);
+    if (p && ws) try { ws.serializeAttachment({conn, p: snapshot(p), prof: this.room.profiles.get(p.owner)}); } catch {}
+  }
+
+  // Guarda los perfiles que cambiaron (los que reciben un mensaje 'me') y actualiza el adjunto de cada conexión tocada.
+  async persist(conn, out, always = false) {
+    const touched = new Set(always ? [conn] : []);
+    for (const o of out) if (o.msg.t === 'me' || o.msg.t === 'ko' || o.msg.t === 'hit' || o.msg.t === 'throw') touched.add(o.to === 'conn' ? o.conn : conn);
+    for (const o of out) for (const h of o.msg.hits || []) for (const [c, p] of this.room.players) if (p.id === h.id) touched.add(c);
+    const owners = new Set(out.filter((o) => o.msg.t === 'me').map((o) => this.room.players.get(o.to === 'conn' ? o.conn : conn)?.owner).filter(Boolean));
+    if (always) { const p = this.room.players.get(conn); if (p) owners.add(p.owner); }
+    for (const c of touched) this.save(c);
+    if (this.ctx.storage) for (const owner of owners) await this.ctx.storage.put('pl:' + owner, this.room.profiles.get(owner));
   }
 
   async webSocketMessage(ws, data) {
@@ -68,11 +84,8 @@ export class PlazaRoom {
       return;
     }
     const out = handle(this.room, conn, msg, Date.now());
-    if (['move', 'warp', 'take', 'use', 'drop'].includes(msg?.t) && out.length) this.save(conn, ws);
-    if (['take', 'use', 'drop'].includes(msg?.t) && out.some((o) => o.msg.t === 'inv')) {
-      const p = this.room.players.get(conn);
-      if (p && this.ctx.storage) await this.ctx.storage.put('inv:' + p.owner, this.room.inv.get(p.owner) || []);
-    }
+    if (out.length && ['move', 'warp', 'sit', 'emote'].includes(msg?.t)) this.save(conn);
+    await this.persist(conn, out);
     this.send(conn, out);
   }
 
@@ -86,10 +99,11 @@ export class PlazaRoom {
   }
 
   send(conn, out) {
-    for (const {to, map, msg} of out) {
-      const s = JSON.stringify(msg);
+    for (const o of out) {
+      const {to, map, msg} = o, s = JSON.stringify(msg);
       for (const [c, ws] of this.socks) {
         if (to === 'self' && c !== conn) continue;
+        if (to === 'conn' && c !== o.conn) continue;
         if (to === 'map' || to === 'mapOthers') {
           if (to === 'mapOthers' && c === conn) continue;
           if (this.room.players.get(c)?.map !== map) continue;

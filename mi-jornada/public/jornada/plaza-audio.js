@@ -1,0 +1,47 @@
+// Sonido de la Plaza: música (archivo largo en <audio>) y efectos (un solo banco decodificado con Web Audio).
+// Los navegadores solo permiten sonar después de un toque, por eso todo arranca con unlock().
+const KEY_M = 'pz-music', KEY_S = 'pz-sfx';
+const read = (k) => { try { return localStorage.getItem(k) !== '0'; } catch { return true; } };
+const write = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
+
+export const Audio = {
+  musicOn: read(KEY_M), sfxOn: read(KEY_S), ctx: null, buf: null, sprite: null, music: null, target: 0.55, fadeT: 0,
+  init(el) { this.music = el; el.volume = 0; },
+  async unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        this.ctx = new AC();
+        try {
+          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=1').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=1').then((r) => r.arrayBuffer())]);
+          this.sprite = meta.sprite;
+          this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
+        } catch { this.buf = null; }
+      }
+    }
+    if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.applyMusic();
+  },
+  // Volumen de la música: más alto en el menú, más bajo jugando.
+  setLevel(v) { this.target = v; this.applyMusic(); },
+  applyMusic() {
+    const m = this.music; if (!m) return;
+    clearInterval(this.fadeT);
+    const goal = this.musicOn ? this.target : 0;
+    if (goal > 0 && m.paused) m.play().catch(() => {});
+    this.fadeT = setInterval(() => {
+      const d = goal - m.volume;
+      if (Math.abs(d) < 0.03) { m.volume = goal; clearInterval(this.fadeT); if (!goal) m.pause(); return; }
+      m.volume = Math.max(0, Math.min(1, m.volume + Math.sign(d) * 0.03));
+    }, 40);
+  },
+  toggleMusic() { this.musicOn = !this.musicOn; write(KEY_M, this.musicOn); this.applyMusic(); return this.musicOn; },
+  toggleSfx() { this.sfxOn = !this.sfxOn; write(KEY_S, this.sfxOn); return this.sfxOn; },
+  play(name, {vol = 1, rate = 1} = {}) {
+    if (!this.sfxOn || !this.buf || !this.sprite?.[name] || this.ctx.state !== 'running') return;
+    const [start, len] = this.sprite[name], src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.buf; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g).connect(this.ctx.destination);
+    src.start(0, start / 1000 + 0.026, len / 1000); // 26 ms: retardo del codificador MP3
+  },
+};

@@ -1,17 +1,29 @@
 // Plaza: reglas de la sala compartida en vivo. Módulo puro (sin red), usado por el Durable Object, el modo demo y las pruebas.
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
-// Cada salida es {to, map?, msg}: 'self' (solo quien mandó), 'map' (todos en ese mapa), 'mapOthers' (los demás de ese mapa), 'all'.
-import {MAPS, MAP_IDS, ITEM_KINDS, walkable, exitAt} from './plaza-maps.mjs';
+// Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
+// El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
+import {MAPS, MAP_IDS, ITEM_KINDS, FOUNTAIN, SWORD, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
 
-export const EMOTES = ['wave', 'dance', 'laugh', 'sit'];
+export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
-export const MAX_INV = 6;
+export const MAX_INV = 6, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
+// Rareza de cada personaje (0 común, 1 raro, 2 épico, 3 legendario), en el orden del atlas.
+export const RARITY = Array.from({length: CHARACTER_COUNT}, (_, i) => (i === 0 ? 1 : i <= 23 ? 0 : i <= 44 ? 1 : i <= 49 ? 2 : 3));
+export const RARITY_NAMES = ['Común', 'Raro', 'Épico', 'Legendario'];
+export const RARITY_ODDS = [0.70, 0.22, 0.07, 0.01];
+export const STARTERS = [22, 23];
+const PITY = 40; // cada 40 deseos sin épico o legendario, el siguiente lo es
 const MAX_TEXT = 80, MOVES_PER_SEC = 10, SAY_GAP = 1500, BAN_MS = 600000;
-const ITEMS_PER_MAP = 5, MAX_ITEMS_PER_MAP = 14, SPAWN_EVERY = 25000, PICK_RANGE = 26, BOMB_RANGE = 40;
+const ITEMS_PER_MAP = 6, MAX_ITEMS_PER_MAP = 14, SPAWN_EVERY = 20000, PICK_RANGE = 26;
+const REGEN_MS = 20000, RESPAWN_KO = 1300;
+const SPAWN_POOL = ['moneda', 'moneda', 'moneda', 'moneda', 'rosa', 'corazon', 'estrella', 'bomba', 'bomba', 'huevo', 'huevo', 'diamante', 'fuego', 'fuego', 'hongo'];
+const THROWN = {bomba: {r: 26, dmg: 2}, fuego: {r: 18, dmg: 1}};
+const MAX_CHICKS = 8, CHICK_LIFE = 240000;
 
+export const today = (now) => new Date(now - 4 * 3600000).toISOString().slice(0, 10); // el día cambia a las 4 a. m. (UTC)
 export function validLook(x) {
   const c = x && typeof x === 'object' ? x.c : undefined;
-  return {c: Number.isInteger(c) && c >= 0 && c < CHARACTER_COUNT ? c : 0};
+  return {c: Number.isInteger(c) && c >= 0 && c < CHARACTER_COUNT ? c : STARTERS[0]};
 }
 export function firstName(name) {
   const f = String(name || '').trim().split(/\s+/)[0] || '';
@@ -21,25 +33,60 @@ export function cleanText(s) {
   const t = String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim();
   return [...t].slice(0, MAX_TEXT).join('').trim();
 }
-const pub = (p) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y});
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
-const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y});
+// Perfil guardado: se limpia todo lo que venga de afuera.
+export function cleanProfile(x, seedLook) {
+  const p = x && typeof x === 'object' ? x : {};
+  const own = [...new Set((Array.isArray(p.own) ? p.own : []).filter((c) => Number.isInteger(c) && c >= 0 && c < CHARACTER_COUNT))];
+  for (const s of STARTERS) if (!own.includes(s)) own.push(s);
+  // Quien ya había elegido un personaje común antes del gacha lo conserva.
+  const seed = seedLook && Number.isInteger(seedLook.c) ? seedLook.c : -1;
+  if (!x && seed >= 0 && RARITY[seed] === 0 && !own.includes(seed)) own.push(seed);
+  const look = validLook(p.look);
+  return {
+    inv: (Array.isArray(p.inv) ? p.inv : []).filter((k) => ITEM_KINDS.includes(k)).slice(0, MAX_INV),
+    coins: Number.isInteger(p.coins) && p.coins >= 0 ? Math.min(p.coins, 999999) : START_COINS,
+    own, look: !x ? {c: own.includes(seed) ? seed : own[0]} : own.includes(look.c) ? look : {c: own[0]},
+    day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0,
+    bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
+    found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
+  };
+}
 
-export function createRoom() { return {players: new Map(), bans: new Map(), items: new Map(), inv: new Map(), nextSpawn: new Map()}; }
+export function createRoom() {
+  return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map()};
+}
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
+const hpNow = (p, now) => (p.hp >= MAX_HP ? MAX_HP : Math.min(MAX_HP, p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), weapon: p.weapon || null, sit: !!p.sit});
+const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y});
+const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
 const itemsIn = (room, map) => [...room.items.values()].filter((i) => i.map === map);
+const chicksIn = (room, map) => [...room.chicks.values()].filter((c) => c.map === map);
 const roster = (room) => ({to: 'all', msg: {t: 'roster', list: [...room.players.values()].map((p) => ({id: p.id, name: p.name, map: p.map}))}});
-const hello = (room, p) => ({to: 'self', msg: {t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map(pub), items: itemsIn(room, p.map).map(pubItem), inv: [...(room.inv.get(p.owner) || [])]}});
-const invMsg = (room, p) => ({to: 'self', msg: {t: 'inv', items: [...(room.inv.get(p.owner) || [])]}});
+const swordMsg = (room, now, extra = {}) => ({t: 'sword', pulls: room.sword.pulls, empty: now < room.sword.emptyUntil, ...extra});
+const connOf = (room, p) => { for (const [c, q] of room.players) if (q === p) return c; return null; };
+const prof = (room, p) => room.profiles.get(p.owner);
+const meMsg = (room, p, to = 'self') => {
+  const f = prof(room, p);
+  const msg = {t: 'me', inv: [...f.inv], coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity};
+  return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
+};
+const hello = (room, p, now) => ({to: 'self', msg: {
+  t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
+  chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now),
+}});
+const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 function spawnItem(room, map, k, x, y) {
   const it = {id: newId(), map, k, x: Math.round(x), y: Math.round(y)};
   room.items.set(it.id, it);
   return {to: 'map', map, msg: {t: 'spawn', it: pubItem(it)}};
 }
-// Hace aparecer ítems en los lugares libres de cada mapa. Al principio llena de una vez; después, uno cada cierto tiempo.
+// Hace aparecer ítems en los lugares libres de cada mapa y retira gallinas viejas.
 export function tick(room, now) {
   const out = [];
   for (const map of MAP_IDS) {
@@ -50,29 +97,34 @@ export function tick(room, now) {
     while (want-- > 0 && current.length < ITEMS_PER_MAP) {
       const free = spots.filter(([x, y]) => !current.some((i) => Math.abs(i.x - x) < 12 && Math.abs(i.y - y) < 12));
       if (!free.length) break;
-      const [x, y] = free[Math.floor(Math.random() * free.length)];
-      const o = spawnItem(room, map, ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)], x, y);
+      const [x, y] = pick(free), o = spawnItem(room, map, pick(SPAWN_POOL), x, y);
       current.push(room.items.get(o.msg.it.id));
       out.push(o);
     }
     room.nextSpawn.set(map, now + SPAWN_EVERY);
   }
+  for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
   return out;
 }
 
-export function join(room, connId, {owner, name, look, admin}, now, inv) {
+export function join(room, connId, {owner, name, look, admin}, now, stored) {
   let replaced = null, prev = null;
   for (const [c, p] of room.players) if (p.owner === owner) { replaced = c; prev = p; }
   if (replaced) room.players.delete(replaced);
-  if (Array.isArray(inv)) room.inv.set(owner, inv.filter((k) => ITEM_KINDS.includes(k)).slice(0, MAX_INV));
-  else if (!room.inv.has(owner)) room.inv.set(owner, []);
+  if (stored !== undefined || !room.profiles.has(owner)) room.profiles.set(owner, cleanProfile(stored, look));
+  const f = room.profiles.get(owner), out = [];
+  // Regalo del día
+  let bonus = 0;
+  if (f.day !== today(now)) { bonus = f.day ? 30 : 0; f.coins += bonus; f.day = today(now); }
   const start = MAPS.plaza.spawn;
-  const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8)};
+  const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8), hp: MAX_HP, lastHit: 0};
   if (!walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: validLook(look), admin: !!admin, moves: [], lastSay: -Infinity});
+  Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
+  if (p.weapon && !f.inv.includes(p.weapon)) p.weapon = null;
   room.players.set(connId, p);
-  const out = [...tick(room, now), hello(room, p)];
-  if (!prev) out.push({to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p)}}, roster(room));
+  out.push(...tick(room, now), hello(room, p, now), meMsg(room, p));
+  if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
+  if (!prev) out.push({to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
   return {replaced, out};
 }
 export function leave(room, connId) {
@@ -90,52 +142,203 @@ export function kick(room, adminConn, targetId, now) {
   }
   return {target: null, out: []};
 }
-const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+// Evita que alguien mande la misma acción demasiado rápido.
+function slow(p, what, ms, now) {
+  if (now - (p.lastAct[what] || -Infinity) < ms) return true;
+  p.lastAct[what] = now; return false;
+}
+// Daño a otra persona; si queda sin vida, vuelve a aparecer en la entrada del mapa.
+function damage(room, by, target, dmg, now, push, delay = 0) {
+  const out = [];
+  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.sit = false;
+  if (push) { const nx = target.x + push[0], ny = target.y + push[1]; if (walkable(target.map, nx, ny)) { target.x = Math.round(nx); target.y = Math.round(ny); } }
+  const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
+  if (target.hp <= 0) {
+    const [sx, sy] = MAPS[target.map].spawn, x0 = target.x, y0 = target.y;
+    Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: MAX_HP, lastHit: 0});
+    if (!walkable(target.map, target.x, target.y)) { target.x = sx; target.y = sy; }
+    out.push({to: 'map', map: target.map, msg: {t: 'ko', id: target.id, by: by.id, x0, y0, x: target.x, y: target.y, delay: delay + RESPAWN_KO}});
+    if (by !== target) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
+  }
+  return {hit, out};
+}
 
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
   if (!p || !msg || typeof msg !== 'object') return [];
   const pre = tick(room, now);
   const done = (out) => (out.length ? [...pre, ...out] : pre.length ? pre : []);
-  if (msg.t === 'move') {
-    const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
-    if (!walkable(p.map, x, y)) return done([]);
-    p.moves = p.moves.filter((t) => now - t < 1000);
-    if (p.moves.length >= MOVES_PER_SEC) return done([]);
-    p.moves.push(now);
-    p.x = x; p.y = y;
-    return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}]);
-  }
-  if (msg.t === 'say') {
-    const text = cleanText(msg.text);
-    if (!text || now - p.lastSay < SAY_GAP) return done([]);
-    p.lastSay = now;
-    return done([{to: 'map', map: p.map, msg: {t: 'say', id: p.id, text}}]);
-  }
-  if (msg.t === 'emote') return done(EMOTES.includes(msg.e) ? [{to: 'map', map: p.map, msg: {t: 'emote', id: p.id, e: msg.e}}] : []);
-  if (msg.t === 'warp') {
-    const e = exitAt(p.map, p.x, p.y, 8);
-    if (!e) return done([]);
-    const old = p.map;
-    Object.assign(p, {map: e.to, x: e.tx, y: e.ty});
-    return done([{to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p)}}, hello(room, p), roster(room)]);
-  }
-  const inv = room.inv.get(p.owner) || [];
-  if (msg.t === 'take') {
-    const it = room.items.get(String(msg.id || ''));
-    if (!it || it.map !== p.map || !near(it, p, PICK_RANGE) || inv.length >= MAX_INV) return done([]);
-    room.items.delete(it.id);
-    inv.push(it.k); room.inv.set(p.owner, inv);
-    return done([{to: 'map', map: p.map, msg: {t: 'gone', id: it.id, by: p.id}}, invMsg(room, p)]);
-  }
-  if (msg.t === 'use' || msg.t === 'drop') {
-    const slot = msg.slot;
-    if (!Number.isInteger(slot) || slot < 0 || slot >= inv.length) return done([]);
-    if (msg.t === 'drop' && itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return done([]);
-    const [k] = inv.splice(slot, 1);
-    if (msg.t === 'drop') return done([spawnItem(room, p.map, k, p.x, p.y + 2), invMsg(room, p)]);
-    const hits = k === 'bomba' ? inMap(room, p.map).filter((o) => o !== p && near(o, p, BOMB_RANGE)).map((o) => o.id) : [];
-    return done([{to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, hits}}, invMsg(room, p)]);
+  const f = prof(room, p), inv = f.inv;
+  switch (msg.t) {
+    case 'move': {
+      const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
+      if (!walkable(p.map, x, y)) return done([]);
+      p.moves = p.moves.filter((t) => now - t < 1000);
+      if (p.moves.length >= MOVES_PER_SEC) return done([]);
+      p.moves.push(now);
+      p.x = x; p.y = y; p.sit = false;
+      return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}]);
+    }
+    case 'say': {
+      const text = cleanText(msg.text);
+      if (!text || now - p.lastSay < SAY_GAP) return done([]);
+      p.lastSay = now;
+      const out = [{to: 'map', map: p.map, msg: {t: 'say', id: p.id, text}}];
+      // Secreto: "chicken love you" hace pasar una estampida de gallinas.
+      if (/chicken\s*love\s*you/i.test(text) && now - (room.stampede.get(p.map) || -Infinity) > 30000) {
+        room.stampede.set(p.map, now);
+        out.push({to: 'map', map: p.map, msg: {t: 'stampede', seed: Math.floor(Math.random() * 1e9)}});
+      }
+      return done(out);
+    }
+    case 'emote': {
+      if (!EMOTES.includes(msg.e)) return done([]);
+      if (msg.e === 'sentarse') p.sit = true;
+      return done([{to: 'map', map: p.map, msg: {t: 'emote', id: p.id, e: msg.e}}]);
+    }
+    case 'warp': {
+      const e = exitAt(p.map, p.x, p.y, 8);
+      if (!e) return done([]);
+      const old = p.map;
+      Object.assign(p, {map: e.to, x: e.tx, y: e.ty, sit: false});
+      return done([{to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room)]);
+    }
+    case 'take': {
+      const it = room.items.get(String(msg.id || ''));
+      if (!it || it.map !== p.map || !near(it, p, PICK_RANGE)) return done([]);
+      if (it.k !== 'moneda' && inv.length >= MAX_INV) return done([]);
+      room.items.delete(it.id);
+      if (it.k === 'moneda') f.coins += 5; else inv.push(it.k);
+      return done([{to: 'map', map: p.map, msg: {t: 'gone', id: it.id, by: p.id}}, meMsg(room, p)]);
+    }
+    case 'drop': {
+      const slot = msg.slot;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= inv.length || itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return done([]);
+      const [k] = inv.splice(slot, 1);
+      if (k === p.weapon && !inv.includes(k)) p.weapon = null;
+      return done([spawnItem(room, p.map, k, p.x, p.y + 2), meMsg(room, p), {to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon || null}}]);
+    }
+    case 'hit': {
+      if (slow(p, 'hit', 420, now)) return done([]);
+      const dir = msg.dir === -1 ? -1 : 1, sword = p.weapon === 'espada', reach = sword ? 30 : 20, dmg = sword ? 2 : 1;
+      p.sit = false;
+      const out = [], hits = [];
+      for (const o of inMap(room, p.map)) {
+        if (o === p) continue;
+        const dx = (o.x - p.x) * dir, dy = Math.abs(o.y - p.y);
+        if (dx < -4 || dx > reach || dy > 12) continue;
+        const r = damage(room, p, o, dmg, now, [dir * (sword ? 14 : 9), 0]);
+        hits.push(r.hit); out.push(...r.out);
+      }
+      // las gallinas también salen volando (solo se ve)
+      return done([{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, dir, w: sword ? 'espada' : null, hits}}, ...out]);
+    }
+    case 'throw': {
+      const slot = msg.slot, k = inv[slot];
+      if (!Number.isInteger(slot) || !THROWN[k] || slow(p, 'throw', 500, now)) return done([]);
+      let tx = Number(msg.x), ty = Number(msg.y);
+      if (!Number.isFinite(tx) || !Number.isFinite(ty)) return done([]);
+      const d = Math.hypot(tx - p.x, ty - p.y), max = 150;
+      if (d > max) { tx = p.x + (tx - p.x) * max / d; ty = p.y + (ty - p.y) * max / d; }
+      tx = Math.round(tx); ty = Math.round(ty);
+      inv.splice(slot, 1);
+      const flight = Math.round(250 + Math.min(d, max) * 3), {r, dmg} = THROWN[k], out = [], hits = [];
+      for (const o of inMap(room, p.map)) {
+        const dd = Math.hypot(o.x - tx, o.y - ty);
+        if (dd > r) continue;
+        const res = damage(room, p, o, dmg, now, dd > 1 ? [(o.x - tx) / dd * 10, (o.y - ty) / dd * 10] : [0, 0], flight);
+        hits.push(res.hit); out.push(...res.out);
+      }
+      return done([{to: 'map', map: p.map, msg: {t: 'throw', id: p.id, k, x0: p.x, y0: p.y, x: tx, y: ty, flight, hits}}, ...out, meMsg(room, p)]);
+    }
+    case 'use': {
+      const slot = msg.slot, k = inv[slot];
+      if (!Number.isInteger(slot) || !k || THROWN[k] || slow(p, 'use', 300, now)) return done([]);
+      const fx = (extra = {}) => ({to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, ...extra}});
+      if (k === 'espada') { p.weapon = p.weapon === 'espada' ? null : 'espada'; return done([{to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon}}, meMsg(room, p)]); }
+      inv.splice(slot, 1);
+      if (k === 'huevo') {
+        const gold = Math.random() < 1 / 15, c = {id: newId(), map: p.map, x: p.x, y: p.y + 4, gold, born: now};
+        const mine = chicksIn(room, p.map).sort((a, b) => a.born - b.born);
+        if (mine.length >= MAX_CHICKS) room.chicks.delete(mine[0].id);
+        room.chicks.set(c.id, c);
+        return done([fx({gold}), {to: 'map', map: p.map, msg: {t: 'chick', c: pubChick(c, now)}}, meMsg(room, p)]);
+      }
+      if (k === 'corazon') { p.hp = MAX_HP; p.lastHit = 0; return done([fx({hp: MAX_HP}), meMsg(room, p)]); }
+      if (k === 'diamante') { f.coins += 25; return done([fx(), meMsg(room, p)]); }
+      if (k === 'rosa') {
+        // Se la regala a quien esté más cerca, si tiene espacio.
+        const others = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+        const to = others.find((o) => prof(room, o).inv.length < MAX_INV);
+        if (to) { prof(room, to).inv.push('rosa'); return done([fx({to: to.id}), meMsg(room, p), meMsg(room, to, 'conn'), {to: 'conn', conn: connOf(room, to), msg: {t: 'gift', from: p.name, k: 'rosa'}}]); }
+        return done([fx(), meMsg(room, p)]);
+      }
+      return done([fx(), meMsg(room, p)]); // estrella (velocidad), hongo (gigante): efecto en el navegador
+    }
+    case 'sit': {
+      // Sentarse en una banca: objeto por número dentro del mapa.
+      const o = MAPS[p.map].objects[msg.o];
+      if (!o || o[0] !== 'banca' || Math.hypot(o[1] - p.x, o[2] - p.y) > 30) return done([]);
+      const seats = seatsOf(o[1], o[2]), taken = (s) => inMap(room, p.map).some((q) => q !== p && q.sit && q.x === s[0] && q.y === s[1]);
+      const seat = seats.filter((s) => !taken(s)).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y))[0];
+      if (!seat) return done([]);
+      [p.x, p.y] = seat; p.sit = true;
+      const out = [{to: 'map', map: p.map, msg: {t: 'sit', id: p.id, x: p.x, y: p.y}}];
+      // Secreto: sentarse en las cuatro bancas de la plaza el mismo día.
+      if (p.map === 'plaza') {
+        const day = today(now);
+        if (f.bench.day !== day) f.bench = {day, set: [], done: false};
+        if (!f.bench.set.includes(msg.o)) f.bench.set.push(msg.o);
+        const all = MAPS.plaza.objects.map((x, i) => (x[0] === 'banca' ? i : -1)).filter((i) => i >= 0);
+        if (!f.bench.done && all.every((i) => f.bench.set.includes(i))) {
+          f.bench.done = true; f.coins += 20;
+          out.push({to: 'self', msg: {t: 'secret', k: 'bancas', coins: 20}}, meMsg(room, p));
+        }
+      }
+      return done(out);
+    }
+    case 'pull': {
+      // La espada en la piedra: hacen falta 8 tirones (de quien sea) seguidos.
+      if (p.map !== SWORD.map || Math.hypot(SWORD.x - p.x, SWORD.y - p.y) > 26 || slow(p, 'pull', 280, now)) return done([]);
+      const s = room.sword;
+      if (now < s.emptyUntil) return done([{to: 'self', msg: swordMsg(room, now)}]);
+      if (now - s.last > 30000) s.pulls = 0;
+      s.last = now; s.pulls++;
+      if (s.pulls < 8) return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id})}]);
+      if (inv.length >= MAX_INV) { s.pulls = 7; return done([{to: 'self', msg: {t: 'full'}}]); }
+      s.pulls = 0; s.emptyUntil = now + 600000; inv.push('espada');
+      return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id, won: true})}, meMsg(room, p)]);
+    }
+    case 'wish': {
+      // La fuente de los deseos: 30 monedas por un personaje al azar.
+      if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'wish', 1200, now)) return done([]);
+      if (f.coins < WISH_COST) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
+      f.coins -= WISH_COST; f.rolls++; f.pity++;
+      let r = Math.random(), rarity = 0;
+      for (let i = 3; i >= 1; i--) { const sum = RARITY_ODDS.slice(i).reduce((a, b) => a + b, 0); if (r < sum) { rarity = i; break; } }
+      if (f.pity >= PITY && rarity < 2) rarity = 2;
+      if (rarity >= 2) f.pity = 0;
+      const pool = RARITY.map((x, i) => (x === rarity ? i : -1)).filter((i) => i >= 0), c = pick(pool);
+      const dup = f.own.includes(c), refund = dup ? [10, 15, 30, 60][rarity] : 0;
+      if (dup) f.coins += refund; else f.own.push(c);
+      // Secreto: a veces la fuente devuelve las monedas.
+      const lucky = Math.random() < 1 / 25;
+      if (lucky) f.coins += WISH_COST;
+      return done([{to: 'self', msg: {t: 'wish', c, rarity, dup, refund, lucky}}, meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'fx', id: p.id, k: 'deseo', rarity}}]);
+    }
+    case 'look': {
+      const c = msg.c;
+      if (!Number.isInteger(c) || !f.own.includes(c)) return done([]);
+      f.look = {c}; p.look = f.look;
+      return done([{to: 'map', map: p.map, msg: {t: 'look', id: p.id, look: p.look}}, meMsg(room, p)]);
+    }
+    case 'search': {
+      // Escondites: una vez al día dejan un diamante.
+      const s = SECRETS.find((x) => x.map === p.map && Math.hypot(x.x - p.x, x.y - p.y) <= x.r);
+      if (!s || f.found[s.id] === today(now) || inv.length >= MAX_INV) return done([]);
+      f.found[s.id] = today(now); inv.push('diamante');
+      return done([{to: 'self', msg: {t: 'secret', k: s.id}}, meMsg(room, p)]);
+    }
   }
   return done([]);
 }

@@ -1,13 +1,14 @@
 // Arma las imágenes de la Plaza a partir del paquete Pixel Plains (SnowHex), que NO se guarda en el repo.
-// Uso: PP_DIR=<carpeta del Premium Pack> PP_FREE=<carpeta del Free Pack> node scripts/plaza-assets.mjs
+// Uso: PP_DIR=<Premium Pack> PP_FREE=<Free Pack> SPROUT=<Sprout Lands Basic pack> node scripts/plaza-assets.mjs
+// Las gallinas son de Sprout Lands (Cup Nooble, uso no comercial con crédito).
 // Salida: public/jornada/plaza/atlas.png, atlas.json y suelo-<mapa>.png
 import sharp from 'sharp';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {MAPS, SPRITES, MAP_W, MAP_H} from '../lib/plaza-maps.mjs';
 
-const PP = process.env.PP_DIR, FREE = process.env.PP_FREE;
-if (!PP || !FREE) { console.error('Falta PP_DIR o PP_FREE'); process.exit(1); }
+const PP = process.env.PP_DIR, FREE = process.env.PP_FREE, SPROUT = process.env.SPROUT;
+if (!PP || !FREE || !SPROUT) { console.error('Falta PP_DIR o PP_FREE'); process.exit(1); }
 const OUT = 'public/jornada/plaza';
 mkdirSync(OUT, {recursive: true});
 
@@ -34,6 +35,32 @@ const items = await load(join(PP, 'Items/16x16 All Items v0.png'));
 const mush = await load(join(PP, 'mushrooms.png'));
 const sparks = await load(join(PP, 'Sparks 25x27.png'));
 const free = await load(join(FREE, 'New Basic Tiles Free.png'));
+const sword = await load(join(PP, 'Sword.png'));
+const chick = await load(join(SPROUT, 'Characters/Free Chicken Sprites.png'));
+
+// Piedra sin espada: se borra lo que sobresale arriba de la piedra y la hoja que se ve en la ranura.
+function emptyStone() {
+  const img = blank(23, 24); blit(img, sword, 13, 52, 23, 24, 0, 0);
+  let top = 0; for (let y = 0; y < 24; y++) { let n = 0; for (let x = 0; x < 23; x++) if (img.d[(y * 23 + x) * 4 + 3]) n++; if (n >= 15) { top = y; break; } }
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 23; x++) {
+    const o = (y * 23 + x) * 4, [r, g, b, a] = img.d.subarray(o, o + 4);
+    if (!a) continue;
+    if (y < top) { img.d[o + 3] = 0; continue; }
+    if (x >= 8 && x <= 14 && r > 200 && g > 200 && b > 200 && y < top + 8) { img.d[o] = 42; img.d[o + 1] = 40; img.d[o + 2] = 58; }
+  }
+  return img;
+}
+// Gallina dorada (huevo de oro): misma gallina con tonos dorados.
+function goldChick() {
+  const img = blank(chick.w, chick.h); chick.d.copy(img.d);
+  for (let o = 0; o < img.d.length; o += 4) {
+    if (!img.d[o + 3]) continue;
+    const l = (img.d[o] * 0.3 + img.d[o + 1] * 0.59 + img.d[o + 2] * 0.11) / 255;
+    img.d[o] = Math.min(255, 90 + l * 180); img.d[o + 1] = Math.min(255, 50 + l * 160); img.d[o + 2] = Math.min(255, 10 + l * 60);
+  }
+  return img;
+}
+const stone0 = emptyStone(), gold = goldChick();
 
 // [imagen, x, y, ancho, alto]
 const SRC = {
@@ -41,16 +68,20 @@ const SRC = {
   arbolAlto: [t4, 300, 53, 24, 54], arbolGrande: [t4, 145, 240, 46, 76], arbolGrande2: [t4, 209, 240, 47, 76],
   rosa: [t4, 56, 0, 31, 43], rosaAncho: [t4, 98, 0, 44, 43], rosaAlto: [t4, 12, 53, 24, 54], rosaGrande: [t4, 17, 240, 46, 75],
   maceta: [t4, 320, 5, 16, 27], macetaRosa: [props, 32, 293, 16, 30], banca: [props, 112, 26, 32, 22], farol: [props, 370, 3, 12, 45],
-  letrero: [props, 0, 23, 24, 25], tablon: [props, 69, 49, 54, 46], roca: [props, 71, 144, 23, 32], rocaChica: [props, 37, 150, 23, 23],
-  cerca: [props, 305, 192, 30, 13], poste: [props, 289, 144, 6, 45], espada: [props, 13, 244, 23, 24],
+  letrero: [props, 0, 55, 16, 18], tablon: [props, 69, 49, 54, 46], roca: [props, 71, 144, 23, 32], rocaChica: [props, 37, 150, 23, 23],
+  cerca: [props, 305, 192, 30, 13], poste: [props, 289, 144, 6, 45], espada: [sword, 13, 52, 23, 24], piedra: [stone0, 0, 0, 23, 24],
   hongo: [mush, 80, 0, 16, 16], hongoRojo: [mush, 80, 16, 16, 16], pasto: [free, 32, 32, 16, 16], flores: [free, 0, 64, 16, 16], floresRosa: [free, 0, 32, 16, 16],
 };
 for (let i = 0; i < 8; i++) SRC['fuente' + i] = [fountain, i * 48, 0, 48, 64];
-const ITEM_SRC = {rosa: [1, 13], bomba: [3, 13], estrella: [4, 13], corazon: [5, 13], huevo: [9, 13], diamante: [5, 11], fuego: [9, 11]};
+const ITEM_SRC = {rosa: [1, 13], bomba: [3, 13], estrella: [4, 13], corazon: [5, 13], huevo: [9, 13], diamante: [5, 11], fuego: [8, 11]};
 for (const [k, [c, r]] of Object.entries(ITEM_SRC)) SRC['item_' + k] = [items, c * 16, r * 16, 16, 16];
 SRC.item_hongo = [mush, 80, 16, 16, 16];
+SRC.item_espada = [sword, 32, 16, 16, 16];
+SRC.item_moneda = [items, 4 * 16, 9 * 16, 16, 16];
+SRC.guante = [items, 0, 13 * 16, 16, 16];
+for (let i = 0; i < 6; i++) { const [cx, cy] = i < 2 ? [i * 16, 0] : [(i - 2) * 16, 16]; SRC['gallina' + i] = [chick, cx, cy, 16, 16]; SRC['gallinaOro' + i] = [gold, cx, cy, 16, 16]; }
 for (let i = 0; i < 16; i++) SRC['chispa' + i] = [sparks, i * 25, 0, 25, 27];
-for (const k of Object.keys(SPRITES)) if (k !== 'fuente' && !SRC[k]) throw new Error('Falta el recorte de ' + k);
+for (const k of Object.keys(SPRITES)) if (k !== 'fuente' && k !== 'piedra' && !SRC[k]) throw new Error('Falta el recorte de ' + k);
 
 // Personajes: 54 hojas de 216x120 (9x5 cuadros de 24x24).
 const CHAR_FILES = ['Main Character', ...Array.from({length: 21}, (_, i) => 'Character ' + (i + 1)), 'Basic character', 'Basic Bunny character',
