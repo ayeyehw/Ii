@@ -6,6 +6,8 @@ import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA,
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
+import {isCasa, casaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, CASA_U} from './plaza-casas.mjs';
+import {tiendaDelDia} from './casa-core.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
@@ -68,7 +70,8 @@ export function cleanProfile(x, seedLook) {
 
 export function createRoom() {
   return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
-    ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null};
+    ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
+    casas: new Map(), casaDe: new Map(), casasSucias: new Set(), vetos: new Map()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
@@ -148,6 +151,32 @@ const evPub = (room, now) => {
   return {phase: e.phase, by: e.by, name: e.name, in: Math.max(0, e.liveAt - now), alive: e.alive ? [...e.alive] : [], n0: e.n0 || 0, left: e.end ? Math.max(0, e.end - now) : 0,
     drops: (e.drops || []).map((d) => ({id: d.id, x: d.x, y: d.y, in: Math.max(0, d.at - now)}))};
 };
+// ---------- casas ----------
+// Mensaje para quien mandó (self) o para otra conexión (cuando la dueña cierra o echa a alguien).
+const para = (room, p, msg, mine) => (mine ? {to: 'self', msg} : {to: 'conn', conn: connOf(room, p), msg});
+const others = (room, map, but, msg) => [...room.players].filter(([, q]) => q.map === map && q !== but).map(([c]) => ({to: 'conn', conn: c, msg}));
+const helloCasa = (room, p, casa, now, mine = true) => para(room, p, {t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), casa: pubCasa(room, casa), mia: casa.owner === p.owner}, mine);
+const AVISO = {cerrada: (c) => `${c.nombre} cerró su casa.`, llena: (c) => `La casa de ${c.nombre} está llena.`, vetado: (c) => `${c.nombre} te pidió salir un rato.`, echado: (c) => `${c.nombre} te pidió salir de su casa.`};
+const aviso = (k, casa) => ({t: 'aviso', k, txt: AVISO[k](casa)});
+// Lleva a alguien a una casa: lo ven salir del mapa que deja y llegar al nuevo; entra por la puerta.
+function aCasa(room, p, casa, now, mine = true) {
+  const old = p.map, map = 'casa:' + casa.id, out = [];
+  if (old && old !== map) out.push(...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}});
+  Object.assign(p, {map, x: casa.door[0] * CASA_U + CASA_U / 2, y: casa.door[1] * CASA_U + CASA_U / 2, sit: false});
+  if (old !== map) out.push(...others(room, map, p, {t: 'join', p: pub(p, now)}));
+  out.push(helloCasa(room, p, casa, now, mine), roster(room));
+  return out;
+}
+// Manda a una visita de vuelta a su propia casa, con aviso.
+function aSuCasa(room, q, k, casa, now) {
+  return [...aCasa(room, q, casaDe(room, q.owner, q.name, now), now, false), para(room, q, aviso(k, casa), false)];
+}
+// Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
+const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
+// Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
+const EN_CASA = new Set(['move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon']);
+const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon']);
+
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -180,7 +209,8 @@ export function tick(room, now) {
   return out;
 }
 
-export function join(room, connId, {owner, name, look, admin}, now, stored) {
+// casa: 'mia' o el id de una casa (la página de la casa se conecta así); sin casa, siempre a la plaza.
+export function join(room, connId, {owner, name, look, admin, casa}, now, stored) {
   let replaced = null, prev = null;
   for (const [c, p] of room.players) if (p.owner === owner) { replaced = c; prev = p; }
   if (replaced) room.players.delete(replaced);
@@ -192,13 +222,24 @@ export function join(room, connId, {owner, name, look, admin}, now, stored) {
   if (f.day !== today(now)) { bonus = f.day ? 30 : 0; f.coins += bonus; f.day = today(now); }
   const start = MAPS.plaza.spawn;
   const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8), hp: MAX_HP, lastHit: 0};
-  if (!walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
+  const prevMap = prev ? prev.map : null;
+  if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
+  if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
   Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown});
   refresh(room, p, now);
   room.players.set(connId, p);
-  out.push(...tick(room, now), hello(room, p, now), meMsg(room, p));
+  out.push(...tick(room, now));
+  if (casa) {
+    const own = casaDe(room, owner, p.name, now), want = (casa !== 'mia' && room.casas.get(String(casa))) || own, why = noEntra(room, want, owner, now);
+    if (!prev) p.map = null; // recién llegada: nadie la vio en la plaza
+    out.push(...aCasa(room, p, why ? own : want, now), meMsg(room, p));
+    if (why) out.push({to: 'self', msg: aviso(why, want)});
+  } else {
+    out.push(hello(room, p, now), meMsg(room, p));
+    if (!prev) out.push({to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
+    else if (prevMap !== p.map) out.push({to: 'map', map: prevMap, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
+  }
   if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
-  if (!prev) out.push({to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
   return {replaced, out};
 }
 export function leave(room, connId) {
@@ -429,10 +470,12 @@ export function handle(room, connId, msg, now) {
   const f = prof(room, p), bag = bagOf(room, p.owner);
   const mine = (uid) => (typeof uid === 'string' ? bag.get(uid) : undefined);
   const full = (k) => done([{to: 'self', msg: {t: 'full', k}}]);
+  const casa = isCasa(p.map) ? room.casas.get(p.map.slice(5)) : null, duena = !!casa && casa.owner === p.owner;
+  if (isCasa(p.map) ? !casa || !EN_CASA.has(msg.t) : SOLO_CASA.has(msg.t)) return done([]);
   switch (msg.t) {
     case 'move': {
       const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
-      if (!walkable(p.map, x, y)) return done([]);
+      if (casa ? !pisable(room, casa, x, y) : !walkable(p.map, x, y)) return done([]);
       p.moves = p.moves.filter((t) => now - t < 1000);
       if (p.moves.length >= MOVES_PER_SEC) return done([]);
       p.moves.push(now);
@@ -539,7 +582,7 @@ export function handle(room, connId, msg, now) {
         if (ch) out.push(gearMsg(p));
         return done(out);
       }
-      if (it.lugar !== 'mochila') return done([]);
+      if (it.lugar !== 'mochila' || (casa && it.tpl === 'huevo')) return done([]); // en casa no nacen gallinas
       const k = {curar: 'corazon', rapido: 'estrella', gigante: 'hongo'}[tp.uso] || it.tpl;
       const fx = (extra = {}) => ({to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, ...extra}});
       if (it.tpl === 'rosa') {
@@ -634,6 +677,71 @@ export function handle(room, connId, msg, now) {
       if (!Number.isInteger(c) || !f.own.includes(c)) return done([]);
       f.look = {c}; p.look = f.look;
       return done([{to: 'map', map: p.map, msg: {t: 'look', id: p.id, look: p.look}}, meMsg(room, p)]);
+    }
+    // ---------- casas ----------
+    case 'casa': {
+      const want = msg.id ? room.casas.get(String(msg.id)) : casaDe(room, p.owner, p.name, now);
+      if (!want) return done([{to: 'self', msg: {t: 'aviso', k: 'nada', txt: 'Esa casa ya no existe.'}}]);
+      const why = noEntra(room, want, p.owner, now);
+      return done(why ? [{to: 'self', msg: aviso(why, want)}] : aCasa(room, p, want, now));
+    }
+    case 'casas': return done([{to: 'self', msg: {t: 'casas', list: listaCasas(room, p.owner)}}]);
+    case 'tienda': return done([{to: 'self', msg: {t: 'tienda', day: today(now), ...tiendaDelDia(today(now))}}]);
+    case 'comprar': {
+      if (slow(p, 'comprar', 400, now)) return done([]);
+      const r = comprar(room, p.owner, f, String(msg.tpl || ''), today(now), p.name, now);
+      if (r === 'full') return full(String(msg.tpl || ''));
+      if (typeof r === 'string') return done([{to: 'self', msg: {t: 'aviso', k: r, txt: r === 'falta' ? 'Te faltan monedas.' : 'Eso no está hoy en la tienda.'}}]);
+      return done([{to: 'self', msg: {t: 'comprado', it: pubInst(r)}}, meMsg(room, p)]);
+    }
+    case 'poner': case 'mover': {
+      if (!duena) return done([]);
+      const blocked = inMap(room, p.map).filter((q) => !q.sit).map((q) => [Math.floor(q.x / CASA_U), Math.floor(q.y / CASA_U)]);
+      const m = (msg.t === 'poner' ? poner : mover)(room, casa, String(msg.uid || ''), msg.i, msg.j, msg.dir, blocked);
+      if (!m) return done([]);
+      return done([{to: 'map', map: p.map, msg: {t: 'mueble', m}}, ...levantar(room, casa, p.map), ...(msg.t === 'poner' ? [meMsg(room, p)] : [])]);
+    }
+    case 'quitar': {
+      if (!duena) return done([]);
+      const r = quitar(room, casa, String(msg.uid || ''));
+      if (r === 'full') return full('mueble');
+      if (!r) return done([]);
+      return done([{to: 'map', map: p.map, msg: {t: 'quitar', uid: r.uid}}, ...levantar(room, casa, p.map), meMsg(room, p)]);
+    }
+    case 'pintar': case 'despintar': {
+      if (!duena) return done([]);
+      const r = msg.t === 'pintar' ? pintar(room, casa, String(msg.uid || '')) : despintar(room, casa, String(msg.k || ''));
+      if (r === 'full') return full(String(msg.k || ''));
+      if (!r) return done([]);
+      return done([{to: 'map', map: p.map, msg: {t: 'cuarto', ...r}}, meMsg(room, p)]);
+    }
+    case 'abrir': {
+      if (!duena) return done([]);
+      casa.abierta = !!msg.abierta; room.casasSucias.add(casa.id);
+      const out = [{to: 'map', map: p.map, msg: {t: 'abierta', abierta: casa.abierta}}];
+      if (!casa.abierta) for (const q of inMap(room, p.map)) if (q.owner !== casa.owner) out.push(...aSuCasa(room, q, 'cerrada', casa, now));
+      return done(out);
+    }
+    case 'echar': {
+      const q = duena && inMap(room, p.map).find((x) => x.id === msg.id && x.owner !== casa.owner);
+      if (!q) return done([]);
+      vetar(room, casa, q.owner, now);
+      return done(aSuCasa(room, q, 'echado', casa, now));
+    }
+    case 'prender': {
+      if (slow(p, 'prender', 250, now)) return done([]);
+      const on = prender(room, casa, String(msg.uid || ''));
+      return done(on === null ? [] : [{to: 'map', map: p.map, msg: {t: 'luz', uid: String(msg.uid), on}}]);
+    }
+    case 'sentar': {
+      const s = asiento(room, casa, String(msg.uid || ''), msg.i, msg.j, p);
+      if (!s) return done([]);
+      [p.x, p.y] = s; p.sit = true;
+      return done([{to: 'map', map: p.map, msg: {t: 'sit', id: p.id, x: p.x, y: p.y}}]);
+    }
+    case 'corazon': {
+      const n = darCorazon(room, casa, p.owner, today(now));
+      return done(n === null ? [] : [{to: 'map', map: p.map, msg: {t: 'corazones', n, de: p.id}}]);
     }
     case 'search': {
       // Escondites: una vez al día dejan un diamante.
