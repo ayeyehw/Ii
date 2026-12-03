@@ -72,3 +72,5 @@ window.addEventListener('jornada:changed',invalidateInsights);
 
 // Ofrecer un turno a compañeros: publica un aviso en Comunidad.
 $('#offerShift').onclick=async()=>{const f=form.elements;if(f.off.checked||!f.date.value)return;const day=fmt(f.date.value,{weekday:'long',day:'numeric',month:'long'});const text=`🔁 Ofrezco mi turno del ${day}, ${f.start.value}–${f.end.value}${f.branch.value?' en '+f.branch.value.trim():''}. ¿Alguien lo puede tomar? Escríbeme.`;if(!confirm('Se publicará en Comunidad:\n\n'+text))return;try{await communityCall('post',{body:text,photos:[]});$('#editor').close();page='comunidad';location.hash='comunidad';render();say('Turno ofrecido en Comunidad.');}catch(e){say(e.message||'No se pudo publicar.');}};
+
+document.querySelector("[data-plaza]")?.addEventListener("click",()=>{location.href="./plaza.html";});

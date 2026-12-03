@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#3b7d4f">
+<title>Plaza · Mi Jornada</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./plaza.css?v=1">
+</head>
+<body>
+<canvas id="world" aria-label="Plaza: toca el suelo para caminar"></canvas>
+<header class="pz-top">
+  <a class="pz-chip" href="./">← Mi Jornada</a>
+  <span class="pz-chip pz-map" id="mapName">Plaza</span>
+  <span class="pz-chip pz-status" id="status">Conectando…</span>
+  <button class="pz-chip" id="onlineBtn" type="button">👥 <span id="onlineCount">1</span></button>
+  <button class="pz-chip" id="charBtn" type="button">Personaje</button>
+</header>
+<div class="pz-toast" id="toast" role="status" aria-live="polite"></div>
+<footer class="pz-bottom">
+  <div class="pz-row">
+    <div class="pz-inv" id="inv" aria-label="Tus objetos"></div>
+    <div class="pz-emotes">
+      <button type="button" data-emote="wave" title="Saludar">👋</button>
+      <button type="button" data-emote="dance" title="Bailar">💃</button>
+      <button type="button" data-emote="laugh" title="Reír">😂</button>
+      <button type="button" data-emote="sit" title="Sentarse">🪑</button>
+    </div>
+  </div>
+  <form class="pz-chat" id="chat" autocomplete="off">
+    <input id="chatText" maxlength="80" placeholder="Escribe algo para la plaza…" enterkeyhint="send">
+    <button type="submit">Enviar</button>
+  </form>
+  <small class="pz-credit">Arte: Pixel Plains por SnowHex · El chat no se guarda</small>
+</footer>
+
+<section class="pz-menu" id="menu" aria-label="Menú de la Plaza">
+  <div class="pz-menu-card">
+    <canvas id="menuHero" width="48" height="48" aria-hidden="true"></canvas>
+    <h1>La Plaza</h1>
+    <p>Pasea con tus compañeros, recoge objetos y saluda.</p>
+    <button type="button" class="pz-primary pz-big" id="enterBtn">Entrar</button>
+    <button type="button" class="pz-secondary" id="menuChar">Elegir personaje</button>
+    <button type="button" class="pz-secondary" id="musicBtn" aria-pressed="true">🔊 Música</button>
+    <small>Música del menú: “Chaotic Periods” · Arte: Pixel Plains por SnowHex</small>
+  </div>
+</section>
+<audio id="menuMusic" src="./plaza/menu.mp3" loop preload="auto"></audio>
+
+<dialog id="picker" class="pz-dialog">
+  <h2>Elige tu personaje</h2>
+  <p class="pz-muted">Así te verán tus compañeros. Lo puedes cambiar cuando quieras.</p>
+  <div class="pz-grid" id="pickerGrid"></div>
+  <div class="pz-actions"><button type="button" id="pickerClose" class="pz-secondary">Cerrar</button><button type="button" id="pickerOk" class="pz-primary">Listo</button></div>
+</dialog>
+<dialog id="online" class="pz-dialog">
+  <h2>En la plaza ahora</h2>
+  <ul class="pz-list" id="onlineList"></ul>
+  <div class="pz-actions"><button type="button" class="pz-secondary" data-close>Cerrar</button></div>
+</dialog>
+<dialog id="itemMenu" class="pz-dialog pz-small">
+  <h2 id="itemTitle">Objeto</h2>
+  <p class="pz-muted" id="itemHint"></p>
+  <div class="pz-actions"><button type="button" class="pz-secondary" data-close>Cancelar</button><button type="button" class="pz-secondary" id="itemDrop">Dejar en el suelo</button><button type="button" class="pz-primary" id="itemUse">Usar</button></div>
+</dialog>
+<script type="module" src="./plaza.js?v=1"></script>
+</body>
+</html>

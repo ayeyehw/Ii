@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Plaza: aspecto del personaje (pelo, ropa, gorro). Solo valores de la lista permitida.
+// Plaza: personaje elegido (número dentro del catálogo). Solo valores permitidos.
 import {env} from 'cloudflare:workers';
 import {authenticated,sameOrigin,body,json,failure} from '../../../../lib/http.mjs';
 import {user} from '../../../../lib/session';
@@ -8,7 +8,8 @@ export const dynamic='force-dynamic';
 export async function GET(request){try{
  const owner=await authenticated(request),u=await user(request);
  const row=await env.DB.prepare('SELECT look FROM plaza_avatars WHERE owner_id = ?').bind(owner).first();
- return json({look:row?validLook(JSON.parse(row.look)):null,name:firstName(u?.name),admin:!!env.ADMIN_OWNER_ID&&owner===env.ADMIN_OWNER_ID});
+ let saved=null;try{saved=row?JSON.parse(row.look):null;}catch{}
+ return json({look:saved&&Number.isInteger(saved.c)?validLook(saved):null,name:firstName(u?.name),admin:!!env.ADMIN_OWNER_ID&&owner===env.ADMIN_OWNER_ID});
 }catch(e){return failure(e);}}
 export async function PUT(request){try{
  const owner=await authenticated(request);sameOrigin(request);const input=await body(request,500);

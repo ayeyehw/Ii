@@ -44,3 +44,26 @@ test('mensajes basura no rompen la sala',async()=>{
  await room.webSocketMessage(a,'no es json');await room.webSocketMessage(a,'x'.repeat(5000));
  assert.equal(a.closed,null);
 });
+test('mapas: los mensajes solo llegan a quienes están en el mismo mapa',async()=>{
+ const ctx=fakeCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
+ room.room.players.forEach(p=>{if(p.owner==='ana'){p.x=468;p.y=160;}});
+ await room.webSocketMessage(a,JSON.stringify({t:'warp'}));
+ assert.equal(a.last('hello').map,'bosque');assert.ok(b.last('leave'));
+ const before=b.sent.length;
+ await room.webSocketMessage(a,JSON.stringify({t:'say',text:'hola bosque'}));
+ assert.equal(b.sent.filter(m=>m.t==='say').length,0,'beto está en la plaza');
+ assert.ok(b.sent.length>=before);
+});
+test('inventario: se guarda y vuelve al reconectar',async()=>{
+ const store=new Map(),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
+ const room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana');
+ const it=[...room.room.items.values()].find(i=>i.map==='plaza');
+ const p=[...room.room.players.values()][0];p.x=it.x;p.y=it.y;
+ await room.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
+ assert.deepEqual(store.get('inv:ana'),[it.k]);
+ const fresh=new PlazaRoom({...fakeCtx(),storage:ctx.storage},{});
+ const a2=new FakeWS();await fresh.accept(a2,{owner:'ana',name:'ana',look:null,admin:false});
+ assert.deepEqual(a2.last('hello').inv,[it.k]);
+});
