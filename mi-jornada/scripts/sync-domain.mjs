@@ -5,3 +5,5 @@ for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);
 // La Plaza nace en el servidor: sus reglas se copian al navegador (opciones del personaje, límites del mundo).
 copyFileSync('lib/plaza-core.mjs','public/jornada/plaza-core.mjs');
 copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
+copyFileSync('lib/plaza-catalog.mjs','public/jornada/plaza-catalog.mjs');
+copyFileSync('lib/plaza-items.mjs','public/jornada/plaza-items.mjs');

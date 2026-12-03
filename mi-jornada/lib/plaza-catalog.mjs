@@ -1,0 +1,100 @@
+// Catálogo de objetos de La Plaza: datos puros, compartidos por el servidor y el navegador.
+// Calidades: 0 gris, 1 blanco, 2 verde, 3 azul, 4 morado, 5 naranja (legendario/único).
+// Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (aguante), cri (crítico), vel (velocidad).
+
+const T = {};
+const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
+const gear = (id, name, slot, q, icon, st, o = {}) => def(id, {name, cat: 'equipo', sub: o.sub || subOf(slot), slot, q, icon, st, ilvl: 5 + q * 5, precio: 4 + q * q * 6, liga: q >= 3 ? 'al_equipar' : 'libre', ...o});
+const subOf = (slot) => ['arma', 'secundaria'].includes(slot) ? 'armas' : ['anillo', 'collar', 'abalorio'].includes(slot) ? 'accesorios' : 'armadura';
+const pila = (id, name, cat, sub, q, art, o = {}) => def(id, {name, cat, sub, q, stack: 99, ...(art.startsWith('item_') ? {atlas: art} : {icon: art}), ...o});
+
+// ── Equipo: cabeza ──
+gear('casco_cuero', 'Gorro de cuero', 'cabeza', 1, 'casco', {agu: [1, 3]}, {txt: 'Huele a lluvia vieja.'});
+gear('yelmo_hierro', 'Yelmo de hierro', 'cabeza', 2, 'casco', {agu: [2, 4], fue: [1, 2]});
+gear('yelmo_guardian', 'Yelmo del Guardián', 'cabeza', 3, 'casco', {agu: [3, 6], fue: [1, 3]}, {set: 'guardian', txt: 'Lo forjaron para cuidar la fuente.'});
+// ── collar ──
+gear('collar_conchas', 'Collar de conchas', 'collar', 1, 'collar', {cri: [1, 2]});
+gear('collar_musgo', 'Collar de musgo', 'collar', 2, 'collar', {agi: [1, 3], cri: [1, 2]}, {set: 'bosque'});
+// ── hombros ──
+gear('hombreras_cuero', 'Hombreras de cuero', 'hombros', 1, 'hombreras', {agu: [1, 2]});
+gear('hombreras_guardian', 'Hombreras del Guardián', 'hombros', 2, 'hombreras', {agu: [2, 4], fue: [1, 2]}, {set: 'guardian', liga: 'al_equipar'});
+// ── capa ──
+gear('capa_lana', 'Capa de lana', 'capa', 1, 'capa', {agu: [1, 2]}, {txt: 'Tejida en la plaza, un martes.'});
+gear('capa_bosque', 'Capa del Bosque', 'capa', 2, 'capa', {agi: [2, 4]}, {set: 'bosque', liga: 'al_equipar'});
+gear('capa_brasa', 'Capa de Brasa', 'capa', 3, 'capa', {int: [2, 5], cri: [1, 2]}, {set: 'brasa'});
+// ── pecho ──
+gear('peto_cuero', 'Peto de cuero', 'pecho', 1, 'peto', {agu: [2, 4]});
+gear('peto_guardian', 'Peto del Guardián', 'pecho', 3, 'peto', {agu: [4, 7], fue: [2, 3]}, {set: 'guardian'});
+// ── manos ──
+gear('guantes_trabajo', 'Guantes de trabajo', 'manos', 1, 'guantes', {fue: [1, 2]}, {txt: 'Con callos de otro.'});
+gear('guantes_bosque', 'Guantes del Bosque', 'manos', 2, 'guantes', {agi: [1, 3], cri: [1, 2]}, {set: 'bosque'});
+// ── piernas ──
+gear('pantalones_lona', 'Pantalones de lona', 'piernas', 1, 'pantalones', {agu: [1, 3]});
+gear('pantalones_bosque', 'Pantalones del Bosque', 'piernas', 2, 'pantalones', {agi: [2, 3], agu: [1, 2]}, {set: 'bosque'});
+// ── pies ──
+gear('botas_camino', 'Botas de camino', 'pies', 1, 'botas', {agi: [1, 2]});
+gear('botas_viento', 'Botas del Viento', 'pies', 3, 'botas', {agi: [3, 5], vel: [2, 4]}, {txt: 'Nunca tocan del todo el suelo.'});
+// ── anillos ──
+gear('anillo_cobre', 'Anillo de cobre', 'anillo', 1, 'anillo', {cri: [1, 2]});
+gear('anillo_brasa', 'Anillo de Brasa', 'anillo', 2, 'anillo', {int: [2, 3], cri: [1, 2]}, {set: 'brasa'});
+// ── armas ──
+gear('arco_rama', 'Arco de rama', 'arma', 1, 'arco', {agi: [1, 3]}, {sub: 'arcos'});
+gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'baston', {int: [1, 3]}, {sub: 'bastones'});
+gear('arco_halcon', 'Arco del Halcón', 'arma', 4, 'arco', {agi: [4, 7], cri: [2, 4]}, {sub: 'arcos', txt: 'Silba antes de que sueltes la cuerda.'});
+gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'baston', {int: [4, 6], fue: [1, 2]}, {sub: 'bastones', set: 'brasa'});
+gear('espada_piedra', 'Espada de la Piedra', 'arma', 5, null, {fue: [6, 6], cri: [3, 3]}, {sub: 'espadas', atlas: 'item_espada', icon: undefined, unico: true, liga: 'libre', precio: 0, txt: 'Si caes con ella, vuelve a su piedra.'});
+// ── mano secundaria ──
+gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3]}, {sub: 'escudos'});
+gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2]}, {sub: 'escudos', set: 'guardian'});
+// ── abalorios ──
+gear('trebol', 'Trébol de la suerte', 'abalorio', 1, 'abalorio', {cri: [1, 2]}, {txt: 'Tiene cuatro hojas. Casi.'});
+gear('brasa_viva', 'Brasa viva', 'abalorio', 2, 'abalorio', {int: [1, 3]}, {set: 'brasa'});
+gear('ojo_mago', 'Ojo del Mago', 'abalorio', 5, 'abalorio', {int: [5, 5], cri: [4, 4]}, {unico: true, liga: 'al_recoger', precio: 0, txt: 'Lo soltó el mago cuando dejó de llover fuego.'});
+
+// ── Consumibles (los de hoy conservan su id) ──
+pila('bomba', 'Bomba', 'consumible', 'lanzables', 1, 'item_bomba', {uso: 'lanzar', dmg: 2, r: 26, txt: 'Mecha corta, ideas largas.'});
+pila('fuego', 'Bola de fuego', 'consumible', 'lanzables', 1, 'item_fuego', {uso: 'lanzar', dmg: 1, r: 18});
+pila('corazon', 'Corazón', 'consumible', 'pociones', 1, 'item_corazon', {uso: 'curar', txt: 'Cura un corazón.'});
+pila('estrella', 'Estrella fugaz', 'consumible', 'pociones', 1, 'item_estrella', {uso: 'rapido', txt: 'Corres como el viento un rato.'});
+pila('hongo', 'Hongo gigante', 'consumible', 'pociones', 1, 'item_hongo', {uso: 'gigante', txt: 'Te hace enorme un rato.'});
+pila('pocion_roja', 'Poción roja', 'consumible', 'pociones', 1, 'pocion_roja', {uso: 'curar', precio: 3});
+pila('pocion_verde', 'Poción verde', 'consumible', 'pociones', 1, 'pocion_verde', {uso: 'rapido', precio: 3});
+pila('pocion_azul', 'Poción azul', 'consumible', 'pociones', 2, 'pocion_azul', {uso: 'gigante', precio: 8});
+pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 'pergamino', {uso: 'rapido', precio: 10, txt: 'Léelo en voz alta y agárrate.'});
+
+// ── Materiales ──
+pila('trigo', 'Trigo', 'material', 'cultivos', 1, 'trigo');
+pila('madera', 'Madera', 'material', 'naturaleza', 1, 'madera');
+pila('mineral', 'Mineral de hierro', 'material', 'naturaleza', 1, 'mineral', {precio: 2});
+pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
+pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});
+// ── Semillas, coleccionables, llaves, recetas, basura ──
+pila('huevo', 'Huevo', 'semilla', 'crias', 1, 'item_huevo', {txt: 'Algo se mueve adentro.'});
+pila('rosa', 'Rosa', 'coleccionable', 'regalos', 1, 'item_rosa', {uso: 'regalar', txt: 'Para alguien de la plaza.'});
+pila('llave_bronce', 'Llave de bronce', 'llave', 'llaves', 1, 'llave', {txt: 'Abre algún cofre del mapa.'});
+pila('cofre_viejo', 'Cofre viejo', 'llave', 'cofres', 2, 'cofre', {precio: 6});
+def('receta_pan', {name: 'Receta: pan de trigo', cat: 'receta', sub: 'cocina', q: 1, icon: 'pergamino', precio: 4});
+pila('bota_vieja', 'Bota vieja', 'basura', 'basura', 0, 'bota_vieja', {precio: 1, txt: 'Alguien la perdió en la fuente.'});
+
+for (const t of Object.values(T)) if (t.icon === undefined) delete t.icon;
+export const TEMPLATES = T;
+
+export const SETS = {
+  guardian: {name: 'Guardián de la Fuente', bonus: {2: {agu: 3}, 4: {fue: 2, agu: 3}}},
+  bosque: {name: 'Andanzas del Bosque', bonus: {2: {agi: 3}, 4: {agi: 3, cri: 3}}},
+  brasa: {name: 'Brasa Eterna', bonus: {2: {int: 3}, 4: {int: 3, cri: 2}}},
+};
+
+export const SUFFIXES = [
+  {name: 'del Oso', st: ['fue', 'agu']},
+  {name: 'del Halcón', st: ['agi', 'cri']},
+  {name: 'del Búho', st: ['int', 'agu']},
+  {name: 'del Zorro', st: ['agi', 'vel']},
+  {name: 'del Tigre', st: ['fue', 'cri']},
+  {name: 'de la Liebre', st: ['vel', 'agu']},
+];
+
+export const LEGACY = {bomba: 'bomba', fuego: 'fuego', corazon: 'corazon', estrella: 'estrella', hongo: 'hongo', rosa: 'rosa', diamante: 'diamante', huevo: 'huevo', espada: 'espada_piedra'};
+
+export const SPAWN_POOL = ['bomba', 'fuego', 'corazon', 'estrella', 'hongo', 'rosa', 'trigo', 'madera', 'mineral', 'pez', 'bota_vieja', 'pocion_roja', 'pocion_verde', 'casco_cuero', 'guantes_trabajo', 'botas_camino', 'anillo_cobre', 'trebol', 'llave_bronce'];
+export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa'];
