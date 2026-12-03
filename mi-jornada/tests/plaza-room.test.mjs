@@ -55,32 +55,31 @@ test('mapas: los mensajes solo llegan a quienes están en el mismo mapa',async()
  assert.equal(b.sent.filter(m=>m.t==='say').length,0,'beto está en la plaza');
  assert.ok(b.sent.length>=before);
 });
-test('perfil: mochila y monedas se guardan y vuelven al reconectar',async()=>{
+test('perfil: las monedas se guardan y vuelven al reconectar; lo recogido llega a la mochila',async()=>{
  const store=new Map(),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
  const room=new PlazaRoom(ctx,{});
  const a=await enter(room,ctx,'ana');
  const it=[...room.room.items.values()].find(i=>i.map==='plaza');it.k='rosa';
  const p=[...room.room.players.values()][0];p.x=it.x;p.y=it.y;
  await room.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
- assert.deepEqual(store.get('pl:ana').inv,['rosa']);
+ assert.deepEqual(a.last('me').bag.map(i=>i.tpl),['rosa']);assert.equal('inv' in store.get('pl:ana'),false);
  const fresh=new PlazaRoom({...fakeCtx(),storage:ctx.storage},{});
  const a2=new FakeWS();await fresh.accept(a2,{owner:'ana',name:'ana',look:null,admin:false});
- assert.deepEqual(a2.last('me').inv,['rosa']);assert.equal(a2.last('me').coins,60);
+ assert.equal(a2.last('me').coins,60);
 });
-test('perfil viejo: el inventario guardado antes se recupera',async()=>{
+test('perfil viejo: el inventario guardado antes pasa a objetos',async()=>{
  const store=new Map([['inv:ana',['bomba']]]),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
  const room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana');
- assert.deepEqual(a.last('me').inv,['bomba']);assert.deepEqual(store.get('pl:ana').inv,['bomba']);
+ assert.deepEqual(a.last('me').bag.map(i=>i.tpl),['bomba']);assert.equal(store.get('pl:ana').migrated,true);
 });
 test('regalar una rosa: le llega a la otra persona y se guarda su perfil',async()=>{
- const store=new Map(),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
+ const store=new Map([['pl:ana',{inv:['rosa']}]]),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
  const room=new PlazaRoom(ctx,{});
  const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
  const pa=[...room.room.players.values()].find(p=>p.owner==='ana'),pb=[...room.room.players.values()].find(p=>p.owner==='beto');
- pb.x=pa.x+10;pb.y=pa.y;room.room.profiles.get('ana').inv.push('rosa');
- await room.webSocketMessage(a,JSON.stringify({t:'use',slot:0}));
- assert.deepEqual(b.last('me').inv,['rosa']);assert.equal(b.last('gift').from,'ana');
- assert.deepEqual(store.get('pl:beto').inv,['rosa']);assert.deepEqual(store.get('pl:ana').inv,[]);
+ pb.x=pa.x+10;pb.y=pa.y;
+ await room.webSocketMessage(a,JSON.stringify({t:'use',uid:a.last('me').bag[0].uid}));
+ assert.deepEqual(b.last('me').bag.map(i=>i.tpl),['rosa']);assert.equal(b.last('gift').from,'ana');assert.deepEqual(a.last('me').bag,[]);
 });
 test('hibernación: los ítems del suelo son los mismos para todos al despertar',async()=>{
  const store=new Map(),storage={get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};

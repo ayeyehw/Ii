@@ -2,11 +2,13 @@
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
 // Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
 // El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
-import {MAPS, MAP_IDS, MAP_W, MAP_H, ITEM_KINDS, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
 
+import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
+import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
-export const MAX_INV = 6, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
+export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
 // Lluvia de bombas: 10 monedas a la fuente y llega el mago; el último que quede en la plaza gana.
 // Carrera de gallinas: 20 s de apuestas, luego corren 4 gallinas; quien acierta recibe el triple.
 export const RACE_BETS = 20000, RACE_PAY = 3, RACE_AMOUNTS = [5, 10, 25], RACE_N = 4, RACE_SEGS = 10, RACE_COOLDOWN = 15000;
@@ -24,8 +26,9 @@ const SIT_RANGE = 44; // margen: la última posición puede llegar un poco tarde
 const MAX_TEXT = 80, MOVES_PER_SEC = 10, SAY_GAP = 1500, BAN_MS = 600000;
 const ITEMS_PER_MAP = 6, MAX_ITEMS_PER_MAP = 14, SPAWN_EVERY = 20000, PICK_RANGE = 26;
 const REGEN_MS = 20000, RESPAWN_KO = 1300;
-const SPAWN_POOL = ['moneda', 'moneda', 'moneda', 'moneda', 'rosa', 'corazon', 'estrella', 'bomba', 'bomba', 'huevo', 'huevo', 'diamante', 'fuego', 'fuego', 'hongo'];
-const THROWN = {bomba: {r: 26, dmg: 2}, fuego: {r: 18, dmg: 1}};
+// En el suelo aparecen monedas y cosas comunes; lo bueno sale de premios y cofres.
+const SPAWN_POOL = ['moneda', 'moneda', 'moneda', 'moneda', 'moneda', 'bomba', 'fuego', 'corazon', 'huevo', ...CAT_SPAWN];
+const HIST_MAX = 20;
 const MAX_CHICKS = 8, CHICK_LIFE = 240000;
 
 export const today = (now) => new Date(now - 4 * 3600000).toISOString().slice(0, 10); // el día cambia a las 4 a. m. (UTC)
@@ -51,7 +54,9 @@ export function cleanProfile(x, seedLook) {
   if (!x && seed >= 0 && RARITY[seed] === 0 && !own.includes(seed)) own.push(seed);
   const look = validLook(p.look);
   return {
-    inv: (Array.isArray(p.inv) ? p.inv : []).filter((k) => ITEM_KINDS.includes(k)).slice(0, MAX_INV),
+    // La mochila vieja (nombres) se guarda solo para migrarla una vez a objetos de verdad.
+    legacy: p.migrated ? [] : (Array.isArray(p.legacy) ? p.legacy : Array.isArray(p.inv) ? p.inv : []).filter((k) => LEGACY[k]).slice(0, 12),
+    migrated: !!p.migrated,
     coins: Number.isInteger(p.coins) && p.coins >= 0 ? Math.min(p.coins, 999999) : START_COINS,
     own, look: !x ? {c: own.includes(seed) ? seed : own[0]} : own.includes(look.c) ? look : {c: own[0]},
     day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0,
@@ -62,18 +67,30 @@ export function cleanProfile(x, seedLook) {
 }
 
 export function createRoom() {
-  return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map()};
+  return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
+    ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
 export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
   const ok = (o) => o && typeof o.id === 'string' && MAP_IDS.includes(o.map) && Number.isFinite(o.x) && Number.isFinite(o.y);
-  room.items.clear(); for (const it of Array.isArray(w.items) ? w.items : []) if (ok(it) && (it.k === 'moneda' || ITEM_KINDS.includes(it.k))) room.items.set(it.id, it);
+  const inst = (o) => o && typeof o === 'object' && typeof o.uid === 'string' && TEMPLATES[o.tpl] ? o : undefined;
+  room.items.clear();
+  for (const it of Array.isArray(w.items) ? w.items : []) {
+    if (!ok(it)) continue;
+    const k = it.k === 'moneda' ? 'moneda' : LEGACY[it.k] || it.k;
+    if (k !== 'moneda' && !TEMPLATES[k]) continue;
+    const o = {id: it.id, map: it.map, k, x: it.x, y: it.y}, i = inst(it.inst);
+    if (i) o.inst = i;
+    room.items.set(o.id, o);
+  }
+  for (const [tpl, n] of Object.entries(w.serials && typeof w.serials === 'object' ? w.serials : {})) if (TEMPLATES[tpl] && Number.isInteger(n) && n > (room.serials.get(tpl) || 0)) room.serials.set(tpl, n);
+  if (inst(w.stone)) room.stone = w.stone;
   room.chicks.clear(); for (const c of Array.isArray(w.chicks) ? w.chicks : []) if (ok(c) && Number.isFinite(c.born)) room.chicks.set(c.id, c);
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
@@ -81,22 +98,47 @@ export function importWorld(room, w) {
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
-const hpNow = (p, now) => (p.hp >= MAX_HP ? MAX_HP : Math.min(MAX_HP, p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now)});
-const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y});
+const maxOf = (p) => p.maxHp || MAX_HP;
+const hpNow = (p, now) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now)});
+const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
 const itemsIn = (room, map) => [...room.items.values()].filter((i) => i.map === map);
 const chicksIn = (room, map) => [...room.chicks.values()].filter((c) => c.map === map);
 const roster = (room) => ({to: 'all', msg: {t: 'roster', list: [...room.players.values()].map((p) => ({id: p.id, name: p.name, map: p.map}))}});
-const swordMsg = (room, now, extra = {}) => ({t: 'sword', pulls: room.sword.pulls, empty: now < room.sword.emptyUntil, ...extra});
+// La espada es única: la piedra está vacía mientras alguien la tenga (o esté tirada en el suelo).
+const swordFree = (room) => !!room.stone || !(room.serials.get('espada_piedra') > 0);
+const swordMsg = (room, now, extra = {}) => ({t: 'sword', pulls: room.sword.pulls, empty: now < room.sword.emptyUntil || !swordFree(room), ...extra});
 const connOf = (room, p) => { for (const [c, q] of room.players) if (q === p) return c; return null; };
 const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
-  const msg = {t: 'me', inv: [...f.inv], coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity};
+  const st = statsOf(room, p.owner);
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
+// Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
+function refresh(room, p, now) {
+  const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
+  let w = null; for (const it of bag.values()) if (it.lugar === 'equipo:arma' && it.tpl === 'espada_piedra') w = 'espada';
+  const changed = w !== (p.weapon || null) || c.maxHp !== maxOf(p);
+  if (now !== undefined && p.hp !== undefined) p.hp = Math.min(hpNow(p, now), c.maxHp);
+  p.weapon = w; p.maxHp = c.maxHp;
+  return changed;
+}
+const gearMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon || null, maxHp: maxOf(p)}});
+const hist = (it, txt) => { it.hist = [...(it.hist || []), txt].slice(-HIST_MAX); };
+const conns = (room, owner) => [...room.players].filter(([, q]) => q.owner === owner);
+// Premio a alguien (por owner): si no cabe, se pierde y se avisa.
+function award(room, owner, tplId, now) {
+  const out = [], who = conns(room, owner), name = who[0]?.[1].name || '';
+  if (!canAdd(room, owner, tplId)) { for (const [c] of who) out.push({to: 'conn', conn: c, msg: {t: 'full', k: tplId}}); return out; }
+  const it = rollItem(tplId, {now, por: name, serials: room.serials});
+  if (!it || !addItem(room, owner, it)) return out;
+  for (const [c, q] of who) out.push({to: 'conn', conn: c, msg: {t: 'prize', it: pubInst(it)}}, meMsg(room, q, 'conn'));
+  return out;
+}
 const hello = (room, p, now) => ({to: 'self', msg: {
   t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
@@ -144,6 +186,7 @@ export function join(room, connId, {owner, name, look, admin}, now, stored) {
   if (replaced) room.players.delete(replaced);
   if (stored !== undefined || !room.profiles.has(owner)) room.profiles.set(owner, cleanProfile(stored, look));
   const f = room.profiles.get(owner), out = [];
+  if (!f.migrated) { migrateLegacy(room, owner, f.legacy, {now, por: firstName(name)}); f.migrated = true; f.legacy = []; }
   // Regalo del día
   let bonus = 0;
   if (f.day !== today(now)) { bonus = f.day ? 30 : 0; f.coins += bonus; f.day = today(now); }
@@ -151,7 +194,7 @@ export function join(room, connId, {owner, name, look, admin}, now, stored) {
   const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8), hp: MAX_HP, lastHit: 0};
   if (!walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
   Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown});
-  if (p.weapon && !f.inv.includes(p.weapon)) p.weapon = null;
+  refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now), hello(room, p, now), meMsg(room, p));
   if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
@@ -186,17 +229,19 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
   const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
   if (target.hp <= 0) {
     const [sx, sy] = MAPS[target.map].spawn, x0 = target.x, y0 = target.y;
-    Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: MAX_HP, lastHit: 0});
+    Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: maxOf(target), lastHit: 0});
     if (!walkable(target.map, target.x, target.y)) { target.x = sx; target.y = sy; }
     out.push({to: 'map', map: target.map, msg: {t: 'ko', id: target.id, by: by.id, x0, y0, x: target.x, y: target.y, delay: delay + RESPAWN_KO}});
     // Quien cae con la espada la pierde: vuelve a la piedra del bosque y cualquiera puede sacarla otra vez.
-    const tf = prof(room, target);
-    if (tf.inv.includes('espada')) {
-      for (let i = tf.inv.length - 1; i >= 0; i--) if (tf.inv[i] === 'espada') tf.inv.splice(i, 1); // en el mismo arreglo: handle() puede tener una referencia
-      const hadIt = target.weapon === 'espada'; target.weapon = null;
+    const tb = bagOf(room, target.owner), sw = [...tb.values()].find((it) => it.tpl === 'espada_piedra');
+    if (sw) {
+      tb.delete(sw.uid); room.gone.add(sw.uid); room.dirty.delete(sw.uid);
+      hist(sw, 'volvió a la piedra'); sw.lugar = 'piedra'; room.stone = sw;
+      const hadIt = target.weapon === 'espada';
+      refresh(room, target); target.hp = maxOf(target);
       room.sword.emptyUntil = 0; room.sword.pulls = 0; room.sword.last = 0;
       out.push({to: 'all', msg: swordMsg(room, now, {back: target.id, name: target.name})}, meMsg(room, target, 'conn'));
-      if (hadIt) out.push({to: 'map', map: target.map, msg: {t: 'gear', id: target.id, weapon: null}});
+      if (hadIt) out.push(gearMsg(target));
     }
     if (by !== target) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
     out.push(...evOut(room, target));
@@ -227,6 +272,7 @@ function raceStep(room, now) {
       const won = b.amt * RACE_PAY, f = room.profiles.get(owner); if (!f) continue;
       f.coins += won; payouts.push({name: b.name, won});
       for (const q of room.players.values()) if (q.owner === owner) out.push(meMsg(room, q, 'conn'));
+      out.push(...award(room, owner, pick(PRIZE_POOL), now));
     }
     out.push({to: 'all', msg: {t: 'race', phase: 'end', winner: r.winner, payouts}});
     room.race = null; room.raceReady = now + RACE_COOLDOWN;
@@ -290,6 +336,7 @@ function eggStep(room, now) {
       f.coins += prize; s.prize = prize;
       for (const q of room.players.values()) if (q.owner === owner) out.push(meMsg(room, q, 'conn'));
     }
+    for (const [owner] of winners) out.push(...award(room, owner, pick(PRIZE_POOL), now));
     out.push({to: 'all', msg: {t: 'eggs', phase: 'end', ranking: ranking.slice(0, 5).map(([, s]) => s), winners: winners.map(([, s]) => s.name)}});
     room.eg = null; room.egReady = now + EGG_COOLDOWN;
   }
@@ -365,6 +412,8 @@ function evStep(room, now) {
       const wf = prof(room, w); wf.coins += prize;
       if (e.n0 >= 2 && winners.length === 1) { wf.crown = today(now); w.crown = wf.crown; }
       out.push(meMsg(room, w, 'conn'));
+      // Objeto solo si hubo rivales: el Ojo del Mago para el primer ganador único de la historia.
+      if (e.n0 >= 2) out.push(...award(room, w.owner, winners.length === 1 && !(room.serials.get('ojo_mago') > 0) ? 'ojo_mago' : pick(PRIZE_POOL), now));
     }
     out.push({to: 'all', msg: {t: 'ev', phase: 'end', winners: winners.map((w) => ({id: w.id, name: w.name})), prize, crown: e.n0 >= 2 && winners.length === 1}});
     room.ev = null; room.evReady = now + EV_COOLDOWN;
@@ -377,7 +426,9 @@ export function handle(room, connId, msg, now) {
   if (!p || !msg || typeof msg !== 'object') return [];
   const pre = tick(room, now);
   const done = (out) => (out.length ? [...pre, ...out] : pre.length ? pre : []);
-  const f = prof(room, p), inv = f.inv;
+  const f = prof(room, p), bag = bagOf(room, p.owner);
+  const mine = (uid) => (typeof uid === 'string' ? bag.get(uid) : undefined);
+  const full = (k) => done([{to: 'self', msg: {t: 'full', k}}]);
   switch (msg.t) {
     case 'move': {
       const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
@@ -416,21 +467,38 @@ export function handle(room, connId, msg, now) {
       const id = String(msg.id || ''), it = room.items.get(id);
       if (!it || it.map !== p.map) return done([{to: 'self', msg: {t: 'gone', id, by: null}}]); // ya no existe: que desaparezca también en tu pantalla
       if (!near(it, p, PICK_RANGE)) return done([]);
-      if (it.k !== 'moneda' && inv.length >= MAX_INV) return done([]);
+      if (it.k === 'moneda') { room.items.delete(it.id); f.coins += 5; return done([{to: 'map', map: p.map, msg: {t: 'gone', id: it.id, by: p.id}}, meMsg(room, p)]); }
+      if (!canAdd(room, p.owner, it.k, it.inst?.n || 1)) return full(it.k);
+      const obj = it.inst || rollItem(it.k, {now, por: p.name, serials: room.serials});
       room.items.delete(it.id);
-      if (it.k === 'moneda') f.coins += 5; else inv.push(it.k);
+      if (obj) { if (it.inst) hist(obj, `recogido por ${p.name}`); addItem(room, p.owner, obj); }
       return done([{to: 'map', map: p.map, msg: {t: 'gone', id: it.id, by: p.id}}, meMsg(room, p)]);
     }
     case 'drop': {
-      const slot = msg.slot;
-      if (!Number.isInteger(slot) || slot < 0 || slot >= inv.length || itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return done([]);
-      const [k] = inv.splice(slot, 1);
-      if (k === p.weapon && !inv.includes(k)) p.weapon = null;
-      return done([spawnItem(room, p.map, k, p.x, p.y + 2), meMsg(room, p), {to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon || null}}]);
+      const it = mine(msg.uid);
+      if (!it || it.liga_a || itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return done([]);
+      if (it.lugar !== 'mochila') { it.lugar = 'mochila'; room.dirty.add(it.uid); }
+      const one = takeOne(room, p.owner, it.uid), solo = TEMPLATES[one.tpl].stack === 1;
+      if (solo) hist(one, `soltado por ${p.name}`);
+      const sp = spawnItem(room, p.map, one.tpl, p.x, p.y + 2);
+      if (solo) { one.lugar = 'suelo'; room.items.get(sp.msg.it.id).inst = one; }
+      const ch = refresh(room, p, now), out = [sp, meMsg(room, p)];
+      if (ch) out.push(gearMsg(p));
+      return done(out);
+    }
+    case 'equip': case 'unequip': {
+      const it = mine(msg.uid);
+      if (!it) return done([]);
+      if (msg.t === 'unequip' ? !it.lugar.startsWith('equipo:') : !equip(room, p.owner, it.uid, String(msg.slot || ''))) return done([]);
+      if (msg.t === 'unequip' && !unequip(room, p.owner, it.uid)) return full(it.tpl);
+      const ch = refresh(room, p, now), out = [meMsg(room, p)];
+      if (ch) out.push(gearMsg(p));
+      return done(out);
     }
     case 'hit': {
       if (slow(p, 'hit', 420, now)) return done([]);
-      const dir = msg.dir === -1 ? -1 : 1, sword = p.weapon === 'espada', reach = sword ? 30 : 20, dmg = sword ? 2 : 1;
+      const dir = msg.dir === -1 ? -1 : 1, sword = p.weapon === 'espada', reach = sword ? 30 : 20, cb = combatOf(statsOf(room, p.owner));
+      const dmg = ((sword ? 2 : 1) + cb.dmgBonus) * (cb.crit && Math.random() < cb.crit ? 2 : 1);
       p.sit = false;
       const out = [], hits = [];
       for (const o of inMap(room, p.map)) {
@@ -444,15 +512,15 @@ export function handle(room, connId, msg, now) {
       return done([{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, dir, w: sword ? 'espada' : null, hits}}, ...out]);
     }
     case 'throw': {
-      const slot = msg.slot, k = inv[slot];
-      if (!Number.isInteger(slot) || !THROWN[k] || slow(p, 'throw', 500, now)) return done([]);
+      const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl], k = it?.tpl;
+      if (!tp || tp.uso !== 'lanzar' || it.lugar !== 'mochila' || slow(p, 'throw', 500, now)) return done([]);
       let tx = Number(msg.x), ty = Number(msg.y);
       if (!Number.isFinite(tx) || !Number.isFinite(ty)) return done([]);
       const d = Math.hypot(tx - p.x, ty - p.y), max = 150;
       if (d > max) { tx = p.x + (tx - p.x) * max / d; ty = p.y + (ty - p.y) * max / d; }
       tx = Math.round(tx); ty = Math.round(ty);
-      inv.splice(slot, 1);
-      const flight = Math.round(250 + Math.min(d, max) * 3), {r, dmg} = THROWN[k], out = [], hits = [];
+      takeOne(room, p.owner, it.uid);
+      const flight = Math.round(250 + Math.min(d, max) * 3), {r, dmg} = tp, out = [], hits = [];
       for (const o of inMap(room, p.map)) {
         const dd = Math.hypot(o.x - tx, o.y - ty);
         if (dd > r) continue;
@@ -462,28 +530,39 @@ export function handle(room, connId, msg, now) {
       return done([{to: 'map', map: p.map, msg: {t: 'throw', id: p.id, k, x0: p.x, y0: p.y, x: tx, y: ty, flight, hits}}, ...out, meMsg(room, p)]);
     }
     case 'use': {
-      const slot = msg.slot, k = inv[slot];
-      if (!Number.isInteger(slot) || !k || THROWN[k] || slow(p, 'use', 300, now)) return done([]);
+      const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl];
+      if (!tp || slow(p, 'use', 300, now)) return done([]);
+      // Equipo: usar = ponérselo o sacárselo (así la barra rápida sirve para la espada).
+      if (tp.cat === 'equipo') {
+        if (it.lugar.startsWith('equipo:')) { if (!unequip(room, p.owner, it.uid)) return full(it.tpl); } else if (!equip(room, p.owner, it.uid, tp.slot)) return done([]);
+        const ch = refresh(room, p, now), out = [meMsg(room, p)];
+        if (ch) out.push(gearMsg(p));
+        return done(out);
+      }
+      if (it.lugar !== 'mochila') return done([]);
+      const k = {curar: 'corazon', rapido: 'estrella', gigante: 'hongo'}[tp.uso] || it.tpl;
       const fx = (extra = {}) => ({to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, ...extra}});
-      if (k === 'espada') { p.weapon = p.weapon === 'espada' ? null : 'espada'; return done([{to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon}}, meMsg(room, p)]); }
-      inv.splice(slot, 1);
-      if (k === 'huevo') {
+      if (it.tpl === 'rosa') {
+        // Se la regala a quien esté más cerca; si nadie tiene espacio, no se pierde.
+        const others = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+        if (!others.length) return done([fx()]);
+        const to = others.find((o) => canAdd(room, o.owner, 'rosa'));
+        if (!to) return full('rosa');
+        addItem(room, to.owner, takeOne(room, p.owner, it.uid));
+        return done([fx({to: to.id}), meMsg(room, p), meMsg(room, to, 'conn'), {to: 'conn', conn: connOf(room, to), msg: {t: 'gift', from: p.name, k: 'rosa'}}]);
+      }
+      if (it.tpl === 'huevo') {
+        takeOne(room, p.owner, it.uid);
         const gold = Math.random() < 1 / 15, c = {id: newId(), map: p.map, x: p.x, y: p.y + 4, gold, born: now};
-        const mine = chicksIn(room, p.map).sort((a, b) => a.born - b.born);
-        if (mine.length >= MAX_CHICKS) room.chicks.delete(mine[0].id);
+        const mine2 = chicksIn(room, p.map).sort((a, b) => a.born - b.born);
+        if (mine2.length >= MAX_CHICKS) room.chicks.delete(mine2[0].id);
         room.chicks.set(c.id, c);
         return done([fx({gold}), {to: 'map', map: p.map, msg: {t: 'chick', c: pubChick(c, now)}}, meMsg(room, p)]);
       }
-      if (k === 'corazon') { p.hp = MAX_HP; p.lastHit = 0; return done([fx({hp: MAX_HP}), meMsg(room, p)]); }
-      if (k === 'diamante') { f.coins += 25; return done([fx(), meMsg(room, p)]); }
-      if (k === 'rosa') {
-        // Se la regala a quien esté más cerca, si tiene espacio.
-        const others = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-        const to = others.find((o) => prof(room, o).inv.length < MAX_INV);
-        if (to) { prof(room, to).inv.push('rosa'); return done([fx({to: to.id}), meMsg(room, p), meMsg(room, to, 'conn'), {to: 'conn', conn: connOf(room, to), msg: {t: 'gift', from: p.name, k: 'rosa'}}]); }
-        return done([fx(), meMsg(room, p)]);
-      }
-      return done([fx(), meMsg(room, p)]); // estrella (velocidad), hongo (gigante): efecto en el navegador
+      if (it.tpl === 'diamante') { takeOne(room, p.owner, it.uid); f.coins += tp.precio; return done([fx(), meMsg(room, p)]); }
+      if (tp.uso === 'curar') { takeOne(room, p.owner, it.uid); p.hp = maxOf(p); p.lastHit = 0; return done([fx({hp: p.hp}), meMsg(room, p)]); }
+      if (tp.uso === 'rapido' || tp.uso === 'gigante') { takeOne(room, p.owner, it.uid); return done([fx(), meMsg(room, p)]); } // efecto en el navegador
+      return done([]);
     }
     case 'sit': {
       // Sentarse en una banca: objeto por número dentro del mapa.
@@ -511,12 +590,15 @@ export function handle(room, connId, msg, now) {
       // La espada en la piedra: hacen falta 8 tirones (de quien sea) seguidos.
       if (p.map !== SWORD.map || Math.hypot(SWORD.x - p.x, SWORD.y - p.y) > 26 || slow(p, 'pull', 280, now)) return done([]);
       const s = room.sword;
-      if (now < s.emptyUntil) return done([{to: 'self', msg: swordMsg(room, now)}]);
+      if (now < s.emptyUntil || !swordFree(room)) return done([{to: 'self', msg: swordMsg(room, now)}]);
       if (now - s.last > 30000) s.pulls = 0;
       s.last = now; s.pulls++;
       if (s.pulls < 8) return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id})}]);
-      if (inv.length >= MAX_INV) { s.pulls = 7; return done([{to: 'self', msg: {t: 'full'}}]); }
-      s.pulls = 0; s.emptyUntil = now + 600000; inv.push('espada');
+      if (!canAdd(room, p.owner, 'espada_piedra')) { s.pulls = 7; return full('espada_piedra'); }
+      const sw = room.stone || rollItem('espada_piedra', {now, por: p.name, serials: room.serials});
+      if (!sw) return done([{to: 'self', msg: swordMsg(room, now)}]);
+      room.stone = null; hist(sw, `sacada por ${p.name}`); addItem(room, p.owner, sw);
+      s.pulls = 0; s.emptyUntil = now + 600000;
       return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id, won: true})}, meMsg(room, p)]);
     }
     case 'carrera': return done(raceBet(room, p, f, msg, now));
@@ -556,8 +638,9 @@ export function handle(room, connId, msg, now) {
     case 'search': {
       // Escondites: una vez al día dejan un diamante.
       const s = SECRETS.find((x) => x.map === p.map && Math.hypot(x.x - p.x, x.y - p.y) <= x.r);
-      if (!s || f.found[s.id] === today(now) || inv.length >= MAX_INV) return done([]);
-      f.found[s.id] = today(now); inv.push('diamante');
+      if (!s || f.found[s.id] === today(now)) return done([]);
+      if (!canAdd(room, p.owner, 'diamante')) return full('diamante');
+      f.found[s.id] = today(now); addItem(room, p.owner, rollItem('diamante', {now, por: p.name, serials: room.serials}));
       return done([{to: 'self', msg: {t: 'secret', k: s.id}}, meMsg(room, p)]);
     }
   }

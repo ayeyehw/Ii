@@ -1,6 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL} from '../lib/plaza-core.mjs';
+import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
+import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
+import {BAG_SIZE,rollItem,addItem} from '../lib/plaza-items.mjs';
+const B=(r,o)=>[...(r.ledger.get(o)?.values()||[])];
+const tpls=(r,o)=>B(r,o).map(i=>i.tpl).sort();
+const U=(r,o,tpl)=>B(r,o).find(i=>i.tpl===tpl)?.uid;
+const give=(r,o,tpl,extra={})=>{const it=rollItem(tpl,{now:0,por:o,serials:r.serials});Object.assign(it,extra);assert.ok(addItem(r,o,it));return it;};
 const who=(owner,admin=false,look=null)=>({owner,name:owner+' Apellido',look,admin});
 const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
 const enter=(r,c,o,now=0,prof)=>join(r,c,who(o),now,prof);
@@ -31,13 +37,13 @@ test('perfil nuevo: monedas de inicio y solo los personajes iniciales (más un c
  const g=cleanProfile(undefined,{c:5});assert.ok(g.own.includes(5));assert.equal(g.look.c,5);
  const h=cleanProfile(undefined,{c:52});assert.equal(h.own.includes(52),false,'un legendario no se regala');
  const bad=cleanProfile({coins:-4,own:[999,'x',3],look:{c:50},inv:['nada','rosa']});
- assert.equal(bad.coins,START_COINS);assert.deepEqual(bad.own.sort(),[22,23,3].sort());assert.notEqual(bad.look.c,50);assert.deepEqual(bad.inv,['rosa']);
+ assert.equal(bad.coins,START_COINS);assert.deepEqual(bad.own.sort(),[22,23,3].sort());assert.notEqual(bad.look.c,50);assert.deepEqual(bad.legacy,['rosa']);assert.equal('inv' in bad,false);
  assert.equal(RARITY.length,CHARACTER_COUNT);assert.ok(RARITY.includes(3));
 });
 test('entrar: hello y me (sin datos privados); regalo diario al volver otro día',()=>{
  const r=createRoom();
  const a=enter(r,'c1','ana',0,{inv:['rosa'],coins:10,day:'2000-01-01'});
- assert.equal(self(a.out,'hello').map,'plaza');assert.deepEqual(self(a.out,'me').inv,['rosa']);
+ assert.equal(self(a.out,'hello').map,'plaza');assert.deepEqual(self(a.out,'me').bag.map(i=>i.tpl),['rosa']);assert.equal('inv' in self(a.out,'me'),false);assert.equal(F(r,'ana').migrated,true);
  assert.equal(self(a.out,'me').coins,40);assert.equal(self(a.out,'bonus').coins,30);
  const b=enter(r,'c2','beto');
  assert.ok(b.out.some(o=>o.to==='mapOthers'&&o.msg.t==='join'&&o.msg.p.name==='beto'));
@@ -69,14 +75,63 @@ test('cambiar de mapa: solo parado en una salida',()=>{
  const out=handle(r,'c1',{t:'warp'},300);
  assert.equal(self(out,'hello').map,'bosque');assert.ok(out.some(o=>o.msg.t==='leave'&&o.map==='plaza'));
 });
-test('recoger: las monedas van a la billetera; los ítems a la mochila (máximo '+MAX_INV+')',()=>{
+test('recoger: el suelo da objetos del catálogo y moneda suma 5',()=>{
  const r=createRoom();enter(r,'c1','ana');
+ assert.ok([...r.items.values()].every(i=>i.k==='moneda'||TEMPLATES[i.k]),'todo lo del suelo existe en el catálogo');
  const [a,b]=[...r.items.values()].filter(i=>i.map==='plaza');a.k='moneda';b.k='rosa';
  assert.equal(handle(r,'c1',{t:'take',id:a.id},10).length,0,'lejos');
  Object.assign(P(r,'c1'),{x:a.x,y:a.y});const o1=handle(r,'c1',{t:'take',id:a.id},20);
- assert.equal(self(o1,'me').coins,START_COINS+5);assert.deepEqual(self(o1,'me').inv,[]);
- F(r,'ana').inv=Array(MAX_INV).fill('rosa');Object.assign(P(r,'c1'),{x:b.x,y:b.y});
- assert.equal(handle(r,'c1',{t:'take',id:b.id},30).length,0,'mochila llena');
+ assert.equal(self(o1,'me').coins,START_COINS+5);assert.deepEqual(self(o1,'me').bag,[]);
+ Object.assign(P(r,'c1'),{x:b.x,y:b.y});const o2=handle(r,'c1',{t:'take',id:b.id},30);
+ assert.deepEqual(self(o2,'me').bag.map(i=>i.tpl),['rosa']);assert.equal(r.items.has(b.id),false);
+});
+test('mochila llena: take, unequip y regalo de rosa se rechazan con {t:\'full\'} y nada se pierde',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const casco=give(r,'ana','casco_cuero');handle(r,'c1',{t:'equip',uid:casco.uid,slot:'cabeza'},5);
+ for(let i=0;i<BAG_SIZE;i++)give(r,'ana','anillo_cobre');
+ const it=[...r.items.values()].find(i=>i.map==='plaza');it.k='rosa';Object.assign(P(r,'c1'),{x:it.x,y:it.y});
+ assert.ok(self(handle(r,'c1',{t:'take',id:it.id},10),'full'));assert.ok(r.items.has(it.id),'sigue en el suelo');
+ assert.ok(self(handle(r,'c1',{t:'unequip',uid:casco.uid},20),'full'));assert.equal(casco.lugar,'equipo:cabeza');
+ // beto con la mochila llena no recibe la rosa y ana no la pierde
+ for(let i=0;i<BAG_SIZE;i++)give(r,'beto','anillo_cobre');
+ r.ledger.get('ana').clear();const mia=give(r,'ana','rosa');
+ Object.assign(P(r,'c1'),{x:200,y:224});Object.assign(P(r,'c2'),{x:210,y:224});
+ assert.ok(self(handle(r,'c1',{t:'use',uid:mia.uid},40),'full'));assert.equal(B(r,'ana')[0].n,1);assert.ok(!tpls(r,'beto').includes('rosa'));
+});
+test('equip con uid ajeno, casilla equivocada o consumible no cambia nada',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const casco=give(r,'ana','casco_cuero'),bomba=give(r,'ana','bomba');
+ handle(r,'c2',{t:'equip',uid:casco.uid,slot:'cabeza'},10);assert.equal(casco.lugar,'mochila');assert.equal(B(r,'beto').length,0);
+ handle(r,'c1',{t:'equip',uid:casco.uid,slot:'pies'},20);assert.equal(casco.lugar,'mochila');
+ handle(r,'c1',{t:'equip',uid:bomba.uid,slot:'arma'},30);assert.equal(bomba.lugar,'mochila');
+ const ok=handle(r,'c1',{t:'equip',uid:casco.uid,slot:'cabeza'},40);assert.equal(casco.lugar,'equipo:cabeza');
+ assert.equal(self(ok,'me').bag.find(i=>i.uid===casco.uid).lugar,'equipo:cabeza');assert.ok(self(ok,'me').stats.agu>=1);
+ handle(r,'c1',{t:'unequip',uid:casco.uid},50);assert.equal(casco.lugar,'mochila');
+});
+test('soltar un ejemplar: otro lo recoge con la misma serie e historial; dos take del mismo id → solo uno lo obtiene',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');enter(r,'c3','caro');
+ const arco=give(r,'ana','arco_rama');Object.assign(P(r,'c1'),{x:200,y:224});
+ const out=handle(r,'c1',{t:'drop',uid:arco.uid},10),sp=out.find(o=>o.msg.t==='spawn');assert.ok(sp);
+ assert.equal(sp.msg.it.k,'arco_rama');assert.equal(B(r,'ana').length,0);assert.ok(r.gone.has(arco.uid));
+ const g=r.items.get(sp.msg.it.id);assert.equal(g.inst.uid,arco.uid);
+ Object.assign(P(r,'c2'),{x:200,y:226});Object.assign(P(r,'c3'),{x:200,y:226});
+ handle(r,'c2',{t:'take',id:g.id},20);const c=handle(r,'c3',{t:'take',id:g.id},21);
+ assert.equal(self(c,'gone').id,g.id);assert.equal(B(r,'caro').length,0);
+ const b=B(r,'beto')[0];assert.equal(b.uid,arco.uid);assert.equal(b.serie,arco.serie);assert.ok(b.hist.some(h=>/ana/.test(h)));assert.ok(r.dirty.has(b.uid));
+});
+test('ligado no se puede soltar',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const it=give(r,'ana','yelmo_guardian');handle(r,'c1',{t:'equip',uid:it.uid,slot:'cabeza'},10);handle(r,'c1',{t:'unequip',uid:it.uid},20);
+ assert.equal(it.liga_a,'ana');const n=r.items.size;
+ handle(r,'c1',{t:'drop',uid:it.uid},30);assert.equal(r.items.size,n);assert.equal(B(r,'ana').length,1);
+});
+test('combate: Aguante 12 da maxHp 7 en pub; Fuerza 12 suma 1 de daño al golpe',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const it=give(r,'ana','peto_cuero',{st:{agu:12,fue:12}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'pecho'},10);
+ const j=enter(r,'c3','caro',20);assert.equal(self(j.out,'hello').players.find(p=>p.name==='ana').maxHp,7);
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ const h=handle(r,'c1',{t:'hit',dir:1},2000).find(o=>o.msg.t==='hit').msg;assert.equal(h.hits[0].hp,MAX_HP-2);
+ assert.equal(self(handle(r,'c1',{t:'look',c:STARTERS[0]},2100),'me').combat.maxHp,7);
 });
 test('pelear: golpe de puño hacia donde mira, empuja y quita vida; KO da monedas y reaparece',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
@@ -97,24 +152,26 @@ test('la vida se recupera sola con el tiempo',()=>{
 test('lanzar bomba: sale de la mochila, vuela y daña en el lugar donde cae',()=>{
  const r=createRoom();enter(r,'c1','ana',0,{inv:['bomba','rosa']});enter(r,'c2','beto');
  const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:300,y:240});
- const out=handle(r,'c1',{t:'throw',slot:0,x:300,y:240},1000),t=out.find(o=>o.msg.t==='throw').msg;
+ const out=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:300,y:240},1000),t=out.find(o=>o.msg.t==='throw').msg;
  assert.equal(t.k,'bomba');assert.equal(t.hits[0].id,b.id);assert.equal(t.hits[0].hp,MAX_HP-2);assert.ok(t.flight>250);
- assert.deepEqual(self(out,'me').inv,['rosa']);
- assert.equal(handle(r,'c1',{t:'throw',slot:0,x:300,y:240},3000).length,0,'una rosa no se lanza');
- const far=handle(r,'c1',{t:'throw',slot:0,x:9999,y:224},5000);assert.equal(far.length,0);
+ assert.deepEqual(self(out,'me').bag.map(i=>i.tpl),['rosa']);
+ assert.equal(handle(r,'c1',{t:'throw',uid:U(r,'ana','rosa'),x:300,y:240},3000).length,0,'una rosa no se lanza');
+ assert.equal(handle(r,'c1',{t:'throw',uid:'nada',x:300,y:240},5000).length,0,'sin bombas no se lanza');
 });
 test('usar: huevo saca una gallina, corazón cura, diamante da monedas, la espada se equipa',()=>{
  const r=createRoom();enter(r,'c1','ana',0,{inv:['huevo','corazon','diamante','espada']});
- const e=handle(r,'c1',{t:'use',slot:0},1000);assert.ok(e.some(o=>o.msg.t==='chick'&&o.to==='map'));assert.equal(r.chicks.size,1);
- P(r,'c1').hp=1;P(r,'c1').lastHit=900;handle(r,'c1',{t:'use',slot:0},2000);assert.equal(P(r,'c1').hp,MAX_HP);
- const d=handle(r,'c1',{t:'use',slot:0},3000);assert.equal(self(d,'me').coins,START_COINS+25);
- const s=handle(r,'c1',{t:'use',slot:0},4000);assert.equal(self(s,'me').weapon,'espada');assert.deepEqual(self(s,'me').inv,['espada'],'no se gasta');
- handle(r,'c1',{t:'drop',slot:0},5000);assert.equal(P(r,'c1').weapon,null,'al soltarla se desequipa');
- assert.equal(handle(r,'c1',{t:'use',slot:3},6000).length,0);
+ const e=handle(r,'c1',{t:'use',uid:U(r,'ana','huevo')},1000);assert.ok(e.some(o=>o.msg.t==='chick'&&o.to==='map'));assert.equal(r.chicks.size,1);
+ P(r,'c1').hp=1;P(r,'c1').lastHit=900;handle(r,'c1',{t:'use',uid:U(r,'ana','corazon')},2000);assert.equal(P(r,'c1').hp,MAX_HP);
+ const d=handle(r,'c1',{t:'use',uid:U(r,'ana','diamante')},3000);assert.equal(self(d,'me').coins,START_COINS+25);
+ const esp=U(r,'ana','espada_piedra'),s=handle(r,'c1',{t:'use',uid:esp},4000);assert.equal(self(s,'me').weapon,'espada');assert.deepEqual(self(s,'me').bag.map(i=>i.tpl),['espada_piedra'],'no se gasta');
+ assert.equal(self(s,'me').bag[0].lugar,'equipo:arma');
+ const dr=handle(r,'c1',{t:'drop',uid:esp},5000);assert.equal(P(r,'c1').weapon,null,'al soltarla se desequipa');
+ assert.equal(dr.find(o=>o.msg.t==='spawn').msg.it.k,'espada_piedra');
+ assert.equal(handle(r,'c1',{t:'use',uid:'nada'},6000).length,0);
 });
 test('gallinas: máximo 8 por mapa y se van después de un rato',()=>{
  const r=createRoom();enter(r,'c1','ana',0,{inv:[]});
- for(let i=0;i<10;i++){F(r,'ana').inv=['huevo'];handle(r,'c1',{t:'use',slot:0},1000+i*400);}
+ for(let i=0;i<10;i++){const h=give(r,'ana','huevo');handle(r,'c1',{t:'use',uid:h.uid},1000+i*400);}
  assert.equal(r.chicks.size,8);tick(r,1000+300000);assert.equal(r.chicks.size,0);
 });
 test('bancas: sentarse cerca; las cuatro de la plaza el mismo día dan un premio',()=>{
@@ -133,7 +190,7 @@ test('bancas: acepta sentarse aunque la última posición llegue un poco atrasad
 test('espada en la piedra: 8 tirones seguidos la sacan; después la piedra queda vacía',()=>{
  const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');a.map='bosque';Object.assign(a,{x:SWORD.x,y:SWORD.y+10});
  let out;for(let i=0;i<8;i++)out=handle(r,'c1',{t:'pull'},1000+i*300);
- const s=out.find(o=>o.msg.t==='sword').msg;assert.ok(s.won);assert.ok(s.empty);assert.deepEqual(F(r,'ana').inv,['espada']);
+ const s=out.find(o=>o.msg.t==='sword').msg;assert.ok(s.won);assert.ok(s.empty);assert.deepEqual(tpls(r,'ana'),['espada_piedra']);assert.equal(B(r,'ana')[0].serie,1);
  assert.equal(handle(r,'c1',{t:'pull'},5000).find(o=>o.msg.t==='sword').msg.empty,true);
 });
 test('fuente de los deseos: cuesta monedas, da un personaje y los repetidos devuelven monedas',()=>{
@@ -157,7 +214,7 @@ test('cambiar de personaje: solo a uno que ya tienes',()=>{
 });
 test('escondite: una vez al día deja un diamante',()=>{
  const r=createRoom();enter(r,'c1','ana');const s=SECRETS[0];Object.assign(P(r,'c1'),{x:s.x,y:s.y});
- assert.equal(self(handle(r,'c1',{t:'search'},10),'secret').k,s.id);assert.deepEqual(F(r,'ana').inv,['diamante']);
+ assert.equal(self(handle(r,'c1',{t:'search'},10),'secret').k,s.id);assert.deepEqual(tpls(r,'ana'),['diamante']);
  assert.equal(handle(r,'c1',{t:'search'},20).length,0,'otra vez el mismo día');
 });
 test('expulsar: solo admin; bloqueo de 10 minutos; salir avisa',()=>{
@@ -175,23 +232,24 @@ test('si te dejan K.O. con la espada, la pierdes y vuelve a la piedra para todos
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
  const a=P(r,'c1'),b=P(r,'c2');b.map='bosque';Object.assign(b,{x:SWORD.x,y:SWORD.y+10});
  for(let i=0;i<8;i++)handle(r,'c2',{t:'pull'},1000+i*300);
- handle(r,'c2',{t:'use',slot:0},4000);assert.equal(b.weapon,'espada');
+ const esp=B(r,'beto')[0];handle(r,'c2',{t:'use',uid:esp.uid},4000);assert.equal(b.weapon,'espada');
  a.map='bosque';
  let out=[];for(let t=5000;t<20000&&!out.some(o=>o.msg.t==='ko');t+=500){Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});out=handle(r,'c1',{t:'hit',dir:1},t);}
  assert.ok(out.some(o=>o.msg.t==='ko'));
- assert.deepEqual(F(r,'beto').inv,[]);assert.equal(b.weapon,null);
+ assert.deepEqual(tpls(r,'beto'),[]);assert.equal(b.weapon,null);assert.ok(r.gone.has(esp.uid));assert.ok(esp.hist.includes('volvió a la piedra'));
  const s=out.find(o=>o.msg.t==='sword');assert.equal(s.to,'all');assert.equal(s.msg.empty,false);assert.equal(s.msg.back,b.id);
- assert.ok(out.some(o=>o.to==='conn'&&o.conn==='c2'&&o.msg.t==='me'&&!o.msg.inv.includes('espada')));
+ assert.ok(out.some(o=>o.to==='conn'&&o.conn==='c2'&&o.msg.t==='me'&&!o.msg.bag.some(i=>i.tpl==='espada_piedra')));
  assert.ok(out.some(o=>o.msg.t==='gear'&&o.msg.id===b.id&&o.msg.weapon===null));
  // ya se puede volver a sacar
  Object.assign(a,{x:SWORD.x,y:SWORD.y+10});let w;for(let i=0;i<8;i++)w=handle(r,'c1',{t:'pull'},30000+i*300);
- assert.ok(w.find(o=>o.msg.t==='sword').msg.won);assert.deepEqual(F(r,'ana').inv,['espada']);
+ assert.ok(w.find(o=>o.msg.t==='sword').msg.won);assert.deepEqual(tpls(r,'ana'),['espada_piedra']);
+ assert.equal(B(r,'ana')[0].uid,esp.uid,'mismo ejemplar');assert.equal(B(r,'ana')[0].serie,1);assert.equal(r.serials.get('espada_piedra'),1);
 });
 test('si tú mismo te haces K.O. con una bomba, la espada también vuelve',()=>{
  const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:200,y:224,hp:1});
- F(r,'ana').inv.push('espada','bomba');
- const out=handle(r,'c1',{t:'throw',slot:1,x:205,y:224},1000);
- assert.ok(out.some(o=>o.msg.t==='ko'));assert.deepEqual(F(r,'ana').inv,[]);
+ give(r,'ana','espada_piedra');give(r,'ana','bomba');
+ const out=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:205,y:224},1000);
+ assert.ok(out.some(o=>o.msg.t==='ko'));assert.deepEqual(tpls(r,'ana'),[]);
 });
 const evMsgs=(out,phase)=>out.filter(o=>o.msg.t==='ev'&&o.msg.phase===phase).map(o=>o.msg);
 test('lluvia de bombas: 10 monedas en la fuente traen al mago y empieza para todos en la plaza',()=>{
@@ -281,4 +339,19 @@ test('atrapa los huevos: caen en el huerto, quien está debajo los junta y el qu
  assert.ok(caughtA>5,'ana atrapó varios');assert.equal(r.eg,null);
  const n=F(r,'ana').coins-START_COINS;assert.ok(n>=EGG_PRIZE+1,'premio más lo que juntó');
  assert.equal(F(r,'beto').coins,START_COINS);
+});
+
+const ganaBeto=(r,t0)=>{
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12,hp:MAX_HP,lastHit:0});Object.assign(b,{x:100,y:224});
+ handle(r,'c1',{t:'lluvia'},t0);let out=[],t=t0+EV_INTRO;handle(r,'c1',{t:'ev'},t);
+ while(!evMsgs(out,'end').length&&t<t0+200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:224});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
+ return {out,t};
+};
+test('premios: ganar la lluvia de bombas da ojo_mago la primera vez y después un objeto de PRIZE_POOL',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');F(r,'ana').coins=500;
+ const g1=ganaBeto(r,1000);assert.deepEqual(evMsgs(g1.out,'end')[0].winners.map(w=>w.name),['beto']);
+ assert.deepEqual(tpls(r,'beto'),['ojo_mago']);assert.ok(g1.out.some(o=>o.to==='conn'&&o.conn==='c2'&&o.msg.t==='prize'));
+ const g2=ganaBeto(r,g1.t+200000);assert.ok(evMsgs(g2.out,'end').length);
+ const otros=tpls(r,'beto').filter(t=>t!=='ojo_mago');assert.equal(otros.length,1);assert.ok(PRIZE_POOL.includes(otros[0]));
+ assert.equal(r.serials.get('ojo_mago'),1);
 });

@@ -39,6 +39,18 @@ export function bagOf(room, owner) {
 
 const inBag = (bag) => { let n = 0; for (const it of bag.values()) if (it.lugar === 'mochila') n++; return n; };
 
+// ¿Cabe sin cambiar nada? Se pregunta antes de tirar un objeto, para no gastar un número de serie.
+export function canAdd(room, owner, tplId, n = 1, liga = null) {
+  const t = TEMPLATES[tplId];
+  if (!t) return false;
+  const bag = bagOf(room, owner), free = BAG_SIZE - inBag(bag);
+  if (t.stack === 1) return free >= n;
+  const l = t.liga === 'al_recoger' ? owner : liga;
+  let hueco = free * t.stack;
+  for (const x of bag.values()) if (x.tpl === tplId && x.lugar === 'mochila' && x.liga_a === l) hueco += Math.max(0, t.stack - x.n);
+  return hueco >= n;
+}
+
 export function addItem(room, owner, item) {
   if (!item) return false;
   const t = TEMPLATES[item.tpl], bag = bagOf(room, owner);

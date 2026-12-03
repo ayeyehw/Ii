@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRoom} from '../lib/plaza-core.mjs';
 import {TEMPLATES, SETS, SUFFIXES, LEGACY, SPAWN_POOL, PRIZE_POOL} from '../lib/plaza-catalog.mjs';
-import {BAG_SIZE, rollItem, bagOf, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem} from '../lib/plaza-items.mjs';
+import {BAG_SIZE, canAdd, rollItem, bagOf, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem} from '../lib/plaza-items.mjs';
 
 const CATS = ['equipo', 'herramienta', 'consumible', 'material', 'semilla', 'hogar', 'apariencia', 'mascota', 'receta', 'gema', 'llave', 'coleccionable', 'basura'];
 const SLOTS = ['cabeza', 'collar', 'hombros', 'capa', 'pecho', 'manos', 'piernas', 'pies', 'anillo', 'arma', 'secundaria', 'abalorio'];
@@ -119,4 +119,15 @@ test('migrateLegacy', () => {
   migrateLegacy(r, 'beto', ['espada'], {now: 6, por: 'Beto'});
   assert.equal(bagOf(r, 'beto').size, 0, 'la espada ya existe: no se duplica');
   assert.ok(pubItem(by('rosa')[0]).uid);
+});
+
+test('canAdd: dice si cabe sin tirar nada', () => {
+  const r = fresh();
+  assert.equal(canAdd(r, 'ana', 'bomba', 5), true);
+  for (let i = 0; i < 30; i++) put(r, 'ana', gear[i % gear.length].id);
+  assert.equal(canAdd(r, 'ana', gear[0].id), false);
+  assert.equal(canAdd(r, 'ana', 'bomba'), false);
+  assert.equal(canAdd(r, 'ana', 'no_existe'), false);
+  const r2 = fresh(); for (let i = 0; i < 29; i++) put(r2, 'ana', gear[0].id); put(r2, 'ana', 'bomba');
+  assert.equal(canAdd(r2, 'ana', 'bomba', 98), true); assert.equal(canAdd(r2, 'ana', 'bomba', 99), false);
 });
