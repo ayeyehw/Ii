@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {PlazaRoom} from '../lib/plaza-room.mjs';
+import {DatabaseSync} from 'node:sqlite';
 
 class FakeWS{constructor(){this.sent=[];this.closed=null;this.att=null;}send(s){this.sent.push(JSON.parse(s));}close(code){this.closed=code;}serializeAttachment(a){this.att=structuredClone(a);}deserializeAttachment(){return this.att;}last(t){return this.sent.filter(m=>m.t===t).at(-1);}}
 function fakeCtx(){const socks=[];return {socks,acceptWebSocket(ws){socks.push(ws);},getWebSockets(){return socks.filter(s=>s.closed===null);},storage:null};}
@@ -105,4 +106,54 @@ test('recoger un ítem que ya no existe: solo a ti te llega que desapareció',as
  await room.webSocketMessage(a,JSON.stringify({t:'take',id:'fantasma'}));
  assert.deepEqual(a.last('gone'),{t:'gone',id:'fantasma',by:null});
  assert.ok(!b.sent.slice(nb).some(m=>m.t==='gone'));
+});
+
+// Imita ctx.storage.sql de Cloudflare: exec(q, ...binds) → {toArray(), one()}.
+function fakeSql(){const db=new DatabaseSync(':memory:');return {db,exec(q,...b){const st=db.prepare(q);if(/^\s*select/i.test(q)){const rows=st.all(...b).map(r=>({...r}));return {toArray:()=>rows,one:()=>rows[0]};}st.run(...b);return {toArray:()=>[],one:()=>undefined};}};}
+function dbCtx(store=new Map(),sql=fakeSql()){return {...fakeCtx(),storage:{sql,get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))},store,sql};}
+const again=(ctx)=>({...fakeCtx(),storage:ctx.storage,store:ctx.store,sql:ctx.sql});
+const rows=(ctx)=>ctx.sql.db.prepare('SELECT uid, owner FROM items').all();
+test('objetos: se guardan y vuelven al reconectar, con lo equipado equipado',async()=>{
+ const ctx=dbCtx(new Map([['pl:ana',{inv:['espada','bomba']}]]));
+ const room=new PlazaRoom(ctx,{}),a=await enter(room,ctx,'ana');
+ const esp=a.last('me').bag.find(i=>i.tpl==='espada_piedra');
+ await room.webSocketMessage(a,JSON.stringify({t:'use',uid:esp.uid}));
+ assert.equal(a.last('me').weapon,'espada');
+ const c2=again(ctx),fresh=new PlazaRoom(c2,{}),a2=await enter(fresh,c2,'ana');
+ const bag=a2.last('me').bag;
+ assert.deepEqual(bag.map(i=>i.tpl).sort(),['bomba','espada_piedra']);
+ assert.equal(bag.find(i=>i.uid===esp.uid).lugar,'equipo:arma');assert.equal(a2.last('me').weapon,'espada');
+ assert.equal(rows(ctx).length,2);assert.ok(rows(ctx).every(r=>r.owner==='ana'));
+});
+test('hibernación: una sala nueva sobre la misma base devuelve los mismos objetos y series',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{}),a=await enter(room,ctx,'ana');
+ const it=[...room.room.items.values()].find(i=>i.map==='plaza');it.k='casco_cuero';
+ const p=[...room.room.players.values()][0];p.x=it.x;p.y=it.y;
+ await room.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
+ const casco=a.last('me').bag[0];assert.equal(casco.serie,1);
+ // despierta con la conexión abierta: sigue pudiendo usar sus objetos
+ const woke=new PlazaRoom(ctx,{});
+ await woke.webSocketMessage(a,JSON.stringify({t:'equip',uid:casco.uid,slot:'cabeza'}));
+ assert.equal(a.last('me').bag[0].lugar,'equipo:cabeza');
+ assert.equal(woke.room.serials.get('casco_cuero'),1);
+ // soltar un ejemplar: queda en el suelo dentro del mundo guardado
+ await woke.webSocketMessage(a,JSON.stringify({t:'drop',uid:casco.uid}));
+ assert.equal(rows(ctx).length,0,'en el suelo ya no es de nadie');
+ const c2=again(ctx),fresh=new PlazaRoom(c2,{});await fresh.ready;
+ const g=[...fresh.room.items.values()].find(i=>i.inst?.uid===casco.uid);assert.ok(g,'el ejemplar sigue en el suelo');assert.equal(g.inst.serie,1);
+ assert.equal(fresh.room.serials.get('casco_cuero'),1);
+});
+test('migración: perfil viejo con inv [bomba, rosa] → objetos; reconectar no los duplica',async()=>{
+ const ctx=dbCtx(new Map([['pl:ana',{inv:['bomba','rosa'],coins:7}]]));
+ const room=new PlazaRoom(ctx,{});await enter(room,ctx,'ana');
+ assert.equal(rows(ctx).length,2);assert.equal(ctx.store.get('pl:ana').migrated,true);
+ for(let i=0;i<2;i++){const c=again(ctx),r=new PlazaRoom(c,{}),w=await enter(r,c,'ana');assert.deepEqual(w.last('me').bag.map(x=>x.tpl).sort(),['bomba','rosa']);}
+ assert.equal(rows(ctx).length,2);
+});
+test('sin sql (ctx.storage null) la sala sigue funcionando en memoria',async()=>{
+ const ctx=fakeCtx(),room=new PlazaRoom(ctx,{}),a=await enter(room,ctx,'ana');
+ const it=[...room.room.items.values()].find(i=>i.map==='plaza');it.k='rosa';
+ const p=[...room.room.players.values()][0];p.x=it.x;p.y=it.y;
+ await room.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
+ assert.deepEqual(a.last('me').bag.map(i=>i.tpl),['rosa']);assert.equal(room.room.dirty.size,0);
 });

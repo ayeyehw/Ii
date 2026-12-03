@@ -1,7 +1,9 @@
 // Durable Object de la Plaza: una sola sala en vivo con WebSockets en hibernación, con varios mapas dentro.
 // El worker autentica y entrega la identidad en cabeceras internas; aquí nunca llega una petición pública directa.
-// El perfil de cada persona (mochila, monedas, personajes) se guarda en el almacenamiento del objeto; el chat no se guarda.
+// El perfil de cada persona (monedas, personajes) se guarda en el almacenamiento del objeto; los objetos van en su base SQL
+// (una fila por objeto) y se escriben en el mismo bloque que el perfil para que no se dupliquen ni se pierdan. El chat no se guarda.
 import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, WORLD_MSGS} from './plaza-core.mjs';
+import {bagOf} from './plaza-items.mjs';
 
 const MAX_MSG = 1000;
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -10,18 +12,27 @@ const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, 
 export class PlazaRoom {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map();
+    this.sql = ctx.storage?.sql || null;
+    if (this.sql) {
+      this.sql.exec('CREATE TABLE IF NOT EXISTS items (uid TEXT PRIMARY KEY, owner TEXT, data TEXT)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS items_owner ON items (owner)');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS serials (tpl TEXT PRIMARY KEY, n INTEGER)');
+      for (const r of this.sql.exec('SELECT tpl, n FROM serials').toArray()) this.room.serials.set(r.tpl, r.n);
+    }
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (!a?.conn || !a.p) continue;
       this.socks.set(a.conn, ws);
       this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
+      this.loadItems(a.p.owner);
     }
     const load = async () => {
       if (!ctx.storage) return;
       const bans = (await ctx.storage.get('bans')) || {};
       for (const [owner, until] of Object.entries(bans)) if (until > Date.now()) this.room.bans.set(owner, until);
       importWorld(this.room, await ctx.storage.get('world')); // mismos ítems para todos aunque la sala haya dormido
+      for (const r of this.sql ? this.sql.exec('SELECT tpl, n FROM serials').toArray() : []) if (r.n > (this.room.serials.get(r.tpl) || 0)) this.room.serials.set(r.tpl, r.n);
     };
     this.ready = ctx.blockConcurrencyWhile ? ctx.blockConcurrencyWhile(load) : load();
   }
@@ -35,6 +46,15 @@ export class PlazaRoom {
       owner: h.get('X-Plaza-Owner'), name: decodeURIComponent(h.get('X-Plaza-Name') || ''), look, admin: h.get('X-Plaza-Admin') === '1',
     });
     return new Response(null, {status: 101, webSocket: client});
+  }
+
+  // Trae a memoria los objetos de una persona (una sola vez por sala viva).
+  loadItems(owner) {
+    if (!this.sql || this.room.ledger.has(owner)) return;
+    const bag = bagOf(this.room, owner);
+    for (const r of this.sql.exec('SELECT data FROM items WHERE owner = ?', owner).toArray()) {
+      try { const it = JSON.parse(r.data); if (it?.uid) bag.set(it.uid, it); } catch {}
+    }
   }
 
   // Separado de fetch para poder probarlo sin el runtime de Cloudflare.
@@ -51,6 +71,7 @@ export class PlazaRoom {
       if (!stored) { const inv = await this.ctx.storage?.get('inv:' + who.owner); if (Array.isArray(inv)) stored = {inv}; }
       if (stored === null) stored = undefined; // perfil nuevo
     }
+    this.loadItems(who.owner);
     const conn = newConn(), {replaced, out} = join(this.room, conn, who, Date.now(), stored);
     if (replaced) { const old = this.socks.get(replaced); this.socks.delete(replaced); try { old?.close(4000, 'Abriste la plaza en otro lugar'); } catch {} }
     this.socks.set(conn, ws);
@@ -71,8 +92,21 @@ export class PlazaRoom {
     const owners = new Set(out.filter((o) => o.msg.t === 'me').map((o) => this.room.players.get(o.to === 'conn' ? o.conn : conn)?.owner).filter(Boolean));
     if (always) { const p = this.room.players.get(conn); if (p) owners.add(p.owner); }
     for (const c of touched) this.save(c);
-    if (this.ctx.storage && out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) await this.ctx.storage.put('world', exportWorld(this.room));
-    if (this.ctx.storage) for (const owner of owners) await this.ctx.storage.put('pl:' + owner, this.room.profiles.get(owner));
+    const R = this.room, items = R.dirty.size || R.gone.size;
+    if (!this.ctx.storage) { R.dirty.clear(); R.gone.clear(); return; }
+    // Todo lo que sigue va sin await entre medio: Cloudflare confirma juntas estas escrituras.
+    if (this.sql && items) {
+      const ownerOf = new Map();
+      for (const [owner, bag] of R.ledger) for (const uid of R.dirty) if (bag.has(uid)) ownerOf.set(uid, owner);
+      for (const uid of R.gone) this.sql.exec('DELETE FROM items WHERE uid = ?', uid);
+      for (const [uid, owner] of ownerOf) this.sql.exec('INSERT OR REPLACE INTO items (uid, owner, data) VALUES (?, ?, ?)', uid, owner, JSON.stringify(R.ledger.get(owner).get(uid)));
+      for (const [tpl, n] of R.serials) this.sql.exec('INSERT OR REPLACE INTO serials (tpl, n) VALUES (?, ?)', tpl, n);
+    }
+    R.dirty.clear(); R.gone.clear();
+    const writes = [];
+    if (items || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) writes.push(this.ctx.storage.put('world', exportWorld(R)));
+    for (const owner of owners) writes.push(this.ctx.storage.put('pl:' + owner, R.profiles.get(owner)));
+    await Promise.all(writes);
   }
 
   async webSocketMessage(ws, data) {

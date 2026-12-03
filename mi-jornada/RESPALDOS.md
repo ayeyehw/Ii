@@ -17,6 +17,16 @@ Luego cambia `database_id` en `vite.config.ts` por el de la base restaurada y vu
 (`npm run deploy`). Cloudflare además guarda unos días de historial (D1 Time Travel):
 `npx wrangler d1 time-travel restore mijornada-db --timestamp=<fecha ISO>`.
 
+## La Plaza (Durable Object `PlazaRoom`)
+- No está en D1, así que el respaldo diario de la base **no la incluye**.
+- Se guarda en el almacenamiento del Durable Object (SQLite):
+  - Perfiles `pl:<owner>`: monedas, personajes y aspecto.
+  - `world`: ítems del suelo, incluidos los ejemplares soltados y la espada en la piedra.
+  - Tabla `items(uid, owner, data)`: un objeto por fila, con su historial en `data`.
+  - Tabla `serials(tpl, n)`: el último número de serie de cada plantilla. Así los únicos nunca se repiten.
+- Cloudflare guarda 30 días de historial de los Durable Objects con SQLite (Point-in-Time Recovery). Se restaura desde el código con `ctx.storage.getBookmarkForTime()` y `onNextSessionRestoreBookmark()`.
+- El chat de la plaza nunca se guarda.
+
 ## Avisos de fallos
 - Cada 30 min el cron revisa todas las conexiones de Gmail (`lib/health.mjs`).
 - Problemas detectados: hay que reconectar Gmail, error de sincronización, más de 3 h sin
