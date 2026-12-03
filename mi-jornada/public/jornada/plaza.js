@@ -768,6 +768,7 @@ function render(t) {
   }
   // pantalla: nombres, vida, globos, textos flotantes
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  placed = []; // globos ya dibujados en este cuadro, para no encimarlos
   const SX = (x) => ox + x * zoom, SY = (y) => oy + y * zoom;
   for (const p of scenePlayers().values()) {
     const ko = p.ko && t >= p.ko.start;
@@ -908,6 +909,7 @@ function emoteBubble(name, x, bottom, age) {
   ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + bh - s), 3 * s, s * 2); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x), Math.round(by + bh - s), s, s);
   if (pop === 1) drawIcon(ctx, name, bx + 2 * s, by + 2 * s + (name === 'baile' ? Math.round(Math.sin(age / 120)) * s : 0), s);
 }
+let placed = [];
 function speech(p, x, bottom, t) {
   const fs = Math.max(12 * dpr, zoom * 6.5), shown = Math.floor((t - p.sayAt) / 28);
   ctx.font = `600 ${fs}px ${FONT}`;
@@ -917,7 +919,11 @@ function speech(p, x, bottom, t) {
   // el globo tiene su tamaño final; el texto aparece letra por letra
   let left = shown; const visible = lines.map((l) => { const s = l.slice(0, Math.max(0, left)); left -= l.length + 1; return s; });
   const pad = Math.round(zoom * 2.5), lh = Math.round(fs * 1.05), w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 1.4;
-  const bx = Math.max(4, Math.min(cv.width - w - 4, x - w / 2)), by = bottom - h - zoom * 3, s = Math.max(2, Math.round(zoom / 2));
+  const bx = Math.max(4, Math.min(cv.width - w - 4, x - w / 2)), s = Math.max(2, Math.round(zoom / 2)), gap = s * 2;
+  // si choca con otro globo, sube por encima de él
+  const by0 = bottom - h - zoom * 3; let by = by0;
+  for (let moved = true, n = 0; moved && n < 8; n++) { moved = false; for (const r of placed) if (bx < r.x + r.w + gap && bx + w + gap > r.x && by < r.y + r.h + gap && by + h + gap > r.y) { by = r.y - h - gap; moved = true; } }
+  placed.push({x: bx, y: by, w, h});
   pixelBox(ctx, bx, by, w, h, s);
   ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - 2 * s), Math.round(by + h - s), 4 * s, 2 * s); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x - s), Math.round(by + h - s), 2 * s, s); ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + h + s), 2 * s, s);
   ctx.fillStyle = '#2a1c28'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
