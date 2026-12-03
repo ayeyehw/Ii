@@ -7,8 +7,8 @@ args = sys.argv[sys.argv.index('--') + 1:]
 NAME, OUT = args[0], args[1]
 os.makedirs(OUT, exist_ok=True)
 TILE = 0.5                                  # una casilla mide 0.5 m
-PX_M = 32 / (TILE * math.sqrt(2))           # el rombo de una casilla mide 32×16 px
-SIZE = 128
+PX_M = 16 / (TILE * math.sqrt(2))           # el rombo de una casilla mide 16×8 px, como las casillas de la plaza
+SIZE = 64
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
