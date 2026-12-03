@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=8';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=8';
-import {Audio} from './plaza-audio.js?v=8';
+import {Audio} from './plaza-audio.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -543,24 +543,42 @@ function drawSky(t) {
   }
   // sonido de lluvia
   const rainOn = w === 'lluvia' && S.mode === 'game' && Audio.sfxOn;
-  if (rainOn && !S.rainSnd) S.rainSnd = Audio.loop('lluvia', 0.35);
+  if (rainOn && S.rainSnd && !S.rainSnd.file && Audio.files.lluvia) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; } // ya cargó la grabación
+  if (rainOn && !S.rainSnd) S.rainSnd = Audio.loop('lluvia', 0.45);
   if (!rainOn && S.rainSnd) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; }
-  const dark = Math.min(0.62, night * 0.62 + (w === 'lluvia' ? 0.12 : 0));
-  if (dusk > 0) { ctx.fillStyle = `rgba(255,120,60,${0.16 * dusk})`; ctx.fillRect(0, 0, MAP_W, MAP_H); }
-  if (dark <= 0.01) return;
-  // oscuridad con agujeros de luz en escalones (estilo pixel) alrededor de los faroles y de cada persona
+  // Luz con mapa multiplicado: de noche todo toma un tono azul-morado y los faroles
+  // tiñen el suelo de naranjo suave. Multiplicar nunca aclara, así que nada se quema.
+  const rain = w === 'lluvia' ? 1 : 0;
+  if (night <= 0.01 && dusk <= 0.01 && !rain) return;
   if (!lightCv) { lightCv = document.createElement('canvas'); lightCv.width = MAP_W; lightCv.height = MAP_H; }
-  const g = lightCv.getContext('2d');
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, MAP_W, MAP_H); g.fillStyle = `rgba(16,20,52,${dark})`; g.fillRect(0, 0, MAP_W, MAP_H);
-  g.globalCompositeOperation = 'destination-out';
-  const fl = 1 + Math.sin(t / 130) * 0.03 + Math.sin(t / 47) * 0.02;
-  const hole = (x, y, r) => { for (const [k, a] of [[1, 0.35], [0.72, 0.45], [0.45, 0.6]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.ellipse(Math.round(x), Math.round(y), Math.round(r * k), Math.round(r * k * 0.75), 0, 0, 7); g.fill(); } };
-  if (night > 0.2) for (const [x, y] of LAMPS[S.map]) hole(x, y + 26, 46 * fl);
-  for (const p of scenePlayers().values()) hole(p.x, p.y - 8, 16);
-  ctx.drawImage(lightCv, 0, 0);
-  if (night > 0.2) for (const [x, y] of LAMPS[S.map]) { // brillo cálido de la lámpara
-    ctx.fillStyle = `rgba(255,200,90,${0.12 * night})`; ctx.beginPath(); ctx.ellipse(x, y + 26, 34 * fl, 24 * fl, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - 1, y - 1, 3, 3);
+  const g = lightCv.getContext('2d'), mix = (a, b, k) => Math.round(a + (b - a) * k);
+  // ambiente: día (blanco) → atardecer (durazno) → noche (azul-violeta); la lluvia lo apaga un poco
+  let r = 255, gg = 255, bb = 255;
+  if (dusk > 0) { r = 255; gg = mix(255, 228, dusk); bb = mix(255, 222, dusk); }
+  if (night > 0) { r = mix(r, 92, night); gg = mix(gg, 98, night); bb = mix(bb, 168, night); }
+  if (rain) { r = Math.round(r * 0.86); gg = Math.round(gg * 0.88); bb = Math.round(bb * 0.94); }
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${r},${gg},${bb})`; g.fillRect(0, 0, MAP_W, MAP_H);
+  const fl = 1 + Math.sin(t / 130) * 0.025 + Math.sin(t / 47) * 0.015;
+  const lamp = night > 0.15 ? Math.min(1, (night - 0.15) / 0.5) : 0;
+  g.globalCompositeOperation = 'lighter';
+  const glow = (x, y, rad, col, a) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.45, `rgba(${col},${a * 0.55})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rad, rad * 0.8, 0, 0, 7); g.fill();
+  };
+  if (lamp) for (const [x, y] of LAMPS[S.map]) { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); }
+  if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, 0, 0); ctx.restore();
+  // el farol en sí: núcleo cálido pequeño, sin halo gigante
+  if (lamp) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const [x, y] of LAMPS[S.map]) {
+      const gr = ctx.createRadialGradient(x + 0.5, y + 0.5, 0, x + 0.5, y + 0.5, 9 * fl);
+      gr.addColorStop(0, `rgba(255,150,80,${0.5 * lamp})`); gr.addColorStop(1, 'rgba(255,110,60,0)');
+      ctx.fillStyle = gr; ctx.fillRect(x - 10, y - 10, 21, 21);
+    }
+    ctx.restore();
+    for (const [x, y] of LAMPS[S.map]) { ctx.fillStyle = '#ffd08a'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = '#fff1cc'; ctx.fillRect(x, y, 1, 1); }
   }
 }
 function onThrow(m, t) {

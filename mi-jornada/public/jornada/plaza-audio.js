@@ -18,6 +18,7 @@ export const Audio = {
           this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
         } catch { this.buf = null; }
         this.loadFile('grito', './plaza/grito.mp3?v=1');
+        this.loadFile('lluvia', './plaza/lluvia.mp3?v=1');
       }
     }
     if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -49,8 +50,16 @@ export const Audio = {
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = b; g.gain.value = vol; src.connect(g).connect(this.ctx.destination); src.start();
   },
-  // Sonido de ambiente en bucle (lluvia). Devuelve {src} para poder pararlo.
+  // Sonido de ambiente en bucle (lluvia). Usa la grabación si ya cargó; si no, el banco. Devuelve {src, g}.
   loop(name, vol = 1) {
+    const f = this.files[name];
+    if (f && this.ctx.state === 'running') {
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), now = this.ctx.currentTime;
+      src.buffer = f; src.loop = true; src.loopStart = 0.06; src.loopEnd = f.duration - 0.06; // salta el relleno del MP3
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + 2.5);
+      src.connect(g).connect(this.ctx.destination); src.start(0, Math.random() * (f.duration - 1));
+      return {src, g, file: true};
+    }
     if (!this.buf || !this.sprite?.[name] || this.ctx.state !== 'running') return null;
     const [start, len] = this.sprite[name], src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = this.buf; src.loop = true; src.loopStart = start / 1000 + 0.026; src.loopEnd = (start + len) / 1000 + 0.026; g.gain.value = vol;
