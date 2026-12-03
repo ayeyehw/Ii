@@ -1105,6 +1105,7 @@ function arrive() {
   S.goal = null;
 }
 function interact(it) {
+  flushMove(now0(), true); // que el servidor sepa dónde estás antes de pedir sentarte o tirar de la espada
   if (it.kind === 'sit') send({t: 'sit', o: it.o});
   else if (it.kind === 'pull') { if (S.sword.empty) toast('La piedra está vacía. La espada vuelve en un rato.'); else send({t: 'pull'}); }
   else if (it.kind === 'wish') openSheet('fuente');

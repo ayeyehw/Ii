@@ -124,6 +124,12 @@ test('bancas: sentarse cerca; las cuatro de la plaza el mismo día dan un premio
  let last;for(const i of idx){const [,x,y]=MAPS.plaza.objects[i];Object.assign(a,{x,y:y+6});last=handle(r,'c1',{t:'sit',o:i},100+i);assert.ok(last.some(o=>o.msg.t==='sit'));assert.ok(a.sit);}
  assert.equal(self(last,'secret').k,'bancas');assert.equal(F(r,'ana').coins,START_COINS+20);
 });
+test('bancas: acepta sentarse aunque la última posición llegue un poco atrasada',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');
+ const i=MAPS.plaza.objects.findIndex(o=>o[0]==='banca');const [,x,y]=MAPS.plaza.objects[i];
+ Object.assign(a,{x,y:y+38});assert.ok(handle(r,'c1',{t:'sit',o:i},10).some(o=>o.msg.t==='sit'));
+ const b=createRoom();enter(b,'c1','ana');Object.assign(P(b,'c1'),{x,y:y+60});assert.equal(handle(b,'c1',{t:'sit',o:i},10).length,0,'muy lejos');
+});
 test('espada en la piedra: 8 tirones seguidos la sacan; después la piedra queda vacía',()=>{
  const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');a.map='bosque';Object.assign(a,{x:SWORD.x,y:SWORD.y+10});
  let out;for(let i=0;i<8;i++)out=handle(r,'c1',{t:'pull'},1000+i*300);

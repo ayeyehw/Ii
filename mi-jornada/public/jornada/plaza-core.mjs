@@ -20,6 +20,7 @@ export const RARITY_NAMES = ['Común', 'Raro', 'Épico', 'Legendario'];
 export const RARITY_ODDS = [0.70, 0.22, 0.07, 0.01];
 export const STARTERS = [22, 23];
 const PITY = 40; // cada 40 deseos sin épico o legendario, el siguiente lo es
+const SIT_RANGE = 44; // margen: la última posición puede llegar un poco tarde
 const MAX_TEXT = 80, MOVES_PER_SEC = 10, SAY_GAP = 1500, BAN_MS = 600000;
 const ITEMS_PER_MAP = 6, MAX_ITEMS_PER_MAP = 14, SPAWN_EVERY = 20000, PICK_RANGE = 26;
 const REGEN_MS = 20000, RESPAWN_KO = 1300;
@@ -487,7 +488,7 @@ export function handle(room, connId, msg, now) {
     case 'sit': {
       // Sentarse en una banca: objeto por número dentro del mapa.
       const o = MAPS[p.map].objects[msg.o];
-      if (!o || o[0] !== 'banca' || Math.hypot(o[1] - p.x, o[2] - p.y) > 30) return done([]);
+      if (!o || o[0] !== 'banca' || Math.hypot(o[1] - p.x, o[2] - p.y) > SIT_RANGE) return done([]);
       const seats = seatsOf(o[1], o[2]), taken = (s) => inMap(room, p.map).some((q) => q !== p && q.sit && q.x === s[0] && q.y === s[1]);
       const seat = seats.filter((s) => !taken(s)).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y))[0];
       if (!seat) return done([]);
