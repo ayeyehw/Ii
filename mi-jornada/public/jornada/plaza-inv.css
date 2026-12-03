@@ -3,6 +3,6 @@
 .hud-bl{display:flex;gap:6px;align-items:flex-end}
 #bagBtn{width:48px;height:48px;padding:0}
 #bagBtn canvas{width:32px;height:32px}
-@media (max-height:420px){#bagBtn{width:42px;height:42px}#bagBtn canvas{width:28px;height:28px}}
+@media (max-height:420px){#bagBtn{width:34px;height:34px}#bagBtn canvas{width:22px;height:22px}}
 body.inv-abierto .hud{opacity:0!important;pointer-events:none}
 body.inv-abierto .hud>*{pointer-events:none!important}

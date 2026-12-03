@@ -719,7 +719,8 @@ function render(t) {
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
   for (const it of S.items.values()) list.push({y: it.y, it});
-  for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y, p});
+  // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
+  for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   list.sort((a, b) => a.y - b.y);
   for (const o of list) {
@@ -771,7 +772,7 @@ function render(t) {
   for (const p of scenePlayers().values()) {
     const ko = p.ko && t >= p.ko.start;
     const px = ko ? p.ko.x0 : p.x, py = ko ? p.ko.y0 : p.y, big = t < p.giantUntil ? 2 : 1;
-    const x = SX(px), top = SY(py - 25 * big);
+    const x = SX(px), top = SY(py - (p.sit ? 18 : 25) * big);
     const nameSize = Math.max(11 * dpr, zoom * 6);
     pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
     let y = top - nameSize - zoom * 2;
@@ -927,7 +928,7 @@ function speech(p, x, bottom, t) {
 function menuItems() {
   if (S.sub === 'press') return [];
   return [
-    {id: 'jugar', label: S.logged ? (S.mode === 'menu' && S.entered ? 'Volver a la plaza' : 'Jugar') : 'Iniciar sesión'},
+    {id: 'jugar', label: S.logged ? (S.mode === 'menu' && S.entered ? 'Volver' : 'Jugar') : 'Iniciar sesión'},
     ...(S.logged ? [{id: 'coleccion', label: 'Colección'}] : []),
     {id: 'opciones', label: 'Opciones'},
   ];
@@ -959,12 +960,12 @@ function drawMenu(t) {
     if (Math.floor(t / 600) % 2 === 0) pixelText(ctx, 'Toca para empezar', W / 2, H * 0.66, u * 8, {px: u / 2});
     S.menuButtons = [];
   } else {
-    const items = menuItems(), bw = u * 90, bh = u * 16, gap = u * 5, y0 = H * 0.46;
+    const items = menuItems(), bw = u * 62, bh = u * 12, gap = u * 4, y0 = H * 0.47;
     S.menuButtons = items.map((it, i) => {
       const sel = i === S.menuSel, bx = W / 2 - bw / 2, by = y0 + i * (bh + gap) + (sel ? -u : 0);
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(Math.round(bx + u), Math.round(by + u * 2), Math.round(bw), Math.round(bh));
       pixelBox(ctx, bx, by, bw, bh, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'});
-      pixelText(ctx, it.label, W / 2, by + bh * 0.7, u * 8, {fill: '#2a1c28', stroke: null});
+      pixelText(ctx, it.label, W / 2, by + bh * 0.7, u * 6, {fill: '#2a1c28', stroke: null});
       if (sel) drawIcon(ctx, 'flecha', bx - u * 8 + Math.round(Math.sin(t / 150) * u), by + bh / 2 - u * 3.5, u);
       return {id: it.id, x: bx / dpr, y: by / dpr, w: bw / dpr, h: bh / dpr};
     });

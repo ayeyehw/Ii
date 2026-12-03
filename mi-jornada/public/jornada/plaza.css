@@ -41,7 +41,7 @@ body.en-juego .hud>*{pointer-events:auto}
 .px-round{flex-direction:column;gap:0}
 .px-round.big{width:84px;height:84px;padding:4px;background:var(--gold);box-shadow:inset -4px -4px 0 #d98a2b,inset 4px 4px 0 #ffe7a0}
 .px-round.big canvas{width:44px;height:44px}
-.px-round.big small{font-size:13px;line-height:1}
+.px-round.big small{font-size:13px;line-height:1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .px-round.small{width:52px;height:52px;padding:0}
 .gestos{position:absolute;right:0;bottom:96px;display:grid;grid-template-columns:repeat(3,48px);gap:6px}
 .gestos .px-btn{width:48px;height:48px;padding:0}
@@ -87,7 +87,18 @@ body.en-juego .hud>*{pointer-events:auto}
 .rotate canvas{width:96px;height:96px;animation:girar 1.6s ease-in-out infinite}
 @keyframes girar{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){.rotate{display:flex}}
-@media (max-height:420px){.px-round.big{width:72px;height:72px}.slot{width:42px;height:42px}.slot canvas{width:28px;height:28px}.sheet-box h2{font-size:20px}.hud-stats,.px-icon,#onlineBtn{height:40px}.px-icon{width:40px}}
+/* Celular horizontal: HUD compacto, que el juego ocupe la pantalla */
+@media (max-height:420px){
+.hud-tl,.hud-tr{gap:5px;top:calc(5px + env(safe-area-inset-top))}
+.hud-stats,.px-icon,#onlineBtn{height:32px}.px-icon{width:32px}.px-icon canvas{width:auto;height:20px}
+.hud-stats{padding:2px 7px;gap:7px}#hearts canvas{width:12px;height:12px}.coins{font-size:14px}.coins canvas{width:15px;height:15px}
+.hud-bl{bottom:calc(6px + env(safe-area-inset-bottom))}.inv{gap:3px}
+.slot{width:34px;height:34px}.slot canvas{width:22px;height:22px}.slot.empty{display:none}.slot .eq{font-size:9px;right:2px;bottom:2px}
+.hud-br{gap:6px;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom))}
+.px-round.big{width:56px;height:56px}.px-round.big canvas{width:30px;height:30px}.px-round.big small{display:none}
+.px-round.small{width:38px;height:38px}.px-round.small canvas{width:auto;height:22px}
+.gestos{bottom:64px;grid-template-columns:repeat(3,38px);gap:4px}.gestos .px-btn{width:38px;height:38px}
+.sheet-box h2{font-size:20px}}
 .px-btn.danger{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #f08a8f}
 .px-btn:disabled{opacity:.55;cursor:default}
 .sep{border:0;border-top:3px dashed var(--shade);margin:14px 0 6px}
