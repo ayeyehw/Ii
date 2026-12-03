@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick} from '../lib/plaza-core.mjs';
+import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 const who=(owner,admin=false,look=null)=>({owner,name:owner+' Apellido',look,admin});
 const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
@@ -186,4 +186,52 @@ test('si tú mismo te haces K.O. con una bomba, la espada también vuelve',()=>{
  F(r,'ana').inv.push('espada','bomba');
  const out=handle(r,'c1',{t:'throw',slot:1,x:205,y:224},1000);
  assert.ok(out.some(o=>o.msg.t==='ko'));assert.deepEqual(F(r,'ana').inv,[]);
+});
+const evMsgs=(out,phase)=>out.filter(o=>o.msg.t==='ev'&&o.msg.phase===phase).map(o=>o.msg);
+test('lluvia de bombas: 10 monedas en la fuente traen al mago y empieza para todos en la plaza',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');enter(r,'c3','caro');
+ const a=P(r,'c1');Object.assign(a,{x:100,y:224});
+ assert.equal(handle(r,'c1',{t:'lluvia'},10).length,0,'lejos de la fuente');
+ Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
+ const s=handle(r,'c1',{t:'lluvia'},2000);
+ assert.equal(evMsgs(s,'intro')[0].name,'ana');assert.equal(s.find(o=>o.msg.t==='ev').to,'all');
+ assert.equal(F(r,'ana').coins,START_COINS-EV_COST);
+ Object.assign(P(r,'c2'),{x:FOUNTAIN.x+5,y:FOUNTAIN.y+12});assert.match(self(handle(r,'c2',{t:'lluvia'},2500),'wish').error,/Ya hay/);
+ P(r,'c3').map='bosque'; // caro no está en la plaza: no juega
+ const live=handle(r,'c2',{t:'ev'},2000+EV_INTRO+10),lm=evMsgs(live,'live')[0];
+ assert.ok(lm);assert.equal(lm.n0,2);assert.deepEqual(lm.alive.sort(),[P(r,'c1').id,P(r,'c2').id].sort());
+ const d=handle(r,'c2',{t:'ev'},2000+EV_INTRO+400).find(o=>o.msg.t==='drop');assert.ok(d,'caen bombas con aviso');assert.ok(d.msg.in>0&&d.msg.in<=EV_WARN);
+});
+test('lluvia de bombas: las bombas dañan, quien cae queda fuera y el último gana premio y corona',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});Object.assign(b,{x:100,y:224});
+ handle(r,'c1',{t:'lluvia'},1000);handle(r,'c1',{t:'ev'},1000+EV_INTRO);
+ const coins=F(r,'beto').coins;
+ // bombas justo encima de ana hasta que cae
+ let out=[],t=1000+EV_INTRO;
+ while(!evMsgs(out,'end').length&&t<200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:224});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
+ assert.ok(out.some(o=>o.msg.t==='boom'));
+ const end=evMsgs(out,'end')[0];assert.ok(end);assert.deepEqual(end.winners.map(w=>w.name),['beto']);assert.equal(end.crown,true);
+ assert.equal(F(r,'beto').coins,coins+EV_PRIZE);assert.equal(r.ev,null);
+ assert.ok(handle(r,'c1',{t:'ev'},t+100).length>=0);
+ const j=enter(r,'c3','caro',t+200);assert.equal(self(j.out,'hello').players.find(p=>p.name==='beto').crown,true);
+ // descanso de la fuente
+ Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});assert.match(self(handle(r,'c1',{t:'lluvia'},t+5000),'wish').error,/descansando/);
+});
+test('lluvia de bombas: salir de la plaza o desconectarse te deja fuera',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');enter(r,'c3','caro');
+ const a=P(r,'c1');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
+ handle(r,'c1',{t:'lluvia'},1000);handle(r,'c1',{t:'ev'},1000+EV_INTRO);
+ r.ev.drops=[];r.ev.nextDrop=1e12;
+ const out=leave(r,'c3');assert.equal(evMsgs(out,'out')[0].name,'caro');
+ const e=MAPS.plaza.exits[0];Object.assign(P(r,'c2'),{x:e.x+e.w/2,y:e.y+e.h/2});
+ const w=handle(r,'c2',{t:'warp'},1000+EV_INTRO+100);
+ assert.ok(evMsgs(w,'out').length+evMsgs(w,'end').length>0);
+ const fin=handle(r,'c1',{t:'ev'},1000+EV_INTRO+500);assert.deepEqual(evMsgs(fin,'end')[0].winners.map(w=>w.name),['ana']);assert.equal(r.ev,null);
+});
+test('lluvia sola: si estás sola en la plaza dura poco y sobrevivir da un premio chico',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
+ handle(r,'c1',{t:'lluvia'},1000);handle(r,'c1',{t:'ev'},1000+EV_INTRO);r.ev.drops=[];r.ev.nextDrop=1e12;
+ const out=handle(r,'c1',{t:'ev'},1000+EV_INTRO+EV_SOLO+1);
+ assert.equal(evMsgs(out,'end')[0].crown,false);assert.equal(F(r,'ana').coins,START_COINS-EV_COST+15);
 });

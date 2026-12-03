@@ -1,6 +1,5 @@
 {
   "src": [
-    "plaza_sfx.ogg",
     "plaza_sfx.wav"
   ],
   "sprite": {
@@ -147,6 +146,18 @@
     "gesto": [
       26186,
       160
+    ],
+    "alarma": [
+      26446,
+      930
+    ],
+    "silbido": [
+      27476,
+      1150
+    ],
+    "victoria": [
+      28726,
+      2574
     ]
   }
 }

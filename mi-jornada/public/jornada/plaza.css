@@ -88,3 +88,6 @@ body.en-juego .hud>*{pointer-events:auto}
 @keyframes girar{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){.rotate{display:flex}}
 @media (max-height:420px){.px-round.big{width:72px;height:72px}.slot{width:42px;height:42px}.slot canvas{width:28px;height:28px}.sheet-box h2{font-size:20px}.hud-stats,.px-icon,#onlineBtn{height:40px}.px-icon{width:40px}}
+.px-btn.danger{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #f08a8f}
+.px-btn:disabled{opacity:.55;cursor:default}
+.sep{border:0;border-top:3px dashed var(--shade);margin:14px 0 6px}

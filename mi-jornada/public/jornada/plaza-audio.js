@@ -13,10 +13,11 @@ export const Audio = {
       if (AC) {
         this.ctx = new AC();
         try {
-          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=1').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=1').then((r) => r.arrayBuffer())]);
+          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=2').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=2').then((r) => r.arrayBuffer())]);
           this.sprite = meta.sprite;
           this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
         } catch { this.buf = null; }
+        this.loadFile('grito', './plaza/grito.mp3?v=1');
       }
     }
     if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -37,6 +38,17 @@ export const Audio = {
   },
   toggleMusic() { this.musicOn = !this.musicOn; write(KEY_M, this.musicOn); this.applyMusic(); return this.musicOn; },
   toggleSfx() { this.sfxOn = !this.sfxOn; write(KEY_S, this.sfxOn); return this.sfxOn; },
+  // Sonidos largos en su propio archivo (el grito del mago).
+  files: {},
+  async loadFile(name, url) {
+    try { const data = await fetch(url).then((r) => r.arrayBuffer()); this.files[name] = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad)); } catch {}
+  },
+  playFile(name, {vol = 1} = {}) {
+    const b = this.files[name];
+    if (!this.sfxOn || !b || this.ctx?.state !== 'running') return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = b; g.gain.value = vol; src.connect(g).connect(this.ctx.destination); src.start();
+  },
   play(name, {vol = 1, rate = 1} = {}) {
     if (!this.sfxOn || !this.buf || !this.sprite?.[name] || this.ctx.state !== 'running') return;
     const [start, len] = this.sprite[name], src = this.ctx.createBufferSource(), g = this.ctx.createGain();

@@ -74,4 +74,13 @@ sfx("viaje", { vol: 1, fx: [drive({ amount: 4 })] }, noise({ color: "pink", dur:
 sfx("secreto", { vol: 0.4, fx: [reverb({ mix: 0.25 })] }, tone({ ...UI, ...arp(["G5", "F#5", "D#5", "A4", "G#4", "E5", "G#5", "C6"], 0.075), dur: 0.6,  }))
 sfx("gesto", { vol: 0.3 }, tone({ wave: "triangle", freq: "A5", to: "D6", slide: 0.05, dur: 0.08 }))
 
-bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto"])
+sfx("alarma", { vol: 0.4, fx: [drive({ amount: 1.5 })] },
+  tone({ wave: "square", duty: 0.5, freq: "A4", to: "E5", slide: 0.22, dur: 0.25 }),
+  at(0.3, tone({ wave: "square", duty: 0.5, freq: "A4", to: "E5", slide: 0.22, dur: 0.25 })),
+  at(0.6, tone({ wave: "square", duty: 0.5, freq: "A4", to: "E5", slide: 0.22, dur: 0.25 })))
+sfx("silbido", { vol: 0.3 }, tone({ wave: "sine", freq: 2200, to: 700, slide: 1.1, dur: 1.1, env: [0.05, 0.2, 0.8, 0.05], vibrato: { rate: 9, depth: 0.15 } }))
+sfx("victoria", { vol: 0.45, fx: [reverb({ mix: 0.25 })] },
+  tone({ wave: "square", duty: 0.25, ...arp(["G4", "C5", "E5", "G5", "E5", "G5", "C6"], 0.11), dur: 1.0, vol: 0.6 }),
+  tone({ wave: "triangle", freq: "C3", dur: 1.0, vol: 0.6 }))
+
+bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto", "alarma", "silbido", "victoria"])

@@ -2,11 +2,13 @@
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
 // Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
 // El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
-import {MAPS, MAP_IDS, ITEM_KINDS, FOUNTAIN, SWORD, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {MAPS, MAP_IDS, MAP_W, MAP_H, ITEM_KINDS, FOUNTAIN, SWORD, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
 
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
+// Lluvia de bombas: 10 monedas a la fuente y llega el mago; el último que quede en la plaza gana.
+export const EV_COST = 10, EV_INTRO = 4200, EV_MAX = 90000, EV_SOLO = 30000, EV_COOLDOWN = 120000, EV_WARN = 1200, EV_R = 22, EV_DMG = 2, EV_PRIZE = 50, EV_TIE = 20, EV_SOLO_PRIZE = 15;
 // Rareza de cada personaje (0 común, 1 raro, 2 épico, 3 legendario), en el orden del atlas.
 export const RARITY = Array.from({length: CHARACTER_COUNT}, (_, i) => (i === 0 ? 1 : i <= 23 ? 0 : i <= 44 ? 1 : i <= 49 ? 2 : 3));
 export const RARITY_NAMES = ['Común', 'Raro', 'Épico', 'Legendario'];
@@ -48,6 +50,7 @@ export function cleanProfile(x, seedLook) {
     own, look: !x ? {c: own.includes(seed) ? seed : own[0]} : own.includes(look.c) ? look : {c: own[0]},
     day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0,
     bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
+    crown: typeof p.crown === 'string' ? p.crown : '',
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -73,7 +76,7 @@ export function isBanned(room, owner, now) { const u = room.bans.get(owner); ret
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const hpNow = (p, now) => (p.hp >= MAX_HP ? MAX_HP : Math.min(MAX_HP, p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), weapon: p.weapon || null, sit: !!p.sit});
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now)});
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
@@ -90,8 +93,13 @@ const meMsg = (room, p, to = 'self') => {
 };
 const hello = (room, p, now) => ({to: 'self', msg: {
   t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
-  chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now),
+  chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now),
 }});
+const evPub = (room, now) => {
+  const e = room.ev; if (!e) return null;
+  return {phase: e.phase, by: e.by, name: e.name, in: Math.max(0, e.liveAt - now), alive: e.alive ? [...e.alive] : [], n0: e.n0 || 0, left: e.end ? Math.max(0, e.end - now) : 0,
+    drops: (e.drops || []).map((d) => ({id: d.id, x: d.x, y: d.y, in: Math.max(0, d.at - now)}))};
+};
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -118,6 +126,7 @@ export function tick(room, now) {
     room.nextSpawn.set(map, now + SPAWN_EVERY);
   }
   for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
+  if (room.ev) out.push(...evStep(room, now));
   return out;
 }
 
@@ -133,7 +142,7 @@ export function join(room, connId, {owner, name, look, admin}, now, stored) {
   const start = MAPS.plaza.spawn;
   const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8), hp: MAX_HP, lastHit: 0};
   if (!walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
+  Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown});
   if (p.weapon && !f.inv.includes(p.weapon)) p.weapon = null;
   room.players.set(connId, p);
   out.push(...tick(room, now), hello(room, p, now), meMsg(room, p));
@@ -145,7 +154,7 @@ export function leave(room, connId) {
   const p = room.players.get(connId);
   if (!p) return [];
   room.players.delete(connId);
-  return [{to: 'map', map: p.map, msg: {t: 'leave', id: p.id}}, roster(room)];
+  return [{to: 'map', map: p.map, msg: {t: 'leave', id: p.id}}, roster(room), ...evOut(room, p)];
 }
 export function kick(room, adminConn, targetId, now) {
   const a = room.players.get(adminConn);
@@ -182,8 +191,78 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
       if (hadIt) out.push({to: 'map', map: target.map, msg: {t: 'gear', id: target.id, weapon: null}});
     }
     if (by !== target) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
+    out.push(...evOut(room, target));
   }
   return {hit, out};
+}
+
+// ---------- lluvia de bombas ----------
+// Quien cae, sale de la plaza o se desconecta durante la lluvia queda fuera.
+function evOut(room, p) {
+  const e = room.ev;
+  if (!e || e.phase !== 'live' || !e.alive.delete(p.id)) return [];
+  return [{to: 'all', msg: {t: 'ev', phase: 'out', id: p.id, name: p.name, alive: [...e.alive]}}];
+}
+function evStart(room, p, now) {
+  room.ev = {phase: 'intro', by: p.id, name: p.name, liveAt: now + EV_INTRO};
+  return [{to: 'all', msg: {t: 'ev', ...evPub(room, now)}}];
+}
+const plazaSpot = () => {
+  for (let i = 0; i < 40; i++) { const x = 30 + Math.random() * (MAP_W - 60), y = 40 + Math.random() * (MAP_H - 70); if (walkable('plaza', x, y)) return [Math.round(x), Math.round(y)]; }
+  return MAPS.plaza.spawn;
+};
+function evStep(room, now) {
+  const e = room.ev, out = [];
+  if (e.phase === 'intro') {
+    if (now < e.liveAt) return out;
+    const ids = inMap(room, 'plaza').map((q) => q.id);
+    Object.assign(e, {phase: 'live', alive: new Set(ids), n0: ids.length, end: now + (ids.length >= 2 ? EV_MAX : EV_SOLO), nextDrop: now + 300, drops: [], seq: 0});
+    out.push({to: 'all', msg: {t: 'ev', ...evPub(room, now)}});
+  }
+  // nuevas bombas: cada vez más seguido; la sombra avisa EV_WARN ms antes
+  if (now < e.end) {
+    if (e.nextDrop < now - 2000) e.nextDrop = now; // la sala estuvo callada: no lanzar todas las atrasadas
+    while (e.nextDrop <= now) {
+      const k = Math.min(1, (e.nextDrop - (e.end - (e.n0 >= 2 ? EV_MAX : EV_SOLO))) / 40000);
+      const n = 1 + (k > 0.5 ? 1 : 0) + (k > 0.85 ? 1 : 0), alive = inMap(room, 'plaza').filter((q) => e.alive.has(q.id));
+      for (let i = 0; i < n; i++) {
+        let x, y;
+        const t = alive.length && Math.random() < 0.45 ? pick(alive) : null;
+        if (t) { x = Math.round(t.x + (Math.random() - 0.5) * 40); y = Math.round(t.y + (Math.random() - 0.5) * 30); if (!walkable('plaza', x, y)) [x, y] = [t.x, t.y]; }
+        else [x, y] = plazaSpot();
+        const d = {id: 'b' + (++e.seq), x, y, at: e.nextDrop + EV_WARN};
+        e.drops.push(d);
+        out.push({to: 'map', map: 'plaza', msg: {t: 'drop', id: d.id, x, y, in: Math.max(0, d.at - now)}});
+      }
+      e.nextDrop += Math.round(650 - k * 470);
+    }
+  }
+  // explosiones
+  const due = e.drops.filter((d) => d.at <= now); e.drops = e.drops.filter((d) => d.at > now);
+  for (const d of due) {
+    const hits = [], more = [];
+    for (const q of inMap(room, 'plaza')) {
+      if (!e.alive.has(q.id)) continue;
+      const dd = Math.hypot(q.x - d.x, q.y - d.y); if (dd > EV_R) continue;
+      const res = damage(room, q, q, EV_DMG, now, dd > 1 ? [(q.x - d.x) / dd * 10, (q.y - d.y) / dd * 10] : [0, 0]);
+      hits.push(res.hit); more.push(...res.out);
+    }
+    out.push({to: 'map', map: 'plaza', msg: {t: 'boom', id: d.id, x: d.x, y: d.y, hits}}, ...more);
+  }
+  // final
+  const left = e.alive.size;
+  if ((e.n0 >= 2 && left <= 1) || left === 0 || now >= e.end) {
+    const winners = inMap(room, 'plaza').filter((q) => e.alive.has(q.id));
+    const prize = e.n0 >= 2 ? (winners.length === 1 ? EV_PRIZE : EV_TIE) : EV_SOLO_PRIZE;
+    for (const w of winners) {
+      const wf = prof(room, w); wf.coins += prize;
+      if (e.n0 >= 2 && winners.length === 1) { wf.crown = today(now); w.crown = wf.crown; }
+      out.push(meMsg(room, w, 'conn'));
+    }
+    out.push({to: 'all', msg: {t: 'ev', phase: 'end', winners: winners.map((w) => ({id: w.id, name: w.name})), prize, crown: e.n0 >= 2 && winners.length === 1}});
+    room.ev = null; room.evReady = now + EV_COOLDOWN;
+  }
+  return out;
 }
 
 export function handle(room, connId, msg, now) {
@@ -224,7 +303,7 @@ export function handle(room, connId, msg, now) {
       if (!e) return done([]);
       const old = p.map;
       Object.assign(p, {map: e.to, x: e.tx, y: e.ty, sit: false});
-      return done([{to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room)]);
+      return done([...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room)]);
     }
     case 'take': {
       const id = String(msg.id || ''), it = room.items.get(id);
@@ -332,6 +411,15 @@ export function handle(room, connId, msg, now) {
       if (inv.length >= MAX_INV) { s.pulls = 7; return done([{to: 'self', msg: {t: 'full'}}]); }
       s.pulls = 0; s.emptyUntil = now + 600000; inv.push('espada');
       return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id, won: true})}, meMsg(room, p)]);
+    }
+    case 'ev': return done([]); // latido durante la lluvia: hace avanzar las bombas aunque nadie se mueva
+    case 'lluvia': {
+      if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'lluvia', 1200, now)) return done([]);
+      if (room.ev) return done([{to: 'self', msg: {t: 'wish', error: '¡Ya hay una lluvia de bombas!'}}]);
+      if (now < (room.evReady || 0)) return done([{to: 'self', msg: {t: 'wish', error: `La fuente está descansando. Prueba en ${Math.ceil((room.evReady - now) / 1000)} s.`}}]);
+      if (f.coins < EV_COST) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
+      f.coins -= EV_COST;
+      return done([...evStart(room, p, now), meMsg(room, p)]);
     }
     case 'wish': {
       // La fuente de los deseos: 30 monedas por un personaje al azar.

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=2">
+<link rel="stylesheet" href="./plaza.css?v=3">
 </head>
 <body class="en-menu">
 <canvas id="world" aria-label="La Plaza"></canvas>
@@ -57,6 +57,9 @@
     <ul class="odds" id="odds"></ul>
     <p class="muted" id="pity"></p>
     <button class="px-btn primary wide" type="button" id="wishBtn">Lanzar moneda (30)</button>
+    <hr class="sep">
+    <p class="muted"><b>¿Y si echas 10 monedas?</b> Dicen que alguien vive dentro de la fuente… y que se enoja. Todos los que estén en la plaza juegan: el último que quede en pie gana 50 monedas y una corona por el día.</p>
+    <button class="px-btn wide danger" type="button" id="lluviaBtn">Echar 10 monedas…</button>
     <p class="muted tiny">Las monedas se ganan jugando: recogiéndolas en el suelo, con el regalo del día y descubriendo secretos. No se compran.</p>
   </div>
 </section>
@@ -88,6 +91,6 @@
 
 <div class="rotate" id="rotate"><canvas id="rotateIcon" width="96" height="96"></canvas><p>Gira tu celular para jugar</p></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
-<script type="module" src="./plaza.js?v=5"></script>
+<script type="module" src="./plaza.js?v=6"></script>
 </body>
 </html>

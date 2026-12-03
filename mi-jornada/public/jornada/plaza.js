@@ -1,9 +1,9 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST} from './plaza-core.mjs';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js';
-import {Audio} from './plaza-audio.js';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN} from './plaza-core.mjs?v=6';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=6';
+import {Audio} from './plaza-audio.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -38,7 +38,9 @@ const S = {
   path: null, goal: null, lastSend: 0, sentX: 0, sentY: 0, warping: false, keys: new Set(), joy: null, joyUsed: (() => { try { return localStorage.getItem('pz-joy') === '1'; } catch { return false; } })(), aim: null, sel: -1,
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
+  ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0,
 };
+const MAGO = new Image(); MAGO.src = './plaza/mago.png?v=1'; // la cabeza del mago (foto pasada a pixel, con su permiso)
 const meP = () => S.players.get(S.me);
 const now0 = () => performance.now();
 function addPlayer(p) {
@@ -61,6 +63,7 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
+      evSync(m.ev, t); if (m.ev?.phase === 'intro' && m.map === 'plaza' && m.ev.in > 600) S.mago = {start: t - (4200 - m.ev.in)};
       snapCamera = true; if (changed) { Audio.play('viaje'); S.flash = {start: t, color: '#000', dur: 350}; }
       break;
     }
@@ -113,10 +116,24 @@ function onMsg(m) {
     case 'ko': {
       const p = S.players.get(m.id); if (!p) return;
       p.ko = {start: t + m.delay - 1300, x0: m.x0, y0: m.y0, x: m.x, y: m.y};
-      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(`${S.players.get(m.by)?.name || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
+      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : `${S.players.get(m.by)?.name || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
       break;
     }
     case 'chick': addChick(m.c, true); break;
+    case 'ev': onEvent(m, t); break;
+    case 'drop': {
+      S.drops.set(m.id, {x: m.x, y: m.y, at: t + m.in});
+      const me = meP(); if (me && Math.hypot(me.x - m.x, me.y - m.y) < 90) Audio.play('silbido', {vol: 0.35, rate: 0.9 + Math.random() * 0.3});
+      break;
+    }
+    case 'boom': {
+      S.drops.delete(m.id); addFx('explosion', m.x, m.y, 700);
+      const me = meP(), d = me ? Math.hypot(me.x - m.x, me.y - m.y) : 999;
+      if (d < 170) Audio.play('explosion', {vol: Math.max(0.2, 1 - d / 170)});
+      if (d < 60) shake(5, 300);
+      applyHits(m.hits, t, '');
+      break;
+    }
     case 'stampede': startStampede(m.seed); break;
     case 'sword': {
       Object.assign(S.sword, {pulls: m.pulls, empty: m.empty, at: t});
@@ -236,6 +253,102 @@ function onHit(m, t) {
   applyHits(m.hits, t, m.w === 'espada' ? 'espada' : m.id === S.me ? 'mine' : '');
   for (const c of S.chicks.values()) if (Math.abs(c.x - (p.x + m.dir * 14)) < 18 && Math.abs(c.y - p.y) < 14) { c.hopAt = t; c.tx = c.x + m.dir * 30; c.ty = c.y; Audio.play('cloc', {vol: 0.5}); }
 }
+// ---------- lluvia de bombas ----------
+function evSync(e, t) {
+  S.drops.clear();
+  if (!e) { S.ev = null; return; }
+  S.ev = {phase: e.phase, name: e.name, by: e.by, liveAt: t + (e.in || 0), alive: new Set(e.alive || []), n0: e.n0 || 0, end: t + (e.left || 0)};
+  for (const d of e.drops || []) S.drops.set(d.id, {x: d.x, y: d.y, at: t + d.in});
+}
+function onEvent(m, t) {
+  if (m.phase === 'intro') {
+    evSync(m, t); Audio.play('alarma');
+    if (S.map === 'plaza') { S.mago = {start: t}; setTimeout(() => Audio.playFile('grito'), 650); }
+    else toast(`¡${m.name} invocó la lluvia de bombas en la plaza! Corre si quieres jugar.`, true);
+    if (m.by === S.me) closeSheets();
+  } else if (m.phase === 'live') {
+    evSync(m, t);
+    if (S.map === 'plaza') { const inIt = S.ev.alive.has(S.me); toast(inIt ? '¡Esquiva las bombas! El último que quede gana.' : 'Llegaste tarde: esta vez miras desde afuera.', inIt); }
+  } else if (m.phase === 'out') {
+    if (S.ev) S.ev.alive = new Set(m.alive);
+    if (m.id === S.me) { toast('¡Quedaste fuera! Mira quién gana…'); Audio.play('error'); }
+    else if (S.map === 'plaza') toast(`${m.name} quedó fuera · quedan ${m.alive.length}`);
+  } else if (m.phase === 'end') {
+    S.ev = null; S.drops.clear();
+    S.evEnd = {winners: m.winners, prize: m.prize, crown: m.crown, start: t, until: t + 5500};
+    for (const w of m.winners) { const p = S.players.get(w.id); if (p) { if (m.crown) p.crown = true; addFx('estallido', p.x, p.y - 14, 900); } }
+    if (m.winners.some((w) => w.id === S.me)) { Audio.play('victoria'); S.flash = {start: t, color: '#f7c548', dur: 500}; }
+    else Audio.play('comun');
+  }
+}
+function drawDrops(t, ground) {
+  for (const d of S.drops.values()) {
+    const k = Math.max(0, Math.min(1, 1 - (d.at - t) / EV_WARN));
+    if (ground) { // sombra que crece y parpadea en rojo justo antes de caer
+      const r = 4 + k * 12, blink = d.at - t < 380 && Math.floor(t / 70) % 2;
+      ctx.fillStyle = blink ? 'rgba(224,70,79,.55)' : `rgba(42,28,40,${0.15 + k * 0.25})`;
+      ctx.beginPath(); ctx.ellipse(d.x, d.y, r, r * 0.45, 0, 0, 7); ctx.fill();
+    } else {
+      const h = (1 - k) * (1 - k) * 190;
+      ctx.save(); ctx.translate(Math.round(d.x), Math.round(d.y - 8 - h)); ctx.rotate(Math.round(t / 90) * Math.PI / 4); drawFrame(ctx, 'item_bomba', -8, -8); ctx.restore();
+    }
+  }
+}
+const MW = 56, MH = 82;
+function drawMago(t) {
+  const m = S.mago; if (!m) return;
+  const e = t - m.start; if (e > 4300 || S.map !== 'plaza') { S.mago = null; return; }
+  if (!MAGO.complete || !MAGO.naturalWidth) return;
+  let x = FOUNTAIN.x - MW / 2, y = FOUNTAIN.y - 12 - MH, a = 1; // sale del agua de la fuente
+  if (e < 700) { const k = 1 - (1 - e / 700) ** 3; y += (1 - k) * 70; a = Math.min(1, e / 250); }
+  else if (e > 3700) { const k = (e - 3700) / 600; y -= k * k * 170; a = 1 - k; }
+  if (e > 500 && e < 3700) { x += Math.round(Math.sin(e / 21) * 3); y += Math.round(Math.cos(e / 29) * 2); }
+  const open = e > 600 && e < 2800 && Math.floor(e / 110) % 6 !== 0;
+  ctx.globalAlpha = Math.max(0, a); ctx.drawImage(MAGO, open ? MW : 0, 0, MW, MH, Math.round(x), Math.round(y), MW, MH); ctx.globalAlpha = 1;
+  m.x = x + MW / 2; m.y = y;
+  if (e > 1100 && e < 3600 && t - (m.spit || 0) > 170) { // escupe bombas al piso (de adorno: las de verdad caen después)
+    m.spit = t; m.n = (m.n || 0) + 1;
+    let tx, ty; do { tx = 40 + Math.random() * (MAP_W - 80); ty = 60 + Math.random() * (MAP_H - 100); } while (!walkable('plaza', tx, ty));
+    S.proj.push({k: 'bomba', x0: FOUNTAIN.x, y0: y + MH * 0.9, x: tx, y: ty, start: t, end: t + 650});
+    const loud = m.n % 3 === 0;
+    setTimeout(() => { addFx('explosion', tx, ty, 600); if (loud) Audio.play('explosion', {vol: 0.4}); }, 650);
+  }
+}
+function drawShout(t, SX, SY) {
+  const m = S.mago; if (!m || m.x === undefined) return;
+  const e = t - m.start; if (e < 600 || e > 3000) return;
+  const text = '¡AYY SE ME PAROOO!', size = Math.max(18 * dpr, zoom * 10), pop = Math.min(1, (e - 600) / 150);
+  ctx.font = `700 ${Math.round(size)}px ${FONT}`;
+  const w = ctx.measureText(text).width, x0 = Math.max(8, Math.min(cv.width - w - 8, SX(m.x) - w / 2)), y0 = Math.max(size * 1.3, SY(m.y) - zoom * 4);
+  let x = x0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], cw = ctx.measureText(ch).width;
+    const jx = Math.round(Math.sin(t / 30 + i * 1.7) * zoom * 0.8), jy = Math.round(Math.cos(t / 25 + i * 2.3) * zoom * 1.2);
+    pixelText(ctx, ch, x + cw / 2 + jx, y0 + jy, size * (0.6 + 0.4 * pop), {fill: i % 2 ? '#f7c548' : '#ff6b6b', px: Math.max(2, zoom / 1.5), weight: 700});
+    x += cw;
+  }
+}
+function drawEvBanner(t) {
+  const s = Math.max(2, Math.round(dpr * 1.5)), cx = cv.width / 2, top = 8 * dpr; // arriba al centro, entre los botones
+  const box = (lines, gold) => {
+    const fs = [14 * dpr, 11 * dpr]; ctx.font = `700 ${fs[0]}px ${FONT}`;
+    const w = Math.max(...lines.map((l, i) => { ctx.font = `700 ${fs[Math.min(i, 1)]}px ${FONT}`; return ctx.measureText(l).width; })) + 20 * dpr, h = 8 * dpr + fs[0] * 1.1 + (lines.length - 1) * fs[1] * 1.3;
+    pixelBox(ctx, cx - w / 2, top, w, h, s, gold ? {fill: '#5a3a10', line: '#2a1c28', shade: '#3d2408'} : {fill: '#2a1c28', line: '#f7c548', shade: null});
+    lines.forEach((l, i) => pixelText(ctx, l, cx, top + 4 * dpr + fs[0] + (i ? i * fs[1] * 1.3 : 0), fs[Math.min(i, 1)], {fill: i ? '#fff8e6' : '#f7c548', px: dpr, weight: 700}));
+  };
+  if (S.ev) {
+    if (S.ev.phase === 'intro') { if (!S.mago) box(['¡LLUVIA DE BOMBAS!', `La invocó ${S.ev.name}`]); }
+    else {
+      const left = Math.max(0, Math.ceil((S.ev.end - t) / 1000)), mm = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      const me = S.ev.alive.has(S.me), sub = S.map !== 'plaza' ? 'Es en la plaza' : me ? `Quedan ${S.ev.alive.size} · ${mm}` : `Miras desde afuera · quedan ${S.ev.alive.size} · ${mm}`;
+      box([S.ev.n0 >= 2 ? '¡EL ÚLTIMO QUE QUEDE GANA!' : '¡SOBREVIVE A LA LLUVIA!', sub]);
+    }
+  } else if (S.evEnd && t < S.evEnd.until) {
+    const w = S.evEnd.winners;
+    const title = w.length === 1 ? (w[0].id === S.me ? '¡GANASTE!' : `¡GANÓ ${w[0].name.toUpperCase()}!`) : w.length ? '¡EMPATE!' : 'Nadie sobrevivió';
+    box([title, w.length ? `+${S.evEnd.prize} monedas${S.evEnd.crown ? ' y corona por hoy' : ''}` : 'La plaza quedó en silencio'], true);
+  }
+}
 function onThrow(m, t) {
   const p = S.players.get(m.id); if (p) { p.swingAt = t; p.flip = m.x < m.x0; }
   S.proj.push({k: m.k, x0: m.x0, y0: m.y0 - 14, x: m.x, y: m.y, start: t, end: t + m.flight});
@@ -302,6 +415,7 @@ function updateCamera(dt, t) {
   const vw = cv.width / zoom, vh = cv.height / zoom, me = meP();
   let tx, ty;
   if (S.mode === 'menu') { tx = (MAP_W - vw) / 2 + Math.sin(t / 9000) * Math.max(0, MAP_W - vw) / 2; ty = (MAP_H - vh) / 2; }
+  else if (S.mago && S.map === 'plaza') { tx = FOUNTAIN.x - vw / 2; ty = FOUNTAIN.y - 75 - vh / 2; } // la cámara mira al mago mientras grita
   else { tx = (me ? me.x : MAP_W / 2) - vw / 2; ty = (me ? me.y - 12 : MAP_H / 2) - vh / 2; }
   tx = vw >= MAP_W ? (MAP_W - vw) / 2 : Math.max(0, Math.min(MAP_W - vw, tx));
   ty = vh >= MAP_H ? (MAP_H - vh) / 2 : Math.max(0, Math.min(MAP_H - vh, ty));
@@ -345,6 +459,7 @@ function render(t) {
     }
     ctx.globalAlpha = 1;
   }
+  if (S.map === 'plaza') drawDrops(t, true);
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
@@ -370,6 +485,7 @@ function render(t) {
     }
     if (!alive) S.stampede = null;
   }
+  if (S.map === 'plaza') { drawDrops(t, false); drawMago(t); }
   // proyectiles en arco
   S.proj = S.proj.filter((p) => t < p.end);
   for (const p of S.proj) {
@@ -399,6 +515,7 @@ function render(t) {
     const nameSize = Math.max(11 * dpr, zoom * 6);
     pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
     let y = top - nameSize - zoom * 2;
+    if (p.crown) { const s = Math.max(2, Math.round(zoom * 0.7)); drawIcon(ctx, 'corona', x - 4.5 * s, y - 6 * s, s); y -= 8 * s; }
     const hp = hpOf(p, t);
     if (S.mode === 'game' && hp < MAX_HP && !ko) { // barra de vida chica
       const w = zoom * 16, h = Math.max(3, zoom * 1.5);
@@ -410,6 +527,8 @@ function render(t) {
     if (p.emote && t < p.emoteUntil) { emoteBubble(p.emote, x, y, t - p.emoteAt); y -= zoom * 16; }
     if (p.say && t < p.sayUntil) speech(p, x, y, t);
   }
+  drawShout(t, SX, SY);
+  if (S.mode === 'game') drawEvBanner(t);
   S.floats = S.floats.filter((f) => t < f.until);
   for (const f of S.floats) {
     const k = (t - f.start) / (f.until - f.start);
@@ -466,6 +585,12 @@ function drawObject(o, t) {
   drawFrame(ctx, o.k, o.x - s[0] / 2, o.y - s[1]);
 }
 function drawPlayer(p, t) {
+  const ghost = S.ev?.phase === 'live' && S.map === 'plaza' && S.ev.n0 > 0 && !S.ev.alive.has(p.id);
+  if (ghost) ctx.globalAlpha = 0.45;
+  drawPlayer0(p, t);
+  ctx.globalAlpha = 1;
+}
+function drawPlayer0(p, t) {
   const c = p.look?.c ?? 22, big = t < p.giantUntil ? 2 : 1;
   if (p.ko && t >= p.ko.start) {
     const k = t - p.ko.start;
@@ -493,7 +618,7 @@ function drawChick(c, t) {
   if (c.gold && Math.floor(t / 200) % 4 === 0) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(c.x + 5), Math.round(c.y - 14), 1, 1); }
 }
 function drawFx(f, t) {
-  const k = (t - f.start) / (f.until - f.start);
+  const k = Math.max(0, (t - f.start) / (f.until - f.start));
   switch (f.kind) {
     case 'sube': ctx.globalAlpha = 1 - k; drawFrame(ctx, 'item_' + f.k, f.x - 8, f.y - 40 - k * 18); ctx.globalAlpha = 1; break;
     case 'chispas': case 'estallido': {
@@ -645,6 +770,8 @@ function step(dt, t) {
     if (Math.abs(dx) > 0.5) p.flip = dx < 0;
   }
   if (!S.joined) stepMenuNPC(t);
+  if (S.ev && S.joined && t - S.evPing > 400) { S.evPing = t; send({t: 'ev'}); } // latido: hace avanzar la lluvia en el servidor
+  if (S.ev?.phase === 'live' && t > S.ev.end + 8000) S.ev = null; // por si se perdió el final
   stepChicks(dt, t);
   const me = meP();
   if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start)) { if (me) me.moving = false; return; }
@@ -922,7 +1049,9 @@ function renderWish() {
   $('odds').replaceChildren(...RARITY_ODDS.map((o, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); li.style.background = RCOL[i]; a.textContent = RARITY_NAMES[i]; b.textContent = Math.round(o * 100) + ' %'; li.append(a, b); return li; }).reverse());
   $('pity').textContent = `Épico o mejor asegurado en ${S.pity} deseo${S.pity === 1 ? '' : 's'} como máximo. Tienes ${S.coins} monedas.`;
   const can = S.coins >= WISH_COST; $('wishBtn').disabled = !can; $('wishBtn').textContent = can ? `Lanzar moneda (${WISH_COST})` : `Te faltan ${WISH_COST - S.coins} monedas`;
+  const can2 = S.coins >= EV_COST && !S.ev; $('lluviaBtn').disabled = !can2; $('lluviaBtn').textContent = S.ev ? '¡Ya está lloviendo!' : can2 ? `Echar ${EV_COST} monedas…` : `Te faltan ${EV_COST - S.coins} monedas`;
 }
+$('lluviaBtn').onclick = () => { if (S.coins >= EV_COST && !S.ev) send({t: 'lluvia'}); };
 $('wishBtn').onclick = () => { if (S.coins >= WISH_COST) send({t: 'wish'}); };
 function renderOnline() {
   const ul = $('onlineList'); ul.replaceChildren();
