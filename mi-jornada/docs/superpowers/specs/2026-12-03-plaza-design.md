@@ -13,7 +13,7 @@ propios: no se copia ningún juego existente.
 - Lista de conectados. El administrador puede sacar a alguien de la sala.
 - Personaje sencillo en pixel art, personalizable la primera vez (pelo, color de ropa, gorro);
   muestra el primer nombre de Google.
-- Plaza nocturna en pixel art (faroles, bancas, puesto de comida); adorno navideño en temporada.
+- Plaza de día en pixel art chibi de colores vivos (estilo inspirado en Guardian Tales, sin copiarlo): pasto, adoquines, pileta, árboles, puesto de comida; adorno navideño en temporada. (Cambio pedido el 2026-12-03.)
 - `?demo=1`: personajes de ejemplo caminando y hablando, sin servidor.
 
 ## No metas (por ahora)

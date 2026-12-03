@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Plaza · revisión de arte</title>
+<style>body{margin:0;background:#20182c;color:#fff;font:14px system-ui}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="plaza" width="640" height="360" style="width:1280px;height:720px"></canvas>
+<canvas id="zoom" width="200" height="200" style="width:800px;height:800px"></canvas>
+<canvas id="sheet" width="300" height="140" style="width:1200px;height:560px"></canvas>
+<script type="module">
+import {drawPlaza,drawAvatar} from './plaza-art.js';
+import {LOOK_OPTIONS as O} from './plaza-core.mjs';
+const q=new URLSearchParams(location.search),xmas=q.has('navidad'),t=Number(q.get('t')||1.3);
+const people=[
+ [{hair:O.hair[4],hairStyle:'largo',shirt:O.shirt[5],hat:'ninguno'},300,250,0,null],
+ [{hair:O.hair[1],hairStyle:'corto',shirt:O.shirt[3],hat:'jockey'},350,245,1,'wave'],
+ [{hair:O.hair[3],hairStyle:'tomate',shirt:O.shirt[2],hat:'ninguno'},180,220,0,'laugh'],
+ [{hair:O.hair[0],hairStyle:'rizado',shirt:O.shirt[1],hat:'gorro'},460,230,2,null],
+ [{hair:O.hair[5],hairStyle:'corto',shirt:O.shirt[4],hat:'cintillo'},420,300,3,'dance'],
+ [{hair:O.hair[2],hairStyle:'largo',shirt:O.shirt[0],hat:'ninguno'},120,290,0,null],
+];
+const c=document.getElementById('plaza').getContext('2d');drawPlaza(c,t,{christmas:xmas});
+for(const [l,x,y,f,e] of people.sort((a,b)=>a[2]-b[2]))drawAvatar(c,l,x-12,y-30,{frame:f,emote:e,t});
+const z=document.getElementById('zoom').getContext('2d');z.drawImage(document.getElementById('plaza'),230,180,200,200,0,0,200,200);
+const s=document.getElementById('sheet').getContext('2d');s.fillStyle='#efdcbc';s.fillRect(0,0,300,140);
+O.hairStyle.forEach((st,i)=>drawAvatar(s,{hair:O.hair[i+1],hairStyle:st,shirt:O.shirt[i+2],hat:'ninguno'},6+i*30,6,{}));
+O.hat.forEach((h,i)=>drawAvatar(s,{hair:O.hair[0],hairStyle:'corto',shirt:O.shirt[3],hat:h},150+i*30,6,{}));
+O.hair.forEach((h,i)=>drawAvatar(s,{hair:h,hairStyle:'corto',shirt:O.shirt[7],hat:'ninguno'},6+i*30,52,{}));
+O.shirt.forEach((sh,i)=>drawAvatar(s,{hair:O.hair[1],hairStyle:'corto',shirt:sh,hat:'ninguno'},6+i*30,98,{}));
+['wave','dance','laugh'].forEach((e,i)=>drawAvatar(s,{hair:O.hair[4],hairStyle:'largo',shirt:O.shirt[5],hat:'ninguno'},186+i*30,52,{emote:e,t:0.1}));
+[0,1,2,3].forEach(f=>{});
+window.done=1;
+</script>
