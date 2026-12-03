@@ -1,12 +1,26 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=8';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=8';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=9';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=9';
+import {TEMPLATES} from './plaza-catalog.mjs';
+import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
+// Objetos: la mochila real llega en 'me' (S.bag); la barra rápida muestra lo que se usa o se lanza, más la espada.
+const tplOf = (k) => (k === 'espada' ? 'espada_piedra' : k);
+const kindOf = (tpl) => (tpl === 'espada_piedra' ? 'espada' : tpl);
+const itemName = (k) => ITEM_NAMES[k] || TEMPLATES[tplOf(k)]?.name || k;
+const QUICK = (t) => t && (t.id === 'espada_piedra' || ['lanzar', 'curar', 'rapido', 'gigante', 'regalar'].includes(t.uso) || ['huevo', 'diamante'].includes(t.id));
+G.itemArt = (k) => { const t = TEMPLATES[tplOf(k)]; return t && {atlas: t.atlas, icon: t.icon}; };
+function quickbar() {
+  const q = S.bag.filter((it) => (it.lugar === 'mochila' || it.tpl === 'espada_piedra') && QUICK(TEMPLATES[it.tpl])).slice(0, MAX_INV);
+  S.inv = q.map((it) => kindOf(it.tpl)); S.invUid = q.map((it) => it.uid); S.invN = q.map((it) => it.n);
+  S.bagUsed = S.bag.filter((it) => it.lugar === 'mochila').length;
+}
+let invMod = null; // el cuaderno, cuando termina de cargar
 const SPEED = 64, REMOTE_SPEED = 75, SEND_EVERY = 120, REGEN_MS = 20000;
 const RCOL = ['#9be7a0', '#5fb0e6', '#c07ef0', '#f7c548'];
 const HINTS = {
@@ -34,7 +48,7 @@ const SIGNS = {
 const S = {
   mode: 'menu', sub: 'press', joined: false, me: null, map: 'plaza', players: new Map(), items: new Map(), chicks: new Map(),
   fx: [], floats: [], proj: [], stampede: null, sword: {pulls: 0, empty: false, shakeAt: 0, at: 0},
-  inv: [], coins: 0, own: [], look: null, weapon: null, pity: 40, roster: [], admin: false, name: '', logged: !!DEMO,
+  inv: [], invUid: [], invN: [], bag: [], bagUsed: 0, stats: null, combat: null, coins: 0, own: [], look: null, weapon: null, pity: 40, roster: [], admin: false, name: '', logged: !!DEMO,
   path: null, goal: null, lastSend: 0, sentX: 0, sentY: 0, warping: false, keys: new Set(), joy: null, joyUsed: (() => { try { return localStorage.getItem('pz-joy') === '1'; } catch { return false; } })(), aim: null, sel: -1,
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
@@ -46,10 +60,11 @@ const meP = () => S.players.get(S.me);
 const now0 = () => performance.now();
 function addPlayer(p) {
   const old = S.players.get(p.id), t = now0();
-  S.players.set(p.id, {...old, ...p, tx: p.x, ty: p.y, flip: old?.flip || false, moving: false, hp: p.hp ?? MAX_HP, hitAt: old?.hitAt || t,
+  S.players.set(p.id, {...old, ...p, tx: p.x, ty: p.y, flip: old?.flip || false, moving: false, hp: p.hp ?? maxOf(p), hitAt: old?.hitAt || t,
     say: old?.say || '', sayAt: old?.sayAt || 0, sayUntil: old?.sayUntil || 0, emote: null, emoteAt: 0, emoteUntil: 0, hurtUntil: 0, dance: 0, ko: null, swingAt: 0, giantUntil: 0, starUntil: 0});
 }
-const hpOf = (p, t) => (p.hp >= MAX_HP ? MAX_HP : Math.min(MAX_HP, p.hp + Math.floor((t - p.hitAt) / REGEN_MS)));
+function maxOf(p) { return p?.maxHp || MAX_HP; }
+const hpOf = (p, t) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((t - p.hitAt) / REGEN_MS)));
 
 // ---------- conexión ----------
 let net = null, firstMe = true;
@@ -72,9 +87,11 @@ function onMsg(m) {
       const gained = m.coins - S.coins;
       if (!firstMe && gained > 0 && me) { floatText('+' + gained, me.x, me.y - 30, '#f7c548'); Audio.play('moneda'); }
       firstMe = false;
-      Object.assign(S, {inv: m.inv, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity});
-      if (me) { me.weapon = m.weapon; me.look = m.look; }
-      if (S.aim !== null && !['bomba', 'fuego'].includes(S.inv[S.aim])) endAim();
+      Object.assign(S, {bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity});
+      quickbar();
+      if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
+      invMod?.redraw();
+      if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
       renderHud(); if (!$('coleccion').hidden) renderCollection(); if (!$('fuente').hidden) renderWish();
       break;
     }
@@ -99,7 +116,7 @@ function onMsg(m) {
     case 'spawn': S.items.set(m.it.id, m.it); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
-      if (it && m.by === S.me) { Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger'); if (it.k !== 'moneda') floatText(ITEM_NAMES[it.k], it.x, it.y - 18, '#fff8e6'); }
+      if (it && m.by === S.me) { Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger'); if (it.k !== 'moneda') floatText(itemName(it.k), it.x, it.y - 18, '#fff8e6'); }
       else if (it && m.by) { // otro lo recogió: todos ven el objeto subir sobre su cabeza
         const p = S.players.get(m.by), me = meP();
         if (p) { addFx('sube', p.x, p.y, 800, {k: it.k}); addFx('chispas', it.x, it.y - 6, 500); }
@@ -109,7 +126,7 @@ function onMsg(m) {
       break;
     }
     case 'fx': useFx(m); break;
-    case 'gear': { const p = S.players.get(m.id); if (p) p.weapon = m.weapon; if (m.id === S.me && m.weapon) Audio.play('espadazo'); break; }
+    case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) renderHearts(); if (m.id === S.me && m.weapon) Audio.play('espadazo'); break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } Audio.play('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
@@ -200,7 +217,10 @@ function demoNet() {
   };
   const names = ['Valeria', 'Diego', 'Sofía', 'Mateo', 'Camila', 'Luis'];
   const lines = ['¡Hola!', '¿Quién cierra hoy?', 'Qué bonita la fuente', '¿Alguien sacó la espada del bosque?', 'Vamos al huerto', '¿Alguien cambia turno el sábado?', 'jajaja', 'chicken love you'];
-  deliver(ME, join(room, ME, {owner: 'yo', name: S.name || 'Tú', look: null, admin: true}, Date.now(), {coins: 200, inv: ['bomba', 'huevo', 'rosa', 'fuego'], own: [22, 23, 3, 30]}).out);
+  deliver(ME, join(room, ME, {owner: 'yo', name: S.name || 'Tú', look: null, admin: true}, Date.now(), {coins: 200, inv: ['bomba', 'bomba', 'huevo', 'rosa', 'fuego'], own: [22, 23, 3, 30]}).out);
+  // la demo trae algunos objetos del catálogo para probar el cuaderno
+  for (const k of ['casco_cuero', 'peto_cuero', 'botas_camino', 'anillo_cobre', 'trebol', 'arco_rama', 'capa_bosque', 'yelmo_guardian', 'pocion_roja', 'trigo', 'madera', 'bota_vieja']) { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (it) addItem(room, 'yo', it); }
+  deliver(ME, handle(room, ME, {t: 'look', c: 22}, Date.now()));
   names.forEach((n, i) => {
     const id = 'bot' + i; bots.push({id, path: null, next: Date.now() + 800 * i});
     const c = (i * 9 + 3) % CHARACTER_COUNT;
@@ -598,7 +618,7 @@ function useFx(m) {
   const x = p?.x ?? FOUNTAIN.x, y = p?.y ?? FOUNTAIN.y;
   switch (m.k) {
     case 'huevo': addFx('sube', x, y, 700, {k: 'huevo'}); Audio.play('eclosion'); break;
-    case 'corazon': addFx('sube', x, y, 900, {k: 'corazon'}); addFx('chispas', x, y - 12, 700); Audio.play('curar'); p.hp = MAX_HP; p.hitAt = t; if (m.id === S.me) renderHearts(); break;
+    case 'corazon': addFx('sube', x, y, 900, {k: 'corazon'}); addFx('chispas', x, y - 12, 700); Audio.play('curar'); p.hp = maxOf(p); p.hitAt = t; if (m.id === S.me) renderHearts(); break;
     case 'estrella': p.starUntil = t + 15000; addFx('chispas', x, y - 12, 700); Audio.play('rapido'); if (m.id === S.me) { S.speedUntil = t + 15000; toast('¡Velocidad por 15 segundos!'); } break;
     case 'hongo': p.giantUntil = t + 20000; Audio.play('hongo'); addFx('chispas', x, y - 20, 700); break;
     case 'diamante': addFx('sube', x, y, 900, {k: 'diamante'}); Audio.play('brillo'); break;
@@ -736,7 +756,7 @@ function render(t) {
   drawSky(t);
   // mira para lanzar
   if (S.aim !== null && meP()) {
-    const me = meP(), [tx, ty] = aimTarget(), r = S.inv[S.aim] === 'fuego' ? 18 : 26, live = !S.aimTouch || S.aimHold !== null || S.slotDrag?.on;
+    const me = meP(), [tx, ty] = aimTarget(), r = TEMPLATES[S.inv[S.aim]]?.r || 26, live = !S.aimTouch || S.aimHold !== null || S.slotDrag?.on;
     // zona donde explota (anillo de puntos) y el arco del lanzamiento
     ctx.fillStyle = live ? 'rgba(224,70,79,.25)' : 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.ellipse(tx, ty, r, r * 0.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = live ? '#e0464f' : '#fff8e6';
@@ -757,11 +777,11 @@ function render(t) {
     let y = top - nameSize - zoom * 2;
     if (p.crown) { const s = Math.max(2, Math.round(zoom * 0.7)); drawIcon(ctx, 'corona', x - 4.5 * s, y - 6 * s, s); y -= 8 * s; }
     const hp = hpOf(p, t);
-    if (S.mode === 'game' && hp < MAX_HP && !ko) { // barra de vida chica
+    if (S.mode === 'game' && hp < maxOf(p) && !ko) { // barra de vida chica
       const w = zoom * 16, h = Math.max(3, zoom * 1.5);
       ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - w / 2 - zoom / 2), Math.round(y), Math.round(w + zoom), Math.round(h + zoom));
       ctx.fillStyle = '#5a4a5a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w), Math.round(h));
-      ctx.fillStyle = hp <= 2 ? '#e0464f' : '#63d46b'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w * hp / MAX_HP), Math.round(h));
+      ctx.fillStyle = hp <= 2 ? '#e0464f' : '#63d46b'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w * hp / maxOf(p)), Math.round(h));
       y -= zoom * 3;
     }
     if (p.emote && t < p.emoteUntil) { emoteBubble(p.emote, x, y, t - p.emoteAt); y -= zoom * 16; }
@@ -1002,7 +1022,7 @@ function drawGacha(t) {
 // ---------- movimiento e interacción ----------
 function step(dt, t) {
   for (const p of scenePlayers().values()) {
-    if (p.ko && t >= p.ko.start + 1300) { p.x = p.tx = p.ko.x; p.y = p.ty = p.ko.y; p.ko = null; p.hp = MAX_HP; p.hitAt = t; if (p.id === S.me) { S.sentX = p.x; S.sentY = p.y; S.path = null; Audio.play('revivir'); renderHearts(); snapCamera = true; } addFx('chispas', p.x, p.y - 12, 600); }
+    if (p.ko && t >= p.ko.start + 1300) { p.x = p.tx = p.ko.x; p.y = p.ty = p.ko.y; p.ko = null; p.hp = maxOf(p); p.hitAt = t; if (p.id === S.me) { S.sentX = p.x; S.sentY = p.y; S.path = null; Audio.play('revivir'); renderHearts(); snapCamera = true; } addFx('chispas', p.x, p.y - 12, 600); }
     if (p.id === S.me) continue;
     const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
     if (d < 0.5) { p.moving = false; p.x = p.tx; p.y = p.ty; continue; }
@@ -1015,7 +1035,7 @@ function step(dt, t) {
   stepChicks(dt, t);
   const me = meP();
   if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start)) { if (me) me.moving = false; return; }
-  const speed = t < S.speedUntil ? 110 : SPEED;
+  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1);
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
   if (S.keys.has('arrowup') || S.keys.has('w')) ky--; if (S.keys.has('arrowdown') || S.keys.has('s')) ky++;
@@ -1042,7 +1062,7 @@ function step(dt, t) {
   }
   for (const it of S.items.values()) {
     const d = Math.hypot(it.x - me.x, it.y - me.y);
-    if ((d < 10 || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.inv.length < MAX_INV)) {
+    if ((d < 10 || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.bagUsed < BAG_SIZE)) {
       it.asked = true; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; }, 1500);
     }
   }
@@ -1187,7 +1207,7 @@ function aimTarget() {
 }
 function throwAim() {
   if (S.aim === null || !meP()) return;
-  const [x, y] = aimTarget(); send({t: 'throw', slot: S.aim, x: Math.round(x), y: Math.round(y)}); endAim();
+  const [x, y] = aimTarget(); send({t: 'throw', uid: S.invUid[S.aim], x: Math.round(x), y: Math.round(y)}); endAim();
 }
 const aimHint = () => (S.aimTouch ? 'Arrastra en la pantalla y suelta para lanzar' : 'Toca dónde lanzar');
 function startAim(i, touch) {
@@ -1221,7 +1241,7 @@ function tapAt(cx, cy) {
   for (const it of INTER[S.map]) { const [rx, ry, rw, rh] = it.rect; if (wx >= rx && wx <= rx + rw && wy >= ry && wy <= ry + rh) { walkTo(it.x, it.y, {act: it}); return; } }
   let best = null, bd = 14;
   for (const it of S.items.values()) { const d = Math.hypot(it.x - wx, it.y - 8 - wy); if (d < bd) { bd = d; best = it; } }
-  if (best) { if (best.k !== 'moneda' && S.inv.length >= MAX_INV) toast('Tu mochila está llena: usa o suelta algo.'); walkTo(best.x, best.y, {item: best.id}); return; }
+  if (best) { if (best.k !== 'moneda' && S.bagUsed >= BAG_SIZE) toast('Tu mochila está llena: usa o suelta algo.'); walkTo(best.x, best.y, {item: best.id}); return; }
   walkTo(wx, wy);
 }
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
@@ -1261,9 +1281,9 @@ function toast(text, gold = false) { const el = $('toast'); el.textContent = tex
 function netState(cls) { $('netDot').className = 'dot ' + cls; }
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceChildren(iconCanvas(el.dataset.icon, el.tagName === 'I' ? 2 : 3));
 function renderHearts() {
-  const me = meP(), hp = me ? hpOf(me, now0()) : MAX_HP, box = $('hearts');
-  if (box.dataset.hp === String(hp)) return; box.dataset.hp = hp;
-  box.replaceChildren(...Array.from({length: MAX_HP}, (_, i) => iconCanvas(i < hp ? 'corazon' : 'corazonVacio', 2)));
+  const me = meP(), hp = me ? hpOf(me, now0()) : MAX_HP, box = $('hearts'), key = hp + '/' + maxOf(me);
+  if (box.dataset.hp === key) return; box.dataset.hp = key;
+  box.replaceChildren(...Array.from({length: maxOf(me)}, (_, i) => iconCanvas(i < hp ? 'corazon' : 'corazonVacio', 2)));
 }
 function renderHud() {
   $('coins').textContent = S.coins;
@@ -1274,8 +1294,9 @@ function renderHud() {
     const k = S.inv[i], b = document.createElement('button');
     b.type = 'button'; b.className = 'px-btn slot' + (k ? '' : ' empty') + (S.aim === i || S.sel === i ? ' sel' : '');
     if (k && G.A) {
-      b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', ITEM_NAMES[k]); b.onclick = () => { if (now0() - (S.dragEnd || 0) > 350) slotTap(i); };
-      if (k === 'bomba' || k === 'fuego') b.onpointerdown = (e) => { if (e.pointerType !== 'mouse') S.slotDrag = {i, id: e.pointerId, x: e.clientX, y: e.clientY, on: false}; };
+      b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', itemName(k));
+      if (S.invN[i] > 1) { const s = document.createElement('span'); s.className = 'eq'; s.textContent = S.invN[i]; b.append(s); } b.onclick = () => { if (now0() - (S.dragEnd || 0) > 350) slotTap(i); };
+      if (TEMPLATES[k]?.uso === 'lanzar') b.onpointerdown = (e) => { if (e.pointerType !== 'mouse') S.slotDrag = {i, id: e.pointerId, x: e.clientX, y: e.clientY, on: false}; };
       if (k === 'espada' && S.weapon === 'espada') { const s = document.createElement('span'); s.className = 'eq'; s.textContent = 'EN MANO'; b.append(s); }
     } else { b.disabled = true; b.setAttribute('aria-label', 'Espacio vacío'); }
     box.append(b);
@@ -1289,7 +1310,7 @@ function slotTap(i) {
   if (S.sel === i && !$('itemPop').hidden) { closePop(); return; }
   S.sel = i;
   const [verb, hint] = HINTS[k] || ['Usar', ''];
-  $('itemPopName').textContent = ITEM_NAMES[k]; $('itemPopHint').textContent = hint;
+  $('itemPopName').textContent = itemName(k); $('itemPopHint').textContent = hint;
   $('itemUse').textContent = k === 'espada' && S.weapon === 'espada' ? 'Guardar' : verb;
   const g = $('itemPopIcon').getContext('2d'); g.clearRect(0, 0, 32, 32); g.imageSmoothingEnabled = false; drawFrame(g, 'item_' + k, 0, 0, false, 2);
   $('itemPop').hidden = false; renderHud();
@@ -1297,10 +1318,10 @@ function slotTap(i) {
 function closePop() { if (!$('itemPop').hidden) { $('itemPop').hidden = true; S.sel = -1; renderHud(); } }
 $('itemUse').onclick = () => {
   const i = S.sel, k = S.inv[i]; closePop(); if (!k) return;
-  if (k === 'bomba' || k === 'fuego') { startAim(i, matchMedia('(pointer:coarse)').matches); return; }
-  send({t: 'use', slot: i});
+  if (TEMPLATES[k]?.uso === 'lanzar') { startAim(i, matchMedia('(pointer:coarse)').matches); return; }
+  send({t: 'use', uid: S.invUid[i]});
 };
-$('itemDrop').onclick = () => { const i = S.sel; closePop(); if (S.inv[i]) { send({t: 'drop', slot: i}); Audio.play('cerrar'); } };
+$('itemDrop').onclick = () => { const i = S.sel; closePop(); if (S.inv[i]) { send({t: 'drop', uid: S.invUid[i]}); Audio.play('cerrar'); } };
 function endAim() { S.aim = null; S.aimHold = null; $('aim').hidden = true; renderHud(); }
 $('aimCancel').onclick = endAim;
 
@@ -1381,7 +1402,8 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 if (DEMO) window.__pz = {S, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
-if (DEMO) { $('bagBtn').hidden = false; import('./plaza-inv.js?v=4').then((m) => m.initInv()); } // maqueta del inventario
+// El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=6').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

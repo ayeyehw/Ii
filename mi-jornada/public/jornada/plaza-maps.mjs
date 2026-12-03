@@ -16,7 +16,6 @@ export const SPRITES = {
 };
 
 // Ítems que se pueden recoger y usar.
-export const ITEM_KINDS = ['rosa', 'corazon', 'estrella', 'bomba', 'huevo', 'diamante', 'fuego', 'hongo', 'espada'];
 export const ITEM_NAMES = {rosa: 'Rosa', corazon: 'Corazón', estrella: 'Estrella', bomba: 'Bomba', huevo: 'Huevo', diamante: 'Diamante', fuego: 'Fuego', hongo: 'Hongo', espada: 'Espada legendaria', moneda: 'Moneda'};
 
 const border = (keys, y, xs) => xs.map((x, i) => [keys[i % keys.length], x, y]);

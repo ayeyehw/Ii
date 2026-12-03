@@ -1,15 +1,28 @@
 // Gráficos de la Plaza: atlas del paquete Pixel Plains, íconos pixel dibujados a mano y letra pixelada.
 export const FONT = '"Pixelify", ui-monospace, monospace';
 const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
-export const G = {atlas: null, A: null, ground: {}};
+export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, itemArt: null};
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
-  [G.A, G.atlas] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=2'), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
+  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=2'), img('./plaza/objetos.png?v=1'), fetch('./plaza/objetos.json?v=1').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=2`); }));
 }
 export const frame = (key) => G.A?.frames[key];
+// 'item_<plantilla>': si no está en el atlas, se busca su ícono en la hoja de objetos (centrado en 16x16).
+function objFrame(key) {
+  if (!key.startsWith('item_') || !G.itemArt || !G.objMap) return null;
+  const a = G.itemArt(key.slice(5));
+  if (a?.atlas && G.A?.frames[a.atlas]) return {atlas: G.A.frames[a.atlas]};
+  const o = a?.icon && G.objMap[a.icon];
+  return o ? {obj: o} : null;
+}
 export function drawFrame(ctx, key, dx, dy, flip = false, scale = 1) {
-  const f = G.A?.frames[key]; if (!f) return;
+  let f = G.A?.frames[key];
+  if (!f) {
+    const o = objFrame(key); if (!o) return;
+    if (o.atlas) f = o.atlas;
+    else { const [sx, sy, w, h] = o.obj; ctx.drawImage(G.obj, sx, sy, w, h, Math.round(dx + (16 - w) / 2 * scale), Math.round(dy + (16 - h) * scale), w * scale, h * scale); return; }
+  }
   const w = f[2] * scale, h = f[3] * scale;
   if (flip) { ctx.save(); ctx.translate(Math.round(dx) + w, Math.round(dy)); ctx.scale(-1, 1); ctx.drawImage(G.atlas, f[0], f[1], f[2], f[3], 0, 0, w, h); ctx.restore(); }
   else ctx.drawImage(G.atlas, f[0], f[1], f[2], f[3], Math.round(dx), Math.round(dy), w, h);
@@ -32,7 +45,7 @@ export function charCanvas(c, {col = 0, locked = false, size = CELL} = {}) {
   return cv;
 }
 export function frameCanvas(key, scale = 1) {
-  const f = G.A?.frames[key], cv = document.createElement('canvas');
+  const f = G.A?.frames[key] || (objFrame(key) ? [0, 0, 16, 16] : null), cv = document.createElement('canvas');
   if (!f) return cv;
   cv.width = f[2] * scale; cv.height = f[3] * scale;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; drawFrame(g, key, 0, 0, false, scale);

@@ -1,7 +1,9 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
-// Maqueta: objetos de ejemplo, todavía no habla con el servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=8';
+// Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=9';
+import {TEMPLATES, SETS} from './plaza-catalog.mjs';
+import {BAG_SIZE} from './plaza-items.mjs';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida'], ['fue', 'Fuerza'], ['agi', 'Agilidad'], ['agu', 'Aguante'], ['int', 'Intelecto'], ['cri', 'Crítico'], ['vel', 'Velocidad']];
@@ -14,43 +16,23 @@ const TAB_NAME = {todo: 'Todo', equipo: 'Equipo', consumible: 'Consumibles', mat
 const QC = ['#7d7468', '#3b2a2a', '#2f7d2b', '#245f9e', '#7a3aa8', '#b9561a'];
 const INK = '#3b2a2a', INK2 = '#8a6a4a', TEAL = '#307068', GOOD = '#2f7d2b', BAD = '#b23a3a';
 
-// ---- objetos de ejemplo ----
-let uid = 0;
-const it = (o) => ({uid: ++uid, q: 1, n: 1, ...o});
-const BAG = [
-  it({icon: 'casco', name: 'Yelmo del Guardián', q: 3, cat: 'equipo', tipo: 'Placas', slot: 'cabeza', ilvl: 24, st: {agu: 9, fue: 6}, liga: 'al_equipar', serie: 12, por: 'Diego', hist: ['Encontrado en un cofre del bosque', 'Intercambiado a ti'], txt: 'Todavía huele a lluvia de la plaza.', precio: 42}),
-  it({icon: 'peto', name: 'Coraza de hierro', q: 1, cat: 'equipo', tipo: 'Placas', slot: 'pecho', ilvl: 12, st: {agu: 5}, precio: 8}),
-  it({icon: 'hombreras', name: 'Hombreras del Oso', q: 2, cat: 'equipo', tipo: 'Placas', slot: 'hombros', ilvl: 16, st: {fue: 4, agu: 4}, serie: 87, por: 'Camila', precio: 15}),
-  it({icon: 'guantes', name: 'Guantes de jardinero', q: 1, cat: 'equipo', tipo: 'Cuero', slot: 'manos', ilvl: 8, st: {agi: 2}, txt: 'Con tierra del huerto en las costuras.', precio: 3}),
-  it({icon: 'botas', name: 'Botas del Halcón', q: 2, cat: 'equipo', tipo: 'Cuero', slot: 'pies', ilvl: 15, st: {agi: 5, cri: 2}, serie: 33, por: 'Luis', precio: 14}),
-  it({icon: 'capa', name: 'Capa del Alba', q: 4, cat: 'equipo', tipo: 'Tela', slot: 'capa', ilvl: 30, st: {agi: 8, agu: 6, cri: 4}, set: 'Vestimenta del Alba', liga: 'al_recoger', serie: 3, por: 'ti', hist: ['Botín del evento de la fuente'], txt: 'Se mueve aunque no haya viento.', precio: 90}),
-  it({icon: 'anillo', name: 'Anillo de jade', q: 3, cat: 'equipo', tipo: 'Anillo', slot: 'anillo', ilvl: 22, st: {int: 6, vel: 3}, serie: 5, por: 'Sofía', precio: 38}),
-  it({icon: 'collar', name: 'Colgante de amatista', q: 2, cat: 'equipo', tipo: 'Collar', slot: 'collar', ilvl: 14, st: {int: 4}, precio: 12}),
-  it({icon: 'abalorio', name: 'Ojo del Mago', q: 5, cat: 'equipo', tipo: 'Abalorio', slot: 'abalorio', ilvl: 40, st: {int: 14, cri: 8}, unico: true, liga: 'al_recoger', serie: 1, por: 'ti', hist: ['Botín único: último en pie en la lluvia de bombas'], txt: '¡Ayyy, se me paróoo!, gritó quien lo tuvo antes.', precio: 0}),
-  it({icon: 'escudo', name: 'Escudo de la plaza', q: 2, cat: 'equipo', tipo: 'Escudo', slot: 'secundaria', ilvl: 13, st: {agu: 6}, precio: 11}),
-  it({icon: 'arco', name: 'Arco de sauce', q: 1, cat: 'equipo', tipo: 'Arco', slot: 'arma', ilvl: 10, st: {agi: 4}, dmg: '3–6', precio: 6}),
-  it({icon: 'baston', name: 'Bastón del Búho', q: 3, cat: 'equipo', tipo: 'Bastón', slot: 'arma', ilvl: 25, st: {int: 10, vel: 4}, dmg: '5–9', serie: 21, por: 'Mateo', precio: 44}),
-  it({icon: 'pantalones', name: 'Pantalones de lino', q: 0, cat: 'equipo', tipo: 'Tela', slot: 'piernas', ilvl: 4, st: {}, precio: 1}),
-  it({icon: 'pocion_roja', name: 'Poción de vida', q: 1, cat: 'consumible', tipo: 'Poción', n: 5, uso: 'Recupera 3 corazones.', precio: 2}),
-  it({icon: 'pocion_azul', name: 'Poción de rapidez', q: 2, cat: 'consumible', tipo: 'Poción', n: 2, uso: 'Corres más rápido durante 20 s.', precio: 4}),
-  it({icon: 'pocion_verde', name: 'Tónico del huerto', q: 2, cat: 'consumible', tipo: 'Poción', n: 3, uso: 'Tus cultivos crecen el doble de rápido hoy.', precio: 5}),
-  it({atlas: 'item_bomba', name: 'Bomba', q: 1, cat: 'consumible', tipo: 'Lanzable', n: 4, uso: 'Lánzala: 2 de daño en área.', precio: 2}),
-  it({atlas: 'item_fuego', name: 'Fuego', q: 1, cat: 'consumible', tipo: 'Lanzable', n: 2, uso: 'Quema el suelo un rato.', precio: 2}),
-  it({icon: 'pergamino', name: 'Pergamino de regreso', q: 2, cat: 'consumible', tipo: 'Pergamino', n: 1, uso: 'Te lleva a la plaza.', precio: 6}),
-  it({icon: 'trigo', name: 'Trigo', q: 1, cat: 'material', tipo: 'Cultivo', n: 34, precio: 1}),
-  it({icon: 'madera', name: 'Madera de roble', q: 1, cat: 'material', tipo: 'Naturaleza', n: 18, precio: 1}),
-  it({icon: 'mineral', name: 'Mineral de oro', q: 2, cat: 'material', tipo: 'Naturaleza', n: 6, precio: 4}),
-  it({atlas: 'item_diamante', name: 'Diamante', q: 3, cat: 'material', tipo: 'Gema', n: 1, precio: 25}),
-  it({icon: 'pez', name: 'Pez luna', q: 3, cat: 'material', tipo: 'Pesca', n: 1, txt: 'Solo pica de noche cuando llueve.', precio: 18}),
-  it({atlas: 'item_rosa', name: 'Rosa', q: 1, cat: 'otro', tipo: 'Coleccionable', n: 3, uso: 'Regálala a alguien.', precio: 1}),
-  it({icon: 'llave', name: 'Llave de bronce', q: 2, cat: 'otro', tipo: 'Llave', n: 1, uso: 'Abre un cofre escondido del bosque.', precio: 0}),
-  it({icon: 'cofre', name: 'Cofre misterioso', q: 3, cat: 'otro', tipo: 'Cofre', n: 1, uso: 'Ábrelo para ver qué hay.', precio: 0}),
-  it({icon: 'bota_vieja', name: 'Bota vieja', q: 0, cat: 'otro', tipo: 'Basura', n: 1, txt: 'Alguien la perdió en la fuente.', precio: 1}),
-];
-const EQ = {};
-for (const [k, uidOf] of [['cabeza', 1], ['capa', 6], ['abalorio', 9], ['pies', 5]]) { const i = BAG.findIndex((x) => x.uid === uidOf); EQ[k] = BAG.splice(i, 1)[0]; }
-const BAG_SIZE = 30;
-
+// ---- la mochila real ----
+let CTX = {S: {bag: []}, send: () => {}, startAim: () => {}};
+const SUB = {armas: 'Arma', espadas: 'Espada', arcos: 'Arco', bastones: 'Bastón', escudos: 'Escudo', armadura: 'Armadura', accesorios: 'Accesorio', lanzables: 'Lanzable', pociones: 'Poción', pergaminos: 'Pergamino', cultivos: 'Cultivo', naturaleza: 'Naturaleza', animales: 'Animal', crias: 'Cría', regalos: 'Coleccionable', llaves: 'Llave', cofres: 'Cofre', cocina: 'Receta', basura: 'Basura'};
+const USO = {curar: 'Recupera toda tu vida.', rapido: 'Corres más rápido un rato.', gigante: 'Te vuelves gigante un rato.', regalar: 'Regálala a quien esté cerca.'};
+// Junta el ejemplar (calidad, estadísticas, serie, historia) con su plantilla (nombre, ícono, casilla).
+function view(it) {
+  const t = TEMPLATES[it.tpl] || {name: it.tpl, cat: 'basura'};
+  const uso = t.uso === 'lanzar' ? `Lánzala: ${t.dmg} de daño en área.` : USO[t.uso] || (t.id === 'huevo' ? 'Nace una gallina.' : t.id === 'diamante' ? `Cámbialo por ${t.precio} monedas.` : '');
+  return {...t, ...it, tplId: t.id, name: t.name + (it.suf ? ' ' + it.suf : ''), tipo: SUB[t.sub] || '', uso, lanza: t.uso === 'lanzar', usable: !!uso, liga: it.ligado ? 'ligado' : t.liga};
+}
+let BAG = [], EQ = {};
+function sync() {
+  BAG = []; EQ = {};
+  for (const it of CTX.S.bag || []) { const v = view(it); if (it.lugar === 'mochila') BAG.push(v); else if (it.lugar?.startsWith('equipo:')) EQ[it.lugar.slice(7)] = v; }
+  if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || null;
+}
+const CAT_TAB = (i) => (i.cat === 'equipo' || i.cat === 'consumible' || i.cat === 'material' ? i.cat : 'otro');
 
 // ---- hojas de sprites ----
 const art = {};
@@ -101,12 +83,12 @@ function slot(item, x, y, {key = null, onTap}) {
     if (item.n > 1) { ctx.font = `700 ${Math.round(7 * U)}px ${FONT}`; const tw = Math.ceil(ctx.measureText(String(item.n)).width / U); ctx.fillStyle = '#f6e8c4'; ctx.fillRect(X(x + 17 - tw - 1), Y(y + 12), (tw + 2) * U, 7 * U); text(String(item.n), x + 17, y + 18, {size: 7, color: INK, align: 'right', weight: 700}); }
     if (item.unico) { const k = (Math.sin(performance.now() / 300) + 1) / 2; ctx.fillStyle = `rgba(240,181,65,${0.15 + k * 0.25})`; ctx.fillRect(X(x + 2), Y(y + 2), 16 * U, 16 * U); }
   } else if (key && SIL[key]) icon({icon: SIL[key]}, x + 10, y + 10, {alpha: 0.35, gray: true});
-  if (item && sel === item) spr('seleccion', x - 2, y - 2);
+  if (item && sel && sel.uid === item.uid) spr('seleccion', x - 2, y - 2);
   hit(x, y, 20, 20, onTap);
 }
 
-const sum = () => { const s = {vida: 5, fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0}; for (const i of Object.values(EQ)) for (const [k, v] of Object.entries(i.st || {})) s[k] += v; s.vida += Math.min(3, Math.floor(s.agu / 6)); return s; };
-const ilvl = () => { const e = Object.values(EQ); return e.length ? Math.round(e.reduce((a, i) => a + i.ilvl, 0) / e.length) : 0; };
+const sum = () => ({vida: CTX.S.combat?.maxHp ?? 5, fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, ...(CTX.S.stats || {})});
+const ilvl = () => { const e = Object.values(EQ); return e.length ? Math.round(e.reduce((a, i) => a + (i.ilvl || 0), 0) / e.length) : 0; };
 
 function draw() {
   if (!open) return;
@@ -126,14 +108,14 @@ function draw() {
   TABS.forEach(([k, ic], i) => { const x = 18 + i * 24, on = tab === k; icon({icon: ic}, x + 10, on ? -2 : 1, {alpha: on ? 1 : 0.75}); });
   // página izquierda: mochila
   text(TAB_NAME[tab], 18, 17, {size: 8, color: TEAL, weight: 700});
-  const list = BAG.filter((i) => tab === 'todo' || i.cat === tab);
+  const list = BAG.filter((i) => tab === 'todo' || CAT_TAB(i) === tab);
   const rows = 5, cols = 6;
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const item = list[r * cols + q]; slot(item, 17 + q * 22, 22 + r * 22, {onTap: () => pick(item || null)}); }
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
-  text(String(window.__pz?.S?.coins ?? 0), 26, 145, {size: 8, weight: 700});
+  text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
   text(`${BAG.length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
   // página derecha: personaje con su equipo
-  const look = window.__pz?.S?.look?.c ?? 0, ch = charCanvas(look, {size: 24});
+  const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
   ctx.drawImage(ch, X(200), Y(26), 72 * U, 72 * U);
   text('Nivel de objeto ' + ilvl(), 236, 112, {size: 7, color: INK2, align: 'center'});
@@ -154,15 +136,18 @@ function tipLines(i, cmp) {
   const add = (t, o = {}) => L.push({t, ...o});
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
   if (i.unico) add('Único: solo existe uno', {color: QC[5]});
-  if (i.liga === 'al_recoger') add('Se liga al recogerlo', {color: INK2}); else if (i.liga === 'al_equipar') add('Se liga al equiparlo', {color: INK2});
+  if (i.liga === 'ligado') add('Ligado', {color: INK2}); else if (i.liga === 'al_recoger') add('Se liga al recogerlo', {color: INK2}); else if (i.liga === 'al_equipar') add('Se liga al equiparlo', {color: INK2});
   if (i.cat === 'equipo') { const w = SLOT_NAME[i.slot]; add(w, {right: w === i.tipo ? '' : i.tipo}); } else add(i.tipo, {right: i.n > 1 ? 'x' + i.n : ''});
-  if (i.dmg) add(i.dmg + ' de daño');
   for (const [k, v] of Object.entries(i.st || {})) { const d = cmp ? v - (cmp.st?.[k] || 0) : 0; add(`+${v} ${STAT_N[k]}`, {right: cmp && d ? (d > 0 ? '+' : '') + d : '', rcolor: d > 0 ? GOOD : BAD}); }
   if (cmp) for (const [k, v] of Object.entries(cmp.st || {})) if (!(k in (i.st || {}))) add(`−${v} ${STAT_N[k]}`, {color: BAD});
   if (i.uso) add('Usar: ' + i.uso, {color: GOOD, wrap: true});
-  if (i.set) { add(i.set + ' (1/4)', {color: TEAL, gap: 3}); add('(2) +5 Agilidad', {color: INK2}); }
+  if (i.set && SETS[i.set]) {
+    const S2 = SETS[i.set], have = Object.values(EQ).filter((e) => e.set === i.set).length, total = Object.values(TEMPLATES).filter((t) => t.set === i.set).length;
+    add(`${S2.name} (${have}/${total})`, {color: TEAL, gap: 3});
+    for (const [n, b] of Object.entries(S2.bonus)) add(`(${n}) ` + Object.entries(b).map(([k, v]) => `+${v} ${STAT_N[k]}`).join(', '), {color: have >= +n ? GOOD : INK2, wrap: true});
+  }
   if (i.txt) add('“' + i.txt + '”', {color: '#9a6a3a', wrap: true, gap: 3});
-  if (i.serie) add(`#${i.serie}${i.unico ? ' de 1' : ''} · lo encontró ${i.por}`, {color: INK2, size: 7, gap: 3});
+  if (i.serie) add(`#${i.serie}${i.unico ? ' de 1' : ''}${i.por ? ' · lo encontró ' + i.por : ''}`, {color: INK2, size: 7, gap: 3});
   for (const h of i.hist || []) add(h, {color: INK2, size: 7, wrap: true});
   add(i.precio ? `Se vende por ${i.precio}` : 'No se puede vender', {color: INK2, size: 7, gap: 3});
   return L;
@@ -188,15 +173,15 @@ function nine(name, x, y, w, h, b) { // 9-slice con bordes de b pixeles
 }
 function drawTip() {
   if (!selRect) return;
-  const worn = Object.values(EQ).includes(sel), eqKey = sel.slot === 'anillo' ? (EQ.anillo1 ? 'anillo2' : 'anillo1') : sel.slot;
+  const worn = Object.values(EQ).some((e) => e.uid === sel.uid), eqKey = sel.slot === 'anillo' ? (EQ.anillo1 ? 'anillo2' : 'anillo1') : sel.slot;
   const cmp = !worn && sel.cat === 'equipo' ? EQ[eqKey] : null;
   const W = 118, lines = wrapLines(tipLines(sel, cmp), W - 14);
   let h = 8; for (const l of lines) h += (l.gap || 0) + (l.size || 8) + 2;
   const acts = [];
   if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
-  else if (sel.uso) acts.push(['Usar', () => note('Maqueta: todavía no hace nada'), true]);
-  if (!worn && sel.precio) acts.push(['Vender', () => note('Se vende en el puesto del vendedor')]);
-  if (!worn && !sel.unico) acts.push(['Ofrecer', () => note('Abre un intercambio con alguien cerca')]);
+  else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
+  else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
+  if (sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
   for (const [label, fn, main] of acts) { const bw = Math.ceil(ctx.measureText(label).width / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
@@ -218,11 +203,13 @@ function drawTip() {
 }
 let selRect = null;
 function pick(item, key = null) {
-  if (!item || sel === item) { sel = null; draw(); return; }
+  if (!item || sel?.uid === item.uid) { sel = null; draw(); return; }
   sel = item; selKey = key; draw();
 }
-function equip(item, key) { const i = BAG.indexOf(item); if (i < 0) return; BAG.splice(i, 1); if (EQ[key]) BAG.splice(i, 0, EQ[key]); EQ[key] = item; sel = null; draw(); }
-function unequip(item) { const key = Object.keys(EQ).find((k) => EQ[k] === item); if (!key || BAG.length >= BAG_SIZE) return; delete EQ[key]; BAG.unshift(item); sel = null; draw(); }
+// El servidor decide; el cuaderno se redibuja cuando llega el 'me' con la mochila nueva.
+function act(msg) { CTX.send(msg); sel = null; draw(); }
+function equip(item, key) { act({t: 'equip', uid: item.uid, slot: key}); }
+function unequip(item) { if (BAG.length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
 function note(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.className = 'toast show'; clearTimeout(note.t); note.t = setTimeout(() => (t.className = 'toast'), 1800); }
 
 function onDown(e) {
@@ -237,14 +224,17 @@ function onDown(e) {
   if (!inBook) close();
 }
 
-export async function openInv() { await load(); open = true; cv().hidden = false; document.body.classList.add('inv-abierto'); layout(); draw(); }
+export function redraw() { sync(); if (open) draw(); }
+export async function openInv() { await load(); sync(); open = true; cv().hidden = false; document.body.classList.add('inv-abierto'); layout(); draw(); }
 export function close() { open = false; sel = null; cv().hidden = true; document.body.classList.remove('inv-abierto'); }
 export const invOpen = () => open;
-export function initInv() {
+export function initInv(ctx) {
+  if (ctx) CTX = ctx;
   const b = $('bagBtn'); if (!b) return;
   load().then(() => { const c = $('bagIcon'), g = c.getContext('2d'), [sx, sy, w, h] = art.objMap.mochila; g.imageSmoothingEnabled = false; g.drawImage(art.obj, sx, sy, w, h, (16 - w) , (16 - h), w * 2, h * 2); });
   b.onclick = () => (open ? close() : openInv());
   cv().addEventListener('pointerdown', onDown);
   addEventListener('resize', () => { if (open) { layout(); draw(); } });
-  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.key === 'i' || e.key === 'b') { e.preventDefault(); open ? close() : openInv(); } else if (e.key === 'Escape' && open) close(); });
+  // En captura y sin propagar: con el cuaderno abierto, Escape solo lo cierra (no abre el menú del juego).
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.key === 'i' || e.key === 'b') { e.preventDefault(); e.stopPropagation(); open ? close() : openInv(); } else if (e.key === 'Escape' && open) { e.stopPropagation(); close(); } }, true);
 }
