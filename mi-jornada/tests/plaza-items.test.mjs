@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRoom} from '../lib/plaza-core.mjs';
-import {TEMPLATES, SETS, SUFFIXES, LEGACY, SPAWN_POOL, PRIZE_POOL} from '../lib/plaza-catalog.mjs';
+import {TEMPLATES, SETS, SUFFIXES, LEGACY, LEGACY_FALLBACK, SPAWN_POOL, PRIZE_POOL} from '../lib/plaza-catalog.mjs';
 import {BAG_SIZE, canAdd, rollItem, bagOf, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem} from '../lib/plaza-items.mjs';
 
 const CATS = ['equipo', 'herramienta', 'consumible', 'material', 'semilla', 'hogar', 'apariencia', 'mascota', 'receta', 'gema', 'llave', 'coleccionable', 'basura'];
@@ -117,7 +117,7 @@ test('migrateLegacy', () => {
   assert.equal(by('rosa')[0].n, 1);
   assert.equal(by('espada_piedra')[0].serie, 1);
   migrateLegacy(r, 'beto', ['espada'], {now: 6, por: 'Beto'});
-  assert.equal(bagOf(r, 'beto').size, 0, 'la espada ya existe: no se duplica');
+  assert.ok(![...bagOf(r, 'beto').values()].some((i) => i.tpl === 'espada_piedra'), 'la espada ya existe: no se duplica');
   assert.ok(pubItem(by('rosa')[0]).uid);
 });
 
@@ -130,4 +130,12 @@ test('canAdd: dice si cabe sin tirar nada', () => {
   assert.equal(canAdd(r, 'ana', 'no_existe'), false);
   const r2 = fresh(); for (let i = 0; i < 29; i++) put(r2, 'ana', gear[0].id); put(r2, 'ana', 'bomba');
   assert.equal(canAdd(r2, 'ana', 'bomba', 98), true); assert.equal(canAdd(r2, 'ana', 'bomba', 99), false);
+});
+
+test('migrateLegacy: una espada vieja repetida se compensa, no se pierde', () => {
+  const r = fresh();
+  migrateLegacy(r, 'ana', ['espada'], {now: 1, por: 'Ana'});
+  migrateLegacy(r, 'beto', ['espada'], {now: 2, por: 'Beto'});
+  const b = [...bagOf(r, 'beto').values()];
+  assert.equal(b.length, 1); assert.equal(b[0].tpl, LEGACY_FALLBACK.espada_piedra); assert.ok(TEMPLATES[b[0].tpl].q >= 4);
 });

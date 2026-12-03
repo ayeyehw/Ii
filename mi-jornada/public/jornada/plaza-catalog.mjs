@@ -96,5 +96,8 @@ export const SUFFIXES = [
 
 export const LEGACY = {bomba: 'bomba', fuego: 'fuego', corazon: 'corazon', estrella: 'estrella', hongo: 'hongo', rosa: 'rosa', diamante: 'diamante', huevo: 'huevo', espada: 'espada_piedra'};
 
+// Si un único viejo ya existe (antes podía haber varias espadas), quien tenía otra recibe esto en su lugar.
+export const LEGACY_FALLBACK = {espada_piedra: 'arco_halcon'};
+
 export const SPAWN_POOL = ['bomba', 'fuego', 'corazon', 'estrella', 'hongo', 'rosa', 'trigo', 'madera', 'mineral', 'pez', 'bota_vieja', 'pocion_roja', 'pocion_verde', 'casco_cuero', 'guantes_trabajo', 'botas_camino', 'anillo_cobre', 'trebol', 'llave_bronce'];
 export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa'];

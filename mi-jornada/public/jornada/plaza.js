@@ -1,7 +1,7 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=9';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=10';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=9';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';

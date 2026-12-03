@@ -1,6 +1,6 @@
 // Reglas puras de objetos: tirar, guardar, apilar, equipar y sumar estadísticas.
 // Todo cambio deja el uid en room.dirty (guardar) o room.gone (borrar); plaza-room.mjs los vuelca a SQL.
-import {TEMPLATES, SETS, SUFFIXES, LEGACY} from './plaza-catalog.mjs';
+import {TEMPLATES, SETS, SUFFIXES, LEGACY, LEGACY_FALLBACK} from './plaza-catalog.mjs';
 
 export const BAG_SIZE = 30;
 export const STATS = ['fue', 'agi', 'int', 'agu', 'cri', 'vel'];
@@ -133,7 +133,7 @@ export function migrateLegacy(room, owner, kinds, {now = Date.now(), por = ''} =
   const serials = (room.serials ||= new Map());
   for (const k of kinds || []) {
     const id = LEGACY[k] || (TEMPLATES[k] ? k : null);
-    const it = id && rollItem(id, {now, por, serials});
+    const it = id && (rollItem(id, {now, por, serials}) || (LEGACY_FALLBACK[id] && rollItem(LEGACY_FALLBACK[id], {now, por, serials})));
     if (it) addItem(room, owner, it);
   }
 }

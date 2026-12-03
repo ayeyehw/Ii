@@ -123,7 +123,7 @@ function refresh(room, p, now) {
   const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
   let w = null; for (const it of bag.values()) if (it.lugar === 'equipo:arma' && it.tpl === 'espada_piedra') w = 'espada';
   const changed = w !== (p.weapon || null) || c.maxHp !== maxOf(p);
-  if (now !== undefined && p.hp !== undefined) p.hp = Math.min(hpNow(p, now), c.maxHp);
+  // p.hp no se toca: hpNow ya topa con la vida máxima nueva (reescribirla contaba dos veces la regeneración).
   p.weapon = w; p.maxHp = c.maxHp;
   return changed;
 }

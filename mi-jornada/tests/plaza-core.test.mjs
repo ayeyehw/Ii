@@ -355,3 +355,10 @@ test('premios: ganar la lluvia de bombas da ojo_mago la primera vez y después u
  const otros=tpls(r,'beto').filter(t=>t!=='ojo_mago');assert.equal(otros.length,1);assert.ok(PRIZE_POOL.includes(otros[0]));
  assert.equal(r.serials.get('ojo_mago'),1);
 });
+
+test('equiparse y desequiparse no cura de más',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');
+ const casco=give(r,'ana','casco_cuero');Object.assign(a,{hp:1,lastHit:0});
+ for(let i=0;i<4;i++)handle(r,'c1',{t:'use',uid:casco.uid},41000+i*400);
+ const j=enter(r,'c2','beto',43000);assert.equal(self(j.out,'hello').players.find(p=>p.name==='ana').hp,3);
+});
