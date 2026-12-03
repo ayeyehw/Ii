@@ -7,3 +7,4 @@ copyFileSync('lib/plaza-core.mjs','public/jornada/plaza-core.mjs');
 copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
 copyFileSync('lib/plaza-catalog.mjs','public/jornada/plaza-catalog.mjs');
 copyFileSync('lib/plaza-items.mjs','public/jornada/plaza-items.mjs');
+copyFileSync('lib/casa-core.mjs','public/jornada/casa-core.mjs');
