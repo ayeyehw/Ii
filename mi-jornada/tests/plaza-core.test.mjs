@@ -165,3 +165,25 @@ test('nombres y personaje',()=>{
  assert.equal(firstName('María José Pérez'),'María');assert.equal(firstName(''),'Compañero');
  assert.deepEqual(validLook({c:7}),{c:7});assert.deepEqual(validLook({c:CHARACTER_COUNT}),{c:STARTERS[0]});
 });
+test('si te dejan K.O. con la espada, la pierdes y vuelve a la piedra para todos',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');b.map='bosque';Object.assign(b,{x:SWORD.x,y:SWORD.y+10});
+ for(let i=0;i<8;i++)handle(r,'c2',{t:'pull'},1000+i*300);
+ handle(r,'c2',{t:'use',slot:0},4000);assert.equal(b.weapon,'espada');
+ a.map='bosque';
+ let out=[];for(let t=5000;t<20000&&!out.some(o=>o.msg.t==='ko');t+=500){Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});out=handle(r,'c1',{t:'hit',dir:1},t);}
+ assert.ok(out.some(o=>o.msg.t==='ko'));
+ assert.deepEqual(F(r,'beto').inv,[]);assert.equal(b.weapon,null);
+ const s=out.find(o=>o.msg.t==='sword');assert.equal(s.to,'all');assert.equal(s.msg.empty,false);assert.equal(s.msg.back,b.id);
+ assert.ok(out.some(o=>o.to==='conn'&&o.conn==='c2'&&o.msg.t==='me'&&!o.msg.inv.includes('espada')));
+ assert.ok(out.some(o=>o.msg.t==='gear'&&o.msg.id===b.id&&o.msg.weapon===null));
+ // ya se puede volver a sacar
+ Object.assign(a,{x:SWORD.x,y:SWORD.y+10});let w;for(let i=0;i<8;i++)w=handle(r,'c1',{t:'pull'},30000+i*300);
+ assert.ok(w.find(o=>o.msg.t==='sword').msg.won);assert.deepEqual(F(r,'ana').inv,['espada']);
+});
+test('si tú mismo te haces K.O. con una bomba, la espada también vuelve',()=>{
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:200,y:224,hp:1});
+ F(r,'ana').inv.push('espada','bomba');
+ const out=handle(r,'c1',{t:'throw',slot:1,x:205,y:224},1000);
+ assert.ok(out.some(o=>o.msg.t==='ko'));assert.deepEqual(F(r,'ana').inv,[]);
+});

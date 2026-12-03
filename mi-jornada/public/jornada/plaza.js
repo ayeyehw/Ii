@@ -96,6 +96,11 @@ function onMsg(m) {
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
       if (it && m.by === S.me) { Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger'); if (it.k !== 'moneda') floatText(ITEM_NAMES[it.k], it.x, it.y - 18, '#fff8e6'); }
+      else if (it && m.by) { // otro lo recogió: todos ven el objeto subir sobre su cabeza
+        const p = S.players.get(m.by), me = meP();
+        if (p) { addFx('sube', p.x, p.y, 800, {k: it.k}); addFx('chispas', it.x, it.y - 6, 500); }
+        if (me && Math.hypot(it.x - me.x, it.y - me.y) < 120) Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger', {vol: 0.3});
+      }
       if (S.goal?.item === m.id) S.goal = null;
       break;
     }
@@ -119,6 +124,10 @@ function onMsg(m) {
       if (m.won) {
         Audio.play('espada'); addFx('estallido', SWORD.x, SWORD.y - 14, 900); shake(5, 400);
         toast(m.by === S.me ? '¡Sacaste la espada legendaria! Está en tu mochila.' : `¡${S.players.get(m.by)?.name || 'Alguien'} sacó la espada!`, true);
+      } else if (m.back) {
+        if (S.map === SWORD.map) { addFx('chispas', SWORD.x, SWORD.y - 14, 900); addFx('estallido', SWORD.x, SWORD.y - 20, 700); }
+        Audio.play('brillo', {vol: 0.7});
+        toast(m.back === S.me ? 'Perdiste la espada: volvió a la piedra del bosque.' : `${m.name} cayó y la espada volvió a la piedra del bosque.`, m.back !== S.me);
       } else if (m.empty && !m.by) toast('La piedra está vacía. La espada vuelve en un rato.');
       break;
     }
@@ -178,12 +187,14 @@ function demoNet() {
     const now = Date.now(); deliver(null, tick(room, now));
     for (const b of bots) {
       const p = room.players.get(b.id); if (!p) continue;
-      if (b.path?.length) { const [x, y] = b.path.shift(); deliver(b.id, handle(room, b.id, {t: 'move', x, y}, now)); continue; }
+      if (b.path?.length) { const [x, y] = b.path.shift(); deliver(b.id, handle(room, b.id, {t: 'move', x, y}, now)); if (!b.path.length && b.take) { deliver(b.id, handle(room, b.id, {t: 'take', id: b.take}, now)); b.take = null; } continue; }
       if (b.warpAfter && exitAt(p.map, p.x, p.y, 8)) { b.warpAfter = false; deliver(b.id, handle(room, b.id, {t: 'warp'}, now)); continue; }
       if (now < b.next) continue;
       b.next = now + 2500 + Math.random() * 5000;
       const r = Math.random(), m = MAPS[p.map];
-      if (r < 0.55) { const path = findPath(p.map, p.x, p.y, 30 + Math.random() * (MAP_W - 60), 40 + Math.random() * (MAP_H - 70)); if (path) b.path = densify(p.x, p.y, path, 14); }
+      const loot = [...room.items.values()].filter((i) => i.map === p.map && Math.hypot(i.x - p.x, i.y - p.y) < 160);
+      if (r < 0.3 && loot.length) { const it = loot[Math.floor(Math.random() * loot.length)], path = findPath(p.map, p.x, p.y, it.x, it.y); if (path) { b.path = densify(p.x, p.y, path, 14); b.take = it.id; } }
+      else if (r < 0.55) { const path = findPath(p.map, p.x, p.y, 30 + Math.random() * (MAP_W - 60), 40 + Math.random() * (MAP_H - 70)); if (path) b.path = densify(p.x, p.y, path, 14); }
       else if (r < 0.66) deliver(b.id, handle(room, b.id, {t: 'say', text: lines[Math.floor(Math.random() * lines.length)]}, now));
       else if (r < 0.8) deliver(b.id, handle(room, b.id, {t: 'emote', e: ['saludo', 'baile', 'risa', 'amor', 'enojo'][Math.floor(Math.random() * 5)]}, now));
       else if (r < 0.88) { const me = room.players.get(ME); if (me && me.map === p.map && Math.hypot(me.x - p.x, me.y - p.y) < 30) deliver(b.id, handle(room, b.id, {t: 'hit', dir: me.x < p.x ? -1 : 1}, now)); }

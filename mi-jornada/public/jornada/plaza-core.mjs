@@ -55,6 +55,20 @@ export function cleanProfile(x, seedLook) {
 export function createRoom() {
   return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map()};
 }
+// Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
+// (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
+export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword']);
+export function exportWorld(room) {
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}};
+}
+export function importWorld(room, w) {
+  if (!w || typeof w !== 'object') return;
+  const ok = (o) => o && typeof o.id === 'string' && MAP_IDS.includes(o.map) && Number.isFinite(o.x) && Number.isFinite(o.y);
+  room.items.clear(); for (const it of Array.isArray(w.items) ? w.items : []) if (ok(it) && (it.k === 'moneda' || ITEM_KINDS.includes(it.k))) room.items.set(it.id, it);
+  room.chicks.clear(); for (const c of Array.isArray(w.chicks) ? w.chicks : []) if (ok(c) && Number.isFinite(c.born)) room.chicks.set(c.id, c);
+  room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
+  if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
+}
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -158,6 +172,15 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
     Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: MAX_HP, lastHit: 0});
     if (!walkable(target.map, target.x, target.y)) { target.x = sx; target.y = sy; }
     out.push({to: 'map', map: target.map, msg: {t: 'ko', id: target.id, by: by.id, x0, y0, x: target.x, y: target.y, delay: delay + RESPAWN_KO}});
+    // Quien cae con la espada la pierde: vuelve a la piedra del bosque y cualquiera puede sacarla otra vez.
+    const tf = prof(room, target);
+    if (tf.inv.includes('espada')) {
+      for (let i = tf.inv.length - 1; i >= 0; i--) if (tf.inv[i] === 'espada') tf.inv.splice(i, 1); // en el mismo arreglo: handle() puede tener una referencia
+      const hadIt = target.weapon === 'espada'; target.weapon = null;
+      room.sword.emptyUntil = 0; room.sword.pulls = 0; room.sword.last = 0;
+      out.push({to: 'all', msg: swordMsg(room, now, {back: target.id, name: target.name})}, meMsg(room, target, 'conn'));
+      if (hadIt) out.push({to: 'map', map: target.map, msg: {t: 'gear', id: target.id, weapon: null}});
+    }
     if (by !== target) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
   }
   return {hit, out};
@@ -204,8 +227,9 @@ export function handle(room, connId, msg, now) {
       return done([{to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room)]);
     }
     case 'take': {
-      const it = room.items.get(String(msg.id || ''));
-      if (!it || it.map !== p.map || !near(it, p, PICK_RANGE)) return done([]);
+      const id = String(msg.id || ''), it = room.items.get(id);
+      if (!it || it.map !== p.map) return done([{to: 'self', msg: {t: 'gone', id, by: null}}]); // ya no existe: que desaparezca también en tu pantalla
+      if (!near(it, p, PICK_RANGE)) return done([]);
       if (it.k !== 'moneda' && inv.length >= MAX_INV) return done([]);
       room.items.delete(it.id);
       if (it.k === 'moneda') f.coins += 5; else inv.push(it.k);

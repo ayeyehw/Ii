@@ -82,3 +82,28 @@ test('regalar una rosa: le llega a la otra persona y se guarda su perfil',async(
  assert.deepEqual(b.last('me').inv,['rosa']);assert.equal(b.last('gift').from,'ana');
  assert.deepEqual(store.get('pl:beto').inv,['rosa']);assert.deepEqual(store.get('pl:ana').inv,[]);
 });
+test('hibernación: los ítems del suelo son los mismos para todos al despertar',async()=>{
+ const store=new Map(),storage={get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
+ const ctx={...fakeCtx(),storage},room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana');
+ const before=a.last('hello').items.map(i=>i.id).sort();
+ assert.ok(before.length>0);
+ assert.deepEqual(store.get('world').items.filter(i=>i.map==='plaza').map(i=>i.id).sort(),before);
+ const again=new PlazaRoom(ctx,{}); // la sala durmió y despertó
+ const b=await enter(again,ctx,'beto');
+ assert.deepEqual(b.last('hello').items.map(i=>i.id).sort(),before);
+ // ana recoge uno: beto lo ve desaparecer y queda guardado
+ const it=[...again.room.items.values()].find(i=>i.map==='plaza');
+ const p=[...again.room.players.values()].find(q=>q.owner==='ana');p.x=it.x;p.y=it.y;
+ await again.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
+ assert.equal(b.last('gone').id,it.id);
+ assert.ok(!store.get('world').items.some(i=>i.id===it.id));
+});
+test('recoger un ítem que ya no existe: solo a ti te llega que desapareció',async()=>{
+ const ctx=fakeCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
+ const nb=b.sent.length;
+ await room.webSocketMessage(a,JSON.stringify({t:'take',id:'fantasma'}));
+ assert.deepEqual(a.last('gone'),{t:'gone',id:'fantasma',by:null});
+ assert.ok(!b.sent.slice(nb).some(m=>m.t==='gone'));
+});

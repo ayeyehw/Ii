@@ -1,7 +1,7 @@
 // Durable Object de la Plaza: una sola sala en vivo con WebSockets en hibernación, con varios mapas dentro.
 // El worker autentica y entrega la identidad en cabeceras internas; aquí nunca llega una petición pública directa.
 // El perfil de cada persona (mochila, monedas, personajes) se guarda en el almacenamiento del objeto; el chat no se guarda.
-import {createRoom, join, leave, handle, kick, isBanned} from './plaza-core.mjs';
+import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, WORLD_MSGS} from './plaza-core.mjs';
 
 const MAX_MSG = 1000;
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -17,10 +17,13 @@ export class PlazaRoom {
       this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
     }
-    if (ctx.storage) ctx.blockConcurrencyWhile?.(async () => {
+    const load = async () => {
+      if (!ctx.storage) return;
       const bans = (await ctx.storage.get('bans')) || {};
       for (const [owner, until] of Object.entries(bans)) if (until > Date.now()) this.room.bans.set(owner, until);
-    });
+      importWorld(this.room, await ctx.storage.get('world')); // mismos ítems para todos aunque la sala haya dormido
+    };
+    this.ready = ctx.blockConcurrencyWhile ? ctx.blockConcurrencyWhile(load) : load();
   }
 
   async fetch(request) {
@@ -36,6 +39,7 @@ export class PlazaRoom {
 
   // Separado de fetch para poder probarlo sin el runtime de Cloudflare.
   async accept(ws, who) {
+    await this.ready;
     this.ctx.acceptWebSocket(ws);
     if (!who.owner || isBanned(this.room, who.owner, Date.now())) {
       ws.send(JSON.stringify({t: 'kicked'})); ws.close(4001, 'Fuera de la plaza por ahora');
@@ -67,12 +71,14 @@ export class PlazaRoom {
     const owners = new Set(out.filter((o) => o.msg.t === 'me').map((o) => this.room.players.get(o.to === 'conn' ? o.conn : conn)?.owner).filter(Boolean));
     if (always) { const p = this.room.players.get(conn); if (p) owners.add(p.owner); }
     for (const c of touched) this.save(c);
+    if (this.ctx.storage && out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) await this.ctx.storage.put('world', exportWorld(this.room));
     if (this.ctx.storage) for (const owner of owners) await this.ctx.storage.put('pl:' + owner, this.room.profiles.get(owner));
   }
 
   async webSocketMessage(ws, data) {
     const conn = ws.deserializeAttachment()?.conn;
     if (!conn || typeof data !== 'string' || data.length > MAX_MSG) return;
+    await this.ready;
     let msg; try { msg = JSON.parse(data); } catch { return; }
     if (msg?.t === 'kick') {
       const {target, out} = kick(this.room, conn, String(msg.id || ''), Date.now());
