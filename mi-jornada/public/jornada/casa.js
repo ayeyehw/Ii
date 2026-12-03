@@ -24,8 +24,8 @@ let joy = null;                                          // {x0, y0, x, y, on} a
 const cellOf = () => [Math.floor(yo.fi), Math.floor(yo.fj)];
 
 // ── Datos ──
-const atlas = new Image(); atlas.src = './casa/muebles.png?v=2';
-const meta = await (await fetch('./casa/muebles.json?v=2')).json();
+const atlas = new Image(); atlas.src = './casa/muebles.png?v=3';
+const meta = (await (await fetch('./casa/muebles.json?v=3')).json()).vistas;
 await Promise.all([atlas.decode(), loadArt([])]);
 const pick = document.createElement('canvas'); pick.width = atlas.width; pick.height = atlas.height;
 const pctx = pick.getContext('2d', {willReadFrequently: true}); pctx.drawImage(atlas, 0, 0);

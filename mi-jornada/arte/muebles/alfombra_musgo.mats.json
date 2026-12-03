@@ -1,0 +1,67 @@
+{
+ "_th": [
+  0.5,
+  0.62,
+  0.83
+ ],
+ "musgo": {
+  "id": [
+   1,
+   0,
+   0
+  ],
+  "ramp": [
+   "#2f5c43",
+   "#3b7d4f",
+   "#63ab3f",
+   "#84b841"
+  ],
+  "borde": "#233b36",
+  "linea": false
+ },
+ "musgo2": {
+  "id": [
+   0,
+   1,
+   0
+  ],
+  "ramp": [
+   "#3b7d4f",
+   "#63ab3f",
+   "#a4c443",
+   "#c8d45d"
+  ],
+  "borde": "#2f5c43",
+  "linea": false
+ },
+ "flor": {
+  "id": [
+   1,
+   0,
+   1
+  ],
+  "ramp": [
+   "#d077a7",
+   "#f7aeff",
+   "#f8bcff",
+   "#ffffff"
+  ],
+  "borde": "#81204f",
+  "linea": false
+ },
+ "centro": {
+  "id": [
+   1,
+   1,
+   0
+  ],
+  "ramp": [
+   "#f0b541",
+   "#f7d162",
+   "#ffee83",
+   "#ffee83"
+  ],
+  "borde": "#a87724",
+  "linea": false
+ }
+}

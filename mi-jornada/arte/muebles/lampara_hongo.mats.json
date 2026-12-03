@@ -1,0 +1,78 @@
+{
+ "_th": [
+  0.5,
+  0.62,
+  0.83
+ ],
+ "tallo": {
+  "id": [
+   0,
+   1,
+   0
+  ],
+  "ramp": [
+   "#c49a6c",
+   "#e8cfa6",
+   "#f3f2c0",
+   "#ffffff"
+  ],
+  "borde": "#90625d"
+ },
+ "sombrero": {
+  "id": [
+   1,
+   0,
+   0
+  ],
+  "ramp": [
+   "#811f4f",
+   "#ad2f45",
+   "#de523e",
+   "#fea7a7"
+  ],
+  "borde": "#4c1935",
+  "ramp_on": [
+   "#de523e",
+   "#ffae70",
+   "#ffce91",
+   "#ffdd9c"
+  ],
+  "borde_on": "#ad2f45"
+ },
+ "pinta": {
+  "id": [
+   1,
+   1,
+   1
+  ],
+  "ramp": [
+   "#d1d3e1",
+   "#ffffff",
+   "#ffffff",
+   "#ffffff"
+  ],
+  "borde": "#868bae",
+  "linea": false,
+  "ramp_on": [
+   "#ffee83",
+   "#ffffff",
+   "#ffffff",
+   "#ffffff"
+  ],
+  "borde_on": "#f0b541"
+ },
+ "musgo": {
+  "id": [
+   0,
+   0,
+   1
+  ],
+  "ramp": [
+   "#233b36",
+   "#3b7d4f",
+   "#63ab3f",
+   "#a4c443"
+  ],
+  "borde": "#233b36"
+ }
+}

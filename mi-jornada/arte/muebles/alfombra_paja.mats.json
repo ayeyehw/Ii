@@ -1,0 +1,67 @@
+{
+ "_th": [
+  0.5,
+  0.62,
+  0.83
+ ],
+ "paja": {
+  "id": [
+   1,
+   0,
+   0
+  ],
+  "ramp": [
+   "#c38f2d",
+   "#dfa836",
+   "#f0b541",
+   "#ffdd9c"
+  ],
+  "borde": "#8a4b38",
+  "linea": false
+ },
+ "paja2": {
+  "id": [
+   0,
+   1,
+   0
+  ],
+  "ramp": [
+   "#a87724",
+   "#cc9730",
+   "#dfa836",
+   "#f7d162"
+  ],
+  "borde": "#8a4b38",
+  "linea": false
+ },
+ "paja3": {
+  "id": [
+   0,
+   0,
+   1
+  ],
+  "ramp": [
+   "#c27c4a",
+   "#e8b07a",
+   "#ffce91",
+   "#ffdd9c"
+  ],
+  "borde": "#8a4b38",
+  "linea": false
+ },
+ "rojo": {
+  "id": [
+   1,
+   0,
+   1
+  ],
+  "ramp": [
+   "#81204f",
+   "#ad2f45",
+   "#de523e",
+   "#fea7a7"
+  ],
+  "borde": "#4c1935",
+  "linea": false
+ }
+}
