@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {PlazaRoom} from '../lib/plaza-room.mjs';
 import {DatabaseSync} from 'node:sqlite';
+import {rollItem,addItem} from '../lib/plaza-items.mjs';
 
 class FakeWS{constructor(){this.sent=[];this.closed=null;this.att=null;}send(s){this.sent.push(JSON.parse(s));}close(code){this.closed=code;}serializeAttachment(a){this.att=structuredClone(a);}deserializeAttachment(){return this.att;}last(t){return this.sent.filter(m=>m.t===t).at(-1);}}
 function fakeCtx(){const socks=[];return {socks,acceptWebSocket(ws){socks.push(ws);},getWebSockets(){return socks.filter(s=>s.closed===null);},storage:null};}
@@ -156,4 +157,40 @@ test('sin sql (ctx.storage null) la sala sigue funcionando en memoria',async()=>
  const p=[...room.room.players.values()][0];p.x=it.x;p.y=it.y;
  await room.webSocketMessage(a,JSON.stringify({t:'take',id:it.id}));
  assert.deepEqual(a.last('me').bag.map(i=>i.tpl),['rosa']);assert.equal(room.room.dirty.size,0);
+});
+
+test('casas: se guardan y al despertar otra sala se visita la casa de alguien desconectado con sus muebles y su pared',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana',{casa:'mia'}),h=a.last('hello'),id=h.casa.id;
+ assert.equal(h.mia,true);
+ const it=rollItem('pared_hojas',{now:0,por:'Ana',serials:room.room.serials});addItem(room.room,'ana',it);
+ await room.webSocketMessage(a,JSON.stringify({t:'pintar',uid:it.uid}));
+ assert.equal(a.last('cuarto').pared,'pared_hojas');
+ await room.webSocketClose(a,1000);
+ const c2=again(ctx),fresh=new PlazaRoom(c2,{}),b=await enter(fresh,c2,'beto',{casa:id}),hb=b.last('hello');
+ assert.equal(hb.map,'casa:'+id);assert.equal(hb.mia,false);assert.equal(hb.casa.nombre,'ana');assert.equal(hb.casa.pared,'pared_hojas');
+ assert.deepEqual(hb.casa.muebles.map(m=>m.tpl).sort(),['alfombra_gato','lampara_gato','sofa_gato']);
+ assert.equal(ctx.sql.db.prepare('SELECT id FROM casas').all().length,2,'la de Ana y la de Beto');
+});
+test('conectar con casa entra directo a la casa; corazones y puerta cerrada se guardan',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana',{casa:'mia'}),id=a.last('hello').casa.id;
+ const b=await enter(room,ctx,'beto',{casa:id});
+ assert.equal(b.last('hello').map,'casa:'+id);
+ assert.ok(!b.sent.some(m=>m.t==='hello'&&m.map==='plaza'),'nunca pasó por la plaza');
+ await room.webSocketMessage(b,JSON.stringify({t:'corazon'}));
+ assert.equal(a.last('corazones').n,1);
+ await room.webSocketMessage(a,JSON.stringify({t:'abrir',abierta:false}));
+ const row=JSON.parse(ctx.sql.db.prepare('SELECT data FROM casas WHERE id = ?').get(id).data);
+ assert.equal(row.corazones,1);assert.equal(row.abierta,false);assert.equal(b.last('aviso').k,'cerrada');
+});
+test('hibernación con gente dentro de una casa: al despertar todo sigue funcionando',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana',{casa:'mia'}),id=a.last('hello').casa.id;
+ const b=await enter(room,ctx,'beto',{casa:id});
+ const lamp=a.last('hello').casa.muebles.find(m=>m.tpl==='lampara_gato');
+ await room.webSocketClose(a,1000);
+ const woke=new PlazaRoom(ctx,{}); // despierta con Beto conectado dentro de la casa de Ana (que ya se fue)
+ await woke.webSocketMessage(b,JSON.stringify({t:'prender',uid:lamp.uid}));
+ assert.equal(b.last('luz').on,true);
 });

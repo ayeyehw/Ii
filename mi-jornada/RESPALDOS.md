@@ -24,6 +24,7 @@ Luego cambia `database_id` en `vite.config.ts` por el de la base restaurada y vu
   - `world`: ítems del suelo, incluidos los ejemplares soltados y la espada en la piedra.
   - Tabla `items(uid, owner, data)`: un objeto por fila, con su historial en `data`.
   - Tabla `serials(tpl, n)`: el último número de serie de cada plantilla. Así los únicos nunca se repiten.
+  - Tabla `casas(id, owner, data)`: la casa de cada persona (nombre de pila, abierta o cerrada, corazones). Sus muebles, paredes y suelos son filas de `items` con lugar `casa`, `pared` o `piso`.
 - Cloudflare guarda 30 días de historial de los Durable Objects con SQLite (Point-in-Time Recovery). Se restaura desde el código con `ctx.storage.getBookmarkForTime()` y `onNextSessionRestoreBookmark()`.
 - El chat de la plaza nunca se guarda.
 

@@ -32,6 +32,10 @@ async function plazaSocket(request: Request, env: Cloudflare.Env): Promise<Respo
   headers.set("X-Plaza-Name", encodeURIComponent(u.name || ""));
   headers.set("X-Plaza-Look", JSON.stringify(look));
   headers.set("X-Plaza-Admin", e.ADMIN_OWNER_ID && owner === e.ADMIN_OWNER_ID ? "1" : "0");
+  // La página de la casa se conecta con ?casa=mia o ?casa=<id> para entrar directo a una casa.
+  const casa = new URL(request.url).searchParams.get("casa") || "";
+  if (/^(mia|[0-9a-f]{8})$/.test(casa)) headers.set("X-Plaza-Casa", casa);
+  else headers.delete("X-Plaza-Casa");
   return e.PLAZA.get(e.PLAZA.idFromName("plaza")).fetch(new Request(request.url, { headers }));
 }
 

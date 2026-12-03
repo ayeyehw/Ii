@@ -2,8 +2,10 @@
 // El worker autentica y entrega la identidad en cabeceras internas; aquí nunca llega una petición pública directa.
 // El perfil de cada persona (monedas, personajes) se guarda en el almacenamiento del objeto; los objetos van en su base SQL
 // (una fila por objeto) y se escriben en el mismo bloque que el perfil para que no se dupliquen ni se pierdan. El chat no se guarda.
+// Las casas (tabla casas) van en la misma base: sus muebles son objetos de su dueña o dueño.
 import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, WORLD_MSGS} from './plaza-core.mjs';
 import {bagOf} from './plaza-items.mjs';
+import {registrar, isCasa} from './plaza-casas.mjs';
 
 const MAX_MSG = 1000;
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -17,7 +19,9 @@ export class PlazaRoom {
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (uid TEXT PRIMARY KEY, owner TEXT, data TEXT)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS items_owner ON items (owner)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS serials (tpl TEXT PRIMARY KEY, n INTEGER)');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS casas (id TEXT PRIMARY KEY, owner TEXT, data TEXT)');
       for (const r of this.sql.exec('SELECT tpl, n FROM serials').toArray()) this.room.serials.set(r.tpl, r.n);
+      for (const r of this.sql.exec('SELECT data FROM casas').toArray()) { try { registrar(this.room, JSON.parse(r.data)); } catch {} }
     }
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
@@ -26,6 +30,7 @@ export class PlazaRoom {
       this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
       this.loadItems(a.p.owner);
+      this.loadCasa(a.p.map);
     }
     const load = async () => {
       if (!ctx.storage) return;
@@ -42,8 +47,9 @@ export class PlazaRoom {
     const h = request.headers, pair = new WebSocketPair(), [client, server] = Object.values(pair);
     let look = null;
     try { look = JSON.parse(h.get('X-Plaza-Look') || 'null'); } catch {}
+    const casa = /^(mia|[0-9a-f]{8})$/.test(h.get('X-Plaza-Casa') || '') ? h.get('X-Plaza-Casa') : undefined;
     await this.accept(server, {
-      owner: h.get('X-Plaza-Owner'), name: decodeURIComponent(h.get('X-Plaza-Name') || ''), look, admin: h.get('X-Plaza-Admin') === '1',
+      owner: h.get('X-Plaza-Owner'), name: decodeURIComponent(h.get('X-Plaza-Name') || ''), look, admin: h.get('X-Plaza-Admin') === '1', casa,
     });
     return new Response(null, {status: 101, webSocket: client});
   }
@@ -55,6 +61,12 @@ export class PlazaRoom {
     for (const r of this.sql.exec('SELECT data FROM items WHERE owner = ?', owner).toArray()) {
       try { const it = JSON.parse(r.data); if (it?.uid) bag.set(it.uid, it); } catch {}
     }
+  }
+
+  // Para visitar una casa hacen falta los muebles de su dueña aunque esté desconectada.
+  loadCasa(mapOrId) {
+    const id = isCasa(mapOrId) ? mapOrId.slice(5) : mapOrId, c = typeof id === 'string' && this.room.casas.get(id);
+    if (c) this.loadItems(c.owner);
   }
 
   // Separado de fetch para poder probarlo sin el runtime de Cloudflare.
@@ -72,6 +84,7 @@ export class PlazaRoom {
       if (stored === null) stored = undefined; // perfil nuevo
     }
     this.loadItems(who.owner);
+    if (who.casa) this.loadCasa(who.casa);
     const conn = newConn(), {replaced, out} = join(this.room, conn, who, Date.now(), stored);
     if (replaced) { const old = this.socks.get(replaced); this.socks.delete(replaced); try { old?.close(4000, 'Abriste la plaza en otro lugar'); } catch {} }
     this.socks.set(conn, ws);
@@ -87,13 +100,13 @@ export class PlazaRoom {
   // Guarda los perfiles que cambiaron (los que reciben un mensaje 'me') y actualiza el adjunto de cada conexión tocada.
   async persist(conn, out, always = false) {
     const touched = new Set(always ? [conn] : []);
-    for (const o of out) if (o.msg.t === 'me' || o.msg.t === 'ko' || o.msg.t === 'hit' || o.msg.t === 'throw') touched.add(o.to === 'conn' ? o.conn : conn);
+    for (const o of out) if (['me', 'ko', 'hit', 'throw', 'hello', 'sit'].includes(o.msg.t)) touched.add(o.to === 'conn' ? o.conn : conn);
     for (const o of out) for (const h of o.msg.hits || []) for (const [c, p] of this.room.players) if (p.id === h.id) touched.add(c);
     const owners = new Set(out.filter((o) => o.msg.t === 'me').map((o) => this.room.players.get(o.to === 'conn' ? o.conn : conn)?.owner).filter(Boolean));
     if (always) { const p = this.room.players.get(conn); if (p) owners.add(p.owner); }
     for (const c of touched) this.save(c);
     const R = this.room, items = R.dirty.size || R.gone.size;
-    if (!this.ctx.storage) { R.dirty.clear(); R.gone.clear(); return; }
+    if (!this.ctx.storage) { R.dirty.clear(); R.gone.clear(); R.casasSucias.clear(); return; }
     // Todo lo que sigue va sin await entre medio: Cloudflare confirma juntas estas escrituras.
     if (this.sql && items) {
       const ownerOf = new Map();
@@ -102,6 +115,8 @@ export class PlazaRoom {
       for (const [uid, owner] of ownerOf) this.sql.exec('INSERT OR REPLACE INTO items (uid, owner, data) VALUES (?, ?, ?)', uid, owner, JSON.stringify(R.ledger.get(owner).get(uid)));
       for (const [tpl, n] of R.serials) this.sql.exec('INSERT OR REPLACE INTO serials (tpl, n) VALUES (?, ?)', tpl, n);
     }
+    if (this.sql) for (const id of R.casasSucias) { const c = R.casas.get(id); if (c) this.sql.exec('INSERT OR REPLACE INTO casas (id, owner, data) VALUES (?, ?, ?)', id, c.owner, JSON.stringify(c)); }
+    R.casasSucias.clear();
     R.dirty.clear(); R.gone.clear();
     const writes = [];
     if (items || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) writes.push(this.ctx.storage.put('world', exportWorld(R)));
@@ -123,8 +138,11 @@ export class PlazaRoom {
       if (this.ctx.storage) await this.ctx.storage.put('bans', Object.fromEntries(this.room.bans));
       return;
     }
+    const me = this.room.players.get(conn);
+    if (me) this.loadCasa(me.map);
+    if (msg?.t === 'casa' && typeof msg.id === 'string') this.loadCasa(msg.id);
     const out = handle(this.room, conn, msg, Date.now());
-    if (out.length && ['move', 'warp', 'sit', 'emote'].includes(msg?.t)) this.save(conn);
+    if (out.length && ['move', 'warp', 'sit', 'emote', 'sentar', 'casa'].includes(msg?.t)) this.save(conn);
     await this.persist(conn, out);
     this.send(conn, out);
   }
