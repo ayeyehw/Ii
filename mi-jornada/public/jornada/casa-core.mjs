@@ -1,11 +1,13 @@
 // Reglas puras de las casas: muebles en una cuadrícula isométrica, con huella, giro y choques.
 // Una casilla (i, j): i baja hacia la derecha en pantalla, j baja hacia la izquierda.
 // Un mueble guarda su esquina de atrás (i, j) y su vista dir 0..3; en las vistas impares la huella se voltea.
+// Las alfombras van en el piso: se pisan, y un mueble puede ir encima (pero no otra alfombra).
+import {TEMPLATES} from './plaza-catalog.mjs';
 
-export const MUEBLES = {
-  sofa_gato: {name: 'Sofá gato', fp: [1, 3], sentar: true, txt: 'Ronronea si te sientas encima.'},
-  sofa_musgo: {name: 'Sofá de musgo', fp: [1, 3], sentar: true, txt: 'Con una gallina de peluche que nadie reclama.'},
-};
+// Los muebles salen del catálogo de objetos (plantillas con casa.fp): una sola fuente para el servidor y el navegador.
+export const MUEBLES = Object.fromEntries(Object.values(TEMPLATES).filter((t) => t.casa?.fp)
+  .map((t) => [t.id, {name: t.name, txt: t.txt || '', col: t.col || '', costo: t.costo, ...t.casa}]));
+export const esAlfombra = (tpl) => !!MUEBLES[tpl]?.alfombra;
 
 export function createCasa({w = 8, h = 8, door = [0, 0]} = {}) {
   return {w, h, door, items: new Map()};
@@ -22,14 +24,14 @@ export function cellsOf({tpl, i, j, dir}) {
   return out;
 }
 
-// blocked: casillas donde hay alguien parado (no se le puede poner un mueble encima).
+// blocked: casillas donde hay alguien parado (no se le puede poner un mueble encima; una alfombra sí).
 export function canPlace(casa, m, ignoreUid = null, blocked = []) {
   if (!MUEBLES[m.tpl]) return false;
-  const taken = new Set(blocked.map(([a, b]) => a + ',' + b));
-  for (const o of casa.items.values()) if (o.uid !== ignoreUid) for (const [a, b] of cellsOf(o)) taken.add(a + ',' + b);
+  const rug = esAlfombra(m.tpl), taken = new Set(rug ? [] : blocked.map(([a, b]) => a + ',' + b));
+  for (const o of casa.items.values()) if (o.uid !== ignoreUid && esAlfombra(o.tpl) === rug) for (const [a, b] of cellsOf(o)) taken.add(a + ',' + b);
   for (const [a, b] of cellsOf(m)) {
     if (a < 0 || b < 0 || a >= casa.w || b >= casa.h) return false;
-    if (a === casa.door[0] && b === casa.door[1]) return false;
+    if (!rug && a === casa.door[0] && b === casa.door[1]) return false;
     if (taken.has(a + ',' + b)) return false;
   }
   return true;
@@ -66,17 +68,19 @@ export function pickUp(casa, uid) {
   return m;
 }
 
-// Orden de dibujo: primero lo que queda más atrás (su esquina de adelante más lejos de la cámara).
+// Orden de dibujo: primero las alfombras; después lo que queda más atrás (su esquina de adelante más lejos de la cámara).
 export function drawOrder(casa) {
-  const key = (m) => { const [ni, nj] = fpOf(m.tpl, m.dir); return m.i + ni + m.j + nj; };
+  const key = (m) => { const [ni, nj] = fpOf(m.tpl, m.dir); return (esAlfombra(m.tpl) ? -1000 : 0) + m.i + ni + m.j + nj; };
   return [...casa.items.values()].sort((a, b) => key(a) - key(b) || a.i - b.i);
 }
 
-// ¿Qué mueble ocupa la casilla (i, j)?
-export function at(casa, i, j) {
-  for (const m of casa.items.values()) for (const [a, b] of cellsOf(m)) if (a === i && b === j) return m;
+// ¿Qué mueble ocupa la casilla (i, j)? Las alfombras no cuentan (para eso está alfombraEn).
+function cellAt(casa, i, j, rug) {
+  for (const m of casa.items.values()) if (esAlfombra(m.tpl) === rug) for (const [a, b] of cellsOf(m)) if (a === i && b === j) return m;
   return null;
 }
+export const at = (casa, i, j) => cellAt(casa, i, j, false);
+export const alfombraEn = (casa, i, j) => cellAt(casa, i, j, true);
 
 export const isFree = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && !at(casa, i, j);
 
@@ -103,3 +107,17 @@ export function findPath(casa, from, to, {seat = false} = {}) {
 
 // Hacia dónde queda el frente de un asiento en cada vista (paso en casillas: [di, dj]).
 export const seatFacing = (dir) => [[1, 0], [0, 1], [-1, 0], [0, -1]][dir & 3];
+
+// Tienda del día: la misma para todos ese día (semilla = la fecha), sin repetidos.
+const hash = (str) => { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const TIENDA = {muebles: 6, paredes: 2, suelos: 2};
+export function tiendaDelDia(day) {
+  const r = rng(hash(String(day))), H = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar' && t.costo > 0);
+  const of = (f, n) => {
+    const a = H.filter(f).map((t) => t.id).sort();
+    for (let k = a.length - 1; k > 0; k--) { const x = Math.floor(r() * (k + 1)); [a[k], a[x]] = [a[x], a[k]]; }
+    return a.slice(0, n);
+  };
+  return {muebles: of((t) => t.casa?.fp, TIENDA.muebles), paredes: of((t) => t.casa?.pared, TIENDA.paredes), suelos: of((t) => t.casa?.piso, TIENDA.suelos)};
+}

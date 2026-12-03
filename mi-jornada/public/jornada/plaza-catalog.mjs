@@ -76,6 +76,35 @@ pila('cofre_viejo', 'Cofre viejo', 'llave', 'cofres', 2, 'cofre', {precio: 6});
 def('receta_pan', {name: 'Receta: pan de trigo', cat: 'receta', sub: 'cocina', q: 1, icon: 'pergamino', precio: 4});
 pila('bota_vieja', 'Bota vieja', 'basura', 'basura', 0, 'bota_vieja', {precio: 1, txt: 'Alguien la perdió en la fuente.'});
 
+// ── Hogar: muebles (casa.fp = huella en casillas), paredes y suelos. costo = precio en la tienda; precio = lo que paga el vendedor. ──
+const hogar = (id, name, sub, q, costo, casa, o = {}) => def(id, {name, cat: 'hogar', sub, q, costo, precio: Math.floor(costo / 4), casa, ...o});
+// Colección Gato
+hogar('sofa_gato', 'Sofá gato', 'muebles', 2, 120, {fp: [1, 3], sentar: true}, {col: 'gato', txt: 'Ronronea si te sientas encima.'});
+hogar('puff_gato', 'Puf gato', 'muebles', 1, 40, {fp: [1, 1], sentar: true}, {col: 'gato', txt: 'Tiene orejas. No preguntes.'});
+hogar('lampara_gato', 'Lámpara gato', 'decoracion', 1, 50, {fp: [1, 1], luz: true}, {col: 'gato', txt: 'Se prende si le tocas la cola.'});
+hogar('mesita_gato', 'Mesita huella', 'muebles', 1, 45, {fp: [1, 1]}, {col: 'gato', txt: 'Una huella enorme. ¿De quién será?'});
+hogar('alfombra_gato', 'Alfombra gato', 'decoracion', 1, 40, {fp: [2, 2], alfombra: true}, {col: 'gato', txt: 'Suave como una panza al sol.'});
+// Colección Musgo
+hogar('sofa_musgo', 'Sofá de musgo', 'muebles', 2, 120, {fp: [1, 3], sentar: true}, {col: 'musgo', txt: 'Con una gallina de peluche que nadie reclama.'});
+hogar('lampara_hongo', 'Lámpara hongo', 'decoracion', 1, 50, {fp: [1, 1], luz: true}, {col: 'musgo', txt: 'Brilla como los hongos del bosque.'});
+hogar('mesa_tronco', 'Mesa de tronco', 'muebles', 1, 45, {fp: [1, 1]}, {col: 'musgo', txt: 'Cuenta sus años en anillos.'});
+hogar('helecho', 'Helecho en maceta', 'decoracion', 1, 35, {fp: [1, 1]}, {col: 'musgo', txt: 'Riégalo los martes.'});
+hogar('alfombra_musgo', 'Alfombra de musgo', 'decoracion', 1, 40, {fp: [2, 2], alfombra: true}, {col: 'musgo', txt: 'Huele a lluvia en el bosque.'});
+// Colección Gallina
+hogar('sillon_huevo', 'Sillón huevo', 'muebles', 2, 70, {fp: [1, 1], sentar: true}, {col: 'gallina', txt: 'Alguien salió de aquí. Ahora te toca a ti.'});
+hogar('lampara_gallina', 'Lámpara gallina', 'decoracion', 1, 50, {fp: [1, 1], luz: true}, {col: 'gallina', txt: 'Pone luz en vez de huevos.'});
+hogar('mesa_granero', 'Mesa de granero', 'muebles', 1, 45, {fp: [1, 2]}, {col: 'gallina', txt: 'Roja como el granero de Doña Clara.'});
+hogar('alfombra_paja', 'Alfombra de paja', 'decoracion', 1, 35, {fp: [2, 2], alfombra: true}, {col: 'gallina', txt: 'Trenzada con paja del huerto.'});
+// Paredes y suelos
+hogar('pared_gato', 'Papel de rayas gato', 'paredes', 1, 30, {pared: 'gato'}, {col: 'gato'});
+hogar('pared_hojas', 'Papel de hojas', 'paredes', 1, 30, {pared: 'hojas'}, {col: 'musgo'});
+hogar('pared_cuadros', 'Papel de cuadritos', 'paredes', 1, 30, {pared: 'cuadros'}, {col: 'gallina'});
+hogar('pared_tablas', 'Tablas de madera', 'paredes', 1, 30, {pared: 'tablas'});
+hogar('piso_baldosa', 'Baldosa crema', 'suelos', 1, 30, {piso: 'baldosa'});
+hogar('piso_pasto', 'Piso de pasto', 'suelos', 1, 30, {piso: 'pasto'}, {col: 'musgo'});
+hogar('piso_paja', 'Piso de paja', 'suelos', 1, 30, {piso: 'paja'}, {col: 'gallina'});
+hogar('piso_ajedrez', 'Piso de ajedrez', 'suelos', 1, 30, {piso: 'ajedrez'});
+
 for (const t of Object.values(T)) if (t.icon === undefined) delete t.icon;
 export const TEMPLATES = T;
 

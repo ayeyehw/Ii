@@ -23,7 +23,8 @@ test('catálogo: cada plantilla tiene categoría válida, equipo con slot, icono
     assert.ok(t.q >= 0 && t.q <= 5, id + ' calidad');
     assert.ok(['libre', 'al_recoger', 'al_equipar'].includes(t.liga), id + ' liga');
     if (t.cat === 'equipo') { assert.ok(SLOTS.includes(t.slot), id + ' slot'); assert.equal(t.stack, 1); }
-    assert.ok((t.icon && objs[t.icon]) || (t.atlas && frames[t.atlas]), id + ' icono');
+    // Los muebles, paredes y suelos traen su ícono del arte de la casa (lo revisa casa-arte.test.mjs).
+    if (t.cat !== 'hogar') assert.ok((t.icon && objs[t.icon]) || (t.atlas && frames[t.atlas]), id + ' icono');
     if (t.set) assert.ok(SETS[t.set], id + ' conjunto');
   }
   for (const s of SLOTS) assert.ok(gear.some((t) => t.slot === s) || Object.values(TEMPLATES).some((t) => t.slot === s), 'casilla ' + s);

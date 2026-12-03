@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing} from '../lib/casa-core.mjs';
+import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing, at, esAlfombra, alfombraEn, tiendaDelDia} from '../lib/casa-core.mjs';
+import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 
 test('fpOf: la huella se voltea en las vistas impares', () => {
   assert.deepEqual(MUEBLES.sofa_gato.fp, [1, 3]);
@@ -78,4 +79,43 @@ test('canPlace: no encima de alguien parado', () => {
 
 test('seatFacing: hacia dónde mira quien se sienta', () => {
   assert.deepEqual([0, 1, 2, 3].map(seatFacing), [[1, 0], [0, 1], [-1, 0], [0, -1]]);
+});
+
+test('catálogo: 14 muebles en 3 colecciones, 4 paredes y 4 suelos, todos con costo y precio = floor(costo/4)', () => {
+  const hogar = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar');
+  const muebles = hogar.filter((t) => t.casa?.fp);
+  assert.equal(muebles.length, 14);
+  assert.deepEqual([...new Set(muebles.map((t) => t.col))].sort(), ['gallina', 'gato', 'musgo']);
+  assert.equal(hogar.filter((t) => t.sub === 'paredes' && t.casa?.pared).length, 4);
+  assert.equal(hogar.filter((t) => t.sub === 'suelos' && t.casa?.piso).length, 4);
+  for (const t of hogar) { assert.ok(t.costo > 0, t.id); assert.equal(t.precio, Math.floor(t.costo / 4), t.id); assert.equal(t.stack, 1, t.id); }
+  assert.deepEqual(Object.keys(MUEBLES).sort(), muebles.map((t) => t.id).sort());
+  assert.equal(MUEBLES.sofa_gato.sentar, true); assert.equal(MUEBLES.lampara_gato.luz, true); assert.equal(MUEBLES.alfombra_gato.alfombra, true);
+  assert.equal(MUEBLES.sofa_gato.name, 'Sofá gato');
+});
+
+test('alfombras: se pisan, un mueble cabe encima y otra alfombra no', () => {
+  const c = createCasa({w: 6, h: 6, door: [5, 5]});
+  assert.ok(place(c, {uid: 'r', tpl: 'alfombra_gato', i: 0, j: 0, dir: 0}));
+  assert.ok(esAlfombra('alfombra_gato')); assert.equal(esAlfombra('sofa_gato'), false);
+  assert.ok(isFree(c, 0, 0), 'la alfombra se pisa');
+  assert.ok(place(c, {uid: 's', tpl: 'sofa_gato', i: 0, j: 0, dir: 0}), 'un sofá cabe sobre la alfombra');
+  assert.equal(at(c, 0, 0).uid, 's'); assert.equal(alfombraEn(c, 1, 1).uid, 'r');
+  assert.equal(at(c, 1, 1), null, 'at ignora las alfombras');
+  assert.equal(canPlace(c, {tpl: 'alfombra_musgo', i: 1, j: 1, dir: 0}), false, 'dos alfombras no se enciman');
+  assert.ok(canPlace(c, {tpl: 'alfombra_musgo', i: 2, j: 2, dir: 0}));
+  assert.equal(isFree(c, 0, 1), false, 'el sofá no se pisa');
+  assert.deepEqual(findPath(c, [1, 0], [1, 1]), [[1, 0], [1, 1]], 'se camina sobre la alfombra');
+});
+
+test('tienda: misma tienda el mismo día, cambia otro día, sin repetidos y del tamaño pedido', () => {
+  const a = tiendaDelDia('2026-12-03');
+  assert.deepEqual(a, tiendaDelDia('2026-12-03'));
+  assert.equal(a.muebles.length, 6); assert.equal(a.paredes.length, 2); assert.equal(a.suelos.length, 2);
+  for (const k of ['muebles', 'paredes', 'suelos']) assert.equal(new Set(a[k]).size, a[k].length, k);
+  for (const id of a.muebles) assert.ok(MUEBLES[id], id);
+  for (const id of a.paredes) assert.equal(TEMPLATES[id].sub, 'paredes');
+  for (const id of a.suelos) assert.equal(TEMPLATES[id].sub, 'suelos');
+  const semana = Array.from({length: 7}, (_, k) => tiendaDelDia(`2026-12-${10 + k}`).muebles.join());
+  assert.ok(new Set(semana).size >= 5, 'cambia de un día a otro');
 });
