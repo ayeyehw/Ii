@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO} from '../lib/plaza-core.mjs';
-import {MAPS,SWORD,FOUNTAIN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
+import {EMOTES,CHARACTER_COUNT,MAX_INV,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL} from '../lib/plaza-core.mjs';
+import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 const who=(owner,admin=false,look=null)=>({owner,name:owner+' Apellido',look,admin});
 const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
 const enter=(r,c,o,now=0,prof)=>join(r,c,who(o),now,prof);
@@ -234,4 +234,45 @@ test('lluvia sola: si estás sola en la plaza dura poco y sobrevivir da un premi
  handle(r,'c1',{t:'lluvia'},1000);handle(r,'c1',{t:'ev'},1000+EV_INTRO);r.ev.drops=[];r.ev.nextDrop=1e12;
  const out=handle(r,'c1',{t:'ev'},1000+EV_INTRO+EV_SOLO+1);
  assert.equal(evMsgs(out,'end')[0].crown,false);assert.equal(F(r,'ana').coins,START_COINS-EV_COST+15);
+});
+test('carrera de gallinas: apuestas junto al tablón, corren y quien acierta cobra el triple',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');
+ assert.equal(handle(r,'c1',{t:'carrera',c:0,amt:10},10).length,0,'lejos del tablón');
+ Object.assign(a,{x:BOARD.x,y:BOARD.y+12});Object.assign(b,{x:BOARD.x+10,y:BOARD.y+12});
+ assert.equal(handle(r,'c1',{t:'carrera',c:9,amt:10},20).length,0,'gallina que no existe');
+ assert.equal(handle(r,'c1',{t:'carrera',c:0,amt:7},30).length,0,'monto raro');
+ const o=handle(r,'c1',{t:'carrera',c:0,amt:10},1000);
+ const rm=o.find(x=>x.msg.t==='race').msg;assert.equal(rm.phase,'bets');assert.equal(rm.pot[0],10);assert.equal(F(r,'ana').coins,START_COINS-10);
+ handle(r,'c1',{t:'carrera',c:1,amt:25},2000);assert.equal(F(r,'ana').coins,START_COINS-25,'cambiar la apuesta devuelve la anterior');
+ handle(r,'c2',{t:'carrera',c:2,amt:5},3000);
+ const run=handle(r,'c1',{t:'ev'},1000+RACE_BETS).find(x=>x.msg.t==='race').msg;
+ assert.equal(run.phase,'run');assert.equal(run.plan.length,4);
+ assert.match(self(handle(r,'c2',{t:'carrera',c:0,amt:5},1000+RACE_BETS+100),'wish').error,/ya partió/);
+ const w=r.race.winner,end=handle(r,'c1',{t:'ev'},1000+RACE_BETS+9001).find(x=>x.msg.t==='race'&&x.msg.phase==='end').msg;
+ assert.equal(end.winner,w);
+ assert.equal(F(r,'ana').coins,START_COINS-25+(w===1?25*RACE_PAY:0));
+ assert.equal(F(r,'beto').coins,START_COINS-5+(w===2?5*RACE_PAY:0));
+ assert.equal(r.race,null);
+});
+test('carrera: sin monedas no se apuesta',()=>{
+ const r=createRoom();enter(r,'c1','ana');Object.assign(P(r,'c1'),{x:BOARD.x,y:BOARD.y+12});F(r,'ana').coins=3;
+ assert.match(self(handle(r,'c1',{t:'carrera',c:0,amt:5},10),'wish').error,/Te faltan/);
+});
+test('atrapa los huevos: caen en el huerto, quien está debajo los junta y el que más junta gana',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');a.map=b.map='huerto';
+ Object.assign(a,{x:EGG_SIGN.x,y:EGG_SIGN.y+10});
+ const s=handle(r,'c1',{t:'huevos'},1000);assert.equal(s.find(o=>o.msg.t==='eggs').msg.phase,'intro');
+ assert.match(self(handle(r,'c1',{t:'huevos'},2500),'wish').error,/Ya están/);
+ let t=1000+EGG_INTRO,caughtA=0;
+ for(;t<1000+EGG_INTRO+EGG_TIME+500;t+=200){
+  // ana corre a donde va a caer el próximo huevo bueno; beto se queda quieto lejos
+  const next=r.eg?.drops.find(d=>d.k!=='podrido');if(next)Object.assign(a,{x:next.x,y:next.y});Object.assign(b,{x:440,y:160});
+  const out=handle(r,'c2',{t:'ev'},t);caughtA+=out.filter(o=>o.msg.t==='egged'&&o.msg.by===a.id).length;
+  if(out.some(o=>o.msg.t==='eggs'&&o.msg.phase==='end')){const e=out.find(o=>o.msg.phase==='end').msg;assert.deepEqual(e.winners,['ana']);break;}
+ }
+ assert.ok(caughtA>5,'ana atrapó varios');assert.equal(r.eg,null);
+ const n=F(r,'ana').coins-START_COINS;assert.ok(n>=EGG_PRIZE+1,'premio más lo que juntó');
+ assert.equal(F(r,'beto').coins,START_COINS);
 });

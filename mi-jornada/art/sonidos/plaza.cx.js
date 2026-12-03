@@ -83,4 +83,13 @@ sfx("victoria", { vol: 0.45, fx: [reverb({ mix: 0.25 })] },
   tone({ wave: "square", duty: 0.25, ...arp(["G4", "C5", "E5", "G5", "E5", "G5", "C6"], 0.11), dur: 1.0, vol: 0.6 }),
   tone({ wave: "triangle", freq: "C3", dur: 1.0, vol: 0.6 }))
 
-bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto", "alarma", "silbido", "victoria"])
+sfx("largada", { vol: 0.4 },
+  tone({ wave: "square", duty: 0.25, freq: "A4", dur: 0.12 }),
+  at(0.5, tone({ wave: "square", duty: 0.25, freq: "A4", dur: 0.12 })),
+  at(1.0, tone({ wave: "square", duty: 0.25, freq: "A5", dur: 0.35 })))
+sfx("crack", { vol: 0.5 }, noise({ color: "white", dur: 0.06, env: [0.001, 0.03, 0.3, 0.03], filter: { type: "bp", cutoff: 2500 } }),
+  at(0.03, tone({ wave: "triangle", freq: 500, to: 200, dur: 0.06 })))
+sfx("lluvia", { dur: 4, loop: true, vol: 1 }, noise({ color: "pink", dur: 4.5, filter: { type: "lp", cutoff: 3500 }, vol: 0.9 }),
+  noise({ color: "white", dur: 4.5, filter: { type: "hp", cutoff: 5000 }, vol: 0.06, tremolo: { rate: 13, depth: 0.6 } }))
+
+bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto", "alarma", "silbido", "victoria", "largada", "crack", "lluvia"])

@@ -91,3 +91,12 @@ body.en-juego .hud>*{pointer-events:auto}
 .px-btn.danger{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #f08a8f}
 .px-btn:disabled{opacity:.55;cursor:default}
 .sep{border:0;border-top:3px dashed var(--shade);margin:14px 0 6px}
+.race-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.race-pick button{font:inherit;font-size:13px;border:3px solid var(--ink);background:var(--paper2);padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}
+.race-pick button canvas{width:48px;height:48px}
+.race-pick button.sel{background:var(--gold)}
+.race-pick .bib{font-weight:700;color:#fff;padding:0 6px;border:2px solid var(--ink)}
+.race-pick small{color:#5a4a5a}
+.race-amt{display:flex;gap:6px;margin-top:8px}
+.race-amt .px-btn{flex:1}
+.race-amt .px-btn.sel{background:var(--gold)}

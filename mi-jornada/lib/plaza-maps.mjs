@@ -91,6 +91,9 @@ export const MAP_IDS = Object.keys(MAPS);
 // Cosas con las que se puede interactuar.
 export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
 export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
+export const BOARD = {map: 'plaza', x: 240, y: 80};              // tablón: apuestas de la carrera de gallinas
+export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
+export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
 export const SECRETS = [{id: 'arbol', map: 'plaza', x: 100, y: 100, r: 10}]; // escondite detrás del árbol rosado
 export const READABLE = {letrero: 1, tablon: 1};
 // Asientos de una banca (dos lugares por banca).

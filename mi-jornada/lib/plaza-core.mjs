@@ -2,12 +2,17 @@
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
 // Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
 // El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
-import {MAPS, MAP_IDS, MAP_W, MAP_H, ITEM_KINDS, FOUNTAIN, SWORD, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {MAPS, MAP_IDS, MAP_W, MAP_H, ITEM_KINDS, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
 
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
 // Lluvia de bombas: 10 monedas a la fuente y llega el mago; el último que quede en la plaza gana.
+// Carrera de gallinas: 20 s de apuestas, luego corren 4 gallinas; quien acierta recibe el triple.
+export const RACE_BETS = 20000, RACE_PAY = 3, RACE_AMOUNTS = [5, 10, 25], RACE_N = 4, RACE_SEGS = 10, RACE_COOLDOWN = 15000;
+export const RACE_NAMES = ['Pepa', 'Turbo', 'Doña Clara', 'Dorada'];
+// Atrapa los huevos: 40 s en el huerto; normal 1, dorado 3, podrido -2. El que más junta gana 30 y cada uno se lleva lo que juntó.
+export const EGG_INTRO = 3000, EGG_TIME = 40000, EGG_FALL = 1100, EGG_CATCH = 14, EGG_PRIZE = 30, EGG_COOLDOWN = 60000, EGG_PTS = {huevo: 1, dorado: 3, podrido: -2};
 export const EV_COST = 10, EV_INTRO = 4200, EV_MAX = 90000, EV_SOLO = 30000, EV_COOLDOWN = 120000, EV_WARN = 1200, EV_R = 22, EV_DMG = 2, EV_PRIZE = 50, EV_TIE = 20, EV_SOLO_PRIZE = 15;
 // Rareza de cada personaje (0 común, 1 raro, 2 épico, 3 legendario), en el orden del atlas.
 export const RARITY = Array.from({length: CHARACTER_COUNT}, (_, i) => (i === 0 ? 1 : i <= 23 ? 0 : i <= 44 ? 1 : i <= 49 ? 2 : 3));
@@ -93,7 +98,7 @@ const meMsg = (room, p, to = 'self') => {
 };
 const hello = (room, p, now) => ({to: 'self', msg: {
   t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
-  chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now),
+  chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
 }});
 const evPub = (room, now) => {
   const e = room.ev; if (!e) return null;
@@ -127,6 +132,8 @@ export function tick(room, now) {
   }
   for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
   if (room.ev) out.push(...evStep(room, now));
+  if (room.race) out.push(...raceStep(room, now));
+  if (room.eg) out.push(...eggStep(room, now));
   return out;
 }
 
@@ -194,6 +201,105 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
     out.push(...evOut(room, target));
   }
   return {hit, out};
+}
+
+// ---------- carrera de gallinas ----------
+const racePub = (room, now) => {
+  const r = room.race; if (!r) return null;
+  const pot = Array(RACE_N).fill(0); for (const b of r.bets.values()) pot[b.c] += b.amt;
+  return {phase: r.phase, left: Math.max(0, (r.phase === 'bets' ? r.until : r.end) - now), pot, n: r.bets.size, plan: r.phase === 'run' ? r.plan : null, dur: r.dur, elapsed: r.phase === 'run' ? now - r.start : 0};
+};
+const raceMsg = (room, now, extra = {}) => ({to: 'all', msg: {t: 'race', ...racePub(room, now), ...extra}});
+function raceStep(room, now) {
+  const r = room.race, out = [];
+  if (r.phase === 'bets' && now >= r.until) {
+    // Cada gallina corre por tramos con velocidades al azar; gana la que suma menos tiempo.
+    const plan = Array.from({length: RACE_N}, () => Array.from({length: RACE_SEGS}, () => +(0.75 + Math.random() * 0.5).toFixed(3)));
+    const times = plan.map((segs) => segs.reduce((a, v) => a + 1 / v, 0));
+    const winner = times.indexOf(Math.min(...times)), dur = 9000;
+    Object.assign(r, {phase: 'run', plan, winner, start: now, dur, end: now + dur});
+    out.push(raceMsg(room, now));
+  } else if (r.phase === 'run' && now >= r.end) {
+    const payouts = [];
+    for (const [owner, b] of r.bets) {
+      if (b.c !== r.winner) continue;
+      const won = b.amt * RACE_PAY, f = room.profiles.get(owner); if (!f) continue;
+      f.coins += won; payouts.push({name: b.name, won});
+      for (const q of room.players.values()) if (q.owner === owner) out.push(meMsg(room, q, 'conn'));
+    }
+    out.push({to: 'all', msg: {t: 'race', phase: 'end', winner: r.winner, payouts}});
+    room.race = null; room.raceReady = now + RACE_COOLDOWN;
+  }
+  return out;
+}
+function raceBet(room, p, f, msg, now) {
+  const c = msg.c, amt = msg.amt;
+  if (p.map !== BOARD.map || Math.hypot(BOARD.x - p.x, BOARD.y - p.y) > 50) return [];
+  if (!Number.isInteger(c) || c < 0 || c >= RACE_N || !RACE_AMOUNTS.includes(amt)) return [];
+  if (room.race?.phase === 'run') return [{to: 'self', msg: {t: 'wish', error: 'La carrera ya partió. Espera la próxima.'}}];
+  if (!room.race && now < (room.raceReady || 0)) return [{to: 'self', msg: {t: 'wish', error: 'Las gallinas están descansando un momento.'}}];
+  if (!room.race) room.race = {phase: 'bets', until: now + RACE_BETS, bets: new Map()};
+  const prev = room.race.bets.get(p.owner), back = prev ? prev.amt : 0;
+  if (f.coins + back < amt) return [{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}];
+  f.coins += back - amt;
+  room.race.bets.set(p.owner, {c, amt, name: p.name});
+  return [raceMsg(room, now, {bet: {name: p.name, c, amt}}), meMsg(room, p), {to: 'self', msg: {t: 'myBet', c, amt}}];
+}
+
+// ---------- atrapa los huevos ----------
+const eggPub = (room, now) => {
+  const g = room.eg; if (!g) return null;
+  return {phase: now < g.liveAt ? 'intro' : 'live', in: Math.max(0, g.liveAt - now), left: Math.max(0, g.end - now), name: g.name,
+    scores: [...g.scores.values()].sort((a, b) => b.n - a.n).slice(0, 5), drops: g.drops.map((d) => ({id: d.id, k: d.k, x: d.x, y: d.y, in: Math.max(0, d.at - now)}))};
+};
+function eggSpot() {
+  const [x0, y0, x1, y1] = EGG_AREA;
+  for (let i = 0; i < 40; i++) { const x = x0 + Math.random() * (x1 - x0), y = y0 + Math.random() * (y1 - y0); if (walkable('huerto', x, y)) return [Math.round(x), Math.round(y)]; }
+  return MAPS.huerto.spawn;
+}
+function eggStep(room, now) {
+  const g = room.eg, out = [];
+  if (now < g.liveAt) return out;
+  if (!g.started) { g.started = true; g.nextDrop = now; out.push({to: 'all', msg: {t: 'eggs', ...eggPub(room, now)}}); }
+  if (g.nextDrop < now - 2000) g.nextDrop = now;
+  while (g.nextDrop <= now && g.nextDrop < g.end - EGG_FALL) {
+    const k = Math.min(1, (g.nextDrop - g.liveAt) / EGG_TIME), r = Math.random();
+    const kind = r < 0.12 ? 'dorado' : r < 0.3 ? 'podrido' : 'huevo', [x, y] = eggSpot();
+    const d = {id: 'h' + (++g.seq), k: kind, x, y, at: g.nextDrop + EGG_FALL};
+    g.drops.push(d);
+    out.push({to: 'map', map: 'huerto', msg: {t: 'egg', id: d.id, k: kind, x, y, in: Math.max(0, d.at - now)}});
+    g.nextDrop += Math.round(650 - k * 380);
+  }
+  const due = g.drops.filter((d) => d.at <= now); g.drops = g.drops.filter((d) => d.at > now);
+  for (const d of due) {
+    let best = null, bd = EGG_CATCH;
+    for (const q of inMap(room, 'huerto')) { const dd = Math.hypot(q.x - d.x, q.y - d.y); if (dd <= bd) { bd = dd; best = q; } }
+    if (best) {
+      const s = g.scores.get(best.owner) || {id: best.id, name: best.name, n: 0};
+      s.n = Math.max(0, s.n + EGG_PTS[d.k]); s.id = best.id; g.scores.set(best.owner, s);
+    }
+    out.push({to: 'map', map: 'huerto', msg: {t: 'egged', id: d.id, k: d.k, x: d.x, y: d.y, by: best?.id || null, n: best ? g.scores.get(best.owner).n : 0}});
+  }
+  if (now >= g.end) {
+    const ranking = [...g.scores.entries()].sort((a, b) => b[1].n - a[1].n);
+    const top = ranking.length && ranking[0][1].n > 0 ? ranking[0][1].n : 0, winners = top ? ranking.filter(([, s]) => s.n === top) : [];
+    for (const [owner, s] of ranking) {
+      const f = room.profiles.get(owner); if (!f || s.n <= 0) continue;
+      const prize = s.n + (winners.some(([o]) => o === owner) ? EGG_PRIZE : 0);
+      f.coins += prize; s.prize = prize;
+      for (const q of room.players.values()) if (q.owner === owner) out.push(meMsg(room, q, 'conn'));
+    }
+    out.push({to: 'all', msg: {t: 'eggs', phase: 'end', ranking: ranking.slice(0, 5).map(([, s]) => s), winners: winners.map(([, s]) => s.name)}});
+    room.eg = null; room.egReady = now + EGG_COOLDOWN;
+  }
+  return out;
+}
+function eggStart(room, p, now) {
+  if (p.map !== EGG_SIGN.map || Math.hypot(EGG_SIGN.x - p.x, EGG_SIGN.y - p.y) > 40) return [];
+  if (room.eg) return [{to: 'self', msg: {t: 'wish', error: '¡Ya están cayendo huevos!'}}];
+  if (now < (room.egReady || 0)) return [{to: 'self', msg: {t: 'wish', error: `Las gallinas descansan. Prueba en ${Math.ceil((room.egReady - now) / 1000)} s.`}}];
+  room.eg = {name: p.name, liveAt: now + EGG_INTRO, end: now + EGG_INTRO + EGG_TIME, drops: [], scores: new Map(), seq: 0, started: false};
+  return [{to: 'all', msg: {t: 'eggs', ...eggPub(room, now)}}];
 }
 
 // ---------- lluvia de bombas ----------
@@ -412,6 +518,8 @@ export function handle(room, connId, msg, now) {
       s.pulls = 0; s.emptyUntil = now + 600000; inv.push('espada');
       return done([{to: 'map', map: p.map, msg: swordMsg(room, now, {by: p.id, won: true})}, meMsg(room, p)]);
     }
+    case 'carrera': return done(raceBet(room, p, f, msg, now));
+    case 'huevos': return done(slow(p, 'huevos', 1000, now) ? [] : eggStart(room, p, now));
     case 'ev': return done([]); // latido durante la lluvia: hace avanzar las bombas aunque nadie se mueva
     case 'lluvia': {
       if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'lluvia', 1200, now)) return done([]);

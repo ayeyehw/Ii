@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=3">
+<link rel="stylesheet" href="./plaza.css?v=4">
 </head>
 <body class="en-menu">
 <canvas id="world" aria-label="La Plaza"></canvas>
@@ -64,6 +64,27 @@
   </div>
 </section>
 
+<section class="sheet" id="carrera" hidden aria-label="Carrera de gallinas">
+  <div class="px-panel sheet-box">
+    <header><h2>Carrera de gallinas</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted" id="raceStatus"></p>
+    <div class="race-pick" id="racePick"></div>
+    <div class="race-amt" id="raceAmt"></div>
+    <button class="px-btn primary wide" type="button" id="raceBtn">Apostar</button>
+    <p class="muted tiny" id="raceTip"></p>
+  </div>
+</section>
+
+<section class="sheet" id="huevos" hidden aria-label="Atrapa los huevos">
+  <div class="px-panel sheet-box narrow sign">
+    <h2>Atrapa los huevos</h2>
+    <p>Durante 40 segundos caen huevos sobre el huerto. Párate donde ves la sombra para atraparlos.</p>
+    <p class="tiny">Normal: 1 punto · <b>Dorado: 3</b> · Podrido (verde): −2. El que junte más gana <b>30 monedas</b>, y todos se llevan una moneda por punto.</p>
+    <button class="px-btn primary wide" type="button" id="eggBtn">¡Que caigan!</button>
+    <p class="tiny" id="eggTip"></p>
+  </div>
+</section>
+
 <section class="sheet" id="opciones" hidden aria-label="Opciones">
   <div class="px-panel sheet-box narrow">
     <header><h2>Opciones</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
@@ -91,6 +112,6 @@
 
 <div class="rotate" id="rotate"><canvas id="rotateIcon" width="96" height="96"></canvas><p>Gira tu celular para jugar</p></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
-<script type="module" src="./plaza.js?v=7"></script>
+<script type="module" src="./plaza.js?v=8"></script>
 </body>
 </html>

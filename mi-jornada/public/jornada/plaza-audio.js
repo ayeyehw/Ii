@@ -13,7 +13,7 @@ export const Audio = {
       if (AC) {
         this.ctx = new AC();
         try {
-          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=2').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=2').then((r) => r.arrayBuffer())]);
+          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=3').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=3').then((r) => r.arrayBuffer())]);
           this.sprite = meta.sprite;
           this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
         } catch { this.buf = null; }
@@ -48,6 +48,14 @@ export const Audio = {
     if (!this.sfxOn || !b || this.ctx?.state !== 'running') return;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = b; g.gain.value = vol; src.connect(g).connect(this.ctx.destination); src.start();
+  },
+  // Sonido de ambiente en bucle (lluvia). Devuelve {src} para poder pararlo.
+  loop(name, vol = 1) {
+    if (!this.buf || !this.sprite?.[name] || this.ctx.state !== 'running') return null;
+    const [start, len] = this.sprite[name], src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.buf; src.loop = true; src.loopStart = start / 1000 + 0.026; src.loopEnd = (start + len) / 1000 + 0.026; g.gain.value = vol;
+    src.connect(g).connect(this.ctx.destination); src.start(0, src.loopStart);
+    return {src, g};
   },
   play(name, {vol = 1, rate = 1} = {}) {
     if (!this.sfxOn || !this.buf || !this.sprite?.[name] || this.ctx.state !== 'running') return;
