@@ -35,7 +35,7 @@ const S = {
   mode: 'menu', sub: 'press', joined: false, me: null, map: 'plaza', players: new Map(), items: new Map(), chicks: new Map(),
   fx: [], floats: [], proj: [], stampede: null, sword: {pulls: 0, empty: false, shakeAt: 0, at: 0},
   inv: [], coins: 0, own: [], look: null, weapon: null, pity: 40, roster: [], admin: false, name: '', logged: !!DEMO,
-  path: null, goal: null, lastSend: 0, sentX: 0, sentY: 0, warping: false, keys: new Set(), aim: null, sel: -1,
+  path: null, goal: null, lastSend: 0, sentX: 0, sentY: 0, warping: false, keys: new Set(), joy: null, joyUsed: (() => { try { return localStorage.getItem('pz-joy') === '1'; } catch { return false; } })(), aim: null, sel: -1,
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
 };
@@ -406,9 +406,41 @@ function render(t) {
     pixelText(ctx, f.text, SX(f.x), SY(f.y - k * 14), zoom * 7, {fill: f.color, px: zoom / 2});
     ctx.globalAlpha = 1;
   }
+  if (S.mode === 'game' && !S.gacha) drawJoy(t);
   if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
+}
+// Joystick pixel: aro de bloques y perilla dorada. Si nunca lo usaste, aparece un fantasma que invita a arrastrar.
+function pxDisc(cx, cy, r, u, fill, line) {
+  const n = Math.ceil(r / u);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const d = Math.hypot(i + 0.5, j + 0.5) * u; if (d > r) continue;
+    ctx.fillStyle = d > r - u * 1.2 ? line : fill; ctx.fillRect(Math.round(cx + i * u), Math.round(cy + j * u), u, u);
+  }
+}
+function drawJoy(t) {
+  const j = S.joy, u = Math.max(2, Math.round(2 * dpr)), R = JOY_R * dpr;
+  if (!j) {
+    if (S.joyUsed || !matchMedia('(pointer:coarse)').matches) return;
+    const cx = 90 * dpr, cy = cv.height - 150 * dpr, a = 0.35 + Math.sin(t / 400) * 0.12, k = Math.sin(t / 600);
+    ctx.globalAlpha = a; pxDisc(cx, cy, R, u, 'rgba(42,28,40,.5)', '#fff8e6');
+    ctx.globalAlpha = a + 0.3; pxDisc(cx + k * R * 0.45, cy, R * 0.42, u, '#f7c548', '#2a1c28'); ctx.globalAlpha = 1;
+    pixelText(ctx, 'Arrastra para caminar', cx, cy + R + 18 * dpr, 12 * dpr, {px: dpr});
+    return;
+  }
+  if (!j.active) return;
+  const ox = j.ox * dpr, oy = j.oy * dpr, [dx, dy, m] = joyVec(), raw = Math.min(1, Math.hypot(j.x - j.ox, j.y - j.oy) / JOY_R);
+  ctx.globalAlpha = 0.55; pxDisc(ox, oy, R, u, 'rgba(42,28,40,.45)', '#fff8e6'); ctx.globalAlpha = 1;
+  if (m > 0) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // flecha que se enciende hacia donde vas
+    const on = ax * dx + ay * dy > 0.6; ctx.fillStyle = on ? '#f7c548' : 'rgba(255,248,230,.5)';
+    const bx = ox + ax * R * 0.72, by = oy + ay * R * 0.72;
+    for (let s = 0; s < 3; s++) { const w = (3 - s) * 2 - 1; for (let q = 0; q < w; q++) ctx.fillRect(Math.round(bx + (ax ? ax * s * u : (q - (w - 1) / 2) * u) - u / 2), Math.round(by + (ay ? ay * s * u : (q - (w - 1) / 2) * u) - u / 2), u, u); }
+  }
+  const kx = ox + (dx || 0) * raw * R * 0.6, ky = oy + (dy || 0) * raw * R * 0.6;
+  pxDisc(kx, ky + u, R * 0.42, u, 'rgba(0,0,0,.35)', 'rgba(0,0,0,.35)');
+  pxDisc(kx, ky, R * 0.42, u, m > 0 ? '#f7c548' : '#e8d6b0', '#2a1c28');
+  ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(kx - R * 0.2), Math.round(ky - R * 0.2), u * 2, u);
 }
 function drawObject(o, t) {
   const s = SPRITES[o.k];
@@ -556,7 +588,7 @@ function enterGame() {
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   snapCamera = true;
 }
-function openMenu() { S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); }
+function openMenu() { S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
 function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO) netState('ok'); }
 function startFromPress() { Audio.unlock(); S.sub = 'main'; Audio.play('abrir'); if (S.logged) connect(); }
 
@@ -609,13 +641,15 @@ function step(dt, t) {
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
   if (S.keys.has('arrowup') || S.keys.has('w')) ky--; if (S.keys.has('arrowdown') || S.keys.has('s')) ky++;
+  let mag = 1;
+  if (!kx && !ky && S.joy?.active) { const [jx, jy, m] = joyVec(); if (m > 0) { kx = jx; ky = jy; mag = m; } }
   let moved = false;
   if (kx || ky) {
     S.path = null; S.goal = null;
-    const l = Math.hypot(kx, ky), vx = kx / l * speed * dt, vy = ky / l * speed * dt;
+    const l = Math.hypot(kx, ky), vx = kx / l * speed * mag * dt, vy = ky / l * speed * mag * dt;
     if (walkable(S.map, me.x + vx, me.y)) { me.x += vx; moved = true; }
     if (walkable(S.map, me.x, me.y + vy)) { me.y += vy; moved = true; }
-    if (kx) me.flip = kx < 0;
+    if (Math.abs(kx) > 0.2) me.flip = kx < 0;
   } else if (S.path?.length) {
     const [tx, ty] = S.path[0], dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy), s = speed * dt;
     if (d <= s) { me.x = tx; me.y = ty; S.path.shift(); } else { me.x += dx / d * s; me.y += dy / d * s; }
@@ -726,7 +760,37 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   closePop(); $('gestos').hidden = true;
-  const [wx, wy] = toWorld(e.clientX, e.clientY), me = meP(); if (!me) return;
+  if (e.pointerType === 'touch' && S.aim === null && !S.joy && e.clientX < innerWidth * 0.5) {
+    S.joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: now0(), active: false};
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    return;
+  }
+  tapAt(e.clientX, e.clientY);
+});
+const JOY_R = 46, JOY_DEAD = 0.18; // radio en px CSS
+function joyVec() {
+  const j = S.joy; let dx = j.x - j.ox, dy = j.y - j.oy; const d = Math.hypot(dx, dy);
+  if (d < 1) return [0, 0, 0];
+  const m = Math.min(1, d / JOY_R); if (m < JOY_DEAD) return [0, 0, 0];
+  return [dx / d, dy / d, Math.min(1, (m - JOY_DEAD) / (1 - JOY_DEAD) * 1.15)];
+}
+cv.addEventListener('pointermove', (e) => {
+  const j = S.joy; if (!j || e.pointerId !== j.id) return;
+  j.x = e.clientX; j.y = e.clientY;
+  const d = Math.hypot(j.x - j.ox, j.y - j.oy);
+  if (!j.active && d > 10) { j.active = true; S.joyUsed = true; try { localStorage.setItem('pz-joy', '1'); } catch {} }
+  if (d > JOY_R * 1.6) { j.ox = j.x - (j.x - j.ox) / d * JOY_R * 1.6; j.oy = j.y - (j.y - j.oy) / d * JOY_R * 1.6; } // la base sigue al dedo
+});
+function joyEnd(e) {
+  const j = S.joy; if (!j || e.pointerId !== j.id) return;
+  S.joy = null;
+  if (!j.active && now0() - j.t0 < 400 && S.mode === 'game') tapAt(j.ox, j.oy); // fue un toque, no un arrastre
+  else flushMove(now0(), true);
+}
+cv.addEventListener('pointerup', joyEnd);
+cv.addEventListener('pointercancel', joyEnd);
+function tapAt(cx, cy) {
+  const [wx, wy] = toWorld(cx, cy), me = meP(); if (!me) return;
   if (S.aim !== null) { send({t: 'throw', slot: S.aim, x: Math.round(wx), y: Math.round(wy)}); endAim(); return; }
   for (const c of S.chicks.values()) if (Math.hypot(c.x - wx, c.y - 6 - wy) < 9) { // gallina: salta (y si la tocas mucho, te sigue)
     c.hopAt = now0(); c.taps++; Audio.play(Math.random() < 0.5 ? 'cloc' : 'cloc2');
@@ -738,7 +802,7 @@ cv.addEventListener('pointerdown', (e) => {
   for (const it of S.items.values()) { const d = Math.hypot(it.x - wx, it.y - 8 - wy); if (d < bd) { bd = d; best = it; } }
   if (best) { if (best.k !== 'moneda' && S.inv.length >= MAX_INV) toast('Tu mochila está llena: usa o suelta algo.'); walkTo(best.x, best.y, {item: best.id}); return; }
   walkTo(wx, wy);
-});
+}
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') { e.target.blur(); $('chat').hidden = true; } return; }
