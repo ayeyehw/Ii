@@ -106,3 +106,19 @@ test('los segundos cuentan como antes: salir 20:14:51 con mínimo 15 es salida t
  const x=run(day('2026-12-04','11:00:10','20:14:51')).added[0];
  assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.to]),[['salida',15,'20:14']]);
 });
+test('salida después de medianoche: día libre que termina al día siguiente',()=>{
+ const marks=[mark('2026-12-05','13:05:00','in'),mark('2026-12-05','17:26:00','out'),mark('2026-12-05','17:54:00','in'),mark('2026-12-06','00:55:00','out')];
+ const x=run(marks).added.find(r=>r.date==='2026-12-05');
+ assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.from,p.to]),[['libre',261+421,'13:05','00:55']]);
+ assert.equal(run(marks).added.filter(r=>r.date==='2026-12-06').length,0,'la salida no cuenta dos veces');
+});
+test('salida después de medianoche en un turno que terminaba a las 20:00',()=>{
+ const x=run([mark('2026-12-04','12:49:00','in'),mark('2026-12-05','00:55:00','out')]).added[0];
+ assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.to]),[['salida',295,'00:55']]);
+ assert.deepEqual(x.less.map(p=>[p.kind,p.minutes]),[['atraso',109]]);
+});
+test('turno nocturno 17:00–02:00 con colación y salida 02:20 del día siguiente',()=>{
+ const night={...base,shifts:[{...shift('2026-12-04','17:00','02:00')}]};
+ const r=applyAutoOvertime({...night,marks:[mark('2026-12-04','02:01:00','out'),mark('2026-12-04','16:58:00','in'),mark('2026-12-04','18:30:00','out'),mark('2026-12-04','19:00:00','in'),mark('2026-12-05','02:20:00','out')]},{...ctx,nowClock:'2026-12-10T12:00:00'});
+ assert.deepEqual(r.added[0].parts.map(p=>[p.kind,p.minutes]),[['salida',20]]);
+});
