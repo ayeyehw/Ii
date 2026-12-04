@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {PlazaRoom} from '../lib/plaza-room.mjs';
+import {PlazaRoom,REGALOS} from '../lib/plaza-room.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {rollItem,addItem} from '../lib/plaza-items.mjs';
 
@@ -207,4 +207,41 @@ test('echar: quien fue echado no vuelve en 10 minutos aunque la sala se duerma o
  const c2=again(ctx),fresh=new PlazaRoom(c2,{}),b2=await enter(fresh,c2,'beto',{casa:id}); // reinicio (p. ej. al publicar)
  assert.equal(b2.last('aviso').k,'vetado','tras un reinicio tampoco');assert.notEqual(b2.last('hello').casa.id,id);
  assert.ok(!JSON.stringify(b2.sent).includes('vetos'),'los vetos nunca llegan al navegador');
+});
+
+// Un teléfono que perdió la red: la sala le manda el cierre pero nunca llega la respuesta, así que Cloudflare la sigue
+// listando en getWebSockets() hasta notar la desconexión (y con ella su adjunto, que es una copia vieja del perfil).
+class WSMuda extends FakeWS{close(code){this.cerrada=code;}}
+test('hibernación: una conexión vieja que sigue listada no pisa el perfil guardado (el tiburón de la fuente no se pierde)',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});
+ const vieja=new WSMuda();await room.accept(vieja,{owner:'juan',name:'juan',look:null,admin:false});
+ const b=await enter(room,ctx,'juan');                       // vuelve a entrar: la sala cierra la vieja, el teléfono no contesta
+ assert.equal(vieja.cerrada,4000);
+ const p=[...room.room.players.values()].find(q=>q.owner==='juan');p.x=240;p.y=182;   // junto a la fuente
+ const r=Math.random;Math.random=()=>0.05;                   // épico y el primero de su grupo: el tiburón (45)
+ try{await room.webSocketMessage(b,JSON.stringify({t:'wish'}));}finally{Math.random=r;}
+ assert.equal(b.last('wish').c,45);assert.ok(ctx.store.get('pl:juan').own.includes(45));
+ b.closed=1000;await room.webSocketClose(b,1000);            // sale del juego
+ const woke=new PlazaRoom(ctx,{});await woke.ready;          // la sala se durmió y despierta con la vieja aún listada
+ const c=await enter(woke,ctx,'juan');                       // vuelve a entrar más tarde
+ assert.ok(c.last('me').own.includes(45),'el tiburón sigue siendo suyo');
+ assert.ok(ctx.store.get('pl:juan').own.includes(45),'y sigue guardado');
+});
+const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+test('regalo de la administración: el compañero perdido llega al entrar, con su revelación, una sola vez y guardado',async()=>{
+ const ctx=dbCtx(new Map([['pl:luz',{own:[22,23],coins:5,migrated:true}]])),room=new PlazaRoom(ctx,{});
+ room.regalos=[{para:await sha('luz'),c:45}];
+ const a=await enter(room,ctx,'luz');
+ assert.ok(a.last('me').own.includes(45));assert.equal(a.last('wish').c,45);assert.equal(a.last('wish').dup,false);
+ assert.ok(ctx.store.get('pl:luz').own.includes(45),'queda guardado');assert.equal(ctx.store.get('pl:luz').coins,5,'no cobra monedas');
+ const b=await enter(room,ctx,'beto');
+ assert.ok(!b.last('me').own.includes(45),'a nadie más');assert.equal(b.last('wish'),undefined);
+ a.closed=1000;await room.webSocketClose(a,1000);
+ const c2=again(ctx),fresh=new PlazaRoom(c2,{});fresh.regalos=room.regalos;
+ const a2=await enter(fresh,c2,'luz');
+ assert.equal(a2.last('wish'),undefined,'la revelación no se repite');assert.ok(a2.last('me').own.includes(45));
+});
+test('la lista de regalos solo guarda huellas SHA-256, nunca un id',async()=>{
+ assert.ok(REGALOS.length>0);
+ for(const g of REGALOS){assert.match(g.para,/^[0-9a-f]{64}$/);assert.ok(Number.isInteger(g.c)&&g.c>=0&&g.c<54);}
 });

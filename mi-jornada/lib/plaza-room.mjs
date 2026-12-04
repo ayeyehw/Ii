@@ -3,17 +3,23 @@
 // El perfil de cada persona (monedas, personajes) se guarda en el almacenamiento del objeto; los objetos van en su base SQL
 // (una fila por objeto) y se escriben en el mismo bloque que el perfil para que no se dupliquen ni se pierdan. El chat no se guarda.
 // Las casas (tabla casas) van en la misma base: sus muebles son objetos de su dueña o dueño.
-import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, WORLD_MSGS} from './plaza-core.mjs';
+import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, cleanProfile, WORLD_MSGS} from './plaza-core.mjs';
 import {bagOf} from './plaza-items.mjs';
 import {registrar, isCasa} from './plaza-casas.mjs';
 
 const MAX_MSG = 1000;
+// Regalos de la administración: un compañero que alguien ganó y no le quedó guardado. Se entrega al entrar, una sola vez.
+// `para` es el SHA-256 del dueño, para que el id de nadie quede en el código.
+export const REGALOS = [
+  {para: 'efdebaa5fec105578cb954eaaddbfe18762eecaf5cb769a2fe7a1dd9ff4d56bc', c: 45},   // el tiburón de Juan (diciembre de 2026)
+];
+const sha256 = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin, hp: p.hp, lastHit: p.lastHit, weapon: p.weapon || null});
 
 export class PlazaRoom {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map();
+    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map(); this.regalos = REGALOS;
     this.sql = ctx.storage?.sql || null;
     if (this.sql) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (uid TEXT PRIMARY KEY, owner TEXT, data TEXT)');
@@ -23,17 +29,22 @@ export class PlazaRoom {
       for (const r of this.sql.exec('SELECT tpl, n FROM serials').toArray()) this.room.serials.set(r.tpl, r.n);
       for (const r of this.sql.exec('SELECT data FROM casas').toArray()) { try { registrar(this.room, JSON.parse(r.data)); } catch {} }
     }
+    const conectados = new Set();
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (!a?.conn || !a.p) continue;
       this.socks.set(a.conn, ws);
       this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
+      conectados.add(a.p.owner);
       this.loadItems(a.p.owner);
       this.loadCasa(a.p.map);
     }
     const load = async () => {
       if (!ctx.storage) return;
+      // El perfil guardado manda sobre el adjunto de la conexión: el adjunto puede ser una copia vieja (una conexión ya
+      // reemplazada que Cloudflare sigue listando porque el teléfono nunca contestó el cierre) y pisaría lo ganado después.
+      for (const owner of conectados) { const s = await ctx.storage.get('pl:' + owner); if (s) this.room.profiles.set(owner, cleanProfile(s)); }
       const bans = (await ctx.storage.get('bans')) || {};
       for (const [owner, until] of Object.entries(bans)) if (until > Date.now()) this.room.bans.set(owner, until);
       importWorld(this.room, await ctx.storage.get('world')); // mismos ítems para todos aunque la sala haya dormido
@@ -72,6 +83,8 @@ export class PlazaRoom {
   // Separado de fetch para poder probarlo sin el runtime de Cloudflare.
   async accept(ws, who) {
     await this.ready;
+    // la huella va antes de leer el perfil: entre la lectura y el join no debe colarse otro evento
+    const h = this.regalos.length && who.owner ? await sha256(who.owner) : '', regalos = this.regalos.filter((g) => g.para === h).map((g) => g.c);
     this.ctx.acceptWebSocket(ws);
     if (!who.owner || isBanned(this.room, who.owner, Date.now())) {
       ws.send(JSON.stringify({t: 'kicked'})); ws.close(4001, 'Fuera de la plaza por ahora');
@@ -85,7 +98,7 @@ export class PlazaRoom {
     }
     this.loadItems(who.owner);
     if (who.casa) this.loadCasa(who.casa);
-    const conn = newConn(), {replaced, out} = join(this.room, conn, who, Date.now(), stored);
+    const conn = newConn(), {replaced, out} = join(this.room, conn, {...who, regalos}, Date.now(), stored);
     if (replaced) { const old = this.socks.get(replaced); this.socks.delete(replaced); try { old?.close(4000, 'Abriste la plaza en otro lugar'); } catch {} }
     this.socks.set(conn, ws);
     await this.persist(conn, out, true);

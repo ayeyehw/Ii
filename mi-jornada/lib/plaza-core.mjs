@@ -210,13 +210,16 @@ export function tick(room, now) {
 }
 
 // casa: 'mia' o el id de una casa (la página de la casa se conecta así); sin casa, siempre a la plaza.
-export function join(room, connId, {owner, name, look, admin, casa}, now, stored) {
+export function join(room, connId, {owner, name, look, admin, casa, regalos}, now, stored) {
   let replaced = null, prev = null;
   for (const [c, p] of room.players) if (p.owner === owner) { replaced = c; prev = p; }
   if (replaced) room.players.delete(replaced);
   if (stored !== undefined || !room.profiles.has(owner)) room.profiles.set(owner, cleanProfile(stored, look));
   const f = room.profiles.get(owner), out = [];
   if (!f.migrated) { migrateLegacy(room, owner, f.legacy, {now, por: firstName(name)}); f.migrated = true; f.legacy = []; }
+  // Regalo de la administración: un compañero ganado que no quedó guardado. Llega una sola vez (si ya lo tiene, nada).
+  const regalados = (Array.isArray(regalos) ? regalos : []).filter((c) => Number.isInteger(c) && c >= 0 && c < CHARACTER_COUNT && !f.own.includes(c));
+  for (const c of regalados) f.own.push(c);
   // Regalo del día
   let bonus = 0;
   if (f.day !== today(now)) { bonus = f.day ? 30 : 0; f.coins += bonus; f.day = today(now); }
@@ -240,6 +243,7 @@ export function join(room, connId, {owner, name, look, admin, casa}, now, stored
     else if (prevMap !== p.map) out.push({to: 'map', map: prevMap, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
   }
   if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
+  for (const c of regalados) out.push({to: 'self', msg: {t: 'wish', c, rarity: RARITY[c], dup: false, refund: 0, lucky: false}}); // su revelación, como en la fuente
   return {replaced, out};
 }
 export function leave(room, connId) {
