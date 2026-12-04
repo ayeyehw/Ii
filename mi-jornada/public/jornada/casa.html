@@ -6,29 +6,44 @@
 <meta name="theme-color" content="#2a1c28">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=2">
+<link rel="stylesheet" href="./casa.css?v=3">
 </head>
 <body>
-<canvas id="cuarto" aria-label="Tu casa"></canvas>
+<canvas id="cuarto" aria-label="La casa"></canvas>
 
-<header class="top">
-  <a class="btn" href="./plaza.html" aria-label="Volver a la plaza">← Plaza</a>
-  <span class="titulo">Mi casa</span>
+<header class="top" id="top">
+  <a class="btn" id="volver" href="./plaza.html" aria-label="Volver a la plaza">← Plaza</a>
+  <span class="titulo" id="titulo">Casa</span>
+  <button class="btn corazon" id="corazonBtn" type="button" hidden><b id="nCorazones">0</b></button>
   <span class="ayuda" id="ayuda"></span>
 </header>
 
-<div class="acciones" id="acciones" hidden>
-  <button class="btn ok" id="sentarBtn" type="button" hidden>Sentarse <kbd>E</kbd></button>
-  <button class="btn" id="girarBtn" type="button">Girar <kbd>R</kbd></button>
-  <button class="btn" id="moverBtn" type="button">Mover <kbd>M</kbd></button>
-  <button class="btn" id="guardarBtn" type="button">Guardar <kbd>G</kbd></button>
-  <button class="btn" id="listoBtn" type="button">Listo</button>
-</div>
+<div class="aviso" id="aviso" role="status" hidden></div>
+<div class="estado" id="estado" role="alert" hidden></div>
 
-<footer class="bandeja" aria-label="Muebles guardados">
-  <div class="cajon" id="cajon"></div>
+<footer class="abajo">
+  <div class="acciones" id="acciones" hidden>
+    <span class="sel" id="selNombre"></span>
+    <button class="btn ok" id="sentarBtn" type="button" hidden>Sentarse</button>
+    <button class="btn ok" id="luzBtn" type="button" hidden>Prender</button>
+    <button class="btn" id="girarBtn" type="button">Girar <kbd>R</kbd></button>
+    <button class="btn" id="moverBtn" type="button">Mover <kbd>M</kbd></button>
+    <button class="btn" id="guardarBtn" type="button">Guardar <kbd>G</kbd></button>
+    <button class="btn" id="listoBtn" type="button">Listo</button>
+  </div>
+  <div class="cajon" id="cajon" aria-label="Muebles guardados" hidden></div>
+  <div class="barra" id="barra">
+    <button class="btn" id="mueblesBtn" type="button" hidden>Muebles</button>
+    <form class="charla" id="charla" autocomplete="off">
+      <input id="chat" maxlength="80" placeholder="Di algo…" aria-label="Escribe un mensaje" enterkeyhint="send">
+    </form>
+    <div class="gestos-caja">
+      <button class="btn" id="gestosBtn" type="button" aria-label="Gestos" title="Gestos"></button>
+      <div class="gestos" id="gestos" hidden></div>
+    </div>
+  </div>
 </footer>
 
-<script type="module" src="./casa.js?v=4"></script>
+<script type="module" src="./casa.js?v=5"></script>
 </body>
 </html>
