@@ -5,7 +5,8 @@ import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, drawOrder, findPath, isFre
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {pintarCuarto, muestra} from './casa-estilos.js?v=1';
 import {conectar} from './casa-red.js?v=1';
-import {loadArt, drawChar, drawIcon, iconSize, iconCanvas, pixelBox, pixelText, FONT} from './plaza-gfx.js?v=9';
+import {initTienda, abrirTienda, tiendaAbierta, tiendaXY, datosTienda, redibujarTienda, compraLista, compraFallida} from './casa-tienda.js?v=1';
+import {loadArt, drawChar, drawIcon, iconSize, iconCanvas, pixelBox, pixelText, FONT} from './plaza-gfx.js?v=10';
 
 const TW = 8, TH = 4, WALL = 36, U = 16;                 // casillas de 16×8 px (la escala de la plaza); 16 unidades por casilla
 const SPEED = 3.2, R = 0.22, SEND_EVERY = 110, SAY_GAP = 1500;
@@ -21,7 +22,7 @@ const lookLocal = (() => { let n = parseInt(q.get('pj'), 10); if (!Number.isFini
 const S = {me: null, mia: false, info: null, grid: createCasa({w: 10, h: 10, door: [0, 6]}), muebles: new Map(), players: new Map(), bag: [], coins: 0};
 const yo = {path: [], sitAfter: null, sitWait: 0, moving: false, flip: false, sentX: null, sentY: null, lastSend: 0, lastSay: -Infinity};
 let sel = null, ghost = null, hover = null, joy = null, scale = 3, ox = 0, oy = 0, dpr = 1, last = 0, net = null;
-let elegirAlLlegar = null, esperaCorazon = 0, cajonVisto = false;
+let elegirAlLlegar = null, esperaCorazon = 0, cajonVisto = false, quien = null, casasTimer = 0;
 const keys = new Set(), pops = new Map();
 const me = () => S.players.get(S.me);
 const cellOf = (p) => [Math.floor(p.x / U), Math.floor(p.y / U)];
@@ -81,12 +82,13 @@ function onMsg(m) {
       if (!S.mia) $('cajon').hidden = true;
       else if (!cajonVisto && innerHeight >= 560) $('cajon').hidden = false;
       cajonVisto ||= S.mia;
-      select(null); corazones(); bandeja(); resize();
+      select(null); corazones(); botonAbierta(); bandeja(); resize();
+      if (!$('casasPanel').hidden) send({t: 'casas'});
       break;
     }
-    case 'me': S.coins = m.coins; S.bag = m.bag || []; bandeja(); break;
+    case 'me': S.coins = m.coins; S.bag = m.bag || []; bandeja(); redibujarTienda(); break;
     case 'join': addPlayer(m.p); break;
-    case 'leave': S.players.delete(m.id); break;
+    case 'leave': S.players.delete(m.id); if (quien === m.id) select(null); break;
     case 'move': {
       const p = S.players.get(m.id); if (!p) return;
       if (m.id === S.me) { if (p.sit) { Object.assign(p, {sit: false, seat: null, x: m.x, y: m.y}); fixMe(); } return; }   // te levantaron: movieron tu asiento
@@ -122,9 +124,12 @@ function onMsg(m) {
       if (m.de === S.me) { clearTimeout(esperaCorazon); toast('Le diste un corazón a esta casa.'); }
       else if (S.mia) toast((S.players.get(m.de)?.name || 'Alguien') + ' le dio un corazón a tu casa.');
       break;
-    case 'abierta': S.info.abierta = m.abierta; break;
-    case 'aviso': toast(m.txt); break;
-    case 'full': toast('Tu mochila está llena: haz espacio primero.'); break;
+    case 'abierta': S.info.abierta = m.abierta; botonAbierta(); break;
+    case 'aviso': toast(m.txt); compraFallida(); break;
+    case 'full': toast('Tu mochila está llena: haz espacio primero.'); compraFallida(); break;
+    case 'tienda': datosTienda(m); break;
+    case 'comprado': compraLista(m.it); break;
+    case 'casas': listaCasas(m.list || []); break;
     case 'bonus': toast(`Regalo del día: +${m.coins} monedas`); break;
   }
 }
@@ -244,8 +249,8 @@ function sprite(tpl, dir, i, j, on, alpha = 1, lift = 0) {
 }
 // Huella de un mueble en el piso, píxel por píxel (sin bordes borrosos): relleno suave y orilla marcada.
 const HUELLA = {sel: ['rgba(247,197,72,.22)', '#f7c548'], ok: ['rgba(99,171,63,.45)', '#c8f3a0'], no: ['rgba(224,70,79,.45)', '#ffb3b3']};
-function footprint(m, [relleno, orilla]) {
-  const [ni, nj] = fpOf(m.tpl, m.dir), [lx0] = P(m.i, m.j + nj), [rx0] = P(m.i + ni, m.j), [, ty] = P(m.i, m.j), [, by] = P(m.i + ni, m.j + nj);
+function footprint(m, [relleno, orilla], [ni, nj] = fpOf(m.tpl, m.dir)) {
+  const [lx0] = P(m.i, m.j + nj), [rx0] = P(m.i + ni, m.j), [, ty] = P(m.i, m.j), [, by] = P(m.i + ni, m.j + nj);
   for (let y = Math.floor(ty); y < Math.ceil(by); y++) for (let x = Math.floor(lx0); x < Math.ceil(rx0); x++) {
     const [i, j] = toTile(x + 0.5, y + 0.5), a = i - m.i, b = j - m.j;
     if (a < 0 || b < 0 || a >= ni || b >= nj) continue;
@@ -356,6 +361,8 @@ function frame(t) {
     const sm = sel && S.grid.items.get(sel);
     if (sm && !ghost) footprint(sm, HUELLA.sel);
     if (ghost) footprint(ghost, canPlace(S.grid, ghost, ghost.uid, tapados()) ? HUELLA.ok : HUELLA.no);
+    const elegida = quien && S.players.get(quien);
+    if (elegida) footprint({i: Math.floor(elegida.x / U), j: Math.floor(elegida.y / U)}, HUELLA.sel, [1, 1]);
     const sentados = [...S.players.values()].filter((p) => p.sit && S.grid.items.has(p.seat)).sort((a, b) => a.x + a.y - b.x - b.y);
     for (const d of ordenar()) {
       if (d.p) { drawPlayer(d.p, t); continue; }
@@ -399,6 +406,16 @@ function hit(sx, sy) {
   }
   return null;
 }
+// Tocar a alguien: en tu casa puedes pedirle que salga. Gana quien está más adelante.
+function tocaPersona(sx, sy) {
+  let best = null;
+  for (const p of S.players.values()) {
+    if (p.id === S.me) continue;
+    const [x, y] = P(p.x / U, p.y / U), lift = p.sit ? 5 : 0;
+    if (Math.abs(sx - x) <= 7 && sy >= y - lift - 22 && sy <= y - lift + 2 && (!best || p.x + p.y > best.x + best.y)) best = p;
+  }
+  return best?.id || null;
+}
 const local = (e) => { const r = cv.getBoundingClientRect(), k = cv.width / r.width / scale; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
 function aim(sx, sy) {
   if (!ghost) return;
@@ -411,7 +428,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (document.activeElement === $('chat')) $('chat').blur();
   $('gestos').hidden = true;
   const [sx, sy] = local(e); hover = [sx, sy]; aim(sx, sy);
-  joy = {x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, sx, sy, id: e.pointerId, u: ghost || !S.info ? null : hit(sx, sy)};
+  joy = {x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, sx, sy, id: e.pointerId, u: ghost || !S.info ? null : hit(sx, sy), pj: ghost || !S.info || !S.mia ? null : tocaPersona(sx, sy)};
   try { cv.setPointerCapture(e.pointerId); } catch {}
 });
 cv.addEventListener('pointermove', (e) => {
@@ -425,6 +442,7 @@ cv.addEventListener('pointerup', (e) => {
   const j = joy; joy = null;
   if (ghost) return drop();
   if (j.on || !S.info) return;
+  if (j.pj) return elegirPersona(j.pj);
   if (j.u) return tocar(j.u);
   select(null);
   const [ti, tj] = toTile(j.sx, j.sy).map(Math.floor);
@@ -443,15 +461,58 @@ function tocar(uid) {
   toast(conSerie(uid) + ' · ' + M.txt);
 }
 function select(u) {
-  sel = u && S.grid.items.has(u) ? u : null; ghost = null;
+  sel = u && S.grid.items.has(u) ? u : null; ghost = null; quien = null;
   const m = sel && S.grid.items.get(sel), M = m && MUEBLES[m.tpl];
-  $('acciones').hidden = !sel;
+  $('acciones').hidden = !sel; $('echarBtn').hidden = true;
+  for (const b of ['girarBtn', 'moverBtn', 'guardarBtn']) $(b).hidden = false;
   if (sel) {
     $('selNombre').textContent = conSerie(sel);
     $('sentarBtn').hidden = !M.sentar; $('luzBtn').hidden = !M.luz;
     $('luzBtn').textContent = S.muebles.get(sel)?.on ? 'Apagar' : 'Prender';
   }
   hint();
+}
+function elegirPersona(id) {
+  const p = S.players.get(id); if (!p || !S.mia) return;
+  select(null); quien = id;
+  $('selNombre').textContent = p.name;
+  for (const b of ['sentarBtn', 'luzBtn', 'girarBtn', 'moverBtn', 'guardarBtn']) $(b).hidden = true;
+  $('echarBtn').hidden = false; $('acciones').hidden = false;
+}
+function echar() {
+  const p = quien && S.players.get(quien); if (!p) return select(null);
+  send({t: 'echar', id: p.id}); select(null);
+  toast(`Le pediste a ${p.name} que saliera. No podrá volver a tu casa en 10 minutos.`);
+}
+// Abrir o cerrar tu casa (solo la dueña o el dueño). Cerrada, nadie más entra y las visitas vuelven a sus casas.
+function botonAbierta() {
+  const b = $('abiertaBtn'), abierta = !!S.info?.abierta; b.hidden = !S.mia;
+  b.replaceChildren(iconCanvas(abierta ? 'casita' : 'candado', 2), abierta ? 'Abierta' : 'Cerrada');
+  b.classList.toggle('cerrada', !abierta);
+  b.title = abierta ? 'Tu casa está abierta: cualquiera puede visitarla. Toca para cerrarla.' : 'Tu casa está cerrada: solo entras tú. Toca para abrirla.';
+}
+// Lista de casas: la tuya primero, después las abiertas (con cuánta gente hay y sus corazones).
+function listaCasas(list) {
+  const el = $('casasLista'); el.textContent = '';
+  const aqui = S.info?.id;
+  for (const c of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'casa-fila' + (c.id === aqui ? ' aqui' : '');
+    const nom = Object.assign(document.createElement('span'), {className: 'nom', textContent: c.mia ? 'Mi casa' : 'Casa de ' + c.nombre});
+    if (c.mia && !c.abierta) nom.append(Object.assign(document.createElement('i'), {textContent: ' · cerrada'}));
+    if (c.id === aqui) nom.append(Object.assign(document.createElement('i'), {textContent: ' · aquí'}));
+    const dato = (icon, n, txt) => { const d = Object.assign(document.createElement('span'), {className: 'dato', title: txt}); d.append(iconCanvas(icon, 2), String(n)); return d; };
+    b.append(nom, dato('gente', c.n, c.n === 1 ? '1 persona' : `${c.n} personas`), dato('corazon', c.corazones, 'corazones'));
+    b.setAttribute('aria-label', `${nom.textContent}, ${c.n} ${c.n === 1 ? 'persona' : 'personas'}, ${c.corazones} corazones`);
+    b.onclick = () => { if (c.id !== aqui) send({t: 'casa', id: c.id}); panelCasas(false); };
+    el.append(b);
+  }
+  if (list.length < 2) el.append(Object.assign(document.createElement('span'), {className: 'vacio', textContent: 'Todavía no hay otras casas abiertas. Invita a alguien a pasar por la tuya.'}));
+}
+function panelCasas(abrir) {
+  $('casasPanel').hidden = !abrir; clearInterval(casasTimer);
+  if (!abrir) return;
+  if (!$('cajon').hidden) { $('cajon').hidden = true; if (ghost?.nuevo) cancel(); resize(); }
+  send({t: 'casas'}); casasTimer = setInterval(() => send({t: 'casas'}), 5000);
 }
 function hint() {
   const m = sel && S.grid.items.get(sel);
@@ -500,7 +561,16 @@ function sitNear() {
 $('sentarBtn').onclick = () => { const u = sel; select(null); goSit(u); };
 $('luzBtn').onclick = () => send({t: 'prender', uid: sel});
 $('girarBtn').onclick = turn; $('moverBtn').onclick = startMove; $('guardarBtn').onclick = store; $('listoBtn').onclick = () => select(null);
-$('mueblesBtn').onclick = () => { $('cajon').hidden = !$('cajon').hidden; if ($('cajon').hidden && ghost?.nuevo) cancel(); resize(); };
+$('mueblesBtn').onclick = () => { $('cajon').hidden = !$('cajon').hidden; if ($('cajon').hidden && ghost?.nuevo) cancel(); else panelCasas(false); resize(); };
+$('casasBtn').onclick = () => panelCasas($('casasPanel').hidden);
+$('casasCerrar').onclick = () => panelCasas(false);
+$('tiendaBtn').onclick = () => { panelCasas(false); $('gestos').hidden = true; abrirTienda(); };
+$('abiertaBtn').onclick = () => {
+  if (!S.mia || !S.info) return;
+  const abrir = !S.info.abierta; send({t: 'abrir', abierta: abrir});
+  toast(abrir ? 'Abriste tu casa: aparece en la lista de Casas.' : 'Cerraste tu casa: solo entras tú y las visitas vuelven a sus casas.');
+};
+$('echarBtn').onclick = echar;
 $('corazonBtn').prepend(iconCanvas('corazon', 2));
 $('corazonBtn').onclick = () => {
   if (!S.info) return;
@@ -528,7 +598,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || ((k === ' ' || k === 'enter') && e.target.closest?.('button, a'))) return;
   if (k === 'enter') { e.preventDefault(); $('chat').focus(); return; }
   if (MOVE.includes(k)) { keys.add(k); e.preventDefault(); return; }
-  if (k === 'escape') { $('gestos').hidden = true; cancel(); return; }
+  if (k === 'escape') { $('gestos').hidden = true; if (!$('casasPanel').hidden) return panelCasas(false); cancel(); return; }
   if (k === 'e' || k === ' ') { e.preventDefault(); sitNear(); return; }
   if (!S.mia) return;
   if (k === 'r') turn(); else if (k === 'm') startMove(); else if (k === 'g' || k === 'delete' || k === 'backspace') store();
@@ -567,7 +637,7 @@ function bandeja() {
 
 // ── Arranque ──
 addEventListener('resize', resize); resize(); hint();
-if (DEMO) $('volver').href = './plaza.html?demo';
+if (DEMO) $('volver').href = './plaza.html?demo&entrar';
 async function entrar() {
   if (!DEMO) {
     try {
@@ -581,6 +651,7 @@ async function entrar() {
     estado(e === 'otra' ? 'Abriste la plaza o una casa en otra pestaña.' : e === 'fuera' ? 'Quedaste fuera de la plaza por un rato.' : 'Sin conexión. Reintentando…');
   }});
 }
+initTienda({send, S, atlas, iconos: meta.iconos, toast, pausa: () => { keys.clear(); joy = null; if (document.activeElement === $('chat')) $('chat').blur(); }});
 entrar();
 requestAnimationFrame(frame);
-window.__casa = {S, yo, P, U, send, walkTo, goSit, hit, toTile, get scale() { return scale; }, get net() { return net; }};
+window.__casa = {S, yo, P, U, send, walkTo, goSit, hit, toTile, tiendaAbierta, tiendaXY, get scale() { return scale; }, get net() { return net; }};

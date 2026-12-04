@@ -1,9 +1,10 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=9';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=10';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
+import {muestra} from './casa-estilos.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida'], ['fue', 'Fuerza'], ['agi', 'Agilidad'], ['agu', 'Aguante'], ['int', 'Intelecto'], ['cri', 'Crítico'], ['vel', 'Velocidad']];
@@ -18,7 +19,7 @@ const INK = '#3b2a2a', INK2 = '#8a6a4a', TEAL = '#307068', GOOD = '#2f7d2b', BAD
 
 // ---- la mochila real ----
 let CTX = {S: {bag: []}, send: () => {}, startAim: () => {}};
-const SUB = {armas: 'Arma', espadas: 'Espada', arcos: 'Arco', bastones: 'Bastón', escudos: 'Escudo', armadura: 'Armadura', accesorios: 'Accesorio', lanzables: 'Lanzable', pociones: 'Poción', pergaminos: 'Pergamino', cultivos: 'Cultivo', naturaleza: 'Naturaleza', animales: 'Animal', crias: 'Cría', regalos: 'Coleccionable', llaves: 'Llave', cofres: 'Cofre', cocina: 'Receta', basura: 'Basura'};
+const SUB = {muebles: 'Mueble', decoracion: 'Decoración', paredes: 'Papel de pared', suelos: 'Suelo', armas: 'Arma', espadas: 'Espada', arcos: 'Arco', bastones: 'Bastón', escudos: 'Escudo', armadura: 'Armadura', accesorios: 'Accesorio', lanzables: 'Lanzable', pociones: 'Poción', pergaminos: 'Pergamino', cultivos: 'Cultivo', naturaleza: 'Naturaleza', animales: 'Animal', crias: 'Cría', regalos: 'Coleccionable', llaves: 'Llave', cofres: 'Cofre', cocina: 'Receta', basura: 'Basura'};
 const USO = {curar: 'Recupera toda tu vida.', rapido: 'Corres más rápido un rato.', gigante: 'Te vuelves gigante un rato.', regalar: 'Regálala a quien esté cerca.'};
 // Junta el ejemplar (calidad, estadísticas, serie, historia) con su plantilla (nombre, ícono, casilla).
 function view(it) {
@@ -40,6 +41,8 @@ const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload =
 async function load() {
   if (art.ui) return;
   [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=1'), fetch('./plaza/ui.json?v=1').then((r) => r.json()), loadImg('./plaza/objetos.png?v=1'), fetch('./plaza/objetos.json?v=1').then((r) => r.json())]);
+  // muebles, paredes y suelos: sus íconos salen del arte de la casa
+  [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/muebles.png?v=3'), fetch('./casa/muebles.json?v=3').then((r) => r.json()).then((m) => m.iconos).catch(() => ({}))]);
 }
 
 // ---- dibujo ----
@@ -65,7 +68,20 @@ function icon(item, x, y, {alpha = 1, gray = false} = {}) { // 16x16 centrado en
   if (gray) ctx.filter = 'grayscale(1) brightness(.55) sepia(.6)';
   if (item.icon && art.objMap[item.icon]) { const [sx, sy, w, h] = art.objMap[item.icon]; ctx.drawImage(art.obj, sx, sy, w, h, X(x - Math.floor(w / 2)), Y(y - Math.floor(h / 2)), w * U, h * U); }
   else if (item.atlas) { const f = frameCanvas(item.atlas, 1); ctx.drawImage(f, X(x - Math.floor(f.width / 2)), Y(y - Math.floor(f.height / 2)), f.width * U, f.height * U); }
+  else if (item.cat === 'hogar') hogarIcon(item, x, y);
   ctx.filter = 'none'; ctx.globalAlpha = 1;
+}
+const muestras = new Map();
+function hogarIcon(item, x, y) {
+  const c = item.casa || {}, k = c.pared ? 'pared' : c.piso ? 'piso' : null, id = item.tplId || item.id;
+  if (k) {
+    if (!muestras.has(id)) muestras.set(id, muestra(k, c[k]));
+    ctx.drawImage(muestras.get(id), X(x - 7), Y(y - 7), 14 * U, 14 * U);
+    ctx.fillStyle = INK; for (const [a, b, w, h] of [[-7, -8, 14, 1], [-7, 7, 14, 1], [-8, -7, 1, 14], [7, -7, 1, 14]]) ctx.fillRect(X(x + a), Y(y + b), w * U, h * U);
+    return;
+  }
+  const f = art.casaMap?.[id]; if (!f || !art.casa) return;
+  const [sx, sy, w, h] = f; ctx.drawImage(art.casa, sx, sy, w, h, X(x - Math.floor(w / 2)), Y(y - Math.floor(h / 2)), w * U, h * U);
 }
 function text(t, x, y, {size = 8, color = INK, align = 'left', weight = 600, outline = null} = {}) {
   ctx.font = `${weight} ${Math.round(size * U)}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
@@ -141,6 +157,7 @@ function tipLines(i, cmp) {
   for (const [k, v] of Object.entries(i.st || {})) { const d = cmp ? v - (cmp.st?.[k] || 0) : 0; add(`+${v} ${STAT_N[k]}`, {right: cmp && d ? (d > 0 ? '+' : '') + d : '', rcolor: d > 0 ? GOOD : BAD}); }
   if (cmp) for (const [k, v] of Object.entries(cmp.st || {})) if (!(k in (i.st || {}))) add(`−${v} ${STAT_N[k]}`, {color: BAD});
   if (i.uso) add('Usar: ' + i.uso, {color: GOOD, wrap: true});
+  if (i.cat === 'hogar') add('Para tu casa: sube por el camino de arriba de la plaza.', {color: TEAL, wrap: true});
   if (i.set && SETS[i.set]) {
     const S2 = SETS[i.set], have = Object.values(EQ).filter((e) => e.set === i.set).length, total = Object.values(TEMPLATES).filter((t) => t.set === i.set).length;
     add(`${S2.name} (${have}/${total})`, {color: TEAL, gap: 3});

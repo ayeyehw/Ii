@@ -24,7 +24,7 @@ const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 export const MAPS = {
   plaza: {
     name: 'Plaza', grass: 'claro',
-    sand: [[0, 136, 480, 48], [146, 56, 188, 212]],
+    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70]],
     spawn: [240, 224],
     exits: [
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
@@ -91,6 +91,7 @@ export const MAP_IDS = Object.keys(MAPS);
 export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
 export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
 export const BOARD = {map: 'plaza', x: 240, y: 80};              // tablón: apuestas de la carrera de gallinas
+export const CASAS_DOOR = {map: 'plaza', x: 274, y: 0, w: 36, h: 22}; // camino de arriba de la plaza: lleva a las casas (casa.html)
 export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
 export const SECRETS = [{id: 'arbol', map: 'plaza', x: 100, y: 100, r: 10}]; // escondite detrás del árbol rosado

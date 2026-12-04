@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL} from '../lib/plaza-core.mjs';
-import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
+import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
 import {BAG_SIZE,rollItem,addItem} from '../lib/plaza-items.mjs';
 const B=(r,o)=>[...(r.ledger.get(o)?.values()||[])];
@@ -27,6 +27,15 @@ test('mapas: inicio, llegadas y lugares de ítems se pueden pisar; hay camino a 
  assert.ok(findPath(SWORD.map,...MAPS[SWORD.map].spawn,SWORD.x,SWORD.y+12),'se llega a la espada');
  for(const s of SECRETS)assert.ok(walkable(s.map,s.x,s.y),'escondite pisable');
  assert.ok(walkable(FOUNTAIN.map,FOUNTAIN.x,FOUNTAIN.y+12),'se puede parar frente a la fuente');
+});
+test('puerta de las casas: se llega desde el inicio y no cae en otra salida',()=>{
+ const d=CASAS_DOOR,dentro=(x,y)=>x>=d.x&&x<=d.x+d.w&&y>=d.y&&y<=d.y+d.h,cx=d.x+d.w/2,cy=d.y+d.h/2;
+ assert.equal(exitAt(d.map,cx,cy,8),null,'no se mezcla con las salidas a otros mapas');
+ let pisable=false;for(let y=d.y;y<=d.y+d.h;y++)for(let x=d.x;x<=d.x+d.w;x++)if(walkable(d.map,x,y))pisable=true;
+ assert.ok(pisable,'hay donde pararse dentro de la puerta');
+ const p=findPath(d.map,...MAPS[d.map].spawn,cx,cy);assert.ok(p&&p.length,'hay camino desde el inicio');
+ assert.ok(dentro(...p.at(-1)),'el camino termina dentro de la puerta');
+ for(const [x,y] of p)assert.ok(walkable(d.map,x,y),'el camino se puede pisar');
 });
 test('colisiones: no se camina dentro de la fuente ni fuera del mapa',()=>{
  assert.equal(walkable('plaza',240,170),false);assert.equal(walkable('plaza',-5,100),false);

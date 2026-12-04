@@ -5,7 +5,7 @@ export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, ite
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
   [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=2'), img('./plaza/objetos.png?v=1'), fetch('./plaza/objetos.json?v=1').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
-  await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=2`); }));
+  await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=3`); }));
 }
 export const frame = (key) => G.A?.frames[key];
 // 'item_<plantilla>': si no está en el atlas, se busca su ícono en la hoja de objetos (centrado en 16x16).
@@ -78,6 +78,7 @@ export const ICONS = {
   corona: ['k...k...k', 'kk.kyk.kk', 'kykyyykyk', 'kyyyryyyk', 'kyyyyyyyk', 'kYYYYYYYk', 'kkkkkkkkk'],
   bombita: ['.....kk', '....k.y', '..kkk..', '.kddDk.', 'kdwdDDk', 'kddDDDk', 'kdDDDDk', '.kDDDk.', '..kkk..'],
   estrellita: ['...k...', '..kyk..', 'kkkyykk', 'kyyyyyk', '.kyyyk.', 'kyk.kyk', 'kk...kk'],
+  casita: ['....kkk....', '...krrrk...', '..krrrrrk..', '.krrrrrrrk.', 'kRRRRRRRRRk', '.kwwwwkkkk.', '.kbbwwkSSk.', '.kbbwwkSSk.', '.kwwwwkSyk.', 'kkkkkkkkkkk'],
 };
 export function drawIcon(ctx, name, x, y, s = 1) {
   const rows = ICONS[name]; if (!rows) return;

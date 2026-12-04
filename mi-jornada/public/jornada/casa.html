@@ -6,15 +6,16 @@
 <meta name="theme-color" content="#2a1c28">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=3">
+<link rel="stylesheet" href="./casa.css?v=4">
 </head>
 <body>
 <canvas id="cuarto" aria-label="La casa"></canvas>
 
 <header class="top" id="top">
-  <a class="btn" id="volver" href="./plaza.html" aria-label="Volver a la plaza">← Plaza</a>
+  <a class="btn" id="volver" href="./plaza.html?entrar" aria-label="Volver a la plaza">← Plaza</a>
   <span class="titulo" id="titulo">Casa</span>
   <button class="btn corazon" id="corazonBtn" type="button" hidden><b id="nCorazones">0</b></button>
+  <button class="btn abierta" id="abiertaBtn" type="button" hidden></button>
   <span class="ayuda" id="ayuda"></span>
 </header>
 
@@ -29,11 +30,20 @@
     <button class="btn" id="girarBtn" type="button">Girar <kbd>R</kbd></button>
     <button class="btn" id="moverBtn" type="button">Mover <kbd>M</kbd></button>
     <button class="btn" id="guardarBtn" type="button">Guardar <kbd>G</kbd></button>
+    <button class="btn ok" id="echarBtn" type="button" hidden>Pedir que salga</button>
     <button class="btn" id="listoBtn" type="button">Listo</button>
   </div>
   <div class="cajon" id="cajon" aria-label="Muebles guardados" hidden></div>
+  <div class="panel" id="casasPanel" hidden>
+    <div class="panel-top"><b>Casas</b><button class="btn x" id="casasCerrar" type="button" aria-label="Cerrar la lista">×</button></div>
+    <div class="lista" id="casasLista"></div>
+  </div>
   <div class="barra" id="barra">
-    <button class="btn" id="mueblesBtn" type="button" hidden>Muebles</button>
+    <div class="botones">
+      <button class="btn" id="casasBtn" type="button">Casas</button>
+      <button class="btn" id="tiendaBtn" type="button">Tienda</button>
+      <button class="btn" id="mueblesBtn" type="button" hidden>Muebles</button>
+    </div>
     <form class="charla" id="charla" autocomplete="off">
       <input id="chat" maxlength="80" placeholder="Di algo…" aria-label="Escribe un mensaje" enterkeyhint="send">
     </form>
@@ -44,6 +54,7 @@
   </div>
 </footer>
 
-<script type="module" src="./casa.js?v=5"></script>
+<canvas class="tienda-cv" id="tiendaCv" aria-label="Tienda del día" hidden></canvas>
+<script type="module" src="./casa.js?v=6"></script>
 </body>
 </html>

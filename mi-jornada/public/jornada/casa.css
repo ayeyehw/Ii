@@ -15,10 +15,12 @@ canvas{image-rendering:pixelated}
 .top>*{pointer-events:auto}
 .titulo{color:var(--paper);font-size:20px;text-shadow:0 2px 0 #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .corazon{padding:4px 8px}
+.abierta{padding:4px 8px}
+.abierta.cerrada{background:var(--paper2)}
 .corazon b{font-size:15px}
 .ayuda{color:var(--paper2);opacity:.8;font-size:14px;margin-left:auto;text-align:right;pointer-events:none}
 
-.aviso{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--paper);border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);padding:6px 12px;font-size:15px;text-align:center;pointer-events:none}
+.aviso{position:fixed;z-index:40;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--paper);border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);padding:6px 12px;font-size:15px;text-align:center;pointer-events:none}
 .estado{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--shade),0 3px 0 var(--ink);padding:14px 16px;text-align:center;line-height:1.5}
 .estado .btn{margin-top:10px}
 
@@ -26,7 +28,8 @@ canvas{image-rendering:pixelated}
 .abajo>*{pointer-events:auto}
 .acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:100%}
 .sel{color:var(--paper);text-shadow:0 2px 0 #000;font-size:15px;margin-right:2px}
-.barra{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:620px}
+.barra{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:660px}
+.botones{display:flex;gap:8px}
 .charla{flex:1 1 auto;min-width:0;max-width:380px;display:flex}
 #chat{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);box-shadow:inset 2px 2px 0 var(--shade);padding:7px 10px;-webkit-user-select:text;user-select:text;border-radius:0}
 #chat::placeholder{color:#8f7a6a}
@@ -43,9 +46,29 @@ canvas{image-rendering:pixelated}
 .carta i{position:absolute;left:0;right:0;bottom:-1px;font-style:normal;font-size:11px;background:var(--ink);color:var(--paper);line-height:1.3}
 .vacio{color:var(--ink);opacity:.6;padding:8px 6px;font-size:14px;grid-column:1/-1}
 
+/* Lista de casas */
+.panel{width:min(440px,100%);max-height:min(46vh,340px);display:flex;flex-direction:column;background:var(--paper2);border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.panel-top{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 12px;border-bottom:2px solid var(--shade)}
+.panel-top b{font-size:17px}
+.panel .x{padding:2px 9px}
+.lista{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px;touch-action:pan-y}
+.casa-fila{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--shade);padding:6px 10px;cursor:pointer}
+.casa-fila:active{transform:translateY(2px)}
+.casa-fila.aqui{background:var(--gold)}
+.casa-fila .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.casa-fila .nom i{font-style:normal;font-size:13px;opacity:.7}
+.casa-fila .dato{display:inline-flex;align-items:center;gap:5px;font-size:15px}
+.casa-fila:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* Tienda: el cuaderno se dibuja en su propio lienzo, encima de todo */
+.tienda-cv{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:30;image-rendering:pixelated;touch-action:none}
+body.tienda-abierta .top,body.tienda-abierta .abajo{opacity:0;pointer-events:none}
+body.tienda-abierta .top *,body.tienda-abierta .abajo *{pointer-events:none!important}
+
 /* Celular de lado: la bandeja y las acciones van a los costados del cuarto, que así no se achica. */
 @media (max-height:500px) and (min-aspect-ratio:3/2){
-  .cajon{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(50px + env(safe-area-inset-top));bottom:calc(56px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);grid-auto-rows:min-content;align-content:start;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+  .cajon,.panel{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(50px + env(safe-area-inset-top));bottom:calc(56px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);grid-auto-rows:min-content;align-content:start;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+  .panel{display:flex;width:min(320px,42vw);max-height:none;grid-template-columns:none}
   .acciones{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(50px + env(safe-area-inset-top));flex-direction:column;align-items:stretch;flex-wrap:nowrap;max-width:200px}
   .sel{text-align:center;margin:0}
   .acciones .btn{justify-content:center}
@@ -62,3 +85,5 @@ canvas{image-rendering:pixelated}
   .aviso{top:calc(6px + env(safe-area-inset-top));left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;max-width:44%;font-size:14px;padding:4px 10px}
 }
 @media (max-width:520px){.ayuda{display:none}.btn kbd{display:none}}
+/* Celular vertical: los botones arriba y el chat abajo */
+@media (max-width:560px){.barra{flex-wrap:wrap}.botones{flex:1 1 100%;justify-content:center}}

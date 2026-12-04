@@ -1,8 +1,8 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
-import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=10';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=9';
+import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=11';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=10';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=10';
@@ -685,6 +685,7 @@ function interactables(map) {
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
+  if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
   return list;
 }
@@ -712,6 +713,12 @@ function render(t) {
       const off = i * 6 + ((t / 120) % 4), x = left ? e.x + 12 - off : e.x + e.w - 17 + off;
       ctx.save(); if (left) { ctx.translate(x + 5, 0); ctx.scale(-1, 1); drawIcon(ctx, 'flecha', 0, cy, 1); } else drawIcon(ctx, 'flecha', x, cy, 1); ctx.restore();
     }
+    ctx.globalAlpha = 1;
+  }
+  if (S.mode === 'game' && S.map === CASAS_DOOR.map) { // camino a las casas: flechas que suben
+    const d = CASAS_DOOR, x = Math.round(d.x + d.w / 2 - 3.5);
+    ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t / 250);
+    for (let i = 0; i < 2; i++) { const y = Math.round(d.y + d.h + 12 - i * 6 - ((t / 120) % 4)); ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 2); drawIcon(ctx, 'flecha', 0, 0, 1); ctx.restore(); }
     ctx.globalAlpha = 1;
   }
   if (S.map === 'plaza') drawDrops(t, true);
@@ -984,13 +991,16 @@ function menuAction(id) {
   if (id === 'jugar') { if (!S.logged) { location.href = './'; return; } enterGame(); }
   else openSheet(id);
 }
-function enterGame() {
+function enterGame(toque = true) {
   closeSheets();
   S.mode = 'game'; S.entered = true; document.body.classList.replace('en-menu', 'en-juego'); Audio.setLevel(0.28);
   connect();
-  // En celular: pantalla completa y horizontal (donde el navegador lo permite).
-  if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  if (toque) pantallaCompleta();
   snapCamera = true;
+}
+// En celular: pantalla completa y horizontal (donde el navegador lo permite; solo después de un toque).
+function pantallaCompleta() {
+  if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
 function openMenu() { S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
 function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO) netState('ok'); }
@@ -1076,6 +1086,7 @@ function step(dt, t) {
   }
   for (const s of SECRETS) if (s.map === S.map && !S.searched.has(s.id) && Math.hypot(s.x - me.x, s.y - me.y) <= s.r && t - S.stillSince > 1500) { S.searched.add(s.id); flushMove(t, true); send({t: 'search'}); }
   if (exitAt(S.map, me.x, me.y, 0)) { S.warping = true; S.path = null; flushMove(t, true); send({t: 'warp'}); setTimeout(() => { S.warping = false; }, 2500); }
+  if (enPuerta(S.map, me.x, me.y)) { flushMove(t, true); irACasas(); }
   updateActButton(me);
 }
 function stepChicks(dt, t) {
@@ -1119,11 +1130,21 @@ function flushMove(t, force) {
   if (!walkable(S.map, x, y)) return;
   S.lastSend = t; S.sentX = x; S.sentY = y; send({t: 'move', x, y});
 }
+// El camino de arriba de la plaza lleva a las casas (otra página: casa.html).
+const enPuerta = (map, x, y, m = 0) => map === CASAS_DOOR.map && x >= CASAS_DOOR.x - m && x <= CASAS_DOOR.x + CASAS_DOOR.w + m && y >= CASAS_DOOR.y - m && y <= CASAS_DOOR.y + CASAS_DOOR.h + m;
+function irACasas() {
+  if (S.yendo) return; S.yendo = true; S.warping = true; S.path = null; S.keys.clear(); S.joy = null;
+  Audio.play('viaje'); const f = document.createElement('div'); f.className = 'fundido'; document.body.append(f);
+  setTimeout(() => { location.href = DEMO ? './casa.html?demo' : './casa.html'; }, 280);
+}
+addEventListener('pageshow', (e) => { if (e.persisted && S.yendo) location.reload(); }); // volver con "atrás" a una página congelada
 function walkTo(wx, wy, goal = null) {
   const me = meP(); if (!me || S.warping) return;
   S.goal = goal;
   const e = exitAt(S.map, wx, wy, 16);
   if (e) { wx = e.x < MAP_W / 2 ? e.x + 3 : e.x + e.w - 3; wy = Math.max(e.y + 8, Math.min(e.y + e.h - 8, wy)); }
+  const puerta = !e && enPuerta(S.map, wx, wy, 8);
+  if (puerta) { wx = Math.max(CASAS_DOOR.x + 6, Math.min(CASAS_DOOR.x + CASAS_DOOR.w - 6, wx)); wy = CASAS_DOOR.y + CASAS_DOOR.h - 3; }
   const path = findPath(S.map, me.x, me.y, wx, wy);
   if (path) { if (e) path.push([wx, wy]); S.path = path; if (!path.length) { S.path = null; arrive(); } }
 }
@@ -1139,6 +1160,7 @@ function interact(it) {
   else if (it.kind === 'wish') openSheet('fuente');
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'eggs') openSheet('huevos');
+  else if (it.kind === 'casas') irACasas();
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 function attack() { const me = meP(); if (!me) return; me.swingAt = now0(); send({t: 'hit', dir: me.flip ? -1 : 1}); }
@@ -1153,7 +1175,8 @@ function updateActButton(me) {
   if (key === lastAct || !G.A) return; lastAct = key;
   const c = $('actIcon'), g = c.getContext('2d'); g.clearRect(0, 0, 48, 48); g.imageSmoothingEnabled = false;
   const icon = it ? it.icon : S.weapon === 'espada' ? 'item_espada' : 'guante', f = G.A.frames[icon];
-  const s = Math.max(1, Math.floor(44 / Math.max(f[2], f[3]))); drawFrame(g, icon, (48 - f[2] * s) / 2, (48 - f[3] * s) / 2, false, s);
+  if (f) { const s = Math.max(1, Math.floor(44 / Math.max(f[2], f[3]))); drawFrame(g, icon, (48 - f[2] * s) / 2, (48 - f[3] * s) / 2, false, s); }
+  else { const [w, h] = iconSize(icon), s = Math.max(1, Math.floor(40 / Math.max(w, h))); drawIcon(g, icon, Math.round((48 - w * s) / 2), Math.round((48 - h * s) / 2), s); }
   $('actLabel').textContent = it ? it.label : 'Golpe';
 }
 
@@ -1411,7 +1434,7 @@ function frame(t) {
 }
 if (DEMO) window.__pz = {S, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=6').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=7').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
@@ -1419,6 +1442,11 @@ async function boot() {
   if (DEMO) { S.name = 'Tú'; S.admin = true; }
   else {
     try { const r = await fetch('/api/plaza/avatar'); if (r.ok) { const d = await r.json(); S.logged = true; S.name = d.name; S.admin = !!d.admin; } } catch {}
+  }
+  if (QS.has('entrar') && S.logged) { // vuelve de una casa: directo a la plaza; el sonido arranca con el primer toque
+    S.sub = 'main'; enterGame(false);
+    const despertar = () => { Audio.unlock(); pantallaCompleta(); removeEventListener('pointerdown', despertar); removeEventListener('keydown', despertar); };
+    addEventListener('pointerdown', despertar); addEventListener('keydown', despertar);
   }
   requestAnimationFrame(frame);
 }

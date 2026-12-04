@@ -111,3 +111,6 @@ body.en-juego .hud>*{pointer-events:auto}
 .race-amt{display:flex;gap:6px;margin-top:8px}
 .race-amt .px-btn{flex:1}
 .race-amt .px-btn.sel{background:var(--gold)}
+/* ir a las casas: la plaza se funde al color de la casa antes de cambiar de página */
+.fundido{position:fixed;inset:0;z-index:99;background:#2a283a;pointer-events:none;animation:fundido .28s ease-in forwards}
+@keyframes fundido{from{opacity:0}to{opacity:1}}
