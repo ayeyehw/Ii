@@ -194,3 +194,17 @@ test('hibernación con gente dentro de una casa: al despertar todo sigue funcion
  await woke.webSocketMessage(b,JSON.stringify({t:'prender',uid:lamp.uid}));
  assert.equal(b.last('luz').on,true);
 });
+test('echar: quien fue echado no vuelve en 10 minutos aunque la sala se duerma o se reinicie',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});
+ const a=await enter(room,ctx,'ana',{casa:'mia'}),id=a.last('hello').casa.id;
+ const b=await enter(room,ctx,'beto',{casa:id});
+ const beto=[...room.room.players.values()].find(p=>p.owner==='beto');
+ await room.webSocketMessage(a,JSON.stringify({t:'echar',id:beto.id}));
+ assert.equal(b.last('aviso').k,'echado');assert.notEqual(b.last('hello').casa.id,id);
+ const woke=new PlazaRoom(ctx,{}); // la sala se durmió con las dos conexiones abiertas y despertó
+ await woke.webSocketMessage(b,JSON.stringify({t:'casa',id}));
+ assert.equal(b.last('aviso').k,'vetado','al despertar sigue sin poder entrar');assert.notEqual(b.last('hello').casa.id,id);
+ const c2=again(ctx),fresh=new PlazaRoom(c2,{}),b2=await enter(fresh,c2,'beto',{casa:id}); // reinicio (p. ej. al publicar)
+ assert.equal(b2.last('aviso').k,'vetado','tras un reinicio tampoco');assert.notEqual(b2.last('hello').casa.id,id);
+ assert.ok(!JSON.stringify(b2.sent).includes('vetos'),'los vetos nunca llegan al navegador');
+});

@@ -22,8 +22,10 @@ const sucia = (room, casa) => room.casasSucias.add(casa.id);
 export function cleanCasa(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.owner !== 'string' || !x.owner) return null;
   const likes = x.likes && typeof x.likes.day === 'string' && Array.isArray(x.likes.de) ? {day: x.likes.day, de: x.likes.de.filter((o) => typeof o === 'string').slice(0, 500)} : {day: '', de: []};
+  // vetos: [[owner, hasta], ...] de quienes la dueña pidió que salieran; se guardan con la casa y nunca van al navegador.
+  const vetos = Array.isArray(x.vetos) ? x.vetos.filter((v) => Array.isArray(v) && typeof v[0] === 'string' && Number.isFinite(v[1])).map(([o, t]) => [o, t]).slice(-200) : [];
   return {id: x.id, owner: x.owner, nombre: typeof x.nombre === 'string' && x.nombre ? x.nombre : 'Compañero', w: CASA_W, h: CASA_H, door: [...PUERTA],
-    abierta: x.abierta !== false, corazones: Number.isInteger(x.corazones) && x.corazones >= 0 ? x.corazones : 0, likes, creada: Number.isFinite(x.creada) ? x.creada : 0};
+    abierta: x.abierta !== false, corazones: Number.isInteger(x.corazones) && x.corazones >= 0 ? x.corazones : 0, likes, vetos, creada: Number.isFinite(x.creada) ? x.creada : 0};
 }
 export function registrar(room, casa) {
   const c = cleanCasa(casa);
@@ -83,10 +85,14 @@ export function listaCasas(room, owner) {
 export function noEntra(room, casa, owner, now) {
   if (casa.owner === owner) return null;
   if (!casa.abierta) return 'cerrada';
-  if ((room.vetos.get(casa.id + ' ' + owner) || 0) > now) return 'vetado';
+  if (casa.vetos.some(([o, t]) => o === owner && t > now)) return 'vetado';
   return gente(room, casa).filter((p) => p.owner !== owner).length >= CASA_MAX ? 'llena' : null;
 }
-export const vetar = (room, casa, owner, now) => room.vetos.set(casa.id + ' ' + owner, now + VETO_MS);
+// Le cierra la casa a esa persona por VETO_MS; queda en el registro de la casa (sobrevive a que la sala se duerma).
+export function vetar(room, casa, owner, now) {
+  casa.vetos = [...casa.vetos.filter(([o, t]) => o !== owner && t > now), [owner, now + VETO_MS]];
+  sucia(room, casa);
+}
 
 // Se puede pisar: dentro del cuarto, sin mueble (las alfombras se pisan).
 export function pisable(room, casa, x, y) {

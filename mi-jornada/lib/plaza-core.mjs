@@ -71,7 +71,7 @@ export function cleanProfile(x, seedLook) {
 export function createRoom() {
   return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
-    casas: new Map(), casaDe: new Map(), casasSucias: new Set(), vetos: new Map()};
+    casas: new Map(), casaDe: new Map(), casasSucias: new Set()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
