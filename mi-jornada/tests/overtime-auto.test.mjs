@@ -7,7 +7,7 @@ const base={shifts:[shift('2026-12-05','11:00','20:00',true),shift('2026-12-04',
 
 test('día libre trabajado: todo es extra, menos 30 min si pasa de 6 h',()=>{
  const r=applyAutoOvertime({...base,marks:[mark('2026-12-05','11:02:00','in'),mark('2026-12-05','19:40:00','out')]},ctx);
- assert.equal(r.added.length,1);assert.equal(r.added[0].date,'2026-12-05');assert.equal(r.added[0].minutes,8*60+38-30);assert.match(r.added[0].note,/día libre/);
+ assert.equal(r.added.length,1);assert.equal(r.added[0].date,'2026-12-05');assert.equal(r.added[0].minutes,8*60+38-30);assert.equal(r.added[0].parts[0].kind,'libre');
 });
 test('salida tarde: cuenta desde el horario si supera el mínimo; poco tiempo no cuenta',()=>{
  const r=applyAutoOvertime({...base,marks:[mark('2026-12-04','10:58:00','in'),mark('2026-12-04','20:51:00','out'),mark('2026-12-03','10:59:00','in'),mark('2026-12-03','20:09:00','out')]},ctx);
@@ -29,12 +29,12 @@ test('marcas incompletas o detección apagada: no registra; corregir marcas actu
  assert.equal(again.added.length,0);assert.equal(again.overtime[0].minutes,300);
  assert.equal(applyAutoOvertime({...base,overtime:again.overtime,marks:[mark('2026-12-05','11:00:00','in'),mark('2026-12-05','16:00:00','out')]},ctx).changed,false,'estable');
 });
-test('colación marcada (4 marcas): día libre no descuenta 30 min extra; colación larga compensa salida tarde',()=>{
+test('colación marcada (4 marcas): día libre no descuenta 30 min extra; colación larga queda como descuento',()=>{
  const off=applyAutoOvertime({...base,marks:[mark('2026-12-05','11:00:00','in'),mark('2026-12-05','15:00:00','out'),mark('2026-12-05','15:45:00','in'),mark('2026-12-05','20:00:00','out')]},ctx);
- assert.equal(off.added[0].minutes,4*60+4*60+15);assert.match(off.added[0].note,/colación que marcaste/);
- // turno 11–20 con 30 de colación = 510 min; sale 20:40 pero tomó 60 min de colación → real 520 → 10 min (< 15, no cuenta)
+ assert.equal(off.added[0].minutes,4*60+4*60+15);
+ // sale 20:40 pero tomó 60 min de colación → salida tarde 40 y descuento por colación larga 30, cada uno con tu sí o no
  const long=applyAutoOvertime({...base,marks:[mark('2026-12-04','11:00:00','in'),mark('2026-12-04','15:00:00','out'),mark('2026-12-04','16:00:00','in'),mark('2026-12-04','20:40:00','out')]},ctx);
- assert.equal(long.added.length,0);
+ assert.deepEqual(long.added[0].parts.map(x=>[x.kind,x.minutes]),[['salida',40]]);assert.deepEqual(long.added[0].less.map(x=>[x.kind,x.minutes]),[['colacion_larga',30]]);
  // colación normal (30) y sale 20:40 → 40 min
  const ok=applyAutoOvertime({...base,marks:[mark('2026-12-04','11:00:00','in'),mark('2026-12-04','15:00:00','out'),mark('2026-12-04','15:30:00','in'),mark('2026-12-04','20:40:00','out')]},ctx);
  assert.deepEqual(ok.added.map(x=>[x.date,x.minutes]),[['2026-12-04',40]]);

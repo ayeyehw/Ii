@@ -1,9 +1,10 @@
+import {validatePaySettings} from './domain/excedentes.mjs';
 import {validate,validateOvertime} from './validation.mjs';
 import {validateMarks} from './geo-validation.mjs';
 import {periodOf} from './domain/core.mjs';
 export class JournalError extends Error {constructor(message,status=400){super(message);this.status=status;}}
 export const emptyState=()=>({shifts:[],overtime:[],marks:[],googleClientId:'',settings:{overtimeRate:5000}});
-function validateSettings(x){const rate=x?.overtimeRate??5000;if(!Number.isInteger(rate)||rate<0||rate>200000)throw new JournalError('Valor de hora extra inválido.');const auto=x?.autoOvertime??true,threshold=x?.autoThreshold??15,dismissed=x?.dismissedAuto??[];if(typeof auto!=='boolean'||!Number.isInteger(threshold)||threshold<1||threshold>240||!Array.isArray(dismissed)||dismissed.length>500||dismissed.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw new JournalError('Ajustes de horas extra inválidos.');return {overtimeRate:rate,autoOvertime:auto,autoThreshold:threshold,dismissedAuto:dismissed};}
+function validateSettings(x){const rate=x?.overtimeRate??5000;if(!Number.isInteger(rate)||rate<0||rate>200000)throw new JournalError('Valor de hora extra inválido.');const auto=x?.autoOvertime??true,threshold=x?.autoThreshold??15,dismissed=x?.dismissedAuto??[];if(typeof auto!=='boolean'||!Number.isInteger(threshold)||threshold<1||threshold>240||!Array.isArray(dismissed)||dismissed.length>500||dismissed.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw new JournalError('Ajustes de horas extra inválidos.');let pay;try{pay=validatePaySettings(x);}catch(e){throw new JournalError(e.message);}return {overtimeRate:rate,autoOvertime:auto,autoThreshold:threshold,dismissedAuto:dismissed,...pay};}
 export function validateState(s){
  if(!s||!Array.isArray(s.shifts)||s.shifts.length>5000)throw new JournalError('Turnos inválidos.');s.shifts.forEach(validate);validateOvertime(s.overtime);validateMarks(s.marks||[]);
  if(new Set(s.shifts.map(x=>x.date)).size!==s.shifts.length||new Set(s.shifts.map(x=>x.id)).size!==s.shifts.length)throw new JournalError('Hay turnos duplicados.');

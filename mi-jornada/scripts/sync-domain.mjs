@@ -1,5 +1,5 @@
 import {mkdirSync,copyFileSync} from 'node:fs';
-const files=['core.mjs','geo-core.mjs','attendance.mjs','monthly.mjs','overtime-auto.mjs'];
+const files=['core.mjs','geo-core.mjs','attendance.mjs','monthly.mjs','overtime-auto.mjs','excedentes.mjs'];
 mkdirSync('lib/domain',{recursive:true});
 for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);
 // La Plaza nace en el servidor: sus reglas se copian al navegador (opciones del personaje, límites del mundo).
