@@ -11,8 +11,8 @@ const run=(marks,extra={})=>applyAutoOvertime({...base,marks,...extra},ctx);
 test('día con turno: entrada antes, colación corta y salida tarde, cada una con desde y hasta',()=>{
  const r=run(day('2026-12-04','10:30:40','15:00:03','15:10:59','20:40:51'));
  const x=r.added[0];
- assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.from,p.to,p.ok]),[['entrada',30,'10:30','11:00',null],['colacion',20,'15:00','15:10',null],['salida',40,'20:00','20:40',null]]);
- assert.equal(x.minutes,90);assert.deepEqual(x.plan,{start:'11:00',end:'20:00',break:30});assert.equal(x.note,'');assert.deepEqual(x.less,[]);
+ assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.from,p.to,p.ok]),[['entrada',29,'10:30','11:00',null],['colacion',19,'15:00','15:10',null],['salida',41,'20:00','20:40',null]]);
+ assert.equal(x.minutes,89);assert.deepEqual(x.plan,{start:'11:00',end:'20:00',break:30});assert.equal(x.note,'');assert.deepEqual(x.less,[]);
 });
 test('descuentos: atraso, colación larga y salida antes; bajo el mínimo no cuenta',()=>{
  const x=run(day('2026-12-04','11:20:00','15:00:00','15:50:00','20:40:00')).added[0];
@@ -91,9 +91,18 @@ test('informe del periodo y respaldo PDF/Excel con marcas, respuestas, valor y l
  let x=run(marks).added[0];x=answer(x,'parts','salida',true,'2026-12-05T09:12:00');x=answer(x,'parts','entrada',false,'2026-12-05T09:13:00');x={...x,status:'rejected'};
  const data={...base,marks,overtime:[x],settings:{salary:[{from:'2026-01',base:553553,hours:null}],payslips:[{month:'2026-12',hundredths:148,amount:6827}]}};
  const r=monthlyReport(data,'2026-12',new Date('2026-12-10T12:00:00Z'));
- assert.equal(r.totals.extras,58);assert.equal(r.totals.rejected,58);assert.equal(r.excedentes.money,4459);
+ assert.equal(r.totals.extras,59);assert.equal(r.totals.rejected,59);assert.equal(r.excedentes.money,4536);
  assert.deepEqual(r.excedentes.days[0].marks,['10:30:12','20:58:40']);
  const html=printableReport(r);
  for(const t of ['Excedentes de horario','10:30:12','Salida tarde','Sí, lo hice · 2026-12-05 09:12','No corresponde','No aprobado','$4.613','553.553','1,48 h','$6.827'])assert.ok(html.includes(t),'falta '+t);
  assert.ok(makeWorkbook(r).length>1000);
+});
+test('un registro que ya existía nunca se borra solo, aunque la regla nueva no lo detecte',()=>{
+ const old={id:'auto-2026-12-04',date:'2026-12-04',minutes:15,note:'Saliste 15 min después del horario (20:00 → 20:14) · detectado por tus marcas',status:'registered',paidDate:'',auto:true};
+ const r=run(day('2026-12-04','11:00:00','20:05:00'),{overtime:[old]});
+ assert.deepEqual(r.overtime,[old]);
+});
+test('los segundos cuentan como antes: salir 20:14:51 con mínimo 15 es salida tarde de 15 min',()=>{
+ const x=run(day('2026-12-04','11:00:10','20:14:51')).added[0];
+ assert.deepEqual(x.parts.map(p=>[p.kind,p.minutes,p.to]),[['salida',15,'20:14']]);
 });

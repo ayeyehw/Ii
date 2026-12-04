@@ -3,7 +3,7 @@
 //  - Día con turno: partes "entrada antes", "colación más corta" (si marcaste colación) y "salida tarde"; y, al revés,
 //    descuentos "llegaste tarde", "colación más larga" y "saliste antes". Bajo el mínimo no cuenta ni a favor ni en contra.
 //  - Día libre o sin turno con marcas completas: una parte con todo lo trabajado (con 2 marcas y más de 6 h, menos 30 min).
-//  - Los minutos salen de las horas sin segundos, las mismas que se muestran, para que cuadren a mano.
+//  - Los minutos se calculan con los segundos de las marcas (redondeados), como siempre.
 // Respeta: registros a mano, los que ya tienen respuesta de tu empleador, descartados, meses cerrados y tus respuestas.
 import {addDays, minutes as toMin, periodOf} from './core.mjs';
 import {analyzeAttendance} from './attendance.mjs';
@@ -12,7 +12,7 @@ import {mergeItems, sameItems} from './excedentes.mjs';
 export const AUTO_DEFAULTS = {autoOvertime: true, autoThreshold: 15};
 const WINDOW_DAYS = 62;
 const hm = (t) => t.slice(0, 5);
-const at = (date, t) => new Date(`${date}T${hm(t)}:00Z`).getTime();
+const at = (date, t) => new Date(`${date}T${t.length > 5 ? t.slice(0, 8) : t + ':00'}Z`).getTime(); // con segundos, como siempre
 const gap = (a, b) => Math.round((a - b) / 60000);
 const LEGACY_NOTE = /· detectado por tus marcas$/;
 
@@ -83,6 +83,7 @@ export function applyAutoOvertime(data, ctx) {
     const editable = x.auto && (x.status || 'registered') === 'registered' && x.date >= from && !closed.has(periodOf(x.date));
     if (!editable) { next.push(x); continue; }
     const hit = found.get(x.date);
+    if (!hit && !Array.isArray(x.parts) && !manualDates.has(x.date) && !dismissed.has(x.date) && settings.autoOvertime) { next.push(x); continue; } // registro anterior: nunca se borra solo
     if (!hit || manualDates.has(x.date) || dismissed.has(x.date) || !settings.autoOvertime) { changed = true; continue; } // ya no corresponde
     const note = Array.isArray(x.parts) ? x.note : LEGACY_NOTE.test(x.note || '') ? '' : x.note;
     const upd = {...x, minutes: hit.minutes, note, plan: hit.plan, parts: mergeItems(x.parts, hit.parts), less: mergeItems(x.less, hit.less)};
