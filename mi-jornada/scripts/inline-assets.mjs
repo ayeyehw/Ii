@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,writeFileSync,statSync} from 'node:fs';
 import {join,relative,extname} from 'node:path';
 import {createHash} from 'node:crypto';
 const root='dist/client',server='dist/server';
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg','.woff2':'font/woff2','.woff':'font/woff'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2','.woff':'font/woff'};
 const files={};
 const PREVIEW=process.env.PREVIEW==='1';
 (function walk(dir){for(const name of readdirSync(dir)){const p=join(dir,name);if(statSync(p).isDirectory())walk(p);else{if(!PREVIEW&&/theme-/.test(name))continue;const path='/'+relative(root,p).split('\\').join('/');let buf=readFileSync(p);if(!PREVIEW&&name.endsWith('.html'))buf=Buffer.from(buf.toString().replace(/<script src="\.\/theme-loader\.js[^"]*"><\/script>/g,''));files[path]=[types[extname(p).toLowerCase()]||'application/octet-stream',buf.toString('base64'),createHash('sha1').update(buf).digest('hex').slice(0,16)];}}})(root);
