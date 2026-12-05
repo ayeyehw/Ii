@@ -1,6 +1,6 @@
 # La casa nueva de La Plaza: diseño (primera versión para tus compañeros)
 
-Fecha: 2026-12-05 · Estado: aprobado por Alejandro ("Súbelo entonces"); actualizado el mismo día con sus pedidos nuevos (casa vacía con cama de campamento, decorar sin recargar, música y sonidos, muebles en Blender), por aprobar de nuevo
+Fecha: 2026-12-05 · Estado: aprobado por Alejandro ("Apruebo el diseño", 2026-12-05), con la mochila, la tienda aparte, los básicos y las cosas vivas
 
 ## Intención
 
@@ -26,7 +26,7 @@ Por dentro, la casa sigue siendo la de la fase 1 (`2026-12-03-hogar-design.md`):
 
 ## Fuera de alcance
 
-Ampliar la casa (Tito solo la nombra como algo de más adelante), mascota, cosas en la pared y sobre mesas, acostarse, radio, clima, buzón, venta e intercambio de muebles y otros cuartos.
+Ampliar la casa (Tito solo la nombra como algo de más adelante), mascota, acostarse, radio, clima, buzón, venta e intercambio de muebles y otros cuartos.
 
 También llegan después (respuestas de Alejandro):
 - los muebles de muestra de la demo (cama, sofá, estante, velador, escritorio, silla, cómoda, mesa de centro, puf, plantas y lámpara de pie), como una colección nueva;
@@ -80,6 +80,7 @@ También llegan después (respuestas de Alejandro):
 - Es un mueble como los demás: se mueve, se gira, se guarda en la mochila y uno se sienta en ella (sobre el saco, a 13,5 cm del piso).
 - El modelo es el de Blender de la demo: colchoneta verde, saco de dormir naranjo acolchado con la punta doblada (forro a cuadros) y almohada. 1,10 × 0,56 m.
 - Las casas que ya existen (de la fase 1, sin anunciar) quedan como están; si no tienen la cama, la reciben en la mochila una vez.
+- Los básicos (mesa, silla, repisa, baúl, lámpara de mesa, tazón, planta chica, alfombra trenzada y cuadro) llegan a la mochila, uno de cada uno, sin precio y fuera de la tienda; las casas viejas los reciben una vez. La pieza queda vacía: lo demás lo eliges tú.
 
 ### Muebles
 - Cada plantilla del catálogo con huella (`casa.fp`) tiene su modelo 3D (los 14 de la demo, rehechos en limpio, y los nuevos de Blender). Va en su esquina (i, j), centrado en su huella, y ocupa exactamente `fpOf(tpl, dir)`.
