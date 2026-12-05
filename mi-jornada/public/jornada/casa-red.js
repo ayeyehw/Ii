@@ -1,6 +1,6 @@
 // Conexión de la casa con la plaza: el servidor de verdad (WebSocket) o la demo (?demo), que corre
 // la misma lógica del servidor aquí mismo, con compañeros simulados que vienen de visita.
-import {createRoom, join, handle} from './plaza-core.mjs?v=11';
+import {createRoom, join, handle} from './plaza-core.mjs?v=12';
 import {rollItem, addItem} from './plaza-items.mjs';
 import {gridDe} from './plaza-casas.mjs';
 import {MUEBLES, findPath, cellsOf, isFree} from './casa-core.mjs';
@@ -38,7 +38,7 @@ const NOMBRES = ['Valeria', 'Diego', 'Sofía', 'Mateo'];
 const FRASES = ['¡Qué linda tu casa!', 'Me encanta el sofá gato', '¿Dónde compraste esa lámpara?', 'Aquí se está calentito', 'Vengo por el cafecito',
   '¿Me prestas el puf?', 'Qué buen piso', 'jajaja', '¿Hoy quién cierra?', 'Mañana te visito otra vez', 'Ese helecho necesita agua'];
 const MUESTRA = ['puff_gato', 'lampara_hongo', 'mesa_tronco', 'helecho', 'sillon_huevo', 'lampara_gallina', 'alfombra_musgo', 'mesita_gato',
-  'pared_hojas', 'piso_pasto', 'pared_cuadros', 'piso_baldosa'];
+  'pared_hojas', 'pared_neon', 'piso_neon', 'piso_baldosa'];
 const U = 16;                                                          // unidades por casilla dentro de una casa
 
 function demoNet({nombre, look, onMsg}) {

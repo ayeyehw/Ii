@@ -3,58 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#2a1c28">
+<meta name="theme-color" content="#1a1418">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=4">
+<link rel="stylesheet" href="./casa.css?v=5">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
-<canvas id="cuarto" aria-label="La casa"></canvas>
+<canvas id="pieza" aria-label="La casa"></canvas>
 
-<header class="top" id="top">
-  <a class="btn" id="volver" href="./plaza.html?entrar" aria-label="Volver a la plaza">← Plaza</a>
-  <span class="titulo" id="titulo">Casa</span>
-  <button class="btn corazon" id="corazonBtn" type="button" hidden><b id="nCorazones">0</b></button>
-  <button class="btn abierta" id="abiertaBtn" type="button" hidden></button>
-  <span class="ayuda" id="ayuda"></span>
-</header>
+<div id="hud">
+  <a id="plaza" class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa" aria-label="Volver a la plaza"><canvas></canvas><span class="rotulo">Plaza</span></a>
+</div>
+<p id="titulo" class="rotulo"></p>
 
-<div class="aviso" id="aviso" role="status" hidden></div>
-<div class="estado" id="estado" role="alert" hidden></div>
+<div id="carga" role="status"><canvas id="cargaBarra" width="64" height="8"></canvas></div>
+<div class="estado" id="estado" role="alert" hidden><p id="estadoTxt"></p><a class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa"><canvas></canvas><span class="rotulo">Plaza</span></a></div>
 
-<footer class="abajo">
-  <div class="acciones" id="acciones" hidden>
-    <span class="sel" id="selNombre"></span>
-    <button class="btn ok" id="sentarBtn" type="button" hidden>Sentarse</button>
-    <button class="btn ok" id="luzBtn" type="button" hidden>Prender</button>
-    <button class="btn" id="girarBtn" type="button">Girar <kbd>R</kbd></button>
-    <button class="btn" id="moverBtn" type="button">Mover <kbd>M</kbd></button>
-    <button class="btn" id="guardarBtn" type="button">Guardar <kbd>G</kbd></button>
-    <button class="btn ok" id="echarBtn" type="button" hidden>Pedir que salga</button>
-    <button class="btn" id="listoBtn" type="button">Listo</button>
-  </div>
-  <div class="cajon" id="cajon" aria-label="Muebles guardados" hidden></div>
-  <div class="panel" id="casasPanel" hidden>
-    <div class="panel-top"><b>Casas</b><button class="btn x" id="casasCerrar" type="button" aria-label="Cerrar la lista">×</button></div>
-    <div class="lista" id="casasLista"></div>
-  </div>
-  <div class="barra" id="barra">
-    <div class="botones">
-      <button class="btn" id="casasBtn" type="button">Casas</button>
-      <button class="btn" id="tiendaBtn" type="button">Tienda</button>
-      <button class="btn" id="mueblesBtn" type="button" hidden>Muebles</button>
-    </div>
-    <form class="charla" id="charla" autocomplete="off">
-      <input id="chat" maxlength="80" placeholder="Di algo…" aria-label="Escribe un mensaje" enterkeyhint="send">
-    </form>
-    <div class="gestos-caja">
-      <button class="btn" id="gestosBtn" type="button" aria-label="Gestos" title="Gestos"></button>
-      <div class="gestos" id="gestos" hidden></div>
-    </div>
-  </div>
-</footer>
-
-<canvas class="tienda-cv" id="tiendaCv" aria-label="Tienda del día" hidden></canvas>
-<script type="module" src="./casa.js?v=6"></script>
+<script src="./casa/ui.js?v=1"></script>
+<script type="module" src="./casa.js?v=7"></script>
 </body>
 </html>

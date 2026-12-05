@@ -1,0 +1,109 @@
+// La gente dentro de la pieza: el personaje de la plaza (del atlas, con filtro pastel para que calce con la luz de la casa),
+// de frente a la cámara, con su sombra, su nombre de pila arriba y sus poses: quieto, caminando y sentado.
+// Las posiciones llegan del servidor en unidades de la casa (16 por casilla) y aquí se pasan a metros con aMundo.
+import * as THREE from 'three';
+import * as TX from './texturas.js';
+import {relieveSprite} from './hd2d.js';
+
+const CELDA = 24, HOJA_W = 216, HOJA_H = 120;
+let atlas = null;
+const cargarAtlas = () => (atlas ||= new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = new URL('../plaza/atlas.png?v=2', import.meta.url).href; }));
+
+// Filtro pastel: colores más claros y menos saturados, y el contorno negro pasa a un ciruela suave.
+function pastel(g) {
+  const im = g.getImageData(0, 0, g.canvas.width, g.canvas.height), d = im.data, CONT = [74, 48, 66];
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    let [r, gg, b] = [d[i], d[i + 1], d[i + 2]];
+    const l = r * 0.299 + gg * 0.587 + b * 0.114;
+    if (l < 40) [r, gg, b] = CONT;
+    else {
+      r = l + (r - l) * 0.86; gg = l + (gg - l) * 0.86; b = l + (b - l) * 0.86;
+      r += (255 - r) * 0.09; gg += (246 - gg) * 0.09; b += (236 - b) * 0.09;
+    }
+    d[i] = r; d[i + 1] = gg; d[i + 2] = b;
+  }
+  g.putImageData(im, 0, 0);
+}
+
+// El nombre: letra pixel blanca con borde ciruela, en un cartel que siempre mira a la cámara.
+function cartel(texto) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), F = '8px Pixelify, monospace';
+  g.font = F; const w = Math.ceil(g.measureText(texto).width) + 6;
+  cv.width = w; cv.height = 12; g.font = F; g.textBaseline = 'top';
+  g.fillStyle = 'rgba(42,28,40,.55)'; g.fillRect(0, 1, w, 10);
+  g.fillStyle = '#4a3042'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(texto, 3 + dx, 2 + dy);
+  g.fillStyle = '#fff6ea'; g.fillText(texto, 3, 2);
+  const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, fog: false}));
+  s.userData = {sinAO: true, ancho: w}; s.renderOrder = 10;
+  return s;
+}
+
+// personas(scene, {hd2d, talla, aMundo}) → {agregar, quitar, mover, sentar, de, cuadro, todas}
+export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo} = {}) {
+  const gente = new Map();
+  let est = 1;
+  const sombraTex = TX.sombraSuave();
+  async function agregar(p) {
+    quitar(p.id);
+    const [img] = await Promise.all([cargarAtlas(), document.fonts?.load('8px Pixelify').catch(() => {})]), c = Math.max(0, p.look?.c ?? 0);
+    const hoja = document.createElement('canvas'); hoja.width = HOJA_W; hoja.height = HOJA_H;
+    const gh = hoja.getContext('2d'); gh.drawImage(img, (c % 6) * HOJA_W, Math.floor(c / 6) * HOJA_H, HOJA_W, HOJA_H, 0, 0, HOJA_W, HOJA_H);
+    pastel(gh);
+    const cv = document.createElement('canvas'); cv.width = cv.height = CELDA;
+    const g2 = cv.getContext('2d'), t = new THREE.CanvasTexture(cv);
+    t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+    let ult = '';
+    const dibujar = (fila, col, voltea) => {
+      const k = fila + ',' + col + ',' + voltea; if (k === ult) return; ult = k;
+      g2.clearRect(0, 0, CELDA, CELDA); g2.save(); if (voltea) { g2.translate(CELDA, 0); g2.scale(-1, 1); }
+      g2.drawImage(hoja, col * CELDA, fila * CELDA, CELDA, CELDA, 0, 0, CELDA, CELDA); g2.restore(); t.needsUpdate = true;
+    };
+    const cuerpo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9,
+      ...(hd2d ? {normalMap: relieveSprite(cv), normalScale: new THREE.Vector2(1.6, 1.6)} : {})}));
+    cuerpo.castShadow = true; cuerpo.userData.sinAO = true; cuerpo.userData.sinPixel = true;
+    const sombra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({map: sombraTex, transparent: true, depthWrite: false, opacity: 0.8}));
+    sombra.rotation.x = -Math.PI / 2; sombra.scale.set(talla, 0.55 * talla, 1); sombra.userData.sinAO = true;
+    const nombre = cartel(p.name || '');
+    scene.add(cuerpo, sombra, nombre);
+    const w = aMundo(p.x / 16 - 0.5, p.y / 16 - 0.5);
+    const q = {id: p.id, cuerpo, sombra, nombre, dibujar, pos: new THREE.Vector3(w.x, 0, w.z), meta: new THREE.Vector3(w.x, 0, w.z),
+      base: 0, sentado: !!p.sit, voltea: false, mueve: 0, estira: est};
+    gente.set(p.id, q); dibujar(0, 0, false);
+    return q;
+  }
+  function quitar(id) {
+    const q = gente.get(id); if (!q) return;
+    scene.remove(q.cuerpo, q.sombra, q.nombre); q.cuerpo.material.map.dispose(); q.nombre.material.map.dispose(); gente.delete(id);
+  }
+  // Mover: va hacia la nueva casilla (el servidor manda pasitos; aquí se suaviza). ya: sin caminar (al entrar).
+  function mover(id, x, y, {ya = false, sentado = false, base = 0} = {}) {
+    const q = gente.get(id); if (!q) return;
+    const w = aMundo(x / 16 - 0.5, y / 16 - 0.5);
+    if (Math.abs(w.x - q.meta.x) > 0.001) q.voltea = w.x < q.meta.x;
+    q.meta.set(w.x, 0, w.z); q.sentado = sentado; q.base = sentado ? base : 0;
+    if (ya) q.pos.copy(q.meta);
+  }
+  const VEL = 2.1;
+  function cuadro(dt, ahora) {
+    for (const q of gente.values()) {
+      const d = q.pos.distanceTo(q.meta), s = VEL * dt * (d > 1.2 ? 3 : 1);
+      if (d > 0.002) { if (d <= s) q.pos.copy(q.meta); else q.pos.lerp(q.meta, s / d); q.mueve = 0.15; }
+      else q.mueve = Math.max(0, q.mueve - dt);
+      if (q.sentado) q.dibujar(4, Math.floor(ahora / 700) % 2, q.voltea);
+      else if (q.mueve > 0) q.dibujar(1, Math.floor(ahora / 100) % 4, q.voltea);
+      else q.dibujar(0, Math.floor(ahora / 125) % 8, q.voltea);
+      const b = q.base;
+      q.cuerpo.scale.set(talla, q.estira, 1);
+      q.cuerpo.position.set(q.pos.x, b + q.estira / 2, q.pos.z);
+      q.sombra.position.set(q.pos.x, b ? b + 0.067 : 0.014, q.pos.z);
+      // un pixel del nombre mide un tercio de pixel del personaje (talla / 72 m), estirado igual que él
+      const k = talla / 72;
+      q.nombre.scale.set(q.nombre.userData.ancho * k, 12 * k * q.estira, 1);
+      q.nombre.position.set(q.pos.x, b + q.estira * 0.97 + 6 * k * q.estira, q.pos.z);
+    }
+  }
+  const estirar = (e) => { est = e; for (const q of gente.values()) q.estira = e; };
+  return {agregar, quitar, mover, cuadro, estirar, de: (id) => gente.get(id), todas: () => [...gente.values()]};
+}
