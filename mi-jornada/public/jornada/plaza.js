@@ -6,6 +6,7 @@ import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=10';
+import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -776,27 +777,8 @@ function render(t) {
   }
   // pantalla: nombres, vida, globos, textos flotantes
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  placed = []; // globos ya dibujados en este cuadro, para no encimarlos
   const SX = (x) => ox + x * zoom, SY = (y) => oy + y * zoom;
-  for (const p of scenePlayers().values()) {
-    const ko = p.ko && t >= p.ko.start;
-    const px = ko ? p.ko.x0 : p.x, py = ko ? p.ko.y0 : p.y, big = t < p.giantUntil ? 2 : 1;
-    const x = SX(px), top = SY(py - (p.sit ? 18 : 25) * big);
-    const nameSize = Math.max(11 * dpr, zoom * 6);
-    pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
-    let y = top - nameSize - zoom * 2;
-    if (p.crown) { const s = Math.max(2, Math.round(zoom * 0.7)); drawIcon(ctx, 'corona', x - 4.5 * s, y - 6 * s, s); y -= 8 * s; }
-    const hp = hpOf(p, t);
-    if (S.mode === 'game' && hp < maxOf(p) && !ko) { // barra de vida chica
-      const w = zoom * 16, h = Math.max(3, zoom * 1.5);
-      ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - w / 2 - zoom / 2), Math.round(y), Math.round(w + zoom), Math.round(h + zoom));
-      ctx.fillStyle = '#5a4a5a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w), Math.round(h));
-      ctx.fillStyle = hp <= 2 ? '#e0464f' : '#63d46b'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w * hp / maxOf(p)), Math.round(h));
-      y -= zoom * 3;
-    }
-    if (p.emote && t < p.emoteUntil) { emoteBubble(p.emote, x, y, t - p.emoteAt); y -= zoom * 16; }
-    if (p.say && t < p.sayUntil) speech(p, x, y, t);
-  }
+  drawTags(t, SX, SY);
   drawShout(t, SX, SY);
   if (S.mode === 'game') { drawEvBanner(t); drawRace(t); }
   S.floats = S.floats.filter((f) => t < f.until);
@@ -917,7 +899,50 @@ function emoteBubble(name, x, bottom, age) {
   ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + bh - s), 3 * s, s * 2); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x), Math.round(by + bh - s), s, s);
   if (pop === 1) drawIcon(ctx, name, bx + 2 * s, by + 2 * s + (name === 'baile' ? Math.round(Math.sin(age / 120)) * s : 0), s);
 }
-let placed = [];
+// Carteles sobre cada jugador: el nombre y, encima, corona, vida y gesto. Si dos carteles se tapan, el de atrás
+// sube encima del de adelante y se desliza a su lugar; los globos de chat van al final y esquivan los carteles.
+let placed = [], tagT = 0;
+function drawTags(t, SX, SY) {
+  const nameSize = Math.max(11 * dpr, zoom * 6), o = Math.max(1, Math.round(zoom / 2.5));
+  const cs = Math.max(2, Math.round(zoom * 0.7)), es = Math.max(2, Math.round(zoom * 0.9));
+  ctx.font = `600 ${Math.round(nameSize)}px ${FONT}`;
+  const m = ctx.measureText('ÁÑgjy'), asc = m.actualBoundingBoxAscent + o, desc = m.actualBoundingBoxDescent + 2 * o;
+  const tags = [];
+  for (const p of scenePlayers().values()) {
+    const ko = p.ko && t >= p.ko.start;
+    const px = ko ? p.ko.x0 : p.x, py = ko ? p.ko.y0 : p.y, big = t < p.giantUntil ? 2 : 1;
+    const x = SX(px), top = SY(py - (p.sit ? 18 : 25) * big), hp = hpOf(p, t);
+    const bar = S.mode === 'game' && hp < maxOf(p) && !ko, emote = p.emote && t < p.emoteUntil;
+    // la caja del cartel: desde lo más alto (gesto, vida o corona; si no hay, la letra) hasta la sombra del nombre
+    let y = top - nameSize - zoom * 2, w = ctx.measureText(p.name).width + 2 * o;
+    if (p.crown) { y -= 8 * cs; w = Math.max(w, 9 * cs); }
+    if (bar) { y -= zoom * 3; w = Math.max(w, zoom * 17); }
+    if (emote) { y -= zoom * 16; w = Math.max(w, (iconSize(p.emote)[0] + 4) * es); }
+    const y0 = p.crown || bar || emote ? y : top - zoom - asc;
+    tags.push({p, x, top, hp, bar, emote, caja: {id: p, x: x - w / 2, y: y0, w, h: top - zoom + desc - y0, antes: p.tagMeta, fijo: p.id === S.me}});
+  }
+  const metas = apilarNombres(tags.map((g) => g.caja), {gap: Math.max(2, Math.round(zoom / 2)), pega: zoom * 1.5});
+  const dt = t - tagT; tagT = t;
+  placed = []; // carteles y globos ya dibujados en este cuadro
+  for (const g of tags) {
+    const {p, x, hp} = g;
+    p.tagMeta = metas.get(p); p.tagDy = suavizar(p.tagDy, p.tagMeta, dt);
+    const d = Math.round(p.tagDy), top = g.top + d;
+    pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
+    let y = top - nameSize - zoom * 2;
+    if (p.crown) { drawIcon(ctx, 'corona', x - 4.5 * cs, y - 6 * cs, cs); y -= 8 * cs; }
+    if (g.bar) { // barra de vida chica
+      const w = zoom * 16, h = Math.max(3, zoom * 1.5);
+      ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - w / 2 - zoom / 2), Math.round(y), Math.round(w + zoom), Math.round(h + zoom));
+      ctx.fillStyle = '#5a4a5a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w), Math.round(h));
+      ctx.fillStyle = hp <= 2 ? '#e0464f' : '#63d46b'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + zoom / 2), Math.round(w * hp / maxOf(p)), Math.round(h));
+      y -= zoom * 3;
+    }
+    if (g.emote) { emoteBubble(p.emote, x, y, t - p.emoteAt); y -= zoom * 16; }
+    g.bottom = y; placed.push({...g.caja, y: g.caja.y + d});
+  }
+  for (const g of tags) if (g.p.say && t < g.p.sayUntil) speech(g.p, g.x, g.bottom, t);
+}
 function speech(p, x, bottom, t) {
   const fs = Math.max(12 * dpr, zoom * 6.5), shown = Math.floor((t - p.sayAt) / 28);
   ctx.font = `600 ${fs}px ${FONT}`;
@@ -928,9 +953,8 @@ function speech(p, x, bottom, t) {
   let left = shown; const visible = lines.map((l) => { const s = l.slice(0, Math.max(0, left)); left -= l.length + 1; return s; });
   const pad = Math.round(zoom * 2.5), lh = Math.round(fs * 1.05), w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 1.4;
   const bx = Math.max(4, Math.min(cv.width - w - 4, x - w / 2)), s = Math.max(2, Math.round(zoom / 2)), gap = s * 2;
-  // si choca con otro globo, sube por encima de él
-  const by0 = bottom - h - zoom * 3; let by = by0;
-  for (let moved = true, n = 0; moved && n < 8; n++) { moved = false; for (const r of placed) if (bx < r.x + r.w + gap && bx + w + gap > r.x && by < r.y + r.h + gap && by + h + gap > r.y) { by = r.y - h - gap; moved = true; } }
+  // si choca con otro globo o con un cartel, sube por encima
+  const by = subirHastaLibre({x: bx, y: bottom - h - zoom * 3, w, h}, placed, gap);
   placed.push({x: bx, y: by, w, h});
   pixelBox(ctx, bx, by, w, h, s);
   ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - 2 * s), Math.round(by + h - s), 4 * s, 2 * s); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x - s), Math.round(by + h - s), 2 * s, s); ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + h + s), 2 * s, s);
