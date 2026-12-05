@@ -6,7 +6,8 @@ import {PAREDES, SUELOS, DEFECTO, pintarCuarto} from '../public/jornada/casa-est
 const png = readFileSync(new URL('../public/jornada/casa/muebles.png', import.meta.url));
 const W = png.readUInt32BE(16), H = png.readUInt32BE(20);
 const atlas = JSON.parse(readFileSync(new URL('../public/jornada/casa/muebles.json', import.meta.url)));
-const hogar = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar');
+// el arte isométrico de la fase 1 (se va con la casa nueva): solo lo que se vendía entonces
+const hogar = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar' && t.costo > 0 && !['pared_neon', 'piso_neon'].includes(t.id));
 const dentro = (x, y, w, h) => x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= W && y + h <= H;
 
 test('arte de la casa: cada mueble tiene 4 vistas con ancla, su ícono y, si es lámpara, la versión prendida', () => {

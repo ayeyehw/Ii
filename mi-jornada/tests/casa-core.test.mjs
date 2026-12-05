@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing, at, esAlfombra, alfombraEn, tiendaDelDia} from '../lib/casa-core.mjs';
+import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing, at, esAlfombra, alfombraEn, tiendaDelDia, tipoDe} from '../lib/casa-core.mjs';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 
 test('fpOf: la huella se voltea en las vistas impares', () => {
@@ -81,17 +81,47 @@ test('seatFacing: hacia dónde mira quien se sienta', () => {
   assert.deepEqual([0, 1, 2, 3].map(seatFacing), [[1, 0], [0, 1], [-1, 0], [0, -1]]);
 });
 
-test('catálogo: 14 muebles en 3 colecciones, 4 paredes y 4 suelos, todos con costo y precio = floor(costo/4)', () => {
+test('catálogo: 14 muebles en venta en 3 colecciones, 2 paredes y 2 suelos en venta, precio = floor(costo/4)', () => {
   const hogar = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar');
-  const muebles = hogar.filter((t) => t.casa?.fp);
+  const venta = hogar.filter((t) => t.costo > 0 && !t.retirado);
+  const muebles = venta.filter((t) => t.casa?.fp);
   assert.equal(muebles.length, 14);
   assert.deepEqual([...new Set(muebles.map((t) => t.col))].sort(), ['gallina', 'gato', 'musgo']);
-  assert.equal(hogar.filter((t) => t.sub === 'paredes' && t.casa?.pared).length, 4);
-  assert.equal(hogar.filter((t) => t.sub === 'suelos' && t.casa?.piso).length, 4);
-  for (const t of hogar) { assert.ok(t.costo > 0, t.id); assert.equal(t.precio, Math.floor(t.costo / 4), t.id); assert.equal(t.stack, 1, t.id); }
-  assert.deepEqual(Object.keys(MUEBLES).sort(), muebles.map((t) => t.id).sort());
+  assert.deepEqual(venta.filter((t) => t.casa?.pared).map((t) => t.id).sort(), ['pared_hojas', 'pared_neon']);
+  assert.deepEqual(venta.filter((t) => t.casa?.piso).map((t) => t.id).sort(), ['piso_baldosa', 'piso_neon']);
+  for (const t of hogar) { assert.equal(t.precio, Math.floor(t.costo / 4), t.id); assert.equal(t.stack, 1, t.id); }
+  assert.deepEqual(Object.keys(MUEBLES).sort(), hogar.filter((t) => t.casa?.fp).map((t) => t.id).sort());
   assert.equal(MUEBLES.sofa_gato.sentar, true); assert.equal(MUEBLES.lampara_gato.luz, true); assert.equal(MUEBLES.alfombra_gato.alfombra, true);
   assert.equal(MUEBLES.sofa_gato.name, 'Sofá gato');
+});
+
+test('básicos: la cama de regalo y nueve básicos, sin precio y con sus banderas', () => {
+  const regalo = Object.values(TEMPLATES).filter((t) => t.col === 'regalo'), basicos = Object.values(TEMPLATES).filter((t) => t.col === 'basicos');
+  assert.deepEqual(regalo.map((t) => t.id), ['cama_campamento']);
+  assert.deepEqual(basicos.map((t) => t.id).sort(), ['alfombra_basica', 'baul', 'cuadro', 'lampara_mesa', 'mesa', 'planta_chica', 'repisa', 'silla', 'tazon']);
+  for (const t of [...regalo, ...basicos]) { assert.equal(t.costo, 0, t.id); assert.ok(MUEBLES[t.id], t.id); }
+  assert.deepEqual(MUEBLES.cama_campamento.fp, [1, 2]); assert.equal(MUEBLES.cama_campamento.sentar, true);
+  assert.equal(MUEBLES.mesa.superficie, 2); assert.equal(MUEBLES.repisa.superficie, 1); assert.equal(MUEBLES.baul.superficie, 1);
+  assert.equal(MUEBLES.mesita_gato.superficie, 1); assert.equal(MUEBLES.mesa_tronco.superficie, 1); assert.equal(MUEBLES.mesa_granero.superficie, 2);
+  assert.equal(MUEBLES.silla.sentar, true); assert.equal(MUEBLES.lampara_mesa.luz, true); assert.equal(MUEBLES.lampara_mesa.chico, true);
+  assert.equal(MUEBLES.tazon.vapor, true); assert.equal(MUEBLES.planta_chica.chico, true); assert.equal(MUEBLES.alfombra_basica.alfombra, true);
+  assert.equal(MUEBLES.cuadro.muro, true);
+  for (const id of ['pared_gato', 'pared_cuadros', 'pared_tablas', 'piso_pasto', 'piso_paja', 'piso_ajedrez']) assert.equal(TEMPLATES[id].retirado, true, id);
+});
+
+test('tienda: nunca trae lo sin precio ni lo retirado; paredes y suelos son siempre hojas, neón y baldosa', () => {
+  for (let d = 1; d <= 30; d++) {
+    const t = tiendaDelDia(`2026-12-${String(d).padStart(2, '0')}`);
+    for (const id of [...t.muebles, ...t.paredes, ...t.suelos]) { assert.ok(TEMPLATES[id].costo > 0, id); assert.ok(!TEMPLATES[id].retirado, id); }
+    assert.deepEqual([...t.paredes].sort(), ['pared_hojas', 'pared_neon']); assert.deepEqual([...t.suelos].sort(), ['piso_baldosa', 'piso_neon']);
+  }
+});
+
+test('tipoDe: cómo se ordena en la mochila', () => {
+  assert.equal(tipoDe('lampara_gato'), 'grandes'); assert.equal(tipoDe('helecho'), 'grandes'); assert.equal(tipoDe('mesa'), 'grandes');
+  assert.equal(tipoDe('tazon'), 'chicos'); assert.equal(tipoDe('lampara_mesa'), 'chicos');
+  assert.equal(tipoDe('alfombra_basica'), 'alfombras'); assert.equal(tipoDe('alfombra_gato'), 'alfombras');
+  assert.equal(tipoDe('cuadro'), 'cuadros');
 });
 
 test('alfombras: se pisan, un mueble cabe encima y otra alfombra no', () => {

@@ -8,6 +8,8 @@ import {TEMPLATES} from './plaza-catalog.mjs';
 export const MUEBLES = Object.fromEntries(Object.values(TEMPLATES).filter((t) => t.casa?.fp)
   .map((t) => [t.id, {name: t.name, txt: t.txt || '', col: t.col || '', costo: t.costo, ...t.casa}]));
 export const esAlfombra = (tpl) => !!MUEBLES[tpl]?.alfombra;
+// Cómo se ordena en la mochila: lo chico va encima de las mesas, lo de muro en la pared (las lámparas de pie son grandes).
+export const tipoDe = (tpl) => { const m = MUEBLES[tpl]; return !m ? null : m.alfombra ? 'alfombras' : m.muro ? 'cuadros' : m.chico ? 'chicos' : 'grandes'; };
 
 export function createCasa({w = 8, h = 8, door = [0, 0]} = {}) {
   return {w, h, door, items: new Map()};
@@ -113,7 +115,7 @@ const hash = (str) => { let h = 2166136261; for (const ch of str) { h ^= ch.char
 const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const TIENDA = {muebles: 6, paredes: 2, suelos: 2};
 export function tiendaDelDia(day) {
-  const r = rng(hash(String(day))), H = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar' && t.costo > 0);
+  const r = rng(hash(String(day))), H = Object.values(TEMPLATES).filter((t) => t.cat === 'hogar' && t.costo > 0 && !t.retirado);
   const of = (f, n) => {
     const a = H.filter(f).map((t) => t.id).sort();
     for (let k = a.length - 1; k > 0; k--) { const x = Math.floor(r() * (k + 1)); [a[k], a[x]] = [a[x], a[k]]; }
