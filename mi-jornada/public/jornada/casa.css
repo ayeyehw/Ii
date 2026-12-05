@@ -173,3 +173,8 @@ body.conTito #hud,body.conTito #hud2,body.conTito #accion,body.conTito #decorarB
 #mochila .pieza,#mochila .vacia{width:calc(var(--u)*30);height:calc(var(--u)*30)}
 #mochila .pie{width:auto}
 }
+
+.girar{position:fixed;inset:0;z-index:100;background:#1d2235;display:none;align-items:center;justify-content:center}
+.girar canvas{width:96px;height:96px;image-rendering:pixelated;animation:girarCel 1.6s ease-in-out infinite}
+@keyframes girarCel{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){.girar{display:flex}}

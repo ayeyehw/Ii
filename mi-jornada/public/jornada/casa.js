@@ -18,6 +18,9 @@ import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';
 import {cellsOf, isFree, MUEBLES} from './casa-core.mjs';
 
+// el celular en vertical: se tapa todo con un celular que gira (mismo dibujo que la plaza)
+{ const g = document.getElementById('girarIcono')?.getContext('2d'); if (g) { g.fillStyle = '#fff8e6'; g.fillRect(30, 10, 36, 76); g.fillStyle = '#2a1c28'; g.fillRect(34, 16, 28, 60); g.fillStyle = '#63ab3f'; g.fillRect(36, 18, 24, 56); g.fillStyle = '#fff8e6'; g.fillRect(44, 79, 8, 3); } }
+
 const q = new URLSearchParams(location.search), DEMO = q.has('demo');
 const $ = (id) => document.getElementById(id);
 const noche = q.get('modo') === 'noche' ? true : q.get('modo') === 'dia' ? false : undefined;
