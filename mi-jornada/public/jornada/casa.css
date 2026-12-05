@@ -47,3 +47,41 @@ body.charlando #accion{opacity:0;pointer-events:none;transform:translateY(calc(v
 #gestos button:active canvas{transform:translateY(var(--u))}
 @media (hover:hover){#gestos button:hover canvas{transform:translateY(calc(var(--u)*-1))}}
 @keyframes sube{from{transform:translate(-50%,calc(var(--u)*10));opacity:0}}
+
+/* decorar: la Mochila (pestañas por tipo y rejilla de ranuras) y la barra de colocar (Girar, Listo, Guardar, Cancelar) */
+.app[aria-expanded=true] canvas{transform:translateY(calc(var(--u)*-1)) rotate(-4deg)}
+body.decorando #plaza,body.decorando #charlaBtn,body.decorando #accion,body.decorando #charla{display:none!important}
+#mochila{position:fixed;z-index:2;isolation:isolate;top:calc(8px + env(safe-area-inset-top,0px) + var(--u)*28);bottom:calc(8px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));display:flex;flex-direction:column;padding:calc(var(--u)*4) calc(var(--u)*5) calc(var(--u)*4);transform-origin:0 0}
+#mochila.abre{animation:asoma .24s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes asoma{from{transform:translateX(calc(var(--u)*-12)) scale(.94);opacity:0}to{transform:none;opacity:1}}
+#mochila .tipos{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*.5);padding:calc(var(--u)*1.5) calc(var(--u)*1.5) calc(var(--u)*2);margin:0 0 calc(var(--u)*3)}
+.col{position:relative;isolation:isolate;font:inherit;font-size:calc(var(--u)*3.8);color:#9a7a5c;background:none;border:0;margin:0;cursor:pointer;padding:calc(var(--u)*1.3) calc(var(--u)*2.2) calc(var(--u)*2.2);white-space:nowrap;touch-action:manipulation;transition:transform .14s cubic-bezier(.34,1.56,.64,1)}
+.col[aria-selected=true]{color:var(--tinta)}
+.col:active{transform:translateY(calc(var(--u)*.5))}
+@media (hover:hover){.col[aria-selected=false]:hover{color:var(--tinta)}}
+#mochila .rejilla{flex:1;min-height:calc(var(--u)*34);display:grid;grid-template-columns:repeat(3,calc(var(--u)*34));grid-auto-rows:calc(var(--u)*34);align-content:start;gap:calc(var(--u)*2);padding:calc(var(--u)*1) 0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;touch-action:pan-y}
+#mochila .rejilla::-webkit-scrollbar{display:none}
+.pieza{position:relative;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation;display:block}
+.pieza canvas{width:calc(var(--u)*34);height:calc(var(--u)*34);image-rendering:pixelated;display:block;transition:transform .12s cubic-bezier(.34,1.56,.64,1)}
+.pieza:active canvas{transform:translateY(var(--u)) scale(.96)}
+@media (hover:hover){.pieza:hover canvas{transform:translateY(calc(var(--u)*-1))}}
+.pieza .cuenta{position:absolute;right:calc(var(--u)*1);bottom:calc(var(--u)*.5);font-style:normal;font-size:calc(var(--u)*4.2);line-height:1;pointer-events:none}
+.pieza canvas.brillo{position:absolute;right:calc(var(--u)*-1);top:calc(var(--u)*-1);width:calc(var(--u)*9);height:calc(var(--u)*9);pointer-events:none;animation:titila 1.1s steps(1,end) infinite;transition:none}
+@keyframes titila{0%{transform:scale(1)}50%{transform:scale(.6) rotate(45deg)}}
+@media (prefers-reduced-motion:reduce){.pieza canvas.brillo{animation:none}}
+#mochila .vacia{width:calc(var(--u)*34);height:calc(var(--u)*34);image-rendering:pixelated;opacity:.55}
+#mochila .pie{margin:calc(var(--u)*2) 0 0 calc(var(--u)*1);height:calc(var(--u)*5);width:calc(var(--u)*104);overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--u)*4);line-height:1.2;color:#8a6a4f;white-space:nowrap}
+#mochila .pie b{color:var(--tinta);font-weight:700}
+#colocar{position:fixed;inset:0;z-index:3;pointer-events:none}
+#colNombre{position:absolute;isolation:isolate;left:50%;top:calc(var(--u)*3 + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:calc(var(--u)*1.5) calc(var(--u)*7) calc(var(--u)*2.5);font-size:calc(var(--u)*5);white-space:nowrap}
+#colocar .fila{position:absolute;right:calc(var(--u)*4 + env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:calc(var(--u)*2);pointer-events:auto}
+#colocar.abre #colNombre{animation:baja .24s cubic-bezier(.34,1.56,.64,1) both}
+#colocar.abre .fila{animation:entra .26s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes baja{from{transform:translateX(-50%) translateY(calc(var(--u)*-10));opacity:0}to{transform:translateX(-50%);opacity:1}}
+@keyframes entra{from{transform:translateY(-50%) translateX(calc(var(--u)*14));opacity:0}to{transform:translateY(-50%);opacity:1}}
+#colocar .app.no canvas{filter:saturate(.3) brightness(.97)}
+#colocar .app.tiembla canvas{animation:tiembla .32s linear}
+@keyframes tiembla{20%{transform:translateX(calc(var(--u)*-1.5))}40%{transform:translateX(calc(var(--u)*1.5))}60%{transform:translateX(calc(var(--u)*-1))}80%{transform:translateX(var(--u))}}
+#hud{transition:opacity .2s,transform .25s}
+body.colocando #hud{opacity:0;pointer-events:none;transform:translateY(calc(var(--u)*-6))}
+body.colocando #mochila{display:none}

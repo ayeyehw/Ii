@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1a1418">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=6">
+<link rel="stylesheet" href="./casa.css?v=7">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -16,6 +16,7 @@
 <div id="hud">
   <a id="plaza" class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa" aria-label="Volver a la plaza"><canvas></canvas><span class="rotulo">Plaza</span></a>
   <button id="charlaBtn" class="app" type="button" data-tono="lila" data-icono="charla" aria-label="Charla" aria-expanded="false"><canvas></canvas><span class="rotulo">Charla</span></button>
+  <button id="decorarBtn" class="app" type="button" data-tono="oro" data-icono="mochila" aria-label="Decorar" hidden><canvas></canvas><span class="rotulo">Decorar</span></button>
 </div>
 <p id="titulo" class="rotulo"></p>
 
@@ -23,12 +24,22 @@
   <input id="charlaTxt" maxlength="80" enterkeyhint="send" aria-label="Lo que dices">
   <div id="gestos" role="group" aria-label="Gestos"></div>
 </form>
+<div id="mochila" role="dialog" aria-label="Mochila" hidden><div class="tipos" role="tablist"></div><div class="rejilla"></div><p class="pie">&nbsp;</p></div>
+<div id="colocar" hidden>
+  <div id="colNombre"><span></span></div>
+  <div class="fila">
+    <button id="colGirar" class="app" type="button" data-tono="lila" data-icono="girar"><canvas></canvas><span class="rotulo">Girar</span></button>
+    <button id="colListo" class="app" type="button" data-tono="menta" data-icono="listo"><canvas></canvas><span class="rotulo">Listo</span></button>
+    <button id="colGuardar" class="app" type="button" data-tono="durazno" data-icono="mochila"><canvas></canvas><span class="rotulo">Guardar</span></button>
+    <button id="colCancelar" class="app" type="button" data-tono="cielo" data-icono="cerrar"><canvas></canvas><span class="rotulo">Cancelar</span></button>
+  </div>
+</div>
 <button id="accion" type="button" aria-label="Acción" disabled><canvas id="accionIcono"></canvas><small id="accionTexto" class="rotulo">Acción</small></button>
 
 <div id="carga" role="status"><canvas id="cargaBarra" width="64" height="8"></canvas></div>
 <div class="estado" id="estado" role="alert" hidden><p id="estadoTxt"></p><a class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa"><canvas></canvas><span class="rotulo">Plaza</span></a></div>
 
-<script src="./casa/ui.js?v=2"></script>
-<script type="module" src="./casa.js?v=8"></script>
+<script src="./casa/ui.js?v=3"></script>
+<script type="module" src="./casa.js?v=9"></script>
 </body>
 </html>

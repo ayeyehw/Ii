@@ -76,3 +76,34 @@ test('queHace: tocar una alfombra camina encima de ella, como el piso', () => {
   const r = queHace({uid: 'alf', i: 1, j: 5}, pieza([...MUE, {uid: 'alf', tpl: 'alfombra_basica', i: 0, j: 5, dir: 0}]), yo);
   assert.equal(r.t, 'caminar'); assert.deepEqual(r.camino.at(-1), [1, 5]);
 });
+
+// ── lo que queda en la mochila (casa/mochila.js) ──
+import {enMochila, TIPOS} from '../public/jornada/casa/mochila.js';
+const cuenta = (m, tpl) => Object.values(m).flat().filter((x) => x.tpl === tpl).reduce((s, x) => s + x.n, 0);
+
+test('enMochila: un puf puesto y otro en la mano no dejan ninguno en la mochila', () => {
+  const libro = [{uid: 'p1', tpl: 'puff_gato', lugar: 'casa'}, {uid: 'p2', tpl: 'puff_gato', lugar: 'mochila'}];
+  assert.equal(cuenta(enMochila(libro, 'p2'), 'puff_gato'), 0);
+});
+
+test('enMochila: dos pufs guardados salen juntos como ×2, en su tipo', () => {
+  const m = enMochila([{uid: 'p1', tpl: 'puff_gato', lugar: 'mochila'}, {uid: 'p2', tpl: 'puff_gato', lugar: 'mochila'}], null);
+  assert.deepEqual(m.grandes.map((x) => [x.tpl, x.n, x.uids.length]), [['puff_gato', 2, 2]]);
+  assert.deepEqual(Object.keys(m), TIPOS);
+});
+
+test('enMochila: la mesa guardada con su tazón vuelve cada uno a su tipo; las paredes y pisos tienen el suyo', () => {
+  const m = enMochila([{uid: 'm', tpl: 'mesa', lugar: 'mochila'}, {uid: 't', tpl: 'tazon', lugar: 'mochila'},
+    {uid: 'w', tpl: 'pared_hojas', lugar: 'mochila'}, {uid: 'f', tpl: 'piso_neon', lugar: 'mochila'}, {uid: 'x', tpl: 'espada', lugar: 'mochila'}], null);
+  assert.deepEqual(m.grandes.map((x) => x.tpl), ['mesa']);
+  assert.deepEqual(m.chicos.map((x) => x.tpl), ['tazon']);
+  assert.deepEqual(m.paredes.map((x) => x.tpl), ['pared_hojas']);
+  assert.deepEqual(m.pisos.map((x) => x.tpl), ['piso_neon']);
+  assert.equal(cuenta(m, 'espada'), 0, 'lo que no es de la casa no sale');
+});
+
+test('enMochila: brilla como nuevo lo comprado que todavía no se toma', () => {
+  const m = enMochila([{uid: 'a', tpl: 'helecho', lugar: 'mochila'}, {uid: 'b', tpl: 'silla', lugar: 'mochila'}], null, new Set(['a']));
+  assert.equal(m.grandes.find((x) => x.tpl === 'helecho').nuevo, true);
+  assert.equal(m.grandes.find((x) => x.tpl === 'silla').nuevo, false);
+});

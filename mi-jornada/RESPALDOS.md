@@ -36,6 +36,14 @@ Luego cambia `database_id` en `vite.config.ts` por el de la base restaurada y vu
   3. Correr `npm test`: `tests/casa-muebles.test.mjs` revisa que cada mueble quepa en sus casillas en las cuatro vistas, la altura del asiento y del respaldo contra el personaje, el largo de la cama y que lo chico quepa en el hoyo de cualquier mesa, e imprime la tabla de medidas.
 - three.js va copiado en `public/jornada/vendor/three/` (r170, con su licencia MIT): solo `three.module.js` y los complementos que usa la casa.
 
+
+## Íconos de la Mochila de la casa
+- `public/jornada/casa/iconos.png` y `iconos.json` (rectángulos por plantilla) salen de los modelos 3D, con los scripts de `arte/iconos/`:
+  1. `node arte/iconos/fotos-iconos.cjs <carpeta de la demo> <fotos>`: saca una foto de 256 px de cada mueble desde la demo de la casa.
+  2. `node arte/iconos/pixelar.cjs <fotos> 30 0.3`: pasa cada foto a pixel (30 px de alto, contorno ciruela).
+  3. `node arte/iconos/atlas.cjs <fotos>/px public/jornada/casa`: arma `iconos.png` y `iconos.json`.
+- Los scripts usan el núcleo de pixel de la habilidad Codixel (`pixel.js`); la ruta va al principio de `pixelar.cjs` y `atlas.cjs`.
+- Al agregar un mueble al catálogo hay que rehacer los íconos: `tests/casa-escena.test.mjs` no lo revisa, pero la Mochila muestra una ranura vacía si falta.
 ## Avisos de fallos
 - Cada 30 min el cron revisa todas las conexiones de Gmail (`lib/health.mjs`).
 - Problemas detectados: hay que reconectar Gmail, error de sincronización, más de 3 h sin

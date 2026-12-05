@@ -126,6 +126,28 @@ window.PX = (() => {
     if (r < 4.9 && r > 3.9 && Math.abs(Math.sin(ang * 4)) < 0.38) return 'A';
     return null;
   });
+  // íconos de decorar: flecha curva, visto, cruz, mochila, tienda, moneda y brillo
+  const seg = (x, y, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy))); return Math.hypot(x - ax - t * vx, y - ay - t * vy); };
+  ICONOS.girar = porFormula(12, 12, (x, y) => {
+    const dx = x - 5, dy = y - 6.2, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    if (r > 3.0 && r < 4.4 && !(a > 0.05 && a < 2.4)) return 'w';
+    if (y > 6.0 && y < 10.2 && Math.abs(x - 8.7) < (10.2 - y) * 0.62) return 'w';
+    return null;
+  });
+  ICONOS.listo = porFormula(12, 12, (x, y) => Math.min(seg(x, y, 2.6, 6.4, 5, 8.8), seg(x, y, 5, 8.8, 9.4, 3.4)) < 1.2 ? 'w' : null);
+  ICONOS.cerrar = porFormula(12, 12, (x, y) => Math.min(seg(x, y, 3.2, 3.2, 8.8, 8.8), seg(x, y, 8.8, 3.2, 3.2, 8.8)) < 1.15 ? 'w' : null);
+  ICONOS.tienda = [
+    '............', '.kkkkkkkkkk.', 'kttccttccttk', 'kttccttccttk', 'kkkkkkkkkkkk', '.kcccccccck.',
+    '.kcaaackkck.', '.kcasAkdkck.', '.kcaAAkdkck.', '.kckkkkdkck.', 'kkkkkkkkkkkk', '............',
+  ];
+  ICONOS.moneda = ['..kkk..', '.kaaak.', 'kasaaAk', 'kaaaaAk', 'kaaaAAk', '.kAAAk.', '..kkk..'];
+  ICONOS.brillo = ['....o....', '...oao...', '...oao...', '.ooasaoo.', 'oassssaao', '.ooasaoo.', '...oao...', '...oao...', '....o....'];
+  ICONOS.mochila = porFormula(12, 12, (x, y) => {
+    const cuerpo = x > 2.2 && x < 9.8 && y > 3.8 && y < 10.6 && !((x < 3 || x > 9) && (y < 4.6 || y > 9.8));
+    if (!cuerpo) return y > 1.8 && y < 3.8 && ((x > 4 && x < 5) || (x > 7 && x < 8) || (y < 2.8 && x > 4 && x < 8)) ? 'Y' : null;
+    if (y < 6.8) return Math.abs(x - 6) < 1 && y > 5.6 ? 'a' : 'Y';
+    return x > 4 && x < 8 && y > 7.8 && y < 9.6 ? 'Y' : 'y';
+  });
   function icono(g, nombre, ox, oy, pal = P) {
     const filas = Array.isArray(nombre) ? nombre : ICONOS[nombre]; if (!filas) return;
     filas.forEach((f, y) => [...f].forEach((c, x) => { if (c !== '.' && pal[c]) { g.fillStyle = pal[c]; g.fillRect(ox + x, oy + y, 1, 1); } }));

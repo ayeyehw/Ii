@@ -3,9 +3,13 @@
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
 import {conectar} from './casa-red.js?v=3';
-import {montarEscena, hayWebGL} from './casa/escena.js?v=2';
+import {montarEscena, hayWebGL} from './casa/escena.js?v=3';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
+import {montarDecorar} from './casa/decorar.js?v=1';
+import {montarMochila} from './casa/mochila.js?v=1';
+import {paredDe, pisoDe} from './casa/paredes.js';
+import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';
 import {cellsOf, isFree, MUEBLES} from './casa-core.mjs';
 
@@ -70,6 +74,7 @@ const escribiendo = () => document.activeElement === $('charlaTxt');
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (escribiendo()) { if (k === 'escape') charla(false); return; }
+  if (decorando) { teclaDecorar(e, k); return; }
   if (MOV.includes(k)) { teclas.add(k); e.preventDefault(); return; }
   if (k === 'enter' || k === 't') { e.preventDefault(); charla(true); return; }
   if (['e', 'f', ' '].includes(k) && !e.repeat) { e.preventDefault(); accion(); }
@@ -82,12 +87,14 @@ const ajustarCapa = () => { capa.width = Math.round(innerWidth * devicePixelRati
 ajustarCapa(); addEventListener('resize', ajustarCapa);
 const lienzo = $('pieza');
 lienzo.addEventListener('pointerdown', (e) => {
+  if (decorando) { decoAbajo(e); return; }
   if (joy || !esc) return;
   if (!$('charla').hidden) charla(false);
   joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, activo: false, t0: performance.now()};
   try { lienzo.setPointerCapture(e.pointerId); } catch {}
 });
 lienzo.addEventListener('pointermove', (e) => {
+  if (arrastre && e.pointerId === arrastre.id) { decoMueve(e); return; }
   if (!joy || e.pointerId !== joy.id) return;
   joy.x = e.clientX; joy.y = e.clientY;
   const d = Math.hypot(joy.x - joy.ox, joy.y - joy.oy);
@@ -95,10 +102,11 @@ lienzo.addEventListener('pointermove', (e) => {
   if (d > JOY_R * 1.6) { joy.ox = joy.x - (joy.x - joy.ox) / d * JOY_R * 1.6; joy.oy = joy.y - (joy.y - joy.oy) / d * JOY_R * 1.6; } // la base sigue al dedo
 });
 lienzo.addEventListener('pointerup', (e) => {
+  if (arrastre && e.pointerId === arrastre.id) arrastre = null;
   if (joy && e.pointerId === joy.id && !joy.activo && performance.now() - joy.t0 < 400) tocar(e.clientX, e.clientY);   // un toque, no un arrastre
   if (joy && e.pointerId === joy.id) joy = null;
 });
-lienzo.addEventListener('pointercancel', (e) => { if (joy && e.pointerId === joy.id) joy = null; });
+lienzo.addEventListener('pointercancel', (e) => { if (arrastre && e.pointerId === arrastre.id) arrastre = null; if (joy && e.pointerId === joy.id) joy = null; });
 function joyVec() {
   if (!joy || !joy.activo) return [0, 0, 0];
   const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d < 1) return [0, 0, 0];
@@ -214,12 +222,96 @@ for (const e of GESTOS) {
 $('charlaBtn').addEventListener('click', () => charla($('charla').hidden));
 $('charla').addEventListener('submit', (e) => { e.preventDefault(); const t = $('charlaTxt').value.trim(); if (t) net.send({t: 'say', text: t}); charla(false); });
 
+// ── decorar (solo en tu casa): la Mochila por tipo, tomar y llevar, girar, Listo, Guardar ──
+// Lo comprado se recuerda como "nuevo" en este navegador (brilla en la Mochila) hasta que lo tomas.
+let libro = [], decorar = null, mochila = null, decorando = false, arrastre = null, estiloCasa = {pared: null, piso: null};
+const NUEVO = 'mj-casa-nuevo';
+const nuevos = new Set((() => { try { const a = JSON.parse(localStorage.getItem(NUEVO) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })());
+const guardarNuevos = () => { try { localStorage.setItem(NUEVO, JSON.stringify([...nuevos])); } catch {} };
+const visto = (uid) => { if (nuevos.delete(uid)) guardarNuevos(); };
+function pintarMochila() {
+  if (!mochila || !decorando) return;
+  mochila.pintar(libro.filter((it) => !decorar.ocupado(it.uid)), decorar.enMano()?.uid ?? null, nuevos, estiloCasa);
+}
+const PX = window.PX;
+function abrirCon(el, clase = 'abre') { el.classList.remove(clase); void el.offsetWidth; el.classList.add(clase); }
+function tiembla(b) { abrirCon(b, 'tiembla'); window.SONIDO?.no?.(); }
+let colAbierta = false;
+function barraColocar() {
+  const em = decorar?.enMano(), c = $('colocar');
+  document.body.classList.toggle('colocando', !!em);
+  if (em) {
+    $('colNombre').querySelector('span').textContent = TEMPLATES[em.tpl]?.name || em.tpl;
+    $('colListo').classList.toggle('no', em.mal); $('colGirar').classList.toggle('no', !!em.m.muro);
+    if (!colAbierta) { c.hidden = false; abrirCon(c); PX.fondo($('colNombre'), {r: 6, relleno: PX.C.crema, borde: PX.C.tinta, luz: PX.C.luz, labio: PX.C.labio, alzado: 2}); }
+  } else c.hidden = true;
+  colAbierta = !!em;
+  pintarMochila();
+}
+function montarDeco() {
+  if (decorar) return;
+  decorar = montarDecorar({
+    esc, casa: () => casa, enviar: (m) => net.send(m), alCambiar: barraColocar,
+    gente: () => P().todas().filter((o) => !o.sentado).map((o) => [o.ux, o.uy]),
+  });
+  mochila = montarMochila($('mochila'), {
+    disenoDe: (tpl, k) => (k === 'pared' ? paredDe(tpl) : pisoDe(tpl)),
+    alTomar: (tpl, uid) => { visto(uid); decorar.tomar(tpl, uid); },
+    alPintar: (uid) => { visto(uid); net.send({t: 'pintar', uid}); },
+    alDespintar: (k) => net.send({t: 'despintar', k}),
+  });
+}
+function modoDecorar(si) {
+  if (si === decorando || !esc || !casa) return;
+  montarDeco();
+  if (!si && decorar.activo()) decorar.cancelar();
+  decorando = si; arrastre = null; joy = null; teclas.clear(); pj.camino = []; pj.alFin = null;
+  if (si) charla(false);
+  document.body.classList.toggle('decorando', si);
+  const b = $('decorarBtn'); PX.rotular(b, si ? 'Volver' : 'Decorar', si ? 'cerrar' : 'mochila', si ? 'cielo' : 'oro'); b.setAttribute('aria-expanded', String(si));
+  $('mochila').hidden = !si; if (si) abrirCon($('mochila'));
+  esc.vista(si, si ? tapaAbajo() : 0); barraColocar();
+  window.SONIDO?.[si ? 'abre' : 'cierra']?.();
+}
+const tapaAbajo = () => { const m = $('mochila'); return m.offsetWidth ? Math.min(0.55, (m.offsetLeft + m.offsetWidth + 8) / innerWidth) : 0; };   // sin contar la animación de abrir
+addEventListener('resize', () => { if (decorando) esc.vista(true, tapaAbajo()); });
+function listoBoton() { if (decorar?.activo() && !decorar.listo()) tiembla($('colListo')); }
+function decoAbajo(e) {
+  if (arrastre || !decorar) return;
+  if (decorar.activo()) decorar.llevarAPunto(e.clientX, e.clientY);
+  else { const uid = esc.muebleEn(e.clientX, e.clientY); if (!uid || !decorar.levantar(uid)) return; }
+  arrastre = {id: e.pointerId};
+  try { lienzo.setPointerCapture(e.pointerId); } catch {}
+}
+function decoMueve(e) { if (decorar.activo()) decorar.llevarAPunto(e.clientX, e.clientY); }
+const FLECHAS = {arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1]};
+function teclaDecorar(e, k) {
+  if (!decorar?.activo()) { if (k === 'escape') modoDecorar(false); return; }
+  if (FLECHAS[k]) { e.preventDefault(); decorar.mover(...FLECHAS[k]); }
+  else if (k === 'r' && !e.repeat) decorar.girar();
+  else if ((k === 'enter' || k === ' ') && !e.repeat) { e.preventDefault(); listoBoton(); }
+  else if (k === 'escape') decorar.cancelar();
+  else if (k === 'backspace' || k === 'delete') { e.preventDefault(); decorar.guardar(); }
+}
+$('decorarBtn').addEventListener('click', () => modoDecorar(!decorando));
+$('colGirar').addEventListener('click', () => { if (decorar?.enMano()?.m.muro) tiembla($('colGirar')); else decorar?.girar(); });
+$('colListo').addEventListener('click', listoBoton);
+$('colGuardar').addEventListener('click', () => decorar?.guardar());
+$('colCancelar').addEventListener('click', () => decorar?.cancelar());
+function alMe(m) {
+  libro = m.bag || [];
+  const hay = new Set(libro.map((it) => it.uid));
+  let cambio = false; for (const u of [...nuevos]) if (!hay.has(u)) { nuevos.delete(u); cambio = true; }
+  if (cambio) guardarNuevos();
+  pintarMochila();
+}
+
 // ── cada cuadro: moverte, mandar los pasos, las cosas vivas, el botón ──
 let tRonroneo = 0.6;
 function alCuadro(dt, ahora) {
   if (!casa || yo === null || !P().de(yo)) return;
   let dx = 0, dy = 0, mag = 1;
-  if (!escribiendo()) {
+  if (!escribiendo() && !decorando) {
     if (teclas.has('arrowleft') || teclas.has('a')) dx -= 1; if (teclas.has('arrowright') || teclas.has('d')) dx += 1;
     if (teclas.has('arrowup') || teclas.has('w')) dy -= 1; if (teclas.has('arrowdown') || teclas.has('s')) dy += 1;
     if (!dx && !dy) { const [jx, jy, m] = joyVec(); if (m > 0) { dx = jx; dy = jy; mag = m; } }
@@ -238,6 +330,7 @@ function alCuadro(dt, ahora) {
   }
   enviar(ahora);
   vivas.cuadro(dt, esc.muebles);
+  decorar?.cuadro(dt);
   if (pj.sentado && mueble(pj.sentado.uid)?.tpl === 'sofa_gato') { tRonroneo -= dt; if (tRonroneo <= 0) { tRonroneo = 2.1; ronronear(pj.sentado.uid); } }   // ronronea mientras estés encima
   else tRonroneo = 0.6;
   actualizarBoton(); dibujarJoy();
@@ -248,6 +341,8 @@ async function hello(m) {
   yo = m.you;
   casa = {w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
   $('titulo').textContent = m.mia ? 'Tu casa' : `Casa de ${m.casa.nombre}`;
+  if (decorando && (!m.mia || decorar?.activo())) modoDecorar(false);
+  $('decorarBtn').hidden = !m.mia; estiloCasa = {pared: m.casa.pared || null, piso: m.casa.piso || null};
   if (!esc) {
     barra(0.3);
     esc = await montarEscena(lienzo, m.casa, {noche, alCuadro, icono: (e) => (GESTOS.includes(e) || e === 'sentarse' ? iconCanvas(e, 1) : null)});
@@ -283,13 +378,15 @@ function aplicar(m) {
       break;
     case 'say': P().decir(m.id, m.text); break;
     case 'emote': P().gesto(m.id, m.e); break;
-    case 'mueble': casa.muebles = [...casa.muebles.filter((x) => x.uid !== m.m.uid), m.m]; rehacer(); esc.poner(m.m); break;
-    case 'quitado': casa.muebles = casa.muebles.filter((x) => !(m.uids || []).includes(x.uid)); rehacer(); for (const uid of m.uids || []) esc.quitar(uid); break;
-    case 'cuarto': esc.estilo(m); break;
+    case 'mueble': casa.muebles = [...casa.muebles.filter((x) => x.uid !== m.m.uid), m.m]; rehacer(); if (!decorar?.alMueble(m.m)) esc.poner(m.m); pintarMochila(); break;
+    case 'quitado': decorar?.alQuitado(m.uids || []); casa.muebles = casa.muebles.filter((x) => !(m.uids || []).includes(x.uid)); rehacer(); for (const uid of m.uids || []) esc.quitar(uid); break;
+    case 'cuarto': estiloCasa = {pared: m.pared || null, piso: m.piso || null}; esc.estilo(m, {animar: true}); pintarMochila(); break;
+    case 'full': window.SONIDO?.no?.(); break;
     case 'luz': { const x = mueble(m.uid); if (x) x.on = m.on; esc.prender(m.uid, m.on); break; }
   }
 }
 async function onMsg(m) {
+  if (m.t === 'me') { alMe(m); return; }
   if (m.t === 'hello') {
     if (!m.casa) { location.href = './plaza.html?entrar'; return; }   // la plaza no se dibuja aquí
     armando = (armando || Promise.resolve()).then(() => hello(m)).catch((e) => { console.error(e); estado('No se pudo armar la pieza.'); });
@@ -302,4 +399,4 @@ async function onMsg(m) {
 }
 const ESTADOS = {mal: 'Se cortó la conexión. Volviendo a entrar…', otra: 'Abriste la casa en otro lugar.', fuera: 'Quedaste fuera de la plaza por ahora.'};
 const net = conectar({demo: DEMO, casa: q.get('casa') || 'mia', nombre: 'Tú', look, onMsg, onEstado: (e) => estado(ESTADOS[e] || '')});
-window.__casa = {net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion};
+window.__casa = {net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion, decorar: () => decorar, modoDecorar, libro: () => libro, nuevos, casa: () => casa};

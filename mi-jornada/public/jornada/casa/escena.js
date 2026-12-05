@@ -43,14 +43,14 @@ const TALLA = 0.88, HD2D = 24 / TALLA;                          // el personaje 
 const K = 0.72, H = 2.6 * K, T = 0.14 * K, FR = 0.95 * K;       // alto de la pared, grosor, friso
 const VEN0 = {w: 1.3, y0: 1.0, y1: 2.12}, VX = 0;               // la ventana, al medio del fondo (casillas 4 y 5)
 const VEN = {x0: VX - VEN0.w * K / 2, x1: VX + VEN0.w * K / 2, y0: VEN0.y0 * K, y1: VEN0.y1 * K};
-const Y_MURO = 0.84;                                            // altura de lo colgado
+export const Y_MURO = 0.84;                                     // altura de lo colgado
 const MUROS = [
   {a: V(-SX, 0, -SZ), b: V(SX, 0, -SZ), n: V(0, 0, 1)},
   {a: V(-SX, 0, SZ), b: V(-SX, 0, -SZ), n: V(1, 0, 0)},
   {a: V(SX, 0, -SZ), b: V(SX, 0, SZ), n: V(-1, 0, 0)},
 ];
 // Centro del lugar k en un muro, mirando hacia la pieza.
-function huecoMundo(muro, k) {
+export function huecoMundo(muro, k) {
   if (muro === 'f') return {x: -SX + (k + 0.5) * C, z: -SZ, rot: 0, nx: 0, nz: 1};
   if (muro === 'i') return {x: -SX, z: -SZ + (k + 0.5) * C, rot: Math.PI / 2, nx: 1, nz: 0};
   return {x: SX, z: -SZ + (k + 0.5) * C, rot: -Math.PI / 2, nx: -1, nz: 0};
@@ -250,9 +250,58 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     if (conEncima) for (const x of [...muebles.values()]) if (x.m.sobre?.uid === uid) quitar(x.m.uid);
   }
   function prender(uid, on) { const r = muebles.get(uid); if (r?.o.prender) { r.m = {...r.m, on: !!on}; r.o.prender(!!on); } }
-  function estilo({pared, piso}) {
+  // Pared o piso nuevos sin recargar: el cuarto nuevo se arma encima del viejo y se descubre en el sombreador. La pared baja
+  // como papel que se desenrolla (con un borde de luz); el piso se arma en anillos de baldosas desde `centro` ([i, j]).
+  let revela = null;
+  function revelable(m, tipo, u) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev?.call(m, sh, r);
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRev_;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvRev_ = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      const calc = tipo === 'pared'
+        ? 'float px_ = 1.0 / uPx_;\n  float yq_ = (floor(vRev_.y * uPx_) + 0.5) * px_;\n  if (yq_ < uRev_) discard;\n  float borde_ = yq_ - uRev_ < 2.0 * px_ ? 1.0 : 0.0;'
+        : 'float rq_ = max(abs(floor((vRev_.x - uCentro_.x) / uC_ + 0.5)), abs(floor((vRev_.z - uCentro_.y) / uC_ + 0.5)));\n  if (rq_ > uRev_) discard;\n  float borde_ = rq_ > uRev_ - 0.5 ? 0.45 : 0.0;';
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRev_;\nuniform float uRev_, uC_, uPx_;\nuniform vec2 uCentro_;')
+        .replace('void main() {', 'void main() {\n  ' + calc)
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.5 + vec3(0.05, 0.04, 0.025), borde_);');
+    };
+    const base = m.customProgramCacheKey?.bind(m);
+    m.customProgramCacheKey = () => (base ? base() : '') + '|rev-' + tipo;
+    m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
+    m.needsUpdate = true;
+  }
+  function estilo({pared, piso}, {animar = false, centro = [4.5, 4.5]} = {}) {
     const p = paredDe(pared), s = pisoDe(piso);
-    if (p !== paredId || s !== pisoId) armarCuarto(p, s);
+    if (p === paredId && s === pisoId) return;
+    if (revela) terminarRevela();
+    if (!animar || !cuarto) { armarCuarto(p, s); return; }
+    const tipo = p !== paredId ? 'pared' : 'piso', viejo = cuarto; cuarto = null;
+    armarCuarto(p, s);
+    const c = aMundo(centro[0], centro[1]), u = {uRev_: {value: tipo === 'pared' ? 1e3 : -1}, uC_: {value: C}, uPx_: {value: HD2D}, uCentro_: {value: new THREE.Vector2(c.x, c.z)}};
+    const mats = new Set();
+    cuarto.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (m) mats.add(m); });
+    for (const m of mats) revelable(m, tipo, u);
+    const R = Math.ceil(Math.max(centro[0], NI - 1 - centro[0], centro[1], NJ - 1 - centro[1]));
+    revela = {tipo, viejo, u, t: 0, R, anillo: -1};
+  }
+  function terminarRevela() {
+    const r = revela; revela = null;
+    r.u.uRev_.value = r.tipo === 'pared' ? -1e3 : 1e3;
+    scene.remove(r.viejo); r.viejo.traverse((o) => { o.geometry?.dispose(); });
+  }
+  function moverRevela(dt) {
+    if (!revela) return;
+    const r = revela; r.t += dt;
+    if (r.tipo === 'pared') {
+      const k = Math.min(1, r.t / 0.95), e = k * k * (3 - 2 * k), y = (H + 0.25) + (-0.06 - (H + 0.25)) * e;
+      r.u.uRev_.value = Math.floor(y * HD2D) / HD2D;
+      if (k >= 1) terminarRevela();
+    } else {
+      r.u.uRev_.value = Math.min(r.R, Math.floor(r.t / 0.07));
+      if (r.t > (r.R + 1) * 0.07 + 0.08) terminarRevela();
+    }
   }
   armarCuarto(paredDe(casa.pared), pisoDe(casa.piso));
   for (const m of casa.muebles || []) if (!m.sobre) poner(m);
@@ -284,6 +333,21 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   }
   const pxPorMetro = (p) => (ndc(p.clone().add(V(0.5, 0, 0))).x - ndc(p.clone().add(V(-0.5, 0, 0))).x) / 2 * RW;
   for (let it = 0; it < 8; it++) { encuadrar(); const f = foco(); dist *= pxPorMetro(V(f.x, 0.5, f.z)) / (24 * KPX); }
+  // la vista de decorar: mirando al medio, desde lo justo para ver del borde del muro del fondo hasta el frente, a la
+  // derecha de lo que tape el lado izquierdo de la pantalla (`izq`: la fracción del ancho que ocupa la Mochila)
+  function vistaGeneral(izq = 0) {
+    const borde = V(0, H, -SZ - T), frente = V(0, 0, SZ + 0.25), der = V(SX + T, 0, SZ), izqP = V(-SX - T, 0, SZ), lim = -1 + 2 * izq + 0.04;
+    for (let d = dist; d < dist * 6; d *= 1.03) {
+      let x = 0;
+      const z = buscar((z) => { ponerCamara(0, z, d); return ndc(borde).y; }, 0.86, -SZ - 6, SZ + 8);
+      if (izq > 0) x = buscar((x) => { ponerCamara(x, z, d); return -ndc(der).x; }, -0.96, -SX * 4, SX * 4);
+      ponerCamara(x, z, d);
+      if (ndc(frente).y >= -0.86 && ndc(der).x <= 0.97 && ndc(izqP).x >= lim) return {x, z, d};
+    }
+    return {x: 0, z: 0, d: dist * 2};
+  }
+  let vg = vistaGeneral();
+  let enVista = false, mezcla = 0;
   encuadrar(); xSuave = tx; zSuave = tz;
 
   // ---- posproceso (el pixel fino aprobado): AO de contacto, brillo, la maqueta HD-2D
@@ -338,7 +402,10 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     encuadrar();
     if (primero) { xSuave = tx; zSuave = tz; primero = false; }
     zSuave += (tz - zSuave) * Math.min(1, dt * 5); xSuave += (tx - xSuave) * Math.min(1, dt * 5);
-    ponerCamara(xSuave, zSuave);
+    mezcla = Math.max(0, Math.min(1, mezcla + (enVista ? dt : -dt) / 0.55));
+    const sv = mezcla * mezcla * (3 - 2 * mezcla);
+    ponerCamara(xSuave + (vg.x - xSuave) * sv, zSuave + (vg.z - zSuave) * sv, dist + (vg.d - dist) * sv);
+    moverRevela(dt);
     // el plano del personaje se estira hacia arriba lo que la cámara lo achata al mirarlo desde arriba: pixeles cuadrados
     const f = foco(), alto = (ndc(V(f.x, 1, f.z)).y - ndc(V(f.x, 0, f.z)).y) / 2 * RH;
     personas.estirar(24 * KPX * TALLA / alto);
@@ -355,6 +422,17 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     scene, camara, renderer, personas, noche: NOCHE, muebles,
     poner, quitar, prender, estilo, cuadro,
     seguir(id) { sigue = id; primero = true; },
+    vista(si, izq = 0) { enVista = !!si; if (si) vg = vistaGeneral(izq); },
+    // el hueco de muro bajo un punto de la pantalla ({muro: 'f' | 'i' | 'd', k}), o null
+    huecoEn(cx, cy) {
+      const ray = rayo(cx, cy).ray, p = new THREE.Vector3(), hits = [];
+      const probar = (plano, muro, k, n) => { if (ray.intersectPlane(plano, p) && p.y >= 0 && p.y <= H && k(p) >= 0 && k(p) < n) hits.push([ray.origin.distanceTo(p), muro, k(p)]); };
+      probar(new THREE.Plane(V(0, 0, 1), SZ), 'f', (q) => Math.floor((q.x + SX) / C), NI);
+      probar(new THREE.Plane(V(1, 0, 0), SX), 'i', (q) => Math.floor((q.z + SZ) / C), NJ);
+      probar(new THREE.Plane(V(1, 0, 0), -SX), 'd', (q) => Math.floor((q.z + SZ) / C), NJ);
+      hits.sort((a, b) => a[0] - b[0]);
+      return hits.length ? {muro: hits[0][1], k: hits[0][2]} : null;
+    },
     async arrancar() { await compilar(); cuadro(0.016); renderer.setAnimationLoop(paso); },
     pausa(si) { renderer.setAnimationLoop(si ? null : paso); },
     // de un punto de la pantalla (px de CSS) a la casilla del piso, o null fuera de la pieza
@@ -368,6 +446,12 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
       const hit = rayo(cx, cy).intersectObjects([...muebles.values()].map((r) => r.g), true).find((h) => h.object.visible && !h.object.userData.sinToque);
       for (let o = hit?.object; o; o = o.parent) if (o.userData.uid) return o.userData.uid;
       return null;
+    },
+    // el mueble bajo un punto de la pantalla y la casilla del punto que toca ({uid, i, j}), sin contar `excepto`
+    toqueEn(cx, cy, excepto = null) {
+      const hit = rayo(cx, cy).intersectObjects([...muebles.values()].filter((r) => r.m.uid !== excepto).map((r) => r.g), true).find((h) => h.object.visible && !h.object.userData.sinToque);
+      let uid = null; for (let o = hit?.object; o && !uid; o = o.parent) uid = o.userData.uid || null;
+      return uid ? {uid, i: Math.floor((hit.point.x + SX) / C), j: Math.floor((hit.point.z + SZ) / C)} : null;
     },
     // de mundo a pantalla (px de CSS), para poner cosas sobre la pieza
     aPantalla(p) { const r = lienzo.getBoundingClientRect(), n = p.clone().project(camara); return {x: r.left + (n.x + 1) / 2 * r.width, y: r.top + (1 - n.y) / 2 * r.height}; },
