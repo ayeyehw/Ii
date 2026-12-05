@@ -2,40 +2,29 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
-    v: '1.3', fecha: '5 de diciembre', titulo: '¡Tu casa!',
-    resumen: 'Cada compañero tiene ahora su propia casa en 3D, para descansar después de la jornada y armarla a su gusto.',
+    v: '1.3', fecha: '5 de diciembre', titulo: '¡Ya tienes casa!',
+    resumen: 'Tu propio rincón en La Plaza. Decóralo a tu gusto e invita a tus compañeros.',
     notas: [
-      ['nuevo', 'El *Maestro Tito* te recibe la primera vez y te deja una *cama de campamento* de regalo.'],
-      ['nuevo', '*Tienda del día*: muebles, paredes y pisos que cambian cada día. Se pagan con tus monedas de la plaza.'],
-      ['nuevo', '*Decorar*: tu mochila ordenada por tipo, cosas encima de las mesas y cuadros en la pared.'],
-      ['nuevo', '*Visitas*: abre o cierra tu casa, recibe *corazones* y entra a las casas de tus compañeros.'],
-      ['nuevo', 'Siéntate, prende las lámparas… y el sofá gato ronronea.'],
-      ['nuevo', 'Música y sonidos propios de la casa.'],
-      ['mejora', 'Los nombres sobre los personajes ya no se enciman.'],
-      ['arreglo', 'Tu personaje y tus cosas vuelven bien cuando la plaza despierta.'],
+      ['nuevo', 'Tu *casa*, lista para estrenar.'],
+      ['nuevo', 'Una *tienda* con muebles nuevos cada día.'],
+      ['nuevo', 'Visitas y *corazones* entre compañeros.'],
+      ['mejora', 'Los nombres ya no se enciman.'],
     ],
   },
   {
     v: '1.2', fecha: '3 de diciembre', titulo: 'Juegos en la plaza',
-    resumen: 'Más cosas que hacer con tus compañeros entre tarea y tarea.',
+    resumen: 'Más para hacer entre tarea y tarea.',
     notas: [
-      ['nuevo', '*Carrera de gallinas* con apuestas.'],
-      ['nuevo', '*Atrapa los huevos*.'],
-      ['nuevo', '*Lluvia de bombas*: el mago llega con 10 monedas en la fuente y el último en pie gana premio y corona.'],
-      ['nuevo', 'Día y noche, con lluvia de verdad.'],
-      ['nuevo', 'Inventario nuevo, como un cuaderno.'],
-      ['mejora', 'En el celular, las bombas y el fuego se apuntan arrastrando.'],
-      ['arreglo', 'Sentarse en las bancas ya no te deja en otro lado.'],
+      ['nuevo', '*Carrera de gallinas* y *Atrapa los huevos*.'],
+      ['nuevo', '*Lluvia de bombas*: el último en pie gana la corona.'],
+      ['nuevo', 'Día, noche y lluvia.'],
     ],
   },
   {
-    v: '1.1', fecha: '3 de diciembre', titulo: 'Abre La Plaza',
+    v: '1.1', fecha: '3 de diciembre', titulo: '¡Abre La Plaza!',
     resumen: 'El lugar para juntarse con tus compañeros.',
     notas: [
-      ['nuevo', 'Mapas conectados para recorrer.'],
-      ['nuevo', 'Objetos que se usan, peleas amistosas y la espada en la piedra.'],
-      ['nuevo', 'La *fuente de los deseos* y tu *colección*.'],
-      ['nuevo', 'Joystick en el celular, sonidos y algunos secretos.'],
+      ['nuevo', 'Explora, pelea y pide deseos en la *fuente*.'],
     ],
   },
 ];
