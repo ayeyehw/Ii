@@ -12,7 +12,14 @@ const eslintConfig = defineConfig([
     ".sites-runtime/**",
     "outputs/**",
     "work/**",
+    // three.js tal cual viene (vendido dentro de la app para la casa 3D)
+    "public/jornada/vendor/**",
   ]),
+  {
+    // scripts de arte en Node (CommonJS): require es lo normal ahí
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],
     rules: {

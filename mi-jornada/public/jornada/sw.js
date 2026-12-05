@@ -1,6 +1,6 @@
 // Service worker de Mi Jornada: notificaciones push y uso sin conexión.
 // Estrategia: primero la red (siempre lo más nuevo); si no hay señal, la última copia guardada.
-const VERSION='mj-v1',SHELL='mj-shell-'+VERSION,DATA='mj-data';
+const VERSION='mj-v2',SHELL='mj-shell-'+VERSION,DATA='mj-data';
 const SHELL_FILES=['/jornada/','/jornada/index.html','/jornada/style.css','/jornada/console.css','/jornada/workspace.css','/jornada/console-home.css','/jornada/christmas.css','/jornada/icon.svg','/jornada/icon-192.png','/jornada/manifest.webmanifest'];
 // Datos personales que se pueden ver sin conexión (solo lectura). Se borran al cerrar sesión.
 const OFFLINE_API=/^\/api\/(state|session|gmail\/status|months|history|push)$/;
@@ -18,7 +18,7 @@ self.addEventListener('fetch',event=>{
   const cacheName=isApi?DATA:SHELL;
   try{
    const response=await fetch(request);
-   if(response.ok&&(isApi||response.type==='basic')){const copy=response.clone();caches.open(cacheName).then(c=>c.put(request,copy));}
+   if(response.status===200&&(isApi||response.type==='basic')){const copy=response.clone();caches.open(cacheName).then(c=>c.put(request,copy));}
    return response;
   }catch(error){
    const cached=await caches.match(request,{ignoreVary:true})||(request.mode==='navigate'?await caches.match('/jornada/index.html'):null);

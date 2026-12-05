@@ -1,6 +1,6 @@
 # La casa nueva de La Plaza: diseño (primera versión para tus compañeros)
 
-Fecha: 2026-12-05 · Estado: aprobado por Alejandro ("Apruebo el diseño", 2026-12-05), con la mochila, la tienda aparte, los básicos y las cosas vivas
+Fecha: 2026-12-05 · Estado: aprobado por Alejandro ("Apruebo el diseño", 2026-12-05), con la mochila, la tienda aparte, los básicos y las cosas vivas. Construida en la rama `claude/elegant-rubin-end63x` (tareas 1 a 10 del plan `2026-12-05-casa-nueva.md`, 2026-12-05): pruebas, lint de lo nuevo y build en verde; falta publicar.
 
 ## Intención
 
