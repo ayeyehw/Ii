@@ -6,7 +6,7 @@ import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA,
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
-import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, CASA_U} from './plaza-casas.mjs';
+import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -157,7 +157,7 @@ const para = (room, p, msg, mine) => (mine ? {to: 'self', msg} : {to: 'conn', co
 const others = (room, map, but, msg) => [...room.players].filter(([, q]) => q.map === map && q !== but).map(([c]) => ({to: 'conn', conn: c, msg}));
 const helloCasa = (room, p, casa, now, mine = true) => {
   const mia = casa.owner === p.owner;
-  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida} : {})}, mia}, mine);
+  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida, estreno: casa.estreno, precio: PRECIOS_AMPLIAR[casa.nivel] ?? null} : {})}, mia}, mine);
 };
 const AVISO = {cerrada: (c) => `${c.nombre} cerró su casa.`, llena: (c) => `La casa de ${c.nombre} está llena.`, vetado: (c) => `${c.nombre} te pidió salir un rato.`, echado: (c) => `${c.nombre} te pidió salir de su casa.`};
 const aviso = (k, casa) => ({t: 'aviso', k, txt: AVISO[k](casa)});
@@ -165,7 +165,7 @@ const aviso = (k, casa) => ({t: 'aviso', k, txt: AVISO[k](casa)});
 function aCasa(room, p, casa, now, mine = true) {
   const old = p.map, map = 'casa:' + casa.id, out = [];
   if (old && old !== map) out.push(...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}});
-  arreglar(room, casa, casa.owner === p.owner ? room.profiles.get(p.owner) : null, now);
+  arreglar(room, casa, casa.owner === p.owner ? room.profiles.get(p.owner) : null, now, today(now));
   const [x, y] = entradaDe(casa);
   Object.assign(p, {map, x, y, sit: false});
   if (old !== map) out.push(...others(room, map, p, {t: 'join', p: pub(p, now)}));
@@ -179,8 +179,8 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida']);
-const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida']);
+const EN_CASA = new Set(['move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
+const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -717,6 +717,17 @@ export function handle(room, connId, msg, now) {
       if (!r) return done([]);
       return done([{to: 'map', map: p.map, msg: {t: 'quitado', uids: r.map((x) => x.uid)}}, ...levantar(room, casa, p.map), meMsg(room, p)]);
     }
+    case 'ampliar': {
+      if (!duena) return done([]);
+      const r = ampliar(room, casa, prof(room, p), today(now));
+      if (r) return done([{to: 'self', msg: {t: 'aviso', k: r, txt: {falta: 'Te faltan monedas.', max: 'Tu casa ya está completa.', obra: 'Tito ya está trabajando en tu casa.'}[r]}}]);
+      return done([{to: 'map', map: p.map, msg: {t: 'obra', casa: pubCasa(room, casa)}}, meMsg(room, p)]);
+    }
+    case 'estreno': {
+      if (!duena || !casa.estreno) return done([]);
+      casa.estreno = false; room.casasSucias.add(casa.id);
+      return done([]);
+    }
     case 'bienvenida': {
       if (!duena || casa.bienvenida) return done([]);
       casa.bienvenida = true; room.casasSucias.add(casa.id);
@@ -724,7 +735,8 @@ export function handle(room, connId, msg, now) {
     }
     case 'pintar': case 'despintar': {
       if (!duena) return done([]);
-      const r = msg.t === 'pintar' ? pintar(room, casa, String(msg.uid || '')) : despintar(room, casa, String(msg.k || ''));
+      const pz = msg.p == null ? 0 : msg.p;
+      const r = msg.t === 'pintar' ? pintar(room, casa, String(msg.uid || ''), pz) : despintar(room, casa, String(msg.k || ''), pz);
       if (r === 'full') return full(String(msg.k || ''));
       if (!r) return done([]);
       return done([{to: 'map', map: p.map, msg: {t: 'cuarto', ...r}}, meMsg(room, p)]);

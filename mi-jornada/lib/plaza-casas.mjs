@@ -4,7 +4,7 @@
 // Dentro de una casa las coordenadas van en unidades de 16 por casilla: x = i·16, y = j·16.
 // Lo que cambia queda en room.casasSucias (registro de la casa) y en room.dirty (objetos): plaza-room.mjs los guarda.
 import {TEMPLATES} from './plaza-catalog.mjs';
-import {MUEBLES, createCasa, canPlace, isFree, cellsOf, tiendaDelDia, encimaDe, esAlfombra} from './casa-core.mjs';
+import {MUEBLES, createCasa, canPlace, isFree, cellsOf, tiendaDelDia, encimaDe, esAlfombra, formaDe, VANO} from './casa-core.mjs';
 import {rollItem, bagOf, canAdd, addItem} from './plaza-items.mjs';
 
 export const CASA_U = 16, CASA_W = 10, CASA_H = 10, CASA_MAX = 12, VETO_MS = 600000, SENTAR_R = 40;
@@ -15,6 +15,8 @@ export const REGALO = ['cama_campamento', 4, 4, 1];
 export const BASICOS = ['mesa', 'silla', 'repisa', 'baul', 'lampara_mesa', 'tazon', 'planta_chica', 'alfombra_basica', 'cuadro'];
 // Arreglos que se hacen una sola vez en las casas que ya existían (el nombre queda en casa.arreglos).
 export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes', 'vacia'];
+// La ampliación: lo que cuesta cada una (la primera, la segunda). La obra queda lista al cambiar el día.
+export const PRECIOS_AMPLIAR = [600, 1200];
 // El kit gato que traían de regalo las primeras casas: ahora es solo de la tienda, así que esos regalos salen.
 export const KIT_VIEJO = ['sofa_gato', 'alfombra_gato', 'lampara_gato'];
 
@@ -35,10 +37,14 @@ export function cleanCasa(x) {
   // vetos: [[owner, hasta], ...] de quienes la dueña pidió que salieran; se guardan con la casa y nunca van al navegador.
   const vetos = Array.isArray(x.vetos) ? x.vetos.filter((v) => Array.isArray(v) && typeof v[0] === 'string' && Number.isFinite(v[1])).map(([o, t]) => [o, t]).slice(-200) : [];
   const arreglos = Array.isArray(x.arreglos) ? x.arreglos.filter((a) => ARREGLOS.includes(a)) : [];
-  return {id: x.id, owner: x.owner, nombre: typeof x.nombre === 'string' && x.nombre ? x.nombre : 'Compañero', w: CASA_W, h: CASA_H, door: PUERTA.map((c) => [...c]),
+  const nivel = Number.isInteger(x.nivel) && x.nivel >= 0 && x.nivel <= 2 ? x.nivel : 0;
+  const obra = x.obra && Number.isInteger(x.obra.nivel) && x.obra.nivel === nivel + 1 && typeof x.obra.dia === 'string' ? {nivel: x.obra.nivel, dia: x.obra.dia} : null;
+  return {id: x.id, owner: x.owner, nombre: typeof x.nombre === 'string' && x.nombre ? x.nombre : 'Compañero', ...forma(nivel), door: PUERTA.map((c) => [...c]), nivel, obra, estreno: x.estreno === true,
     abierta: x.abierta !== false, corazones: Number.isInteger(x.corazones) && x.corazones >= 0 ? x.corazones : 0, likes, vetos, creada: Number.isFinite(x.creada) ? x.creada : 0,
     bienvenida: x.bienvenida === true, arreglos: [...new Set(arreglos)]};
 }
+// Lo de la forma que va en el registro de la casa (ancho, muros, ventanas, piezas); el alto es siempre CASA_H.
+function forma(nivel) { const f = formaDe(nivel); return {w: f.w, h: CASA_H, muros: f.muros, ventanas: f.ventanas, piezas: f.piezas}; }
 export function registrar(room, casa) {
   const c = cleanCasa(casa);
   if (c) { room.casas.set(c.id, c); room.casaDe.set(c.owner, c.id); }
@@ -69,8 +75,9 @@ function darBasicos(room, owner, por, now, tpls) {
 }
 // Arreglos de una sola vez para las casas que ya existían. La puerta se arregla con cualquiera que entre; lo que toca la
 // mochila o las monedas, solo cuando entra la dueña o el dueño (f = su perfil, con las monedas).
-export function arreglar(room, casa, f, now = 0) {
+export function arreglar(room, casa, f, now = 0, dia = '') {
   const hecho = (k) => { casa.arreglos.push(k); sucia(room, casa); };
+  if (dia) terminarObra(room, casa, dia);
   const bag = bagOf(room, casa.owner);
   if (!casa.arreglos.includes('puerta')) { despejarPuerta(room, casa); hecho('puerta'); }
   if (!f) return;
@@ -113,36 +120,40 @@ function despejarPuerta(room, casa) {
 
 // La cuadrícula de casa-core con los muebles colocados (para choques, caminos y asientos).
 export function gridDe(room, casa) {
-  const g = createCasa({w: casa.w, h: casa.h, door: casa.door});
+  const g = createCasa({w: casa.w, h: casa.h, door: casa.door, muros: casa.muros, ventanas: casa.ventanas, piezas: casa.piezas});
   for (const it of bagOf(room, casa.owner).values()) if (puesto(it)) g.items.set(it.uid, enGrid(it));
   return g;
 }
 // Un mueble en la pieza guarda pos [i, j, vista]; si está encima de una mesa, además sobre {uid, k}; si cuelga, muro {lado, k}.
 const puesto = (it) => it.lugar === 'casa' && MUEBLES[it.tpl] && Array.isArray(it.pos);
-const enGrid = (it) => (it.muro ? {uid: it.uid, tpl: it.tpl, muro: it.muro.lado, k: it.muro.k}
+const enGrid = (it) => (it.muro ? {uid: it.uid, tpl: it.tpl, muro: it.muro.lado, k: it.muro.k, ...(it.muro.p ? {p: it.muro.p} : {})}
   : it.sobre ? {uid: it.uid, tpl: it.tpl, sobre: {...it.sobre}, dir: it.pos[2] & 3} : {uid: it.uid, tpl: it.tpl, i: it.pos[0], j: it.pos[1], dir: it.pos[2] & 3});
 export const pubMueble = (it) => ({...enGrid(it), ...(it.muro ? {} : {dir: (it.pos[2] | 0) & 3}), on: !!it.on, serie: it.serie, por: it.por});
 // El lugar que pide el navegador: {i, j, dir}, {sobre: {uid, k}, dir} o {muro, k}. Devuelve el mueble para canPlace.
 function lugarDe(uid, tpl, l) {
-  if (l?.muro) return {uid, tpl, muro: String(l.muro), k: int(l.k)};
+  if (l?.muro) return {uid, tpl, muro: String(l.muro), k: int(l.k), ...(l.muro !== 'f' && l.p != null && l.p !== 0 ? {p: int(l.p)} : {})};
   if (l?.sobre) return {uid, tpl, sobre: {uid: String(l.sobre.uid || ''), k: int(l.sobre.k)}, dir: int(l.dir) & 3};
   return {uid, tpl, i: int(l?.i), j: int(l?.j), dir: int(l?.dir) & 3};
 }
 function guardarLugar(it, m) {
   delete it.sobre; delete it.muro;
-  if (m.muro) { it.muro = {lado: m.muro, k: m.k}; it.pos = [0, 0, 0]; }
+  if (m.muro) { it.muro = {lado: m.muro, k: m.k, ...(m.p ? {p: m.p} : {})}; it.pos = [0, 0, 0]; }
   else if (m.sobre) { it.sobre = {...m.sobre}; it.pos = [0, 0, m.dir]; }
   else it.pos = [m.i, m.j, m.dir];
 }
-export function estilo(room, casa) {
+// Papel y piso de una pieza (sin pieza guardada, el objeto aplicado es de la sala).
+const piezaIt = (it) => it.pieza || 0;
+export function estilo(room, casa, p = 0) {
   let pared = null, piso = null;
-  for (const it of bagOf(room, casa.owner).values()) { if (it.lugar === 'pared') pared = it.tpl; else if (it.lugar === 'piso') piso = it.tpl; }
+  for (const it of bagOf(room, casa.owner).values()) if (piezaIt(it) === p) { if (it.lugar === 'pared') pared = it.tpl; else if (it.lugar === 'piso') piso = it.tpl; }
   return {pared, piso};
 }
+export const estilos = (room, casa) => casa.piezas.map((_, p) => estilo(room, casa, p));
 // Lo que ve el navegador de una casa: nunca el owner.
 export function pubCasa(room, casa) {
   const muebles = [...bagOf(room, casa.owner).values()].filter(puesto).map(pubMueble);
-  return {id: casa.id, nombre: casa.nombre, w: casa.w, h: casa.h, door: casa.door, abierta: casa.abierta, corazones: casa.corazones, ...estilo(room, casa), muebles};
+  return {id: casa.id, nombre: casa.nombre, w: casa.w, h: casa.h, door: casa.door, abierta: casa.abierta, corazones: casa.corazones, ...estilo(room, casa), muebles,
+    nivel: casa.nivel, muros: casa.muros, ventanas: casa.ventanas, piezas: casa.piezas, estilos: estilos(room, casa), obra: !!casa.obra};
 }
 
 const gente = (room, casa) => [...room.players.values()].filter((p) => p.map === 'casa:' + casa.id);
@@ -205,20 +216,45 @@ export function quitar(room, casa, uid) {
   return todos;
 }
 // Aplica una pared o un suelo de la mochila; el que estaba vuelve a la mochila (es un cambio, siempre cabe).
-export function pintar(room, casa, uid) {
+// p: la pieza (0 = la sala). Devuelve lo que ve la pieza ({pared, piso}), con p y los estilos de todas.
+const piezaOk = (casa, p) => Number.isInteger(p) && p >= 0 && p < casa.piezas.length;
+const cuarto = (room, casa, p) => ({...estilo(room, casa, p), p, estilos: estilos(room, casa)});
+export function pintar(room, casa, uid, p = 0) {
   const bag = bagOf(room, casa.owner), it = bag.get(uid), c = it && TEMPLATES[it.tpl]?.casa;
-  if (!it || it.lugar !== 'mochila' || !(c?.pared || c?.piso)) return null;
+  if (!piezaOk(casa, p) || !it || it.lugar !== 'mochila' || !(c?.pared || c?.piso)) return null;
   const k = c.pared ? 'pared' : 'piso';
-  for (const o of bag.values()) if (o.lugar === k) { o.lugar = 'mochila'; touch(room, o.uid); }
-  it.lugar = k; touch(room, uid);
-  return estilo(room, casa);
+  for (const o of bag.values()) if (o.lugar === k && piezaIt(o) === p) { o.lugar = 'mochila'; delete o.pieza; touch(room, o.uid); }
+  it.lugar = k; if (p) it.pieza = p; else delete it.pieza; touch(room, uid);
+  return cuarto(room, casa, p);
 }
-export function despintar(room, casa, k) {
-  const it = [...bagOf(room, casa.owner).values()].find((o) => o.lugar === k && (k === 'pared' || k === 'piso'));
+export function despintar(room, casa, k, p = 0) {
+  if (!piezaOk(casa, p)) return null;
+  const it = [...bagOf(room, casa.owner).values()].find((o) => o.lugar === k && (k === 'pared' || k === 'piso') && piezaIt(o) === p);
   if (!it) return null;
   if (!canAdd(room, casa.owner, it.tpl)) return 'full';
-  it.lugar = 'mochila'; touch(room, it.uid);
-  return estilo(room, casa);
+  it.lugar = 'mochila'; delete it.pieza; touch(room, it.uid);
+  return cuarto(room, casa, p);
+}
+// Pagarle a Tito la próxima pieza: null si se anotó la obra, o 'max' (ya está completa), 'obra' (hay una en curso) o 'falta'.
+export function ampliar(room, casa, f, dia) {
+  if (casa.nivel >= PRECIOS_AMPLIAR.length) return 'max';
+  if (casa.obra) return 'obra';
+  const precio = PRECIOS_AMPLIAR[casa.nivel];
+  if (!f || f.coins < precio) return 'falta';
+  f.coins -= precio; casa.obra = {nivel: casa.nivel + 1, dia}; sucia(room, casa);
+  return null;
+}
+// Si la obra ya está lista (cambió el día), la casa crece. Lo colgado en el vano que se abre vuelve a la mochila.
+export function terminarObra(room, casa, dia) {
+  if (!casa.obra || !(dia > casa.obra.dia)) return false;
+  const ult = casa.piezas.length - 1;
+  for (const it of bagOf(room, casa.owner).values()) {
+    if (it.lugar !== 'casa' || it.muro?.lado !== 'd' || (it.muro.p || 0) !== ult || !VANO.includes(it.muro.k)) continue;
+    it.lugar = 'mochila'; delete it.pos; delete it.muro; delete it.on; touch(room, it.uid);
+  }
+  Object.assign(casa, forma(casa.obra.nivel), {nivel: casa.obra.nivel, obra: null, estreno: true});
+  sucia(room, casa);
+  return true;
 }
 // Prende o apaga una lámpara: devuelve el estado nuevo o null.
 export function prender(room, casa, uid) {
