@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {canPlace, cellsOf, encimaDe, fpOf, MUEBLES, VUELTA, VENTANA} from '../casa-core.mjs';
 import {grillaDe} from './toques.js?v=1';
-import {aMundo, huecoMundo, Y_MURO, NI, NJ, C} from './escena.js?v=4';
+import {aMundo, huecoMundo, Y_MURO, NI, NJ, C} from './escena.js?v=5';
 
 const ESPERA = 1600;                                            // ms sin respuesta del servidor = no lo aceptó
 
