@@ -1,6 +1,6 @@
 # Ampliación de la casa — diseño
 
-Estado: borrador para revisar (5 de diciembre).
+Estado: aprobado por Alejandro (5 de diciembre), con los precios 600 y 1.200.
 
 ## Para qué
 
@@ -53,8 +53,12 @@ Vista desde arriba (la cámara mira desde el frente, abajo en el dibujo):
 - La sala es la pieza de hoy, con su puerta y su ventana. Las piezas nuevas tienen 8 × 10 casillas y una ventana chica
   en el fondo.
 - El vano entre piezas son dos casillas del muro, hacia el frente (j = 6 y 7), para que la cámara vea a través.
-- Las casillas siguen la numeración de hoy: la sala va de i = 0 a 9, la pieza 2 de 10 a 17 y la pieza 3 de 18 a 25. Por
-  eso nada de lo que ya está puesto se mueve.
+- Las casillas siguen la numeración de hoy: la sala va de i = 0 a 9. El muro entre piezas ocupa una columna de casillas
+  (i = 10 y i = 19), con el vano en sus casillas j = 6 y 7; la pieza 2 va de 11 a 18 y la pieza 3 de 20 a 27. Así nadie
+  atraviesa un muro, y nada de lo que ya está puesto se mueve. (Decisión técnica: un muro grueso, como en Stardew; el vano
+  queda como un pasillo corto.)
+- Lo que cuelga del muro derecho de la sala sigue en su lugar al ampliar, salvo lo que quede justo en el vano: eso vuelve
+  a la mochila.
 
 ## Precio y obra
 
