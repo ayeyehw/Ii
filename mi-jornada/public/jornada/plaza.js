@@ -815,7 +815,6 @@ function drawJoy(t) {
     const cx = 90 * dpr, cy = cv.height - 150 * dpr, a = 0.35 + Math.sin(t / 400) * 0.12, k = Math.sin(t / 600);
     ctx.globalAlpha = a; pxDisc(cx, cy, R, u, 'rgba(42,28,40,.5)', '#fff8e6');
     ctx.globalAlpha = a + 0.3; pxDisc(cx + k * R * 0.45, cy, R * 0.42, u, '#f7c548', '#2a1c28'); ctx.globalAlpha = 1;
-    pixelText(ctx, 'Arrastra para caminar', cx, cy + R + 18 * dpr, 12 * dpr, {px: dpr});
     return;
   }
   if (!j.active) return;
