@@ -26,16 +26,19 @@ export function pastel(g) {
   g.putImageData(im, 0, 0);
 }
 
-// Los nombres y los globos van lisos (no pixelados): se dibujan a R pixeles de textura por unidad, con letra redonda del
-// sistema y bordes suaves; userData.ancho y alto siguen en unidades, así miden lo mismo en la pieza.
+// Los nombres y los globos van en pixel nítido, como el globo del Maestro Tito: el marco se pinta con el kit pixel de la
+// interfaz (un pixel del marco = una unidad) y la letra Pixelify se dibuja a R pixeles de textura por unidad, así no se
+// agranda borrosa. userData.ancho y alto siguen en unidades, así miden lo mismo en la pieza.
 const R = 8;
-const LETRA = (px) => `600 ${px}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+const LETRA = (px) => `500 ${px}px Pixelify, monospace`;
 let medidor = null;
 const anchoTexto = (t, px) => { medidor ||= document.createElement('canvas').getContext('2d'); medidor.font = LETRA(px * R); return medidor.measureText(t).width / R; };
 function lienzo(w, h) {
   const cv = document.createElement('canvas'); cv.width = Math.ceil(w * R); cv.height = Math.ceil(h * R);
-  const g = cv.getContext('2d'); g.scale(R, R); return [cv, g];
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(R, R); return [cv, g];
 }
+// un marco pixel del kit (PX.pintar) a una unidad por pixel
+function marco(g, w, h, o) { const c = document.createElement('canvas'); window.PX.pintar(c, w, h, o); g.drawImage(c, 0, 0); return c.height; }
 function sprite(cv, datos, orden) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
@@ -43,31 +46,31 @@ function sprite(cv, datos, orden) {
   s.userData = {sinAO: true, ...datos}; s.renderOrder = orden;
   return s;
 }
+// texto con contorno de un pixel de marco hacia los cuatro lados (como los rótulos de la interfaz)
+function rotulo(g, texto, x, y, color, borde) {
+  g.fillStyle = borde; for (const [dx, dy] of [[-0.75, 0], [0.75, 0], [0, -0.75], [0, 0.75], [0.75, 0.75], [-0.75, 0.75]]) g.fillText(texto, x + dx, y + dy);
+  g.fillStyle = color; g.fillText(texto, x, y);
+}
 
-// El nombre: letra blanca sobre una pastilla ciruela translúcida, en un cartel que siempre mira a la cámara.
+// El nombre: letra pixel crema con borde ciruela sobre una pastilla pixel translúcida, siempre mirando a la cámara.
 function cartel(texto) {
-  const w = Math.ceil(anchoTexto(texto, 6.5)) + 8, h = 12, [cv, g] = lienzo(w, h);
-  g.fillStyle = 'rgba(42,28,40,.55)'; g.beginPath(); g.roundRect(0.5, 1.5, w - 1, 9, 4.5); g.fill();
-  g.font = LETRA(6.5); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(42,24,40,.6)'; g.fillText(texto, w / 2, 6.5);
-  g.fillStyle = '#fff6ea'; g.fillText(texto, w / 2, 6);
+  const w = Math.ceil(anchoTexto(texto, 6)) + 9, h = 12, [cv, g] = lienzo(w, h);
+  marco(g, w, 11, {r: 4, relleno: 'rgba(42,28,40,.5)', borde: 'rgba(42,28,40,.75)', alzado: 0});
+  g.font = LETRA(6); g.textAlign = 'center'; g.textBaseline = 'middle';
+  rotulo(g, texto, w / 2, 5.6, '#fff6ea', '#4a3042');
   return sprite(cv, {ancho: w}, 10);
 }
 
-// Un globo crema con borde café y colita abajo; adentro, el texto (hasta 3 líneas) o el ícono de un gesto.
+// Un globo crema pixel (el mismo de la interfaz) con colita abajo; adentro, el texto (hasta 3 líneas) o el ícono de un gesto.
 function globo(dibujo, w, h) {
-  const W = w + 10, H = h + 11, cuerpo = H - 4, c = W / 2, [cv, g] = lienzo(W, H);
-  const forma = () => {
-    g.beginPath(); g.roundRect(0.75, 0.75, W - 1.5, cuerpo - 1.5, 4.5);
-    g.moveTo(c - 3, cuerpo - 1); g.lineTo(c, H - 1); g.lineTo(c + 3, cuerpo - 1);
-  };
-  g.save(); g.translate(0, 0.8); g.fillStyle = 'rgba(58,36,26,.22)'; forma(); g.fill(); g.restore();
-  g.fillStyle = '#fff7e2'; forma(); g.fill();
-  g.strokeStyle = '#4a3226'; g.lineWidth = 0.9; g.lineJoin = 'round';
-  g.beginPath(); g.roundRect(0.75, 0.75, W - 1.5, cuerpo - 1.5, 4.5); g.stroke();
-  g.fillStyle = '#fff7e2'; g.beginPath(); g.moveTo(c - 3.4, cuerpo - 1.6); g.lineTo(c, H - 1.2); g.lineTo(c + 3.4, cuerpo - 1.6); g.fill();
-  g.beginPath(); g.moveTo(c - 3, cuerpo - 0.75); g.lineTo(c, H - 1); g.lineTo(c + 3, cuerpo - 0.75); g.stroke();
-  dibujo(g, 5, 4.5);
+  const W = w + 12, cuerpo = h + 10, H = cuerpo + 5, c = Math.floor(W / 2), [cv, g] = lienzo(W, H);
+  const C = window.PX.C; marco(g, W, cuerpo, {r: 5, relleno: C.crema, patron: C.crema2, borde: C.tinta, luz: C.luz, labio: C.labio, alzado: 1});
+  // la colita: pixeles de una unidad que salen del borde de abajo
+  const y0 = cuerpo - 1;
+  g.fillStyle = C.tinta; g.fillRect(c - 3, y0, 7, 1); g.fillRect(c - 2, y0 + 1, 5, 1); g.fillRect(c - 1, y0 + 2, 3, 1); g.fillRect(c, y0 + 3, 1, 1);
+  g.fillStyle = C.labio; g.fillRect(c - 2, y0, 5, 1); g.fillRect(c - 1, y0 + 1, 3, 1); g.fillRect(c, y0 + 2, 1, 1);
+  g.fillStyle = C.sombra; g.fillRect(c + 1, y0 + 3, 1, 1); g.fillRect(c, y0 + 4, 1, 1);
+  dibujo(g, 6, 5);
   return sprite(cv, {ancho: W, alto: H}, 11);
 }
 function lineas(texto, max = 22) {
@@ -79,11 +82,11 @@ function lineas(texto, max = 22) {
   return out.slice(0, 3);
 }
 function globoTexto(texto) {
-  const ls = lineas(texto), w = Math.ceil(Math.max(...ls.map((l) => anchoTexto(l, 6.5)))) + 1;
-  return globo((g, x, y) => { g.font = LETRA(6.5); g.textBaseline = 'top'; g.fillStyle = '#4a3226'; ls.forEach((l, k) => g.fillText(l, x, y + k * 8.5)); }, w, ls.length * 8.5);
+  const ls = lineas(texto), w = Math.ceil(Math.max(...ls.map((l) => anchoTexto(l, 6)))) + 1;
+  return globo((g, x, y) => { g.font = LETRA(6); g.textBaseline = 'top'; g.fillStyle = window.PX.C.tinta; ls.forEach((l, k) => g.fillText(l, x, y + k * 8)); }, w, ls.length * 8 - 1);
 }
-// los íconos de gestos son pixel art: van nítidos dentro del globo liso
-const globoIcono = (ic) => globo((g, x, y) => { g.imageSmoothingEnabled = false; g.drawImage(ic, x, y); }, ic.width, ic.height);
+// los íconos de gestos son pixel art: van nítidos dentro del globo
+const globoIcono = (ic) => globo((g, x, y) => g.drawImage(ic, x, y), ic.width, ic.height);
 
 // personas(scene, {hd2d, talla, aMundo, icono}) → {agregar, quitar, mover, decir, gesto, de, cuadro, todas}
 // icono(nombre) → canvas del gesto (los mismos íconos de la plaza).

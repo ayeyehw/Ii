@@ -3,16 +3,16 @@
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
 import {conectar} from './casa-red.js?v=3';
-import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=5';
+import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=6';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
-import {montarDecorar} from './casa/decorar.js?v=3';
+import {montarDecorar} from './casa/decorar.js?v=4';
 import {montarMochila} from './casa/mochila.js?v=2';
 import {montarTienda} from './casa/tienda.js?v=1';
 import {montarCasas} from './casa/casas.js?v=1';
 import {SONIDO, montarMusica} from './casa/sonido.js?v=1';
 import {crearCharla} from './casa/charla.js?v=1';
-import {crearTito, lugarTito, guionBienvenida, VOZ_TITO} from './casa/tito.js?v=2';
+import {crearTito, lugarTito, guionBienvenida, VOZ_TITO} from './casa/tito.js?v=3';
 import {paredDe, pisoDe} from './casa/paredes.js';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';

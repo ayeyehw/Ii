@@ -5,7 +5,7 @@
 // derecha. Pasa por el mismo filtro pastel que toda persona en la pieza y mide lo mismo que tu personaje.
 import * as THREE from 'three';
 import * as TX from './texturas.js';
-import {pastel} from './personas.js?v=2';
+import {pastel} from './personas.js?v=3';
 import {isFree} from '../casa-core.mjs';
 import {grillaDe} from './toques.js';
 
