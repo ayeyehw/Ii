@@ -51,6 +51,7 @@ body.en-juego .hud>*{pointer-events:auto}
 .aim{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:6px 8px 6px 14px;display:flex;gap:10px;align-items:center;font-weight:700}
 .aim .px-btn{padding:2px 10px}
 
+body:has(#novedades:not([hidden])) .toast{z-index:24}
 .toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-10px);background:var(--ink);color:var(--paper);border:3px solid var(--gold);padding:8px 14px;max-width:80vw;text-align:center;font-weight:700;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:30}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.gold{background:#5a3a10;color:#ffe7a0}

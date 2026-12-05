@@ -422,6 +422,7 @@ function avisoTito(dt) {
   ga.imageSmoothingEnabled = false; ga.drawImage(EXCLAMA, Math.round(p0.x * k - w / 2), Math.round(p0.y * k - h - u - bota), w, h);
 }
 async function bienvenida(nombre) {
+  if (conTito) return;                                             // un segundo hello mientras carga Tito no la repite
   conTito = true; document.body.classList.add('conTito');
   if (decorando) modoDecorar(false); charla(false); panel(tienda, false); panel(casasP, false);
   const [i, j] = casillaDe(pj.x, pj.y), adentro = isFree(grilla, i, j - 1) ? [i, j - 1] : [i, j];
