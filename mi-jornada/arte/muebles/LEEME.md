@@ -6,7 +6,7 @@
 
 Consejos de escala: una casilla mide 0.5 m y el personaje 1 m (20 px). Lo de una casilla sale chico, así que va con formas de juguete (cajas redondeadas que llenen la casilla) y detalles grandes; las esferas se ven como manchas. Las alfombras van planas, sin línea interior, como un parche.
 
-Las paredes y los suelos no son imágenes: son patrones de pixel en `public/jornada/casa-estilos.js`.
+Retirado: la casa nueva es 3D (`public/jornada/casa/`) y sus íconos salen de `arte/iconos/`. Esto queda solo como respaldo del arte isométrico de antes.
 
 ```bash
 pip install bpy   # Blender 5.3 como módulo de Python

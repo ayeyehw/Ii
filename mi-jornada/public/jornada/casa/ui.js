@@ -148,6 +148,18 @@ window.PX = (() => {
     if (y < 6.8) return Math.abs(x - 6) < 1 && y > 5.6 ? 'a' : 'Y';
     return x > 4 && x < 8 && y > 7.8 && y < 9.6 ? 'Y' : 'y';
   });
+  ICONOS.corazon = ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....'];
+  ICONOS.gente = ['..kkk..', '.kpppk.', '.kpppk.', '..kkk..', '.kmmmk.', 'kmmmmmk', 'kmmmmMk', 'kkkkkkk'];
+  ICONOS.candado = ['..kkkk..', '.k.kk.k.', '.k.kk.k.', 'kkkkkkkk', 'kaaaaaak', 'kasaAaak', 'kaaAAaak', 'kaaaaaAk', 'kkkkkkkk'];
+  ICONOS.casas = (() => {                                       // dos casitas: la de adelante tapa a la de atrás
+    const front = (x, y) => (y > 3.5 && y < 7 && Math.abs(x - 4) < (y - 3) + 0.5) || (y >= 7 && y < 10.5 && x > 1.2 && x < 6.8);
+    const back = (x, y) => (y > 0.5 && y < 4.5 && Math.abs(x - 9) < (y - 0.5) * 0.9 + 0.3) || (y >= 4.5 && y < 9 && x > 6.5 && x < 11.5);
+    return porFormula(12, 12, (x, y) => {
+      if (front(x, y)) return y < 7 ? 't' : x > 3 && x < 5 && y > 8.2 ? 'd' : 'c';
+      if (back(x, y)) return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => front(x + a, y + b)) ? 'k' : y < 4.5 ? 'r' : 'p';
+      return null;
+    });
+  })();
   function icono(g, nombre, ox, oy, pal = P) {
     const filas = Array.isArray(nombre) ? nombre : ICONOS[nombre]; if (!filas) return;
     filas.forEach((f, y) => [...f].forEach((c, x) => { if (c !== '.' && pal[c]) { g.fillStyle = pal[c]; g.fillRect(ox + x, oy + y, 1, 1); } }));
@@ -177,7 +189,7 @@ window.PX = (() => {
       pintar(tmp, 20, 20, {r: 7, relleno: tono[1], rellenoL: tono[0], labio: tono[2], borde: C.tinta, alzado: abajo ? 1 : 2});
       const tg = tmp.getContext('2d');
       tg.fillStyle = 'rgba(255,255,255,.85)'; tg.fillRect(4, 2, 3, 1); tg.fillRect(3, 3, 1, 1);      // brillo
-      icono(tg, btn.dataset.icono, 4, 3);
+      const f = ICONOS[btn.dataset.icono]; if (f) icono(tg, f, Math.round((20 - f[0].length) / 2), Math.floor((19 - f.length) / 2));
       cv.width = 20; cv.height = 22; const g = cv.getContext('2d'); g.clearRect(0, 0, 20, 22); g.drawImage(tmp, 0, abajo ? 1 : 0);
     };
     btn.addEventListener('pointerdown', () => { btn.classList.add('abajo'); dibujar(); window.SONIDO?.toque(); });

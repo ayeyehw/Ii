@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1a1418">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=7">
+<link rel="stylesheet" href="./casa.css?v=8">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -18,7 +18,28 @@
   <button id="charlaBtn" class="app" type="button" data-tono="lila" data-icono="charla" aria-label="Charla" aria-expanded="false"><canvas></canvas><span class="rotulo">Charla</span></button>
   <button id="decorarBtn" class="app" type="button" data-tono="oro" data-icono="mochila" aria-label="Decorar" hidden><canvas></canvas><span class="rotulo">Decorar</span></button>
 </div>
+<div id="hud2">
+  <button id="tiendaBtn" class="app" type="button" data-tono="oro" data-icono="tienda" aria-label="Tienda" aria-expanded="false"><canvas></canvas><span class="rotulo">Tienda</span></button>
+  <button id="casasBtn" class="app" type="button" data-tono="cielo" data-icono="casas" aria-label="Casas" aria-expanded="false"><canvas></canvas><span class="rotulo">Casas</span></button>
+  <button id="corazonBtn" class="app" type="button" data-tono="durazno" data-icono="corazon" aria-label="Dar un corazón" hidden><canvas></canvas><span class="rotulo">Corazón</span></button>
+</div>
 <p id="titulo" class="rotulo"></p>
+<p id="letrero" role="status" hidden></p>
+
+<div id="tienda" role="dialog" aria-label="Tienda" hidden>
+  <div class="cinta"><span>Tienda</span></div>
+  <div class="bolsa"><canvas class="moneda"></canvas><b class="monedas">0</b></div>
+  <div class="tipos" role="tablist"></div>
+  <div class="cuerpo">
+    <div><div class="rejilla"></div><p class="pie">&nbsp;</p></div>
+    <div class="ficha"><canvas class="grande"></canvas><p class="nombre"></p><p class="precio"><canvas class="moneda"></canvas><b></b></p><button class="comprar" type="button"><span>Comprar</span></button><p class="tienes"></p></div>
+  </div>
+</div>
+<div id="casas" role="dialog" aria-label="Casas" hidden>
+  <div class="cinta"><span>Casas</span></div>
+  <ul class="lista"></ul>
+  <div class="mia" hidden><button class="abrirCasa" type="button" aria-pressed="true"><span>Casa abierta</span></button><ul class="visitas"></ul></div>
+</div>
 
 <form id="charla" autocomplete="off" hidden>
   <input id="charlaTxt" maxlength="80" enterkeyhint="send" aria-label="Lo que dices">
@@ -39,7 +60,7 @@
 <div id="carga" role="status"><canvas id="cargaBarra" width="64" height="8"></canvas></div>
 <div class="estado" id="estado" role="alert" hidden><p id="estadoTxt"></p><a class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa"><canvas></canvas><span class="rotulo">Plaza</span></a></div>
 
-<script src="./casa/ui.js?v=3"></script>
-<script type="module" src="./casa.js?v=9"></script>
+<script src="./casa/ui.js?v=4"></script>
+<script type="module" src="./casa.js?v=10"></script>
 </body>
 </html>

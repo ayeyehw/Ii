@@ -48,10 +48,54 @@ export const MUESTRAS = {
   },
 };
 
+// ---------------------------------------------------------------- ranuras (las comparte la Tienda)
+// El atlas de íconos pixel (salen del proceso de la demo, arte/iconos/) se carga una vez.
+let atlas = null, mapa = null, cargando = null;
+export function iconosListos() {
+  if (!cargando) {
+    atlas = new Image(); atlas.src = new URL('./iconos.png?v=1', import.meta.url).href;
+    cargando = Promise.all([fetch(new URL('./iconos.json?v=1', import.meta.url)).then((r) => r.json()).then((m) => { mapa = m; }).catch(() => {}), atlas.decode().catch(() => {})]);
+  }
+  return cargando;
+}
+// pinta la ranura hundida de w x h con el ícono de `tpl` (o la muestra de su pared o piso); elegido = borde dorado y visto
+export function pintarRanura(cv, tpl, {w = 34, h = 34, elegido = false, k = null, diseno = null} = {}) {
+  const PX = window.PX;
+  PX.pintar(cv, w, h, {r: 7, relleno: PX.C.hueco, hueco: true, borde: elegido ? PX.C.oro[2] : PX.C.huecoB, alzado: 0});
+  const g = cv.getContext('2d'), c = TEMPLATES[tpl]?.casa;
+  k ||= c?.pared ? 'pared' : c?.piso ? 'piso' : null;
+  if (k) {                                                     // la muestra de 16 x 16 con esquinas redondas y contorno
+    const m = document.createElement('canvas'); m.width = m.height = 16;
+    const id = diseno || c?.[k]; (MUESTRAS[k][id] || MUESTRAS[k][k === 'pared' ? 'clasica' : 'madera'])(m.getContext('2d'));
+    const md = m.getContext('2d').getImageData(0, 0, 16, 16).data, {M} = PX.forma(16, 16, 4), ox = Math.round((w - 16) / 2), oy = Math.round((h - 16) / 2) - 1;
+    const en = (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && M[y * 16 + x] === 1;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (!en(x, y)) continue;
+      const borde = !en(x - 1, y) || !en(x + 1, y) || !en(x, y - 1) || !en(x, y + 1), i = (y * 16 + x) * 4;
+      g.fillStyle = borde ? PX.C.tinta : `rgb(${md[i]},${md[i + 1]},${md[i + 2]})`; g.fillRect(ox + x, oy + y, 1, 1);
+    }
+  } else {
+    const r = mapa?.[tpl];
+    if (r && atlas?.naturalWidth) {
+      const [x, y, iw, ih] = r, ox = Math.round((w - iw) / 2), oy = Math.round((h - ih) / 2) + 1;
+      g.fillStyle = 'rgba(120,84,60,.18)'; g.beginPath(); g.ellipse(w / 2, oy + ih - 1, iw * 0.38, 2, 0, 0, Math.PI * 2); g.fill();
+      g.drawImage(atlas, x, y, iw, ih, ox, oy, iw, ih);
+    }
+  }
+  if (elegido) PX.icono(g, 'check', w - 10, 1);
+}
+export const medida = (tpl) => { const fp = MUEBLES[tpl]?.fp; return fp ? `${Math.max(...fp)}×${Math.min(...fp)}` : ''; };
+export function brillo() {                                     // la estrellita de "nuevo"
+  const PX = window.PX, s = document.createElement('canvas'), f = PX.ICONOS.brillo;
+  s.className = 'brillo'; s.width = f[0].length; s.height = f.length;
+  PX.icono(s.getContext('2d'), 'brillo', 0, 0, {...PX.P, o: '#d6962a', a: '#ffd84a', s: '#fffbe6'});
+  return s;
+}
+
 // montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) → {pintar(libro, enMano, nuevos, estilo), tipo()}
 // disenoDe(tpl, 'pared' | 'piso') → id de la muestra; estilo: {pared, piso} (las plantillas puestas, o null).
 export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) {
-  const PX = window.PX, RAN = 34;
+  const PX = window.PX;
   const tipos = caja.querySelector('.tipos'), rejilla = caja.querySelector('.rejilla'), pie = caja.querySelector('.pie');
   PX.fondo(caja, {r: 9, relleno: PX.C.crema, patron: PX.C.crema2, borde: PX.C.tinta, luz: PX.C.luz, labio: PX.C.labio, alzado: 2});
   PX.fondo(tipos, {r: 5, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0});
@@ -66,31 +110,9 @@ export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) 
     b.addEventListener('click', () => { if (id !== tipo) { tipo = id; try { localStorage.setItem('mj-casa-tipo', id); } catch {} window.SONIDO?.pagina?.(); dibujar(); } });
     return b;
   });
-  const atlas = new Image(); atlas.src = new URL('./iconos.png?v=1', import.meta.url).href;
-  let iconos = null, ultimo = null;
-  Promise.all([fetch(new URL('./iconos.json?v=1', import.meta.url)).then((r) => r.json()).then((m) => { iconos = m; }).catch(() => {}), atlas.decode().catch(() => {})]).then(() => dibujar());
-  const hueco = (cv, elegido = false) => PX.pintar(cv, RAN, RAN, {r: 7, relleno: PX.C.hueco, hueco: true, borde: elegido ? PX.C.oro[2] : PX.C.huecoB, alzado: 0});
-  function icono(cv, tpl) {
-    hueco(cv);
-    const r = iconos?.[tpl]; if (!r || !atlas.naturalWidth) return;
-    const [x, y, w, h] = r, g = cv.getContext('2d'), ox = Math.round((RAN - w) / 2), oy = Math.round((RAN - h) / 2) + 1;
-    g.fillStyle = 'rgba(120,84,60,.18)'; g.beginPath(); g.ellipse(RAN / 2, oy + h - 1, w * 0.38, 2, 0, 0, Math.PI * 2); g.fill();
-    g.drawImage(atlas, x, y, w, h, ox, oy, w, h);
-  }
-  function muestra(cv, k, id, elegido) {                     // la muestra de 16 x 16 con esquinas redondas y contorno
-    hueco(cv, elegido);
-    const m = document.createElement('canvas'); m.width = m.height = 16; (MUESTRAS[k][id] || MUESTRAS[k][k === 'pared' ? 'clasica' : 'madera'])(m.getContext('2d'));
-    const md = m.getContext('2d').getImageData(0, 0, 16, 16).data, {M} = PX.forma(16, 16, 4), g = cv.getContext('2d'), o = 9;
-    const en = (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && M[y * 16 + x] === 1;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      if (!en(x, y)) continue;
-      const borde = !en(x - 1, y) || !en(x + 1, y) || !en(x, y - 1) || !en(x, y + 1), i = (y * 16 + x) * 4;
-      g.fillStyle = borde ? PX.C.tinta : `rgb(${md[i]},${md[i + 1]},${md[i + 2]})`; g.fillRect(o + x, o - 1 + y, 1, 1);
-    }
-    if (elegido) PX.icono(g, 'check', 24, 1);
-  }
+  let ultimo = null;
+  iconosListos().then(() => dibujar());
   const ponerPie = (n, t) => { pie.textContent = ''; if (!n) { pie.innerHTML = '&nbsp;'; return; } const b = document.createElement('b'); b.textContent = n; pie.append(b, t ? ' · ' + t : ''); };
-  const medida = (tpl) => { const fp = MUEBLES[tpl]?.fp; return fp ? `${Math.max(...fp)}×${Math.min(...fp)}` : ''; };
   function ranura(nombre, extra, alTocar, pintarCv) {
     const b = document.createElement('button'), cv = document.createElement('canvas');
     b.type = 'button'; b.className = 'pieza'; b.setAttribute('aria-label', nombre); b.append(cv); rejilla.append(b); pintarCv(cv);
@@ -106,15 +128,18 @@ export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) 
     tipos.__pintar?.(); rejilla.textContent = ''; ponerPie(null);
     if (tipo === 'paredes' || tipo === 'pisos') {
       const k = tipo === 'paredes' ? 'pared' : 'piso', puesto = estilo?.[k] || null;
-      ranura(puesto ? TEMPLATES[puesto]?.name || 'Puesta' : k === 'pared' ? 'Clásica' : 'Madera', 'puesta', () => { if (puesto) alDespintar(k); }, (cv) => muestra(cv, k, disenoDe(puesto, k), true));
-      for (const e of m[tipo]) ranura(TEMPLATES[e.tpl]?.name || e.tpl, e.n > 1 ? '×' + e.n : '', () => alPintar(e.uids[0]), (cv) => muestra(cv, k, disenoDe(e.tpl, k), false));
+      ranura(puesto ? TEMPLATES[puesto]?.name || 'Puesta' : k === 'pared' ? 'Clásica' : 'Madera', 'puesta', () => { if (puesto) alDespintar(k); }, (cv) => pintarRanura(cv, puesto, {k, diseno: disenoDe(puesto, k), elegido: true}));
+      for (const e of m[tipo]) {
+        const b = ranura(TEMPLATES[e.tpl]?.name || e.tpl, e.n > 1 ? '×' + e.n : '', () => alPintar(e.uids.find((u) => nuevos.has(u)) || e.uids[0]), (cv) => pintarRanura(cv, e.tpl, {k, diseno: disenoDe(e.tpl, k)}));
+        if (e.nuevo) b.append(brillo());
+      }
     } else {
       for (const e of m[tipo]) {
-        const b = ranura(TEMPLATES[e.tpl]?.name || e.tpl, medida(e.tpl), () => alTomar(e.tpl, e.uids.find((u) => nuevos.has(u)) || e.uids[0]), (cv) => icono(cv, e.tpl));
+        const b = ranura(TEMPLATES[e.tpl]?.name || e.tpl, medida(e.tpl), () => alTomar(e.tpl, e.uids.find((u) => nuevos.has(u)) || e.uids[0]), (cv) => pintarRanura(cv, e.tpl));
         if (e.n > 1) { const c = document.createElement('i'); c.className = 'cuenta rotulo'; c.textContent = '×' + e.n; b.append(c); }
-        if (e.nuevo) { const s = document.createElement('canvas'), f = PX.ICONOS.brillo; s.className = 'brillo'; s.width = f[0].length; s.height = f.length; PX.icono(s.getContext('2d'), 'brillo', 0, 0, {...PX.P, o: '#d6962a', a: '#ffd84a', s: '#fffbe6'}); b.append(s); }
+        if (e.nuevo) b.append(brillo());
       }
-      if (!m[tipo].length) { const v = document.createElement('canvas'); v.className = 'vacia'; rejilla.append(v); hueco(v); }
+      if (!m[tipo].length) { const v = document.createElement('canvas'); v.className = 'vacia'; rejilla.append(v); window.PX.pintar(v, 34, 34, {r: 7, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0}); }
     }
     caja.__pintar?.();
   }

@@ -85,3 +85,56 @@ body.decorando #plaza,body.decorando #charlaBtn,body.decorando #accion,body.deco
 #hud{transition:opacity .2s,transform .25s}
 body.colocando #hud{opacity:0;pointer-events:none;transform:translateY(calc(var(--u)*-6))}
 body.colocando #mochila{display:none}
+
+/* tienda y casas: tarjetas crema centradas con su cinta arriba a la izquierda */
+#hud2{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:calc(var(--u)*2);transition:opacity .2s,transform .25s}
+body.colocando #hud2{opacity:0;pointer-events:none;transform:translateY(calc(var(--u)*-6))}
+body.decorando #casasBtn,body.decorando #corazonBtn{display:none!important}
+body.comprando #accion{opacity:0;pointer-events:none}
+.app.salta canvas{animation:saltito .42s cubic-bezier(.34,1.56,.64,1)}
+@keyframes saltito{30%{transform:translateY(calc(var(--u)*-3)) scale(1.08)}60%{transform:translateY(0) scale(.96)}}
+.app.no canvas{filter:saturate(.35) brightness(.97)}
+#tienda,#casas{position:fixed;z-index:4;isolation:isolate;left:50%;top:50%;transform:translate(-50%,-50%);padding:calc(var(--u)*9) calc(var(--u)*6) calc(var(--u)*5)}
+:is(#tienda,#casas).abre{animation:aparece .24s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes aparece{from{transform:translate(-50%,-46%) scale(.92);opacity:0}to{transform:translate(-50%,-50%);opacity:1}}
+:is(#tienda,#casas) .cinta{position:absolute;isolation:isolate;left:calc(var(--u)*4);top:calc(var(--u)*-6);padding:calc(var(--u)*1.5) calc(var(--u)*6) calc(var(--u)*2.5);font-size:calc(var(--u)*4.6);white-space:nowrap}
+#tienda .bolsa{position:absolute;isolation:isolate;right:calc(var(--u)*5);top:calc(var(--u)*-6);display:flex;align-items:center;gap:calc(var(--u)*1.5);padding:calc(var(--u)*1.5) calc(var(--u)*4) calc(var(--u)*2.5) calc(var(--u)*3);font-size:calc(var(--u)*4.6)}
+#tienda .bolsa.salta{animation:saltito .42s cubic-bezier(.34,1.56,.64,1)}
+canvas.moneda{width:calc(var(--u)*7);height:calc(var(--u)*7);image-rendering:pixelated;display:block}
+#tienda .tipos{position:relative;isolation:isolate;display:flex;gap:calc(var(--u)*.5);padding:calc(var(--u)*1.5) calc(var(--u)*1.5) calc(var(--u)*2);margin:0 0 calc(var(--u)*3)}
+#tienda .tipos .col{flex:1}
+#tienda .cuerpo{display:flex;gap:calc(var(--u)*4);align-items:flex-start}
+#tienda .rejilla{display:grid;grid-template-columns:repeat(4,calc(var(--u)*34));grid-auto-rows:calc(var(--u)*34);gap:calc(var(--u)*2);max-height:calc(var(--u)*70);overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
+#tienda .rejilla::-webkit-scrollbar{display:none}
+#tienda .pie{margin:calc(var(--u)*2) 0 0 calc(var(--u)*1);height:calc(var(--u)*5);font-size:calc(var(--u)*4);line-height:1.2;color:#8a6a4f;white-space:nowrap}
+#tienda .pie b{color:var(--tinta)}
+#tienda .ficha{position:relative;isolation:isolate;width:calc(var(--u)*58);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.5);padding:calc(var(--u)*3) calc(var(--u)*3) calc(var(--u)*4)}
+#tienda .ficha canvas.grande{width:calc(var(--u)*44);height:calc(var(--u)*40);image-rendering:pixelated}
+#tienda .ficha .nombre{margin:0;font-size:calc(var(--u)*4.4);text-align:center;line-height:1.15;min-height:calc(var(--u)*10);display:flex;align-items:center}
+#tienda .ficha .precio{margin:0;display:flex;align-items:center;gap:calc(var(--u)*1.5);font-size:calc(var(--u)*4.6)}
+#tienda .ficha .tienes{margin:0;height:calc(var(--u)*4.5);font-size:calc(var(--u)*3.8);color:#8a6a4f;white-space:nowrap}
+.comprar,.abrirCasa,.echar{position:relative;isolation:isolate;font:inherit;font-size:calc(var(--u)*4.6);color:var(--tinta);background:none;border:0;margin:calc(var(--u)*1) 0 0;cursor:pointer;padding:calc(var(--u)*1.8) calc(var(--u)*7) calc(var(--u)*3);white-space:nowrap;touch-action:manipulation;transition:transform .12s cubic-bezier(.34,1.56,.64,1)}
+.comprar:active,.abrirCasa:active,.echar:active{transform:translateY(var(--u))}
+.comprar.no{color:#9a7a5c}
+.comprar.tiembla{animation:tiembla .32s linear}
+#casas{width:calc(var(--u)*132)}
+#casas .lista{position:relative;isolation:isolate;list-style:none;margin:0;padding:calc(var(--u)*2.5) calc(var(--u)*2.5) calc(var(--u)*3);display:flex;flex-direction:column;gap:calc(var(--u)*2);max-height:calc(var(--u)*76);overflow-y:auto;scrollbar-width:none}
+#casas .lista::-webkit-scrollbar{display:none}
+.tarjeta{position:relative;isolation:isolate;width:100%;font:inherit;font-size:calc(var(--u)*4.2);color:var(--tinta);background:none;border:0;margin:0;cursor:pointer;display:flex;align-items:center;gap:calc(var(--u)*2.5);padding:calc(var(--u)*2) calc(var(--u)*3.5) calc(var(--u)*3);text-align:left;touch-action:manipulation;transition:transform .12s cubic-bezier(.34,1.56,.64,1)}
+.tarjeta b{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tarjeta:disabled{cursor:default}
+.tarjeta:not(:disabled):active{transform:translateY(var(--u))}
+@media (hover:hover){.tarjeta:not(:disabled):hover{transform:translateY(calc(var(--u)*-.5))}}
+.tarjeta .cifra{display:inline-flex;align-items:center;gap:calc(var(--u)*1);font-size:calc(var(--u)*4)}
+canvas.ico{image-rendering:pixelated;display:block}
+#casas .mia{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*2);margin-top:calc(var(--u)*3)}
+#casas .visitas{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:calc(var(--u)*1.5)}
+#casas .visitas li{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*2);font-size:calc(var(--u)*4.2)}
+.echar{font-size:calc(var(--u)*3.8);padding:calc(var(--u)*1.2) calc(var(--u)*4) calc(var(--u)*2.2);margin:0}
+#letrero{position:fixed;z-index:6;left:50%;top:calc(var(--u)*16 + env(safe-area-inset-top,0px));transform:translateX(-50%);isolation:isolate;margin:0;padding:calc(var(--u)*2) calc(var(--u)*6) calc(var(--u)*3);font-size:calc(var(--u)*4.6);white-space:nowrap;animation:baja .24s cubic-bezier(.34,1.56,.64,1) both;pointer-events:none}
+@media (max-height:520px){
+  #tienda .rejilla{max-height:calc(var(--u)*70)}
+  #tienda .ficha canvas.grande{height:calc(var(--u)*30)}
+  #tienda .ficha .nombre{min-height:0}
+  #casas .lista{max-height:calc(var(--u)*58)}
+}

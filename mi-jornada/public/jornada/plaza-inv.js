@@ -4,7 +4,7 @@
 import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=10';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
-import {muestra} from './casa-estilos.js?v=1';
+import {MUESTRAS} from './casa/mochila.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida'], ['fue', 'Fuerza'], ['agi', 'Agilidad'], ['agu', 'Aguante'], ['int', 'Intelecto'], ['cri', 'Crítico'], ['vel', 'Velocidad']];
@@ -41,8 +41,8 @@ const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload =
 async function load() {
   if (art.ui) return;
   [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=1'), fetch('./plaza/ui.json?v=1').then((r) => r.json()), loadImg('./plaza/objetos.png?v=1'), fetch('./plaza/objetos.json?v=1').then((r) => r.json())]);
-  // muebles, paredes y suelos: sus íconos salen del arte de la casa
-  [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/muebles.png?v=3'), fetch('./casa/muebles.json?v=3').then((r) => r.json()).then((m) => m.iconos).catch(() => ({}))]);
+  // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
+  [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=1'), fetch('./casa/iconos.json?v=1').then((r) => r.json()).catch(() => ({}))]);
 }
 
 // ---- dibujo ----
@@ -75,7 +75,7 @@ const muestras = new Map();
 function hogarIcon(item, x, y) {
   const c = item.casa || {}, k = c.pared ? 'pared' : c.piso ? 'piso' : null, id = item.tplId || item.id;
   if (k) {
-    if (!muestras.has(id)) muestras.set(id, muestra(k, c[k]));
+    if (!muestras.has(id)) { const m = document.createElement('canvas'); m.width = m.height = 16; (MUESTRAS[k][c[k]] || MUESTRAS[k][k === 'pared' ? 'clasica' : 'madera'])(m.getContext('2d')); muestras.set(id, m); }
     ctx.drawImage(muestras.get(id), X(x - 7), Y(y - 7), 14 * U, 14 * U);
     ctx.fillStyle = INK; for (const [a, b, w, h] of [[-7, -8, 14, 1], [-7, 7, 14, 1], [-8, -7, 1, 14], [7, -7, 1, 14]]) ctx.fillRect(X(x + a), Y(y + b), w * U, h * U);
     return;

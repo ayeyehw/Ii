@@ -107,3 +107,36 @@ test('enMochila: brilla como nuevo lo comprado que todavía no se toma', () => {
   assert.equal(m.grandes.find((x) => x.tpl === 'helecho').nuevo, true);
   assert.equal(m.grandes.find((x) => x.tpl === 'silla').nuevo, false);
 });
+
+// ---- la ficha de la tienda: precio, si alcanza con tus monedas y cuántos tienes ya
+import {fichaTienda} from '../public/jornada/casa/tienda.js';
+
+test('fichaTienda: con 29 monedas no alcanza para una pared de 30; con 30 sí', () => {
+  assert.deepEqual(fichaTienda('pared_hojas', 29, []), {precio: 30, alcanza: false, tienes: 0});
+  assert.equal(fichaTienda('pared_hojas', 30, []).alcanza, true);
+});
+
+test('fichaTienda: cuenta los que ya tienes, puestos o guardados', () => {
+  const libro = [{uid: 'a', tpl: 'puff_gato', lugar: 'mochila'}, {uid: 'b', tpl: 'puff_gato', lugar: 'casa'}, {uid: 'c', tpl: 'helecho', lugar: 'mochila'}];
+  assert.deepEqual(fichaTienda('puff_gato', 100, libro), {precio: 40, alcanza: true, tienes: 2});
+});
+
+// ---- el arte de la casa nueva: cada mueble con su ícono pixel; cada pared y piso a la venta con su muestra y su diseño 3D
+import {readFileSync} from 'node:fs';
+import {MUESTRAS} from '../public/jornada/casa/mochila.js';
+import {MUEBLES} from '../public/jornada/casa-core.mjs';
+import {TEMPLATES} from '../public/jornada/plaza-catalog.mjs';
+import {DISENOS, PISOS, paredDe, pisoDe} from '../public/jornada/casa/paredes.js';
+
+test('arte: cada mueble del catálogo tiene su ícono en el atlas de la Mochila', () => {
+  const mapa = JSON.parse(readFileSync(new URL('../public/jornada/casa/iconos.json', import.meta.url)));
+  for (const tpl of Object.keys(MUEBLES)) assert.ok(mapa[tpl], `falta el ícono de ${tpl}`);
+});
+
+test('arte: cada pared y piso a la venta tiene muestra en la Mochila y diseño en la pieza', () => {
+  for (const t of Object.values(TEMPLATES)) {
+    if (t.cat !== 'hogar' || t.retirado) continue;
+    if (t.casa?.pared) { assert.ok(MUESTRAS.pared[t.casa.pared], t.id); assert.equal(paredDe(t.id), t.casa.pared); assert.ok(DISENOS[t.casa.pared], t.id); }
+    if (t.casa?.piso) { assert.ok(MUESTRAS.piso[t.casa.piso], t.id); assert.equal(pisoDe(t.id), t.casa.piso); assert.ok(PISOS[t.casa.piso], t.id); }
+  }
+});

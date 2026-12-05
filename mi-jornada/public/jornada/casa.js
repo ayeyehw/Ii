@@ -3,11 +3,13 @@
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
 import {conectar} from './casa-red.js?v=3';
-import {montarEscena, hayWebGL} from './casa/escena.js?v=3';
+import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=3';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
 import {montarDecorar} from './casa/decorar.js?v=1';
-import {montarMochila} from './casa/mochila.js?v=1';
+import {montarMochila} from './casa/mochila.js?v=2';
+import {montarTienda} from './casa/tienda.js?v=1';
+import {montarCasas} from './casa/casas.js?v=1';
 import {paredDe, pisoDe} from './casa/paredes.js';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';
@@ -299,11 +301,67 @@ $('colListo').addEventListener('click', listoBoton);
 $('colGuardar').addEventListener('click', () => decorar?.guardar());
 $('colCancelar').addEventListener('click', () => decorar?.cancelar());
 function alMe(m) {
+  tienda.alMe(m);
   libro = m.bag || [];
   const hay = new Set(libro.map((it) => it.uid));
   let cambio = false; for (const u of [...nuevos]) if (!hay.has(u)) { nuevos.delete(u); cambio = true; }
   if (cambio) guardarNuevos();
   pintarMochila();
+}
+
+// ── la tienda del día, la lista de casas, los corazones y los letreros ──
+let gente = new Map(), mia = false, abiertaCasa = true;               // id -> nombre de los que están en la pieza
+const salta = (el, clase = 'salta') => { el.classList.remove(clase); void el.offsetWidth; el.classList.add(clase); };
+const tienda = montarTienda($('tienda'), {
+  pedir: () => net.send({t: 'tienda'}), comprar: (tpl) => net.send({t: 'comprar', tpl}),
+  alComprar: (it) => { nuevos.add(it.uid); guardarNuevos(); salta($('decorarBtn')); pintarMochila(); },
+  alCerrar: () => { $('tiendaBtn').setAttribute('aria-expanded', 'false'); $('tiendaBtn').__dibujar?.(); },
+});
+const casasP = montarCasas($('casas'), {
+  pedir: () => net.send({t: 'casas'}), ir: (id) => net.send({t: 'casa', id}),
+  abrir: (si) => net.send({t: 'abrir', abierta: si}), echar: (id) => net.send({t: 'echar', id}),
+  alCerrar: () => $('casasBtn').setAttribute('aria-expanded', 'false'),
+});
+const visitas = () => [...gente].filter(([id]) => id !== yo).map(([id, name]) => ({id, name}));
+const refrescarCasas = () => casasP.estado({id: casaId, mia, abierta: abiertaCasa, visitas: visitas()});
+function panel(cual, si) {                                            // la tienda y las casas no se abren juntas
+  if (si) { charla(false); if (cual === tienda) casasP.abrir(false); else tienda.abrir(false); }
+  cual.abrir(si);
+  $(cual === tienda ? 'tiendaBtn' : 'casasBtn').setAttribute('aria-expanded', String(cual.abierta()));
+}
+$('tiendaBtn').addEventListener('click', () => panel(tienda, !tienda.abierta()));
+$('casasBtn').addEventListener('click', () => { refrescarCasas(); panel(casasP, !casasP.abierta()); });
+addEventListener('pointerdown', (e) => {                                // tocar fuera cierra la tienda o las casas
+  for (const [c, b] of [[tienda, 'tiendaBtn'], [casasP, 'casasBtn']]) if (c.abierta() && !$(c === tienda ? 'tienda' : 'casas').contains(e.target) && !$(b).contains(e.target)) panel(c, false);
+}, true);
+// un corazón por casa al día (el servidor lleva la cuenta; aquí solo se recuerda para apagar el botón)
+const HOY = new Date().toDateString(), CORAZON = 'mj-casa-corazones';
+const dados = (() => { try { const d = JSON.parse(localStorage.getItem(CORAZON) || '{}'); return new Set(d.dia === HOY ? d.ids : []); } catch { return new Set(); } })();
+const pintarCorazon = () => { const b = $('corazonBtn'), ya = dados.has(casaId); b.classList.toggle('no', ya); b.setAttribute('aria-disabled', String(ya)); };
+$('corazonBtn').addEventListener('click', () => {
+  if (dados.has(casaId)) { salta($('corazonBtn'), 'tiembla'); window.SONIDO?.no?.(); return; }
+  net.send({t: 'corazon'}); dados.add(casaId); try { localStorage.setItem(CORAZON, JSON.stringify({dia: HOY, ids: [...dados]})); } catch {}
+  pintarCorazon(); salta($('corazonBtn'));
+});
+function corazonesDe(id) {                                            // corazones que suben desde quien los dio
+  const o = P().de(id); if (!o) return;
+  const w = aMundo(o.ux / 16 - 0.5, o.uy / 16 - 0.5);
+  for (let k = 0; k < 3; k++) setTimeout(() => vivas.corazon(w.x + (k - 1) * 0.12, w.z, 1.25 + k * 0.05), k * 140);
+}
+let tLetrero = 0;
+function letrero(txt) {
+  const l = $('letrero'); l.textContent = txt; l.hidden = false; l.style.animation = 'none'; void l.offsetWidth; l.style.animation = '';
+  PX.fondo(l, {r: 6, relleno: PX.C.crema, borde: PX.C.tinta, luz: PX.C.luz, labio: PX.C.labio, alzado: 2});
+  clearTimeout(tLetrero); tLetrero = setTimeout(() => { l.hidden = true; }, 3200);
+}
+const AL_TIRO = new Set(['me', 'tienda', 'comprado', 'casas', 'full', 'aviso']);   // no esperan a que se arme la pieza
+function alTiro(m) {
+  if (m.t === 'me') alMe(m);
+  else if (m.t === 'tienda') tienda.alTienda(m);
+  else if (m.t === 'comprado') tienda.alComprado(m.it);
+  else if (m.t === 'casas') casasP.alCasas(m.list);
+  else if (m.t === 'full') { if (tienda.abierta()) tienda.alNo('full'); else window.SONIDO?.no?.(); }
+  else if (m.t === 'aviso') { if (m.k === 'falta' || m.k === 'agotado') tienda.alNo(m.k); else if (m.txt) letrero(m.txt); }
 }
 
 // ── cada cuadro: moverte, mandar los pasos, las cosas vivas, el botón ──
@@ -342,6 +400,8 @@ async function hello(m) {
   casa = {w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
   $('titulo').textContent = m.mia ? 'Tu casa' : `Casa de ${m.casa.nombre}`;
   if (decorando && (!m.mia || decorar?.activo())) modoDecorar(false);
+  mia = !!m.mia; abiertaCasa = m.casa.abierta !== false; $('corazonBtn').hidden = mia;
+  gente = new Map(m.players.map((p) => [p.id, p.name]));
   $('decorarBtn').hidden = !m.mia; estiloCasa = {pared: m.casa.pared || null, piso: m.casa.piso || null};
   if (!esc) {
     barra(0.3);
@@ -362,12 +422,14 @@ async function hello(m) {
   pj.enviado = Math.round(pj.x) + ',' + Math.round(pj.y);
   esc.seguir(yo);
   if (casaId === null) { await esc.arrancar(); barra(1); $('carga').classList.add('listo'); }
-  casaId = m.casa.id;
+  casaId = m.casa.id; pintarCorazon(); refrescarCasas();
 }
 function aplicar(m) {
   switch (m.t) {
-    case 'join': P().agregar(m.p).then(() => P().mover(m.p.id, m.p.x, m.p.y, {ya: true, sentado: m.p.sit, base: m.p.sit ? altoAsiento(m.p.x, m.p.y) : 0})); break;
-    case 'leave': P().quitar(m.id); break;
+    case 'join': gente.set(m.p.id, m.p.name); refrescarCasas(); P().agregar(m.p).then(() => P().mover(m.p.id, m.p.x, m.p.y, {ya: true, sentado: m.p.sit, base: m.p.sit ? altoAsiento(m.p.x, m.p.y) : 0})); break;
+    case 'leave': gente.delete(m.id); refrescarCasas(); P().quitar(m.id); break;
+    case 'abierta': abiertaCasa = !!m.abierta; refrescarCasas(); break;
+    case 'corazones': corazonesDe(m.de); window.SONIDO?.corazon?.(); break;
     case 'move':
       if (m.id !== yo) P().mover(m.id, m.x, m.y);
       else if (Math.hypot(m.x - pj.x, m.y - pj.y) > 40) { pj.x = m.x; pj.y = m.y; pj.camino = []; verme(); }   // el servidor te puso en otro lado
@@ -381,12 +443,11 @@ function aplicar(m) {
     case 'mueble': casa.muebles = [...casa.muebles.filter((x) => x.uid !== m.m.uid), m.m]; rehacer(); if (!decorar?.alMueble(m.m)) esc.poner(m.m); pintarMochila(); break;
     case 'quitado': decorar?.alQuitado(m.uids || []); casa.muebles = casa.muebles.filter((x) => !(m.uids || []).includes(x.uid)); rehacer(); for (const uid of m.uids || []) esc.quitar(uid); break;
     case 'cuarto': estiloCasa = {pared: m.pared || null, piso: m.piso || null}; esc.estilo(m, {animar: true}); pintarMochila(); break;
-    case 'full': window.SONIDO?.no?.(); break;
     case 'luz': { const x = mueble(m.uid); if (x) x.on = m.on; esc.prender(m.uid, m.on); break; }
   }
 }
 async function onMsg(m) {
-  if (m.t === 'me') { alMe(m); return; }
+  if (AL_TIRO.has(m.t)) { alTiro(m); return; }
   if (m.t === 'hello') {
     if (!m.casa) { location.href = './plaza.html?entrar'; return; }   // la plaza no se dibuja aquí
     armando = (armando || Promise.resolve()).then(() => hello(m)).catch((e) => { console.error(e); estado('No se pudo armar la pieza.'); });
