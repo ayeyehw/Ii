@@ -28,6 +28,14 @@ Luego cambia `database_id` en `vite.config.ts` por el de la base restaurada y vu
 - Cloudflare guarda 30 días de historial de los Durable Objects con SQLite (Point-in-Time Recovery). Se restaura desde el código con `ctx.storage.getBookmarkForTime()` y `onNextSessionRestoreBookmark()`.
 - El chat de la plaza nunca se guarda.
 
+## Modelos 3D de la casa
+- Los muebles básicos (cama de campamento, mesa, silla, repisa, baúl, lámpara de mesa, tazón, planta chica, alfombra trenzada y cuadro) se modelan en Blender con los scripts de `arte/blender/`. Los del catálogo (Gato, Musgo, Gallina) se hacen en código en `public/jornada/casa/muebles3d.js`.
+- Rehacer un modelo:
+  1. Exportar el `.glb` con Blender en modo fondo: `blender -b -P arte/blender/basicos.py -- /tmp/basicos` (mesa, lámpara de mesa y tazón), `basicos2.py -- /tmp/basicos` (los otros seis) o `cama_campamento.py -- /tmp/cama_campamento.glb`. Cada script imprime sus medidas.
+  2. Empacarlo como módulo: `python3 arte/blender/empacar.py /tmp/basicos/mesa.glb public/jornada/casa/modelos/mesa.glb.js` (necesita Pillow). Las texturas pixel quedan aparte y la casa las arma con filtro NEAREST.
+  3. Correr `npm test`: `tests/casa-muebles.test.mjs` revisa que cada mueble quepa en sus casillas en las cuatro vistas, la altura del asiento y del respaldo contra el personaje, el largo de la cama y que lo chico quepa en el hoyo de cualquier mesa, e imprime la tabla de medidas.
+- three.js va copiado en `public/jornada/vendor/three/` (r170, con su licencia MIT): solo `three.module.js` y los complementos que usa la casa.
+
 ## Avisos de fallos
 - Cada 30 min el cron revisa todas las conexiones de Gmail (`lib/health.mjs`).
 - Problemas detectados: hay que reconectar Gmail, error de sincronización, más de 3 h sin
