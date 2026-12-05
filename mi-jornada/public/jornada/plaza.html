@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=6">
+<link rel="stylesheet" href="./plaza.css?v=7">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -104,6 +104,13 @@
   </div>
 </section>
 
+<section class="sheet" id="novedades" hidden aria-label="Novedades">
+  <div class="px-panel sheet-box tablon">
+    <header><h2>Novedades</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <div id="novLista"></div>
+    <button class="px-btn primary wide" type="button" data-close>¡A jugar!</button>
+  </div>
+</section>
 <section class="sheet" id="leer" hidden aria-label="Cartel">
   <div class="px-panel sheet-box narrow sign">
     <p id="leerText"></p>
@@ -115,6 +122,6 @@
 
 <div class="rotate" id="rotate"><canvas id="rotateIcon" width="96" height="96"></canvas><p>Gira tu celular para jugar</p></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
-<script type="module" src="./plaza.js?v=24"></script>
+<script type="module" src="./plaza.js?v=25"></script>
 </body>
 </html>

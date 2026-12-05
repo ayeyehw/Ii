@@ -1,6 +1,7 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=1';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=11';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=10';
 import {TEMPLATES} from './plaza-catalog.mjs';
@@ -968,6 +969,7 @@ function menuItems() {
   return [
     {id: 'jugar', label: S.logged ? (S.mode === 'menu' && S.entered ? 'Volver' : 'Jugar') : 'Iniciar sesión'},
     ...(S.logged ? [{id: 'coleccion', label: 'Colección'}] : []),
+    {id: 'novedades', label: 'Novedades'},
     {id: 'opciones', label: 'Opciones'},
   ];
 }
@@ -1020,6 +1022,7 @@ function enterGame(toque = true) {
   S.mode = 'game'; S.entered = true; document.body.classList.replace('en-menu', 'en-juego'); Audio.setLevel(0.28);
   connect();
   if (toque) pantallaCompleta();
+  novedadesAlEntrar();
   snapCamera = true;
 }
 // En celular: pantalla completa y horizontal (donde el navegador lo permite; solo después de un toque).
@@ -1388,7 +1391,40 @@ function openSheet(id) {
   if (id === 'huevos') renderEggSheet();
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();
+  if (id === 'novedades') renderNovedades();
   $(id).hidden = false;
+}
+// ---------- tablón de novedades ----------
+const NOV_VISTO = 'pz-novedades';
+const conEnfasis = (el, txt) => txt.split('*').forEach((t, k) => { if (!t) return; const n = k % 2 ? document.createElement('b') : document.createTextNode(t); if (k % 2) n.textContent = t; el.append(n); });
+const ETQ = {nuevo: 'NUEVO', mejora: 'MEJORA', arreglo: 'ARREGLO'};
+function notasDe(n) {
+  const ul = document.createElement('ul'); ul.className = 'nov-notas';
+  for (const [t, txt] of n.notas) { const li = document.createElement('li'), e = document.createElement('span'), p = document.createElement('span'); e.className = 'etq ' + t; e.textContent = ETQ[t]; conEnfasis(p, txt); li.append(e, p); ul.append(li); }
+  return ul;
+}
+function renderNovedades() {
+  const caja = $('novLista'); caja.textContent = '';
+  const [hoy, ...antes] = NOTICIAS, d = document.createElement('div');
+  d.className = 'nov-destacada';
+  d.innerHTML = '<span class="ver"></span><span class="fecha"></span><h3></h3><p></p>';
+  d.querySelector('.ver').textContent = 'v' + hoy.v; d.querySelector('.fecha').textContent = hoy.fecha;
+  d.querySelector('h3').textContent = hoy.titulo; d.querySelector('p').textContent = hoy.resumen;
+  caja.append(d, notasDe(hoy));
+  if (antes.length) {
+    const a = document.createElement('div'); a.className = 'nov-antes';
+    for (const n of antes) {
+      const det = document.createElement('details'), sum = document.createElement('summary'), f = document.createElement('small'), p = document.createElement('p');
+      sum.textContent = `v${n.v} · ${n.titulo} `; f.textContent = n.fecha; sum.append(f); p.textContent = n.resumen;
+      det.append(sum, p, notasDe(n)); a.append(det);
+    }
+    caja.append(a);
+  }
+  try { localStorage.setItem(NOV_VISTO, ULTIMA); } catch {}
+}
+function novedadesAlEntrar() {
+  let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {}
+  if (pendientes(visto).length) setTimeout(() => { if (S.mode === 'game') openSheet('novedades'); }, 700);
 }
 function closeSheets() { for (const s of document.querySelectorAll('.sheet')) s.hidden = true; }
 for (const s of document.querySelectorAll('.sheet')) s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) { s.hidden = true; Audio.play('cerrar'); } });
