@@ -4,12 +4,17 @@
 // Dentro de una casa las coordenadas van en unidades de 16 por casilla: x = i·16, y = j·16.
 // Lo que cambia queda en room.casasSucias (registro de la casa) y en room.dirty (objetos): plaza-room.mjs los guarda.
 import {TEMPLATES} from './plaza-catalog.mjs';
-import {MUEBLES, createCasa, canPlace, isFree, cellsOf, tiendaDelDia} from './casa-core.mjs';
+import {MUEBLES, createCasa, canPlace, isFree, cellsOf, tiendaDelDia, encimaDe, esAlfombra} from './casa-core.mjs';
 import {rollItem, bagOf, canAdd, addItem} from './plaza-items.mjs';
 
-export const CASA_U = 16, CASA_W = 10, CASA_H = 10, PUERTA = [0, 6], CASA_MAX = 12, VETO_MS = 600000, SENTAR_R = 40;
-// Lo que trae una casa nueva, ya colocado: [mueble, i, j, vista].
-export const KIT = [['sofa_gato', 3, 0, 1], ['alfombra_gato', 3, 1, 0], ['lampara_gato', 6, 0, 0]];
+export const CASA_U = 16, CASA_W = 10, CASA_H = 10, CASA_MAX = 12, VETO_MS = 600000, SENTAR_R = 40;
+// La puerta: dos casillas al frente, al medio.
+export const PUERTA = [[4, 9], [5, 9]];
+// Una casa nueva viene vacía: solo la cama de campamento de regalo, al medio, y los básicos en la mochila.
+export const REGALO = ['cama_campamento', 4, 4, 1];
+export const BASICOS = ['mesa', 'silla', 'repisa', 'baul', 'lampara_mesa', 'tazon', 'planta_chica', 'alfombra_basica', 'cuadro'];
+// Arreglos que se hacen una sola vez en las casas que ya existían (el nombre queda en casa.arreglos).
+export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes'];
 
 export const isCasa = (map) => typeof map === 'string' && map.startsWith('casa:');
 export const casaIdDe = (map) => (isCasa(map) ? map.slice(5) : null);
@@ -17,6 +22,9 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) =>
 const int = (n) => (Number.isInteger(n) ? n : NaN);
 const touch = (room, uid) => { room.dirty.add(uid); room.gone.delete(uid); };
 const sucia = (room, casa) => room.casasSucias.add(casa.id);
+const borrar = (room, bag, uid) => { bag.delete(uid); (room.gone ||= new Set()).add(uid); room.dirty?.delete(uid); };
+// Dónde aparece quien entra: al medio de la puerta.
+export const entradaDe = (casa) => [casa.door.reduce((a, [i]) => a + i, 0) / casa.door.length * CASA_U + CASA_U / 2, casa.door[0][1] * CASA_U + CASA_U / 2];
 
 // Registro limpio de una casa (lo que viene de la base se limpia igual que lo nuevo).
 export function cleanCasa(x) {
@@ -24,8 +32,10 @@ export function cleanCasa(x) {
   const likes = x.likes && typeof x.likes.day === 'string' && Array.isArray(x.likes.de) ? {day: x.likes.day, de: x.likes.de.filter((o) => typeof o === 'string').slice(0, 500)} : {day: '', de: []};
   // vetos: [[owner, hasta], ...] de quienes la dueña pidió que salieran; se guardan con la casa y nunca van al navegador.
   const vetos = Array.isArray(x.vetos) ? x.vetos.filter((v) => Array.isArray(v) && typeof v[0] === 'string' && Number.isFinite(v[1])).map(([o, t]) => [o, t]).slice(-200) : [];
-  return {id: x.id, owner: x.owner, nombre: typeof x.nombre === 'string' && x.nombre ? x.nombre : 'Compañero', w: CASA_W, h: CASA_H, door: [...PUERTA],
-    abierta: x.abierta !== false, corazones: Number.isInteger(x.corazones) && x.corazones >= 0 ? x.corazones : 0, likes, vetos, creada: Number.isFinite(x.creada) ? x.creada : 0};
+  const arreglos = Array.isArray(x.arreglos) ? x.arreglos.filter((a) => ARREGLOS.includes(a)) : [];
+  return {id: x.id, owner: x.owner, nombre: typeof x.nombre === 'string' && x.nombre ? x.nombre : 'Compañero', w: CASA_W, h: CASA_H, door: PUERTA.map((c) => [...c]),
+    abierta: x.abierta !== false, corazones: Number.isInteger(x.corazones) && x.corazones >= 0 ? x.corazones : 0, likes, vetos, creada: Number.isFinite(x.creada) ? x.creada : 0,
+    bienvenida: x.bienvenida === true, arreglos: [...new Set(arreglos)]};
 }
 export function registrar(room, casa) {
   const c = cleanCasa(casa);
@@ -33,32 +43,85 @@ export function registrar(room, casa) {
   return c;
 }
 
-// La casa de una persona; si no tiene, se crea con el kit de bienvenida colocado.
+// La casa de una persona; si no tiene, se crea vacía, con la cama de campamento colocada y los básicos en la mochila.
 export function casaDe(room, owner, nombre, now) {
   let casa = room.casas.get(room.casaDe.get(owner));
   if (casa) { if (nombre && casa.nombre !== nombre) { casa.nombre = nombre; sucia(room, casa); } return casa; }
   let id; do id = newId(); while (room.casas.has(id));
-  casa = registrar(room, {id, owner, nombre, abierta: true, corazones: 0, creada: now});
+  casa = registrar(room, {id, owner, nombre, abierta: true, corazones: 0, creada: now, arreglos: ARREGLOS});
   sucia(room, casa);
-  const bag = bagOf(room, owner);
-  for (const [tpl, i, j, dir] of KIT) {
-    const it = rollItem(tpl, {now, por: casa.nombre, serials: room.serials});
-    if (!it) continue;
-    Object.assign(it, {lugar: 'casa', pos: [i, j, dir], hist: ['regalo de bienvenida']});
-    bag.set(it.uid, it); touch(room, it.uid);
-  }
+  const bag = bagOf(room, owner), [tpl, i, j, dir] = REGALO, cama = rollItem(tpl, {now, por: casa.nombre, serials: room.serials});
+  if (cama) { Object.assign(cama, {lugar: 'casa', pos: [i, j, dir], hist: ['regalo de bienvenida']}); bag.set(cama.uid, cama); touch(room, cama.uid); }
+  darBasicos(room, owner, casa.nombre, now, BASICOS);
   return casa;
+}
+// Los básicos a la mochila, los que quepan. Devuelve true si cupieron todos.
+function darBasicos(room, owner, por, now, tpls) {
+  let todos = true;
+  for (const tpl of tpls) {
+    const it = canAdd(room, owner, tpl) && rollItem(tpl, {now, por, serials: room.serials});
+    if (!it || !addItem(room, owner, it)) { todos = false; continue; }
+    it.hist = ['regalo de bienvenida']; touch(room, it.uid);
+  }
+  return todos;
+}
+// Arreglos de una sola vez para las casas que ya existían. La puerta se arregla con cualquiera que entre; lo que toca la
+// mochila o las monedas, solo cuando entra la dueña o el dueño (f = su perfil, con las monedas).
+export function arreglar(room, casa, f, now = 0) {
+  const hecho = (k) => { casa.arreglos.push(k); sucia(room, casa); };
+  const bag = bagOf(room, casa.owner);
+  if (!casa.arreglos.includes('puerta')) { despejarPuerta(room, casa); hecho('puerta'); }
+  if (!f) return;
+  if (!casa.arreglos.includes('cama')) {
+    const tiene = [...bag.values()].some((it) => it.tpl === REGALO[0]);
+    if (tiene || darBasicos(room, casa.owner, casa.nombre, now, [REGALO[0]])) hecho('cama');
+  }
+  if (!casa.arreglos.includes('basicos')) {
+    const faltan = BASICOS.filter((tpl) => ![...bag.values()].some((it) => it.tpl === tpl));
+    if (darBasicos(room, casa.owner, casa.nombre, now, faltan)) hecho('basicos');
+  }
+  if (!casa.arreglos.includes('paredes')) {
+    for (const it of [...bag.values()]) if (TEMPLATES[it.tpl]?.retirado) { f.coins += TEMPLATES[it.tpl].costo; borrar(room, bag, it.uid); }
+    hecho('paredes');
+  }
+}
+// Lo que tape la puerta nueva se corre a la casilla libre más cercana con la misma vista; si no cabe en ninguna, a la mochila.
+function despejarPuerta(room, casa) {
+  const g = gridDe(room, casa), bag = bagOf(room, casa.owner);
+  for (const m of [...g.items.values()]) {
+    if (m.sobre || m.muro || esAlfombra(m.tpl) || !cellsOf(m).some(([a, b]) => casa.door.some(([i, j]) => a === i && b === j))) continue;
+    const lugares = [];
+    for (let i = 0; i < casa.w; i++) for (let j = 0; j < casa.h; j++) lugares.push([Math.hypot(i - m.i, j - m.j), i, j]);
+    lugares.sort((a, b) => a[0] - b[0]);
+    const libre = lugares.find(([, i, j]) => canPlace(g, {...m, i, j}, m.uid)), it = bag.get(m.uid);
+    if (libre) { m.i = libre[1]; m.j = libre[2]; it.pos = [m.i, m.j, m.dir]; touch(room, it.uid); continue; }
+    for (const o of [m, ...encimaDe(g, m.uid)]) { const x = bag.get(o.uid); x.lugar = 'mochila'; delete x.pos; delete x.sobre; delete x.on; touch(room, x.uid); g.items.delete(o.uid); }
+  }
 }
 
 // La cuadrícula de casa-core con los muebles colocados (para choques, caminos y asientos).
 export function gridDe(room, casa) {
   const g = createCasa({w: casa.w, h: casa.h, door: casa.door});
-  for (const it of bagOf(room, casa.owner).values()) {
-    if (it.lugar === 'casa' && MUEBLES[it.tpl] && Array.isArray(it.pos)) g.items.set(it.uid, {uid: it.uid, tpl: it.tpl, i: it.pos[0], j: it.pos[1], dir: it.pos[2] & 3});
-  }
+  for (const it of bagOf(room, casa.owner).values()) if (puesto(it)) g.items.set(it.uid, enGrid(it));
   return g;
 }
-export const pubMueble = (it) => ({uid: it.uid, tpl: it.tpl, i: it.pos[0], j: it.pos[1], dir: it.pos[2] & 3, on: !!it.on, serie: it.serie, por: it.por});
+// Un mueble en la pieza guarda pos [i, j, vista]; si está encima de una mesa, además sobre {uid, k}; si cuelga, muro {lado, k}.
+const puesto = (it) => it.lugar === 'casa' && MUEBLES[it.tpl] && Array.isArray(it.pos);
+const enGrid = (it) => (it.muro ? {uid: it.uid, tpl: it.tpl, muro: it.muro.lado, k: it.muro.k}
+  : it.sobre ? {uid: it.uid, tpl: it.tpl, sobre: {...it.sobre}, dir: it.pos[2] & 3} : {uid: it.uid, tpl: it.tpl, i: it.pos[0], j: it.pos[1], dir: it.pos[2] & 3});
+export const pubMueble = (it) => ({...enGrid(it), ...(it.muro ? {} : {dir: (it.pos[2] | 0) & 3}), on: !!it.on, serie: it.serie, por: it.por});
+// El lugar que pide el navegador: {i, j, dir}, {sobre: {uid, k}, dir} o {muro, k}. Devuelve el mueble para canPlace.
+function lugarDe(uid, tpl, l) {
+  if (l?.muro) return {uid, tpl, muro: String(l.muro), k: int(l.k)};
+  if (l?.sobre) return {uid, tpl, sobre: {uid: String(l.sobre.uid || ''), k: int(l.sobre.k)}, dir: int(l.dir) & 3};
+  return {uid, tpl, i: int(l?.i), j: int(l?.j), dir: int(l?.dir) & 3};
+}
+function guardarLugar(it, m) {
+  delete it.sobre; delete it.muro;
+  if (m.muro) { it.muro = {lado: m.muro, k: m.k}; it.pos = [0, 0, 0]; }
+  else if (m.sobre) { it.sobre = {...m.sobre}; it.pos = [0, 0, m.dir]; }
+  else it.pos = [m.i, m.j, m.dir];
+}
 export function estilo(room, casa) {
   let pared = null, piso = null;
   for (const it of bagOf(room, casa.owner).values()) { if (it.lugar === 'pared') pared = it.tpl; else if (it.lugar === 'piso') piso = it.tpl; }
@@ -66,7 +129,7 @@ export function estilo(room, casa) {
 }
 // Lo que ve el navegador de una casa: nunca el owner.
 export function pubCasa(room, casa) {
-  const muebles = [...bagOf(room, casa.owner).values()].filter((it) => it.lugar === 'casa' && MUEBLES[it.tpl] && Array.isArray(it.pos)).map(pubMueble);
+  const muebles = [...bagOf(room, casa.owner).values()].filter(puesto).map(pubMueble);
   return {id: casa.id, nombre: casa.nombre, w: casa.w, h: casa.h, door: casa.door, abierta: casa.abierta, corazones: casa.corazones, ...estilo(room, casa), muebles};
 }
 
@@ -100,31 +163,34 @@ export function pisable(room, casa, x, y) {
   return isFree(gridDe(room, casa), Math.floor(x / CASA_U), Math.floor(y / CASA_U));
 }
 
-// La dueña coloca un mueble de su mochila. blocked: casillas donde hay gente parada.
-export function poner(room, casa, uid, i, j, dir, blocked = []) {
+// La dueña coloca un mueble de su mochila en un lugar ({i, j, dir}, {sobre, dir} o {muro, k}). blocked: casillas con gente parada.
+export function poner(room, casa, uid, lugar, blocked = []) {
   const it = bagOf(room, casa.owner).get(uid);
   if (!it || it.lugar !== 'mochila' || !MUEBLES[it.tpl]) return null;
-  const m = {uid, tpl: it.tpl, i: int(i), j: int(j), dir: int(dir) & 3};
+  const m = lugarDe(uid, it.tpl, lugar);
   if (!canPlace(gridDe(room, casa), m, null, blocked)) return null;
-  Object.assign(it, {lugar: 'casa', pos: [m.i, m.j, m.dir]}); delete it.on;
+  it.lugar = 'casa'; guardarLugar(it, m); delete it.on;
   touch(room, uid);
   return pubMueble(it);
 }
-export function mover(room, casa, uid, i, j, dir, blocked = []) {
+// Mueve un mueble que ya está en la pieza; lo que tiene encima se va con él (guarda su mesa y su hoyo).
+export function mover(room, casa, uid, lugar, blocked = []) {
   const it = bagOf(room, casa.owner).get(uid);
   if (!it || it.lugar !== 'casa') return null;
-  const m = {uid, tpl: it.tpl, i: int(i), j: int(j), dir: int(dir) & 3};
-  if (!canPlace(gridDe(room, casa), m, uid, blocked)) return null;
-  it.pos = [m.i, m.j, m.dir]; touch(room, uid);
+  const g = gridDe(room, casa), m = lugarDe(uid, it.tpl, lugar);
+  if ((m.sobre || m.muro) && encimaDe(g, uid).length) return null;          // una mesa con cosas no va encima de otra
+  if (!canPlace(g, m, uid, blocked)) return null;
+  guardarLugar(it, m); touch(room, uid);
   return pubMueble(it);
 }
-// Devuelve el objeto (ya en la mochila), 'full' o null.
+// Guarda un mueble y lo que tenga encima: devuelve la lista (ya en la mochila), 'full' si no cabe todo, o null.
 export function quitar(room, casa, uid) {
-  const it = bagOf(room, casa.owner).get(uid);
+  const bag = bagOf(room, casa.owner), it = bag.get(uid);
   if (!it || it.lugar !== 'casa') return null;
-  if (!canAdd(room, casa.owner, it.tpl)) return 'full';
-  it.lugar = 'mochila'; delete it.pos; delete it.on; touch(room, uid);
-  return it;
+  const todos = [it, ...encimaDe(gridDe(room, casa), uid).map((o) => bag.get(o.uid))];
+  if (!canAdd(room, casa.owner, it.tpl, todos.length)) return 'full';
+  for (const x of todos) { x.lugar = 'mochila'; delete x.pos; delete x.on; delete x.sobre; delete x.muro; touch(room, x.uid); }
+  return todos;
 }
 // Aplica una pared o un suelo de la mochila; el que estaba vuelve a la mochila (es un cambio, siempre cabe).
 export function pintar(room, casa, uid) {
