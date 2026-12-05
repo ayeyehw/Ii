@@ -50,7 +50,7 @@ body.charlando #accion{opacity:0;pointer-events:none;transform:translateY(calc(v
 
 /* decorar: la Mochila (pestañas por tipo y rejilla de ranuras) y la barra de colocar (Girar, Listo, Guardar, Cancelar) */
 .app[aria-expanded=true] canvas{transform:translateY(calc(var(--u)*-1)) rotate(-4deg)}
-body.decorando #plaza,body.decorando #charlaBtn,body.decorando #accion,body.decorando #charla{display:none!important}
+body.decorando #charlaBtn,body.decorando #accion,body.decorando #charla{display:none!important}
 #mochila{position:fixed;z-index:2;isolation:isolate;top:calc(8px + env(safe-area-inset-top,0px) + var(--u)*28);bottom:calc(8px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));display:flex;flex-direction:column;padding:calc(var(--u)*4) calc(var(--u)*5) calc(var(--u)*4);transform-origin:0 0}
 #mochila.abre{animation:asoma .24s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes asoma{from{transform:translateX(calc(var(--u)*-12)) scale(.94);opacity:0}to{transform:none;opacity:1}}

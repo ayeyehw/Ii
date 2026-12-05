@@ -92,7 +92,7 @@ const globoIcono = (ic) => globo((g, x, y) => g.drawImage(ic, x, y), ic.width, i
 // icono(nombre) → canvas del gesto (los mismos íconos de la plaza).
 export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null} = {}) {
   const gente = new Map();
-  let est = 1;
+  let est = 1, ocultas = false;   // ocultas: mientras decoras no hay nadie en la pieza
   const sombraTex = TX.sombraSuave();
   async function agregar(p) {
     quitar(p.id);
@@ -156,6 +156,8 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
       else if (q.mueve > 0) q.dibujar(1, Math.floor(ahora / 100) % 4, q.voltea);
       else q.dibujar(0, Math.floor(ahora / 125) % 8, q.voltea);
       const b = q.base;
+      q.cuerpo.visible = q.sombra.visible = q.nombre.visible = !ocultas;
+      for (const key of ['dice', 'hace']) if (q[key]) q[key].s.visible = !ocultas;
       q.cuerpo.scale.set(talla, q.estira, 1);
       q.cuerpo.position.set(q.pos.x, b + q.estira / 2, q.pos.z);
       q.sombra.position.set(q.pos.x, b ? b + 0.067 : 0.014, q.pos.z);
@@ -175,5 +177,6 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
     }
   }
   const estirar = (e) => { est = e; for (const q of gente.values()) q.estira = e; };
-  return {agregar, quitar, mover, decir, gesto, cuadro, estirar, estira: () => est, de: (id) => gente.get(id), todas: () => [...gente.values()]};
+  const ocultar = (si) => { ocultas = !!si; };
+  return {agregar, quitar, mover, decir, gesto, cuadro, estirar, ocultar, estira: () => est, de: (id) => gente.get(id), todas: () => [...gente.values()]};
 }
