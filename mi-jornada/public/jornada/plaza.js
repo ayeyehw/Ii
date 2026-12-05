@@ -1397,26 +1397,49 @@ function openSheet(id) {
 // ---------- tablón de novedades ----------
 const NOV_VISTO = 'pz-novedades';
 const conEnfasis = (el, txt) => txt.split('*').forEach((t, k) => { if (!t) return; const n = k % 2 ? document.createElement('b') : document.createTextNode(t); if (k % 2) n.textContent = t; el.append(n); });
-const ETQ = {nuevo: 'NUEVO', mejora: 'MEJORA', arreglo: 'ARREGLO'};
+const ETQ = {nuevo: ['Nuevo', 'menta'], mejora: ['Mejora', 'cielo'], arreglo: ['Arreglo', 'durazno']};
+const pxIcono = (nombre, w = 7) => { const f = window.PX.ICONOS[nombre], c = document.createElement('canvas'); c.width = f[0].length; c.height = f.length; window.PX.icono(c.getContext('2d'), nombre, 0, 0); return c; };
+const boton = (tono, alz = 2) => () => { const C = window.PX.C, t = C[tono]; return {r: 5, relleno: t[1], rellenoL: t[0], labio: t[2], labioAlto: 1, borde: C.tinta, alzado: alz, corte: 0.5}; };
 function notasDe(n) {
-  const ul = document.createElement('ul'); ul.className = 'nov-notas';
-  for (const [t, txt] of n.notas) { const li = document.createElement('li'), e = document.createElement('span'), p = document.createElement('span'); e.className = 'etq ' + t; e.textContent = ETQ[t]; conEnfasis(p, txt); li.append(e, p); ul.append(li); }
-  return ul;
+  const PX = window.PX, caja = document.createElement('div'), ul = document.createElement('ul');
+  caja.className = 'nov-caja'; ul.className = 'nov-notas'; caja.append(ul);
+  for (const [t, txt] of n.notas) {
+    const li = document.createElement('li'), e = document.createElement('span'), p = document.createElement('span');
+    e.className = 'etq'; e.textContent = ETQ[t][0]; conEnfasis(p, txt); li.append(e, p); ul.append(li);
+    PX.fondo(e, boton(ETQ[t][1], 1));
+  }
+  PX.fondo(caja, {r: 6, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0});
+  return caja;
 }
+let tablonListo = false;
 function renderNovedades() {
-  const caja = $('novLista'); caja.textContent = '';
+  const PX = window.PX, C = PX.C, caja = $('novLista'); caja.textContent = '';
+  if (!tablonListo) {
+    tablonListo = true;
+    const t = document.querySelector('#novedades .tablon');
+    PX.fondo(t, {r: 9, relleno: C.crema, patron: C.crema2, borde: C.tinta, luz: C.luz, labio: C.labio, alzado: 3});
+    PX.fondo(t.querySelector('.cinta'), boton('cielo', 2));
+    const x = t.querySelector('.cerrarNov'), cv = x.querySelector('canvas'); PX.fondo(x, () => ({r: 7, relleno: C.durazno[1], rellenoL: C.durazno[0], labio: C.durazno[2], labioAlto: 1, borde: C.tinta, alzado: 2, corte: 0.5}));
+    const f = PX.ICONOS.cerrar; cv.width = f[0].length; cv.height = f.length; PX.icono(cv.getContext('2d'), 'cerrar', 0, 0);
+    PX.fondo(t.querySelector('.jugarNov'), boton('menta', 2));
+  }
   const [hoy, ...antes] = NOTICIAS, d = document.createElement('div');
   d.className = 'nov-destacada';
-  d.innerHTML = '<span class="ver"></span><span class="fecha"></span><h3></h3><p></p>';
+  d.innerHTML = '<div class="linea"><span class="ver"></span><span class="fecha"></span></div><h3></h3><p></p>';
   d.querySelector('.ver').textContent = 'v' + hoy.v; d.querySelector('.fecha').textContent = hoy.fecha;
   d.querySelector('h3').textContent = hoy.titulo; d.querySelector('p').textContent = hoy.resumen;
+  const b = pxIcono('brillo'); b.className = 'brillo'; d.append(b);
   caja.append(d, notasDe(hoy));
+  PX.fondo(d, {r: 7, relleno: '#ffd45e', labio: C.oro[2], borde: C.tinta, luz: '#fff1b8', alzado: 2});
+  PX.fondo(d.querySelector('.ver'), {r: 4, relleno: C.tinta, borde: C.tinta, alzado: 0});
   if (antes.length) {
     const a = document.createElement('div'); a.className = 'nov-antes';
     for (const n of antes) {
       const det = document.createElement('details'), sum = document.createElement('summary'), f = document.createElement('small'), p = document.createElement('p');
-      sum.textContent = `v${n.v} · ${n.titulo} `; f.textContent = n.fecha; sum.append(f); p.textContent = n.resumen;
+      sum.append(pxIcono('puntero'), `v${n.v} · ${n.titulo}`); f.textContent = n.fecha; sum.append(f); p.textContent = n.resumen;
       det.append(sum, p, notasDe(n)); a.append(det);
+      det.addEventListener('toggle', () => Audio.play(det.open ? 'abrir' : 'cerrar'));
+      PX.fondo(det, {r: 6, relleno: C.crema2, rellenoL: '#fffaea', labio: C.labio, labioAlto: 1, borde: C.tinta, alzado: 1, corte: 0.5});
     }
     caja.append(a);
   }
