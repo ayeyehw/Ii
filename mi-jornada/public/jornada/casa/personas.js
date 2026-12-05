@@ -10,7 +10,7 @@ let atlas = null;
 const cargarAtlas = () => (atlas ||= new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = new URL('../plaza/atlas.png?v=2', import.meta.url).href; }));
 
 // Filtro pastel: colores más claros y menos saturados, y el contorno negro pasa a un ciruela suave.
-function pastel(g) {
+export function pastel(g) {
   const im = g.getImageData(0, 0, g.canvas.width, g.canvas.height), d = im.data, CONT = [74, 48, 66];
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
@@ -155,5 +155,5 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
     }
   }
   const estirar = (e) => { est = e; for (const q of gente.values()) q.estira = e; };
-  return {agregar, quitar, mover, decir, gesto, cuadro, estirar, de: (id) => gente.get(id), todas: () => [...gente.values()]};
+  return {agregar, quitar, mover, decir, gesto, cuadro, estirar, estira: () => est, de: (id) => gente.get(id), todas: () => [...gente.values()]};
 }

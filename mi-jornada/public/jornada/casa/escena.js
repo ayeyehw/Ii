@@ -321,12 +321,13 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   const buscar = (f, meta, a, b) => { for (let k = 0; k < 48; k++) { const m = (a + b) / 2; if (f(m) < meta) a = m; else b = m; } return (a + b) / 2; };
   let sigue = null;
   const foco = () => personas.de(sigue)?.pos || V(0, 0, aMundo(4.5, 7).z);
+  let alzado = 0;                                                // > 0: tu personaje sube en la pantalla (un globo abajo)
   function encuadrar() {
     const f = foco(), cpj = V(f.x, 0.5, f.z), borde = V(0, H, -SZ - T), zona = [-SZ - 2, SZ + 4];
     tx = 0;
-    tz = buscar((z) => { ponerCamara(tx, z); return ndc(cpj).y; }, PJY, ...zona); ponerCamara(tx, tz);
+    tz = buscar((z) => { ponerCamara(tx, z); return ndc(cpj).y; }, PJY + alzado, ...zona); ponerCamara(tx, tz);
     const frente = V(0, 0, SZ + 0.02);
-    if (ndc(frente).y > PISO) { tz = buscar((z) => { ponerCamara(tx, z); return ndc(frente).y; }, PISO, ...zona); ponerCamara(tx, tz); }
+    if (!alzado && ndc(frente).y > PISO) { tz = buscar((z) => { ponerCamara(tx, z); return ndc(frente).y; }, PISO, ...zona); ponerCamara(tx, tz); }
     if (ndc(borde).y < TECHO) { tz = buscar((z) => { ponerCamara(tx, z); return ndc(borde).y; }, TECHO, ...zona); ponerCamara(tx, tz); }
     const LADO = 0.62, xs = ndc(cpj).x;
     if (Math.abs(xs) > LADO) { const sg = Math.sign(xs); tx = buscar((x) => { ponerCamara(x, tz); return -ndc(cpj).x; }, -sg * LADO, sg > 0 ? 0 : -SX, sg > 0 ? SX : 0); ponerCamara(tx, tz); }
@@ -422,6 +423,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     scene, camara, renderer, personas, noche: NOCHE, muebles,
     poner, quitar, prender, estilo, cuadro,
     seguir(id) { sigue = id; primero = true; },
+    alzar(n = 0) { alzado = n; },
     vista(si, izq = 0) { enVista = !!si; if (si) vg = vistaGeneral(izq); },
     // el hueco de muro bajo un punto de la pantalla ({muro: 'f' | 'i' | 'd', k}), o null
     huecoEn(cx, cy) {

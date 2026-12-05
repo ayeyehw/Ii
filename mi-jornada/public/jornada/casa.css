@@ -138,3 +138,31 @@ canvas.ico{image-rendering:pixelated;display:block}
   #tienda .ficha .nombre{min-height:0}
   #casas .lista{max-height:calc(var(--u)*58)}
 }
+
+/* el globo de diálogo (el Maestro Tito) */
+#dialogo{position:fixed;inset:0;z-index:30;cursor:pointer}
+#dialogo .pila{position:absolute;left:50%;bottom:calc(var(--u)*5 + env(safe-area-inset-bottom,0px));width:min(92vw,calc(var(--u)*196));transform:translateX(-50%);transform-origin:50% 100%}
+#dialogo.abre .pila{animation:dlgAparece .24s cubic-bezier(.34,1.56,.64,1) both}
+#dialogo.cierra .pila{animation:dlgDesaparece .17s ease-in both}
+#dialogo .globo{position:relative;isolation:isolate;padding:calc(var(--u)*9) calc(var(--u)*14) calc(var(--u)*10);min-height:calc(var(--u)*18)}
+#dialogo .globo.salta{animation:dlgSalta .2s ease-out}
+#dialogo .texto{margin:0;font-size:calc(var(--u)*6);line-height:1.4;font-weight:500;color:var(--tinta)}
+#dialogo .texto .em{color:#d6762a;font-weight:700}
+#dialogo .texto .oculta{visibility:hidden}
+#dialogo .quien{position:absolute;isolation:isolate;left:calc(var(--u)*10);top:calc(var(--u)*-7);padding:calc(var(--u)*1.5) calc(var(--u)*7) calc(var(--u)*2.5);transform:rotate(-4deg);font-size:calc(var(--u)*5);font-weight:700;white-space:nowrap}
+#dialogo .flecha{position:absolute;right:calc(var(--u)*12);bottom:calc(var(--u)*6);width:calc(var(--u)*9);height:calc(var(--u)*6);image-rendering:pixelated;animation:dlgBota .7s steps(2,jump-none) infinite}
+#dialogo .opciones{position:absolute;isolation:isolate;right:calc(min(92vw,var(--u)*196)/2 - 50vw + var(--u)*5 + env(safe-area-inset-right,0px));bottom:calc(100% + var(--u)*3);padding:calc(var(--u)*5) calc(var(--u)*10) calc(var(--u)*6) calc(var(--u)*6);transform-origin:100% 100%}
+#dialogo .opciones.asoma{animation:asoma .22s cubic-bezier(.34,1.56,.64,1) both}
+#dialogo .opciones ul{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--u)*1.5)}
+#dialogo .opciones li{display:flex;align-items:center;gap:calc(var(--u)*2);font-size:calc(var(--u)*5.4);padding:calc(var(--u)*.5) calc(var(--u)*1);white-space:nowrap}
+#dialogo .opciones li canvas{width:calc(var(--u)*7);height:calc(var(--u)*7);image-rendering:pixelated;visibility:hidden}
+#dialogo .opciones li.sel canvas{visibility:visible;animation:dlgEmpuja .6s steps(2,jump-none) infinite}
+#dialogo .opciones li.sel span{color:#d6762a}
+#titoAviso{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;image-rendering:pixelated}
+@keyframes dlgAparece{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes dlgDesaparece{to{transform:translateX(-50%) scale(.85);opacity:0}}
+@keyframes dlgSalta{40%{transform:translateY(calc(var(--u)*-1.5))}}
+@keyframes dlgBota{to{transform:translateY(calc(var(--u)*1.5))}}
+@keyframes dlgEmpuja{to{transform:translateX(var(--u))}}
+@media (prefers-reduced-motion:reduce){#dialogo .flecha,#dialogo .opciones li.sel canvas{animation:none}}
+body.conTito #hud,body.conTito #hud2,body.conTito #accion,body.conTito #decorarBtn,body.conTito #charlaBtn{opacity:0;pointer-events:none}

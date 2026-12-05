@@ -140,3 +140,27 @@ test('arte: cada pared y piso a la venta tiene muestra en la Mochila y diseño e
     if (t.casa?.piso) { assert.ok(MUESTRAS.piso[t.casa.piso], t.id); assert.equal(pisoDe(t.id), t.casa.piso); assert.ok(PISOS[t.casa.piso], t.id); }
   }
 });
+
+// ── el Maestro Tito: dónde se para al recibirte y lo que dice ──
+import {lugarTito, guionBienvenida} from '../public/jornada/casa/tito.js';
+
+test('lugarTito: a tu derecha si está libre, si no a tu izquierda, si no la casilla libre más cercana', () => {
+  const vacia = {w: 10, h: 10, door: [[4, 9], [5, 9]], muebles: []};
+  assert.deepEqual(lugarTito(vacia, [4, 7]), [5, 7]);
+  const der = {...vacia, muebles: [{uid: 'a', tpl: 'silla', i: 5, j: 7, dir: 0}]};
+  assert.deepEqual(lugarTito(der, [4, 7]), [3, 7]);
+  const ambos = {...vacia, muebles: [{uid: 'a', tpl: 'silla', i: 5, j: 7, dir: 0}, {uid: 'b', tpl: 'silla', i: 3, j: 7, dir: 0}]};
+  const c = lugarTito(ambos, [4, 7]);
+  assert.equal(Math.abs(c[0] - 4) + Math.abs(c[1] - 7), 1, `una casilla al lado: ${c}`);
+  assert.notDeepEqual(c, [5, 7]); assert.notDeepEqual(c, [3, 7]);
+  assert.deepEqual(lugarTito(vacia, [9, 7]), [8, 7], 'en la orilla derecha se para a la izquierda');
+});
+
+test('el guion de Tito trae la cama de campamento, la ampliación de más adelante y habla de la tienda, no del catálogo', () => {
+  const todo = guionBienvenida('Ana').map((p) => p.d || '').join(' ');
+  assert.match(todo, /cama de campamento/);
+  assert.match(todo, /ampliamos/);
+  assert.match(todo, /Ana/);
+  assert.doesNotMatch(todo, /catálogo/);
+  assert.match(todo, /tienda/i);
+});

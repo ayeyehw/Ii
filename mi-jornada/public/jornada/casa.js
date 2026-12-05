@@ -3,13 +3,16 @@
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
 import {conectar} from './casa-red.js?v=3';
-import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=3';
+import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=4';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
-import {montarDecorar} from './casa/decorar.js?v=1';
+import {montarDecorar} from './casa/decorar.js?v=2';
 import {montarMochila} from './casa/mochila.js?v=2';
 import {montarTienda} from './casa/tienda.js?v=1';
 import {montarCasas} from './casa/casas.js?v=1';
+import {SONIDO, montarMusica} from './casa/sonido.js?v=1';
+import {crearCharla} from './casa/charla.js?v=1';
+import {crearTito, lugarTito, guionBienvenida, VOZ_TITO} from './casa/tito.js?v=1';
 import {paredDe, pisoDe} from './casa/paredes.js';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';
@@ -21,6 +24,7 @@ const noche = q.get('modo') === 'noche' ? true : q.get('modo') === 'dia' ? false
 const look = (() => { let n = parseInt(q.get('pj'), 10); if (!Number.isFinite(n)) try { n = parseInt(localStorage.getItem('pz-look'), 10); } catch {} return Number.isFinite(n) && n >= 0 ? n : 22; })();
 const GESTOS = ['saludo', 'baile', 'risa', 'amor', 'enojo'];
 window.PX.armar();
+montarMusica($('musica'), 0.4);
 
 // ── avisos de estado y carga ──
 function estado(txt) {
@@ -75,6 +79,7 @@ const teclas = new Set(), MOV = ['arrowup', 'arrowdown', 'arrowleft', 'arrowrigh
 const escribiendo = () => document.activeElement === $('charlaTxt');
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (conTito) return;
   if (escribiendo()) { if (k === 'escape') charla(false); return; }
   if (decorando) { teclaDecorar(e, k); return; }
   if (MOV.includes(k)) { teclas.add(k); e.preventDefault(); return; }
@@ -90,7 +95,7 @@ ajustarCapa(); addEventListener('resize', ajustarCapa);
 const lienzo = $('pieza');
 lienzo.addEventListener('pointerdown', (e) => {
   if (decorando) { decoAbajo(e); return; }
-  if (joy || !esc) return;
+  if (joy || !esc || conTito) return;
   if (!$('charla').hidden) charla(false);
   joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, activo: false, t0: performance.now()};
   try { lienzo.setPointerCapture(e.pointerId); } catch {}
@@ -369,7 +374,7 @@ let tRonroneo = 0.6;
 function alCuadro(dt, ahora) {
   if (!casa || yo === null || !P().de(yo)) return;
   let dx = 0, dy = 0, mag = 1;
-  if (!escribiendo() && !decorando) {
+  if (!escribiendo() && !decorando && !conTito) {
     if (teclas.has('arrowleft') || teclas.has('a')) dx -= 1; if (teclas.has('arrowright') || teclas.has('d')) dx += 1;
     if (teclas.has('arrowup') || teclas.has('w')) dy -= 1; if (teclas.has('arrowdown') || teclas.has('s')) dy += 1;
     if (!dx && !dy) { const [jx, jy, m] = joyVec(); if (m > 0) { dx = jx; dy = jy; mag = m; } }
@@ -392,7 +397,58 @@ function alCuadro(dt, ahora) {
   if (pj.sentado && mueble(pj.sentado.uid)?.tpl === 'sofa_gato') { tRonroneo -= dt; if (tRonroneo <= 0) { tRonroneo = 2.1; ronronear(pj.sentado.uid); } }   // ronronea mientras estés encima
   else tRonroneo = 0.6;
   actualizarBoton(); dibujarJoy();
+  if (tito) { tito.cuadro(dt, ahora, {habla: dialogo.escribiendo()}); dialogo.cuadro(dt); avisoTito(dt); }
 }
+
+// ── la bienvenida del Maestro Tito (solo la primera vez en tu casa: el servidor lo recuerda) ──
+// Entras un paso, Tito espera a tu lado con un "!" hasta que tocas la pantalla (antes el navegador no deja sonar),
+// conversa en el globo, se va por la puerta y recién entonces se le avisa al servidor.
+const dialogo = crearCharla();
+let tito = null, conTito = false, fase = null, tFase = 0, tocado = false;
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { tocado = true; }, {capture: true, passive: true});
+const lienzoAviso = $('titoAviso'), ga = lienzoAviso.getContext('2d');
+const EXCLAMA = (() => { const c = document.createElement('canvas'); c.width = 10; c.height = 12; PX.icono(c.getContext('2d'), 'exclama', 0, 0); return c; })();
+function avisoTito(dt) {
+  const k = devicePixelRatio, W = Math.round(innerWidth * k), H = Math.round(innerHeight * k);
+  if (lienzoAviso.width !== W || lienzoAviso.height !== H) { lienzoAviso.width = W; lienzoAviso.height = H; }
+  ga.clearRect(0, 0, W, H);
+  if (fase !== 'mira' || !tito) return;
+  tFase += dt;
+  if (tFase > 0.5 && tocado) { empezarCharla(); return; }
+  const p0 = esc.aPantalla(tito.cabeza()), p1 = esc.aPantalla(tito.cabeza().setX(tito.pos.x + 0.88));
+  const u = Math.max(1, Math.round((p1.x - p0.x) / 24)) * k, t = tFase;
+  const s = t < 0.1 ? t / 0.1 * 1.3 : t < 0.18 ? 1.3 - (t - 0.1) / 0.08 * 0.3 : 1, bota = t > 1 ? (Math.floor(t / 0.35) % 2) * u : 0;
+  const w = Math.round(10 * u * s), h = Math.round(12 * u * s);
+  ga.imageSmoothingEnabled = false; ga.drawImage(EXCLAMA, Math.round(p0.x * k - w / 2), Math.round(p0.y * k - h - u - bota), w, h);
+}
+async function bienvenida(nombre) {
+  conTito = true; document.body.classList.add('conTito');
+  if (decorando) modoDecorar(false); charla(false); panel(tienda, false); panel(casasP, false);
+  const [i, j] = casillaDe(pj.x, pj.y), adentro = isFree(grilla, i, j - 1) ? [i, j - 1] : [i, j];
+  const celda = lugarTito(casa, adentro) || [Math.min(casa.w - 1, i + 1), adentro[1]];
+  tito = await crearTito(esc.scene, {aMundo, estira: () => P().estira(), celda});
+  tito.mirar(celda[0] > adentro[0]);
+  irPor([[i, j], adentro], () => {
+    const o = P().de(yo); if (o) o.voltea = celda[0] < adentro[0];
+    fase = 'mira'; tFase = 0; tito.saltito(); SONIDO.asoma();
+  });
+  async function despedida() {
+    fase = 'sale'; esc.alzar(0);
+    const [di, dj] = casa.door.reduce((a, d) => (Math.abs(d[0] - celda[0]) < Math.abs(a[0] - celda[0]) ? d : a));
+    await tito.salir([[di, celda[1]], [di, dj], [di, casa.h + 0.7]]);
+    tito = null; fase = null; conTito = false; document.body.classList.remove('conTito'); avisoTito(0);
+    net.send({t: 'bienvenida'});
+  }
+  empezarCharla = () => {
+    fase = 'charla'; esc.alzar(0.42);
+    dialogo.hablar(guionBienvenida(nombre), {
+      quien: 'Maestro Tito', tono: PX.C.oro, voz: VOZ_TITO,
+      gesto: (g) => tito?.gesto(g),
+      apuntar: () => esc.aPantalla(tito.cabeza()).x,
+    }).then(despedida);
+  };
+}
+let empezarCharla = () => {};
 
 // ── lo que llega del servidor ──
 async function hello(m) {
@@ -423,6 +479,11 @@ async function hello(m) {
   esc.seguir(yo);
   if (casaId === null) { await esc.arrancar(); barra(1); $('carga').classList.add('listo'); }
   casaId = m.casa.id; pintarCorazon(); refrescarCasas();
+  const forzar = q.get('tito');
+  if (m.mia && !tito && forzar !== '0' && (forzar === '1' || m.casa.bienvenida === false)) {
+    const n = (mio?.name || '').trim().split(/\s+/)[0];
+    bienvenida(n && n !== 'Tú' ? n : '');
+  }
 }
 function aplicar(m) {
   switch (m.t) {
@@ -460,4 +521,4 @@ async function onMsg(m) {
 }
 const ESTADOS = {mal: 'Se cortó la conexión. Volviendo a entrar…', otra: 'Abriste la casa en otro lugar.', fuera: 'Quedaste fuera de la plaza por ahora.'};
 const net = conectar({demo: DEMO, casa: q.get('casa') || 'mia', nombre: 'Tú', look, onMsg, onEstado: (e) => estado(ESTADOS[e] || '')});
-window.__casa = {net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion, decorar: () => decorar, modoDecorar, libro: () => libro, nuevos, casa: () => casa};
+window.__casa = {tito: () => ({fase, tito: !!tito, dialogo: dialogo.estado()}), net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion, decorar: () => decorar, modoDecorar, libro: () => libro, nuevos, casa: () => casa};
