@@ -118,6 +118,8 @@ window.PX = (() => {
     if (Math.abs(x - 9.5) + Math.abs(y - 9.5) < 1.2) return 'a';
     return null;
   });
+  ICONOS.charla = ['............', '..kkkkkkkk..', '.kwwwwwwwwk.', 'kwwwwwwwwwwk', 'kwwYwwYwwYwk', 'kwwwwwwwwwwk',
+    '.kwwwwwwwwk.', '..kkwkkkkk..', '...kwk......', '...kk.......', '............', '............'];
   ICONOS.sol = porFormula(12, 12, (x, y) => {
     const r = Math.hypot(x - 6, y - 6), ang = Math.atan2(y - 6, x - 6);
     if (r < 2.9) return r < 1.3 && x < 6 && y < 6 ? 's' : 'a';

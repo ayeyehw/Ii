@@ -25,3 +25,25 @@ body{font:700 16px/1.25 Pixelify,ui-monospace,monospace;color:var(--tinta);-webk
 
 .estado{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3);padding:calc(var(--u)*6) calc(var(--u)*6) calc(var(--u)*5);text-align:center;line-height:1.4}
 .estado p{margin:0;font-size:calc(var(--u)*5.2)}
+
+/* joystick (se dibuja donde pones el dedo) y botón de acción del teléfono */
+#capa{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;image-rendering:pixelated}
+#accion{position:fixed;z-index:2;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));font:inherit;background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.5);transition:opacity .2s,transform .25s;touch-action:manipulation}
+#accion canvas{width:calc(var(--u)*28);height:calc(var(--u)*30);image-rendering:pixelated;display:block}
+#accion small{font-size:calc(var(--u)*4.2);line-height:1.1;white-space:nowrap}
+#accion:active canvas{transform:translateY(var(--u))}
+#accion:disabled{opacity:.45;cursor:default;filter:saturate(.3)}
+#accion:disabled:active canvas{transform:none}
+@media (hover:hover) and (pointer:fine){#accion{display:none!important}}
+body.charlando #accion{opacity:0;pointer-events:none;transform:translateY(calc(var(--u)*8))}
+
+/* charla: lo que dices y los gestos, en una tira crema abajo al medio */
+#charla{position:fixed;z-index:3;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(420px,calc(100% - 24px));display:flex;flex-direction:column;gap:calc(var(--u)*2);padding:calc(var(--u)*3) calc(var(--u)*3.5) calc(var(--u)*3.5);animation:sube .22s cubic-bezier(.34,1.56,.64,1)}
+#charlaTxt{font:inherit;font-size:calc(var(--u)*5.4);color:var(--tinta);background:#f2e2bf;border:0;border-radius:calc(var(--u)*2);box-shadow:inset 0 var(--u) 0 #dcc394,inset 0 0 0 var(--u) #b99467;padding:calc(var(--u)*2) calc(var(--u)*3);outline:0;width:100%;-webkit-user-select:text;user-select:text}
+#charlaTxt:focus{box-shadow:inset 0 var(--u) 0 #dcc394,inset 0 0 0 var(--u) var(--oro)}
+#gestos{display:flex;justify-content:space-between;gap:calc(var(--u)*1.5)}
+#gestos button{flex:1;font:inherit;background:none;border:0;padding:0;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
+#gestos canvas{width:calc(var(--u)*16);height:calc(var(--u)*16);image-rendering:pixelated;display:block;transition:transform .12s cubic-bezier(.34,1.56,.64,1)}
+#gestos button:active canvas{transform:translateY(var(--u))}
+@media (hover:hover){#gestos button:hover canvas{transform:translateY(calc(var(--u)*-1))}}
+@keyframes sube{from{transform:translate(-50%,calc(var(--u)*10));opacity:0}}

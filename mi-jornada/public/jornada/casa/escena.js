@@ -62,7 +62,7 @@ export function hayWebGL() {
 
 // montarEscena(lienzo, casa) → {poner, quitar, estilo, prender, personas, seguir, cuadro, arrancar, camara, noche}
 // casa: lo que manda el servidor en hello ({muebles, pared, piso}).
-export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = null} = {}) {
+export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = null, icono = null} = {}) {
   RectAreaLightUniformsLib.init();
   densidad(HD2D);
   await cargarModelos();
@@ -259,7 +259,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   for (const m of casa.muebles || []) if (m.sobre) poner(m);
 
   // ---- gente
-  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo});
+  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono});
 
   // ---- cámara de frente que sigue a tu personaje
   const ANCHO = RW, ALTO = RH;
@@ -349,6 +349,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     const dt = antes ? Math.min(0.05, (ahora - antes) / 1000) : 0.016; antes = ahora;
     cuadro(dt, ahora); medir(ahora);
   }
+  const rayo = (cx, cy) => { const r = lienzo.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camara); return ray; };
   const compilar = () => { const previo = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { return renderer.compileAsync(scene, camara).catch(() => {}); } finally { renderer.setRenderTarget(previo); } };
   return {
     scene, camara, renderer, personas, noche: NOCHE, muebles,
@@ -358,11 +359,17 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     pausa(si) { renderer.setAnimationLoop(si ? null : paso); },
     // de un punto de la pantalla (px de CSS) a la casilla del piso, o null fuera de la pieza
     casillaEn(cx, cy) {
-      const r = lienzo.getBoundingClientRect(), v = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
-      const ray = new THREE.Raycaster(); ray.setFromCamera(v, camara);
-      const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), 0), p)) return null;
+      const ray = rayo(cx, cy), p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), 0), p)) return null;
       const i = Math.floor((p.x + SX) / C), j = Math.floor((p.z + SZ) / C);
       return i >= 0 && j >= 0 && i < NI && j < NJ ? [i, j] : null;
     },
+    // el mueble bajo un punto de la pantalla (el primero que toca el rayo: lo de encima de una mesa gana), o null
+    muebleEn(cx, cy) {
+      const hit = rayo(cx, cy).intersectObjects([...muebles.values()].map((r) => r.g), true).find((h) => h.object.visible && !h.object.userData.sinToque);
+      for (let o = hit?.object; o; o = o.parent) if (o.userData.uid) return o.userData.uid;
+      return null;
+    },
+    // de mundo a pantalla (px de CSS), para poner cosas sobre la pieza
+    aPantalla(p) { const r = lienzo.getBoundingClientRect(), n = p.clone().project(camara); return {x: r.left + (n.x + 1) / 2 * r.width, y: r.top + (1 - n.y) / 2 * r.height}; },
   };
 }

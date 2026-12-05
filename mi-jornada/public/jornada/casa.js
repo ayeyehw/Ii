@@ -1,14 +1,19 @@
 // La casa: la pieza 3D (casa/escena.js) conectada a la plaza. El servidor decide todo (plaza-core.mjs): qué muebles hay
-// y dónde, la pared y el piso, quién está adentro y dónde. Aquí solo se dibuja lo que llega.
+// y dónde, la pared y el piso, quién está adentro y dónde. Aquí se dibuja lo que llega y se mueve tu personaje:
+// caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
-import {conectar} from './casa-red.js?v=2';
-import {montarEscena, hayWebGL} from './casa/escena.js?v=1';
-import {cellsOf} from './casa-core.mjs';
+import {conectar} from './casa-red.js?v=3';
+import {montarEscena, hayWebGL} from './casa/escena.js?v=2';
+import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
+import {crearVivas} from './casa/vivas.js?v=1';
+import {iconCanvas} from './plaza-gfx.js';
+import {cellsOf, isFree, MUEBLES} from './casa-core.mjs';
 
 const q = new URLSearchParams(location.search), DEMO = q.has('demo');
 const $ = (id) => document.getElementById(id);
 const noche = q.get('modo') === 'noche' ? true : q.get('modo') === 'dia' ? false : undefined;
 const look = (() => { let n = parseInt(q.get('pj'), 10); if (!Number.isFinite(n)) try { n = parseInt(localStorage.getItem('pz-look'), 10); } catch {} return Number.isFinite(n) && n >= 0 ? n : 22; })();
+const GESTOS = ['saludo', 'baile', 'risa', 'amor', 'enojo'];
 window.PX.armar();
 
 // ── avisos de estado y carga ──
@@ -25,20 +30,228 @@ function barra(p) {
 barra(0.1);
 if (!hayWebGL()) { $('carga').classList.add('listo'); estado('Este aparato no puede dibujar la casa en 3D.'); throw new Error('sin WebGL'); }
 
-// ── la pieza ──
-let esc = null, armando = null, yo = null, casaId = null;
+// ── la pieza y lo que hay en ella ──
+let esc = null, vivas = null, armando = null, yo = null, casaId = null;
+let casa = null, grilla = null;                                  // {w, h, door, muebles}: copia de lo que dice el servidor
 const cola = [];                                                 // lo que llega mientras se arma la pieza
-const asientoEn = (x, y) => {                                    // alto del asiento bajo un punto (unidades de la casa)
-  const i = Math.floor(x / 16), j = Math.floor(y / 16);
-  for (const r of esc.muebles.values()) if (r.o.medidas?.asiento != null && !r.m.sobre && !r.m.muro && cellsOf(r.m).some(([a, b]) => a === i && b === j)) return r.o.medidas.asiento;
-  return 0;
+const rehacer = () => { grilla = grillaDe(casa); };
+const mueble = (uid) => casa?.muebles.find((m) => m.uid === uid);
+const asientoBajo = (x, y) => {                                  // el asiento (en el piso) que ocupa la casilla de un punto
+  const [i, j] = casillaDe(x, y);
+  return casa?.muebles.find((m) => MUEBLES[m.tpl]?.sentar && !m.sobre && !m.muro && cellsOf(m).some(([a, b]) => a === i && b === j)) || null;
 };
+const altoAsiento = (x, y) => { const m = asientoBajo(x, y); return m ? esc.muebles.get(m.uid)?.o.medidas?.asiento ?? 0 : 0; };
+const P = () => esc.personas;
+
+// ── tu personaje: tú caminas aquí y el servidor recibe los pasos (a lo más 9 por segundo) ──
+const pj = {x: 0, y: 0, sentado: null, volver: null, camino: [], alFin: null, enviado: '', tEnvio: 0};
+const VEL = 2.1 / 0.64 * U, PIE_X = 5, PIE_Y = 3;              // 2,1 m/s en unidades de la casa; la huella del pie
+const libre = (x, y) => { const [i, j] = casillaDe(x, y); return x >= 0 && y >= 0 && isFree(grilla, i, j); };
+const pisable = (x, y) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => libre(x + a * PIE_X, y + b * PIE_Y));
+const centroDe = ([i, j]) => [(i + 0.5) * U, (j + 0.5) * U];
+function verme(opc = {}) { P().mover(yo, pj.x, pj.y, {ya: true, sentado: !!pj.sentado, base: pj.sentado ? altoAsiento(pj.x, pj.y) : 0, ...opc}); }
+function enviar(ahora, ya = false) {
+  const x = Math.round(pj.x), y = Math.round(pj.y), k = x + ',' + y;
+  if (pj.sentado || k === pj.enviado || (!ya && ahora - pj.tEnvio < 110)) return;
+  pj.enviado = k; pj.tEnvio = ahora; net.send({t: 'move', x, y});
+}
+function pararse() {
+  if (!pj.sentado) return;
+  pj.sentado = null;
+  let destino = pj.volver && pisable(...pj.volver) ? pj.volver : null;
+  if (!destino) { const c = caminoHasta(grilla, casillaDe(pj.x, pj.y), (a, b) => isFree(grilla, a, b)); destino = c ? centroDe(c.at(-1)) : [pj.x, pj.y]; }
+  [pj.x, pj.y] = destino; verme(); enviar(performance.now(), true);
+}
+function irPor(camino, alFin = null) { pj.camino = camino.slice(1).map(centroDe); pj.alFin = alFin; if (!pj.camino.length) { pj.alFin = null; alFin?.(); } }
+
+// ── teclas y joystick (donde pones el dedo, como en la plaza) ──
+const teclas = new Set(), MOV = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
+const escribiendo = () => document.activeElement === $('charlaTxt');
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (escribiendo()) { if (k === 'escape') charla(false); return; }
+  if (MOV.includes(k)) { teclas.add(k); e.preventDefault(); return; }
+  if (k === 'enter' || k === 't') { e.preventDefault(); charla(true); return; }
+  if (['e', 'f', ' '].includes(k) && !e.repeat) { e.preventDefault(); accion(); }
+});
+addEventListener('keyup', (e) => teclas.delete(e.key.toLowerCase()));
+addEventListener('blur', () => teclas.clear());
+const capa = $('capa'), cg = capa.getContext('2d'), JOY_R = 46, JOY_DEAD = 0.18;
+let joy = null;
+const ajustarCapa = () => { capa.width = Math.round(innerWidth * devicePixelRatio); capa.height = Math.round(innerHeight * devicePixelRatio); };
+ajustarCapa(); addEventListener('resize', ajustarCapa);
+const lienzo = $('pieza');
+lienzo.addEventListener('pointerdown', (e) => {
+  if (joy || !esc) return;
+  if (!$('charla').hidden) charla(false);
+  joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, activo: false, t0: performance.now()};
+  try { lienzo.setPointerCapture(e.pointerId); } catch {}
+});
+lienzo.addEventListener('pointermove', (e) => {
+  if (!joy || e.pointerId !== joy.id) return;
+  joy.x = e.clientX; joy.y = e.clientY;
+  const d = Math.hypot(joy.x - joy.ox, joy.y - joy.oy);
+  if (!joy.activo && d > 10) joy.activo = true;
+  if (d > JOY_R * 1.6) { joy.ox = joy.x - (joy.x - joy.ox) / d * JOY_R * 1.6; joy.oy = joy.y - (joy.y - joy.oy) / d * JOY_R * 1.6; } // la base sigue al dedo
+});
+lienzo.addEventListener('pointerup', (e) => {
+  if (joy && e.pointerId === joy.id && !joy.activo && performance.now() - joy.t0 < 400) tocar(e.clientX, e.clientY);   // un toque, no un arrastre
+  if (joy && e.pointerId === joy.id) joy = null;
+});
+lienzo.addEventListener('pointercancel', (e) => { if (joy && e.pointerId === joy.id) joy = null; });
+function joyVec() {
+  if (!joy || !joy.activo) return [0, 0, 0];
+  const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d < 1) return [0, 0, 0];
+  const m = Math.min(1, d / JOY_R); if (m < JOY_DEAD) return [0, 0, 0];
+  return [dx / d, dy / d, Math.min(1, (m - JOY_DEAD) / (1 - JOY_DEAD) * 1.15)];
+}
+function disco(cx, cy, r, u, relleno, linea) {
+  const n = Math.ceil(r / u);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const d = Math.hypot(i + 0.5, j + 0.5) * u; if (d > r) continue;
+    cg.fillStyle = d > r - u * 1.2 ? linea : relleno; cg.fillRect(Math.round(cx + i * u), Math.round(cy + j * u), u, u);
+  }
+}
+let joyVisto = false;
+function dibujarJoy() {
+  if (!joy?.activo) { if (joyVisto) { cg.clearRect(0, 0, capa.width, capa.height); joyVisto = false; } return; }
+  cg.clearRect(0, 0, capa.width, capa.height); joyVisto = true;
+  const k = devicePixelRatio, u = Math.max(2, Math.round(2 * k)), R = JOY_R * k, ox = joy.ox * k, oy = joy.oy * k, [dx, dy, m] = joyVec();
+  const raw = Math.min(1, Math.hypot(joy.x - joy.ox, joy.y - joy.oy) / JOY_R);
+  cg.globalAlpha = 0.55; disco(ox, oy, R, u, 'rgba(42,28,40,.45)', '#fff8e6'); cg.globalAlpha = 1;
+  if (m > 0) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const on = ax * dx + ay * dy > 0.6; cg.fillStyle = on ? '#f7c548' : 'rgba(255,248,230,.5)';
+    const bx = ox + ax * R * 0.72, by = oy + ay * R * 0.72;
+    for (let s = 0; s < 3; s++) { const w = (3 - s) * 2 - 1; for (let q2 = 0; q2 < w; q2++) cg.fillRect(Math.round(bx + (ax ? ax * s * u : (q2 - (w - 1) / 2) * u) - u / 2), Math.round(by + (ay ? ay * s * u : (q2 - (w - 1) / 2) * u) - u / 2), u, u); }
+  }
+  const kx = ox + dx * raw * R * 0.6, ky = oy + dy * raw * R * 0.6;
+  disco(kx, ky + u, R * 0.42, u, 'rgba(0,0,0,.35)', 'rgba(0,0,0,.35)');
+  disco(kx, ky, R * 0.42, u, m > 0 ? '#f7c548' : '#e8d6b0', '#2a1c28');
+  cg.fillStyle = '#fff8e6'; cg.fillRect(Math.round(kx - R * 0.2), Math.round(ky - R * 0.2), u * 2, u);
+}
+
+// ── tocar la pieza: una lámpara se prende o se apaga, un asiento te sienta, el sofá gato ronronea, el piso te lleva ──
+function ronronear(uid) {
+  const m = mueble(uid), r = m && esc.muebles.get(uid); if (!r) return;
+  vivas.corazon(r.g.position.x, r.g.position.z, (r.o.medidas?.asiento ?? 0.3) + 0.3);
+}
+function sentarEn(uid, i, j) { net.send({t: 'sentar', uid, i, j}); }
+function tocar(cx, cy) {
+  if (!casa) return;
+  const uid = esc.muebleEn(cx, cy), c = esc.casillaEn(cx, cy) || [-1, -1];
+  if (!uid && c[0] < 0) return;
+  let r = queHace({uid, i: c[0], j: c[1]}, casa, pj);
+  if (r && (r.t === 'caminar' || r.t === 'sentar') && pj.sentado) {
+    if (r.t === 'sentar' && pj.sentado.uid === r.uid) return;
+    pararse(); r = queHace({uid, i: c[0], j: c[1]}, casa, pj);
+  }
+  if (!r) return;
+  if (r.t === 'prender') net.send({t: 'prender', uid: r.uid});
+  else if (r.t === 'ronronear') ronronear(r.uid);
+  else if (r.t === 'sentar') { const antes = [pj.x, pj.y]; irPor(r.camino.length ? r.camino : [casillaDe(pj.x, pj.y)], () => { pj.volver = r.camino.length ? [pj.x, pj.y] : antes; sentarEn(r.uid, r.i, r.j); }); }
+  else if (r.t === 'caminar') irPor(r.camino);
+}
+
+// ── el botón de acción (teléfono) y la tecla E: pararse, salir por la puerta, sentarse o la luz más cercana ──
+function asientoCerca() {
+  let mejor = null, dm = SENTAR_R;
+  const ocupado = (x, y) => P().todas().some((o) => o.id !== yo && o.sentado && Math.abs(o.ux - x) < 1 && Math.abs(o.uy - y) < 1);
+  for (const m of casa.muebles) {
+    if (!MUEBLES[m.tpl]?.sentar || m.sobre || m.muro) continue;
+    for (const c of cellsOf(m)) { const [x, y] = centroDe(c), d = Math.hypot(x - pj.x, y - pj.y); if (d <= dm && !ocupado(x, y)) { dm = d; mejor = {uid: m.uid, i: c[0], j: c[1]}; } }
+  }
+  return mejor;
+}
+function lamparaCerca() {
+  let mejor = null, dm = 28;
+  for (const m of casa.muebles) {
+    if (!MUEBLES[m.tpl]?.luz) continue;
+    const base = m.sobre ? mueble(m.sobre.uid) : m, c = base && cellsOf(base)[m.sobre?.k ?? 0]; if (!c) continue;
+    const [x, y] = centroDe(c), d = Math.hypot(x - pj.x, y - pj.y); if (d < dm) { dm = d; mejor = m.uid; }
+  }
+  return mejor;
+}
+const enPuerta = () => { const [i, j] = casillaDe(pj.x, pj.y); return casa.door.some(([a, b]) => a === i && b === j); };
+function modoAccion() {
+  if (!casa || !esc || pj.camino.length) return '';
+  return pj.sentado ? 'pararse' : enPuerta() ? 'salir' : asientoCerca() ? 'sentarse' : lamparaCerca() ? 'luz' : '';
+}
+let saliendo = false;
+function accion() {
+  const modo = modoAccion();
+  if (modo === 'pararse') pararse();
+  else if (modo === 'salir' && !saliendo) { saliendo = true; $('carga').classList.remove('listo'); location.href = './plaza.html?entrar'; }
+  else if (modo === 'sentarse') { const a = asientoCerca(); pj.volver = [pj.x, pj.y]; sentarEn(a.uid, a.i, a.j); }
+  else if (modo === 'luz') net.send({t: 'prender', uid: lamparaCerca()});
+}
+// íconos pixel del botón (cada letra es un color, el punto es transparente)
+const PAL = {k: '#4a3226', w: '#fff8e6', r: '#e0464f', R: '#9c2a3a', o: '#e07b39', O: '#b5562a', g: '#7cc45a', G: '#3b7d4f', a: '#ffe48f', A: '#f2b33d', s: '#fffbe6', d: '#8a6a4f'};
+const ICONOS = {
+  sentarse: ['....kkkkkkkk....', '...krrrrrrrrk...', '...krrrrrrrrk...', '...krrrrrrrrk...', '...kRRRRRRRRk...', '.kkkkkkkkkkkkkk.', 'krrkrrrrrrrrkrrk', 'krrkrrrrrrrrkrrk', 'kRRkRRRRRRRRkRRk', 'kkkkkkkkkkkkkkkk', '.kOk........kOk.', '.kkk........kkk.'],
+  salir: ['..kkkkkkkkkk....', '..kOOOOOOOOk....', '..kOooooooOk....', '..kOoOOOOoOk.k..', '..kOoOooOoOk.kk.', '..kOoOooOoOkkgk.', '..kOooooooOkggk', '..kOoOOOOoOkkgk.', '..kOoOooOoOk.kk.', '..kOoOooOoOk.k..', '..kOooooowOk....', '..kOOOOOOOOk....', '.kkkkkkkkkkkk...'],
+  luz: ['....kkkk....', '...kaaaak...', '..kasaaaAk..', '..kasaaaAk..', '..kaaaaaAk..', '...kaaaAk...', '....kAAk....', '....kkkk....', '....kddk....', '....kkkk....'],
+  pararse: ['.......kk.......', '......kggk......', '.....kggggk.....', '....kggggggk....', '...kggggggggk...', '..kkkkggggkkkk..', '.....kggggk.....', '.....kggggk.....', '.....kGGGGk.....', '.....kkkkkk.....'],
+};
+let ultBoton = null;
+function actualizarBoton() {
+  const modo = modoAccion(); if (modo === ultBoton) return; ultBoton = modo;
+  $('accion').disabled = !modo; $('accionTexto').textContent = {pararse: 'Pararse', sentarse: 'Sentarse', salir: 'Salir', luz: 'Luz'}[modo] || 'Acción';
+  window.PX.accion($('accionIcono'), ICONOS[modo || 'sentarse'], PAL, !modo);
+}
+$('accion').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); accion(); });
+
+// ── charla: lo que dices sale en un globo sobre tu cabeza; los gestos, igual ──
+function charla(abrir) {
+  const f = $('charla'); f.hidden = !abrir; $('charlaBtn').setAttribute('aria-expanded', String(abrir)); document.body.classList.toggle('charlando', abrir);
+  if (abrir) { window.PX.fondo(f, {r: 7, relleno: window.PX.C.crema, borde: window.PX.C.tinta, luz: window.PX.C.luz, labio: window.PX.C.labio, alzado: 3}); $('charlaTxt').focus(); }
+  else { $('charlaTxt').value = ''; $('charlaTxt').blur(); }
+}
+for (const e of GESTOS) {
+  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', e);
+  const cv = iconCanvas(e, 1), c2 = document.createElement('canvas'); c2.width = c2.height = 12; c2.getContext('2d').drawImage(cv, Math.floor((12 - cv.width) / 2), Math.floor((12 - cv.height) / 2));
+  b.append(c2); b.addEventListener('click', () => { net.send({t: 'emote', e}); charla(false); }); $('gestos').append(b);
+}
+$('charlaBtn').addEventListener('click', () => charla($('charla').hidden));
+$('charla').addEventListener('submit', (e) => { e.preventDefault(); const t = $('charlaTxt').value.trim(); if (t) net.send({t: 'say', text: t}); charla(false); });
+
+// ── cada cuadro: moverte, mandar los pasos, las cosas vivas, el botón ──
+let tRonroneo = 0.6;
+function alCuadro(dt, ahora) {
+  if (!casa || yo === null || !P().de(yo)) return;
+  let dx = 0, dy = 0, mag = 1;
+  if (!escribiendo()) {
+    if (teclas.has('arrowleft') || teclas.has('a')) dx -= 1; if (teclas.has('arrowright') || teclas.has('d')) dx += 1;
+    if (teclas.has('arrowup') || teclas.has('w')) dy -= 1; if (teclas.has('arrowdown') || teclas.has('s')) dy += 1;
+    if (!dx && !dy) { const [jx, jy, m] = joyVec(); if (m > 0) { dx = jx; dy = jy; mag = m; } }
+  }
+  if (dx || dy) {
+    pararse(); pj.camino = []; pj.alFin = null;
+    const l = Math.hypot(dx, dy), sx = dx / l * VEL * mag * dt, sy = dy / l * VEL * mag * dt;
+    if (pisable(pj.x + sx, pj.y)) pj.x += sx;
+    if (pisable(pj.x, pj.y + sy)) pj.y += sy;
+    verme();
+  } else if (pj.camino.length) {
+    const [hx, hy] = pj.camino[0], ex = hx - pj.x, ey = hy - pj.y, d = Math.hypot(ex, ey), s = VEL * dt;
+    if (d <= s) { pj.x = hx; pj.y = hy; pj.camino.shift(); if (!pj.camino.length) { const f = pj.alFin; pj.alFin = null; enviar(ahora, true); f?.(); } }
+    else { pj.x += ex / d * s; pj.y += ey / d * s; }
+    verme();
+  }
+  enviar(ahora);
+  vivas.cuadro(dt, esc.muebles);
+  if (pj.sentado && mueble(pj.sentado.uid)?.tpl === 'sofa_gato') { tRonroneo -= dt; if (tRonroneo <= 0) { tRonroneo = 2.1; ronronear(pj.sentado.uid); } }   // ronronea mientras estés encima
+  else tRonroneo = 0.6;
+  actualizarBoton(); dibujarJoy();
+}
+
+// ── lo que llega del servidor ──
 async function hello(m) {
   yo = m.you;
+  casa = {w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
   $('titulo').textContent = m.mia ? 'Tu casa' : `Casa de ${m.casa.nombre}`;
   if (!esc) {
     barra(0.3);
-    esc = await montarEscena($('pieza'), m.casa, {noche});
+    esc = await montarEscena(lienzo, m.casa, {noche, alCuadro, icono: (e) => (GESTOS.includes(e) || e === 'sentarse' ? iconCanvas(e, 1) : null)});
+    vivas = crearVivas(esc.scene);
     barra(0.8);
   } else {
     for (const uid of [...esc.muebles.keys()]) esc.quitar(uid);
@@ -46,24 +259,34 @@ async function hello(m) {
     for (const x of m.casa.muebles) if (!x.sobre) esc.poner(x);
     for (const x of m.casa.muebles) if (x.sobre) esc.poner(x);
   }
-  for (const p of esc.personas.todas()) esc.personas.quitar(p.id);
-  await Promise.all(m.players.map((p) => esc.personas.agregar(p)));
-  for (const p of m.players) esc.personas.mover(p.id, p.x, p.y, {ya: true, sentado: p.sit, base: p.sit ? asientoEn(p.x, p.y) : 0});
+  for (const p of P().todas()) P().quitar(p.id);
+  await Promise.all(m.players.map((p) => P().agregar(p)));
+  for (const p of m.players) P().mover(p.id, p.x, p.y, {ya: true, sentado: p.sit, base: p.sit ? altoAsiento(p.x, p.y) : 0});
+  const mio = m.players.find((p) => p.id === yo);
+  Object.assign(pj, {x: mio?.x ?? 0, y: mio?.y ?? 0, sentado: mio?.sit ? asientoBajo(mio.x, mio.y) : null, volver: null, camino: [], alFin: null});
+  pj.enviado = Math.round(pj.x) + ',' + Math.round(pj.y);
   esc.seguir(yo);
   if (casaId === null) { await esc.arrancar(); barra(1); $('carga').classList.add('listo'); }
   casaId = m.casa.id;
 }
 function aplicar(m) {
-  const P = esc.personas;
   switch (m.t) {
-    case 'join': P.agregar(m.p).then(() => P.mover(m.p.id, m.p.x, m.p.y, {ya: true, sentado: m.p.sit, base: m.p.sit ? asientoEn(m.p.x, m.p.y) : 0})); break;
-    case 'leave': P.quitar(m.id); break;
-    case 'move': P.mover(m.id, m.x, m.y); break;
-    case 'sit': P.mover(m.id, m.x, m.y, {sentado: true, base: asientoEn(m.x, m.y)}); break;
-    case 'mueble': esc.poner(m.m); break;
-    case 'quitado': for (const uid of m.uids || []) esc.quitar(uid); break;
+    case 'join': P().agregar(m.p).then(() => P().mover(m.p.id, m.p.x, m.p.y, {ya: true, sentado: m.p.sit, base: m.p.sit ? altoAsiento(m.p.x, m.p.y) : 0})); break;
+    case 'leave': P().quitar(m.id); break;
+    case 'move':
+      if (m.id !== yo) P().mover(m.id, m.x, m.y);
+      else if (Math.hypot(m.x - pj.x, m.y - pj.y) > 40) { pj.x = m.x; pj.y = m.y; pj.camino = []; verme(); }   // el servidor te puso en otro lado
+      break;
+    case 'sit':
+      if (m.id === yo) { pj.x = m.x; pj.y = m.y; pj.sentado = asientoBajo(m.x, m.y); pj.camino = []; pj.enviado = m.x + ',' + m.y; verme(); }
+      else P().mover(m.id, m.x, m.y, {sentado: true, base: altoAsiento(m.x, m.y)});
+      break;
+    case 'say': P().decir(m.id, m.text); break;
+    case 'emote': P().gesto(m.id, m.e); break;
+    case 'mueble': casa.muebles = [...casa.muebles.filter((x) => x.uid !== m.m.uid), m.m]; rehacer(); esc.poner(m.m); break;
+    case 'quitado': casa.muebles = casa.muebles.filter((x) => !(m.uids || []).includes(x.uid)); rehacer(); for (const uid of m.uids || []) esc.quitar(uid); break;
     case 'cuarto': esc.estilo(m); break;
-    case 'luz': esc.prender(m.uid, m.on); break;
+    case 'luz': { const x = mueble(m.uid); if (x) x.on = m.on; esc.prender(m.uid, m.on); break; }
   }
 }
 async function onMsg(m) {
@@ -79,4 +302,4 @@ async function onMsg(m) {
 }
 const ESTADOS = {mal: 'Se cortó la conexión. Volviendo a entrar…', otra: 'Abriste la casa en otro lugar.', fuera: 'Quedaste fuera de la plaza por ahora.'};
 const net = conectar({demo: DEMO, casa: q.get('casa') || 'mia', nombre: 'Tú', look, onMsg, onEstado: (e) => estado(ESTADOS[e] || '')});
-window.__casa = {net, esc: () => esc};
+window.__casa = {net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion};

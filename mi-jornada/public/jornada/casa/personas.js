@@ -40,8 +40,37 @@ function cartel(texto) {
   return s;
 }
 
-// personas(scene, {hd2d, talla, aMundo}) → {agregar, quitar, mover, sentar, de, cuadro, todas}
-export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo} = {}) {
+// Un globo crema con borde café y colita abajo; adentro, el texto (hasta 3 líneas) o el ícono de un gesto.
+function globo(dibujo, w, h) {
+  const cv = document.createElement('canvas'), W = w + 6, H = h + 7; cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#4a3226'; g.fillRect(1, 0, W - 2, H - 3); g.fillRect(0, 1, W, H - 5);
+  g.fillStyle = '#fff7e2'; g.fillRect(1, 1, W - 2, H - 5); g.fillStyle = '#ecd6aa'; g.fillRect(1, H - 5, W - 2, 1);
+  const c = Math.floor(W / 2); g.fillStyle = '#4a3226'; g.fillRect(c - 2, H - 3, 5, 1); g.fillRect(c - 1, H - 2, 3, 1); g.fillRect(c, H - 1, 1, 1);
+  g.fillStyle = '#ecd6aa'; g.fillRect(c - 1, H - 3, 3, 1); g.fillRect(c, H - 2, 1, 1);
+  dibujo(g, 3, 3);
+  const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, fog: false}));
+  s.userData = {sinAO: true, ancho: W, alto: H}; s.renderOrder = 11;
+  return s;
+}
+function lineas(texto, max = 22) {
+  const out = [];
+  for (const p of texto.split(/\s+/)) {
+    const u = out.at(-1);
+    if (u != null && (u + ' ' + p).length <= max) out[out.length - 1] = u + ' ' + p; else out.push(p.slice(0, max));
+  }
+  return out.slice(0, 3);
+}
+function globoTexto(texto) {
+  const F = '8px Pixelify, monospace', med = document.createElement('canvas').getContext('2d'); med.font = F;
+  const ls = lineas(texto), w = Math.ceil(Math.max(...ls.map((l) => med.measureText(l).width))) + 2;
+  return globo((g, x, y) => { g.font = F; g.textBaseline = 'top'; g.fillStyle = '#4a3226'; ls.forEach((l, k) => g.fillText(l, x + 1, y + k * 9)); }, w, ls.length * 9);
+}
+
+// personas(scene, {hd2d, talla, aMundo, icono}) → {agregar, quitar, mover, decir, gesto, de, cuadro, todas}
+// icono(nombre) → canvas del gesto (los mismos íconos de la plaza).
+export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null} = {}) {
   const gente = new Map();
   let est = 1;
   const sombraTex = TX.sombraSuave();
@@ -76,6 +105,17 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo} = {}) {
   function quitar(id) {
     const q = gente.get(id); if (!q) return;
     scene.remove(q.cuerpo, q.sombra, q.nombre); q.cuerpo.material.map.dispose(); q.nombre.material.map.dispose(); gente.delete(id);
+    soltar(q, 'dice'); soltar(q, 'hace');
+  }
+  function soltar(q, k) { if (q[k]) { scene.remove(q[k].s); q[k].s.material.map.dispose(); q[k] = null; } }
+  // Lo que alguien dice queda sobre su cabeza unos segundos (más si es largo); un gesto, un par de segundos.
+  function decir(id, texto, ahora = performance.now()) {
+    const q = gente.get(id); if (!q || !texto) return;
+    soltar(q, 'dice'); q.dice = {s: globoTexto(String(texto)), hasta: ahora + 4500 + texto.length * 70, desde: ahora}; scene.add(q.dice.s);
+  }
+  function gesto(id, e, ahora = performance.now()) {
+    const q = gente.get(id), ic = icono?.(e); if (!q || !ic) return;
+    soltar(q, 'hace'); q.hace = {s: globo((g, x, y) => g.drawImage(ic, x, y), ic.width, ic.height), hasta: ahora + 2400, desde: ahora}; scene.add(q.hace.s);
   }
   // Mover: va hacia la nueva casilla (el servidor manda pasitos; aquí se suaviza). ya: sin caminar (al entrar).
   function mover(id, x, y, {ya = false, sentado = false, base = 0} = {}) {
@@ -83,7 +123,8 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo} = {}) {
     const w = aMundo(x / 16 - 0.5, y / 16 - 0.5);
     if (Math.abs(w.x - q.meta.x) > 0.001) q.voltea = w.x < q.meta.x;
     q.meta.set(w.x, 0, w.z); q.sentado = sentado; q.base = sentado ? base : 0;
-    if (ya) q.pos.copy(q.meta);
+    q.ux = x; q.uy = y;
+    if (ya) { if (q.pos.distanceTo(q.meta) > 0.001) q.mueve = 0.15; q.pos.copy(q.meta); }
   }
   const VEL = 2.1;
   function cuadro(dt, ahora) {
@@ -102,8 +143,17 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo} = {}) {
       const k = talla / 72;
       q.nombre.scale.set(q.nombre.userData.ancho * k, 12 * k * q.estira, 1);
       q.nombre.position.set(q.pos.x, b + q.estira * 0.97 + 6 * k * q.estira, q.pos.z);
+      // globos encima del nombre: primero lo que dice, más arriba el gesto; aparecen con un saltito
+      let y = b + q.estira * 0.97 + 13 * k * q.estira;
+      for (const key of ['dice', 'hace']) {
+        const o = q[key]; if (!o) continue;
+        if (ahora > o.hasta) { soltar(q, key); continue; }
+        const t = (ahora - o.desde) / 160, pop = t >= 1 ? 1 : t < 0.7 ? t / 0.7 * 1.15 : 1.15 - (t - 0.7) / 0.3 * 0.15;
+        const u = k, w = o.s.userData.ancho * u, h = o.s.userData.alto * u * q.estira;
+        o.s.scale.set(w * pop, h * pop, 1); o.s.position.set(q.pos.x, y + h / 2, q.pos.z); y += h + k * q.estira;
+      }
     }
   }
   const estirar = (e) => { est = e; for (const q of gente.values()) q.estira = e; };
-  return {agregar, quitar, mover, cuadro, estirar, de: (id) => gente.get(id), todas: () => [...gente.values()]};
+  return {agregar, quitar, mover, decir, gesto, cuadro, estirar, de: (id) => gente.get(id), todas: () => [...gente.values()]};
 }

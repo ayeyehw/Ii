@@ -31,3 +31,48 @@ test('con 6 lámparas prendidas, las 4 luces van a las más cercanas a la cámar
   assert.deepEqual(lucesCercanas(lamparas.slice(0, 2), cam), ['b', 'a'], 'con menos de 4, todas');
   assert.deepEqual(lucesCercanas([], cam), []);
 });
+
+// ── qué hace un toque en la pieza (casa/toques.js) ──
+import {queHace} from '../public/jornada/casa/toques.js';
+const pieza = (muebles) => ({w: 10, h: 10, door: [[4, 9], [5, 9]], muebles});
+const MUE = [
+  {uid: 'lam', tpl: 'lampara_gato', i: 0, j: 0, dir: 0},
+  {uid: 'sil', tpl: 'silla', i: 2, j: 2, dir: 0},
+  {uid: 'gato', tpl: 'sofa_gato', i: 7, j: 2, dir: 0},
+  {uid: 'mesa', tpl: 'mesa', i: 4, j: 4, dir: 0},
+  {uid: 'lmesa', tpl: 'lampara_mesa', sobre: {uid: 'mesa', k: 0}, dir: 0},
+];
+const yo = {x: 4.5 * 16, y: 8.5 * 16, sit: false};               // al lado de la puerta
+
+test('queHace: tocar una lámpara la prende desde cualquier parte, sin caminar', () => {
+  assert.deepEqual(queHace({uid: 'lam', i: 0, j: 0}, pieza(MUE), yo), {t: 'prender', uid: 'lam'});
+  assert.deepEqual(queHace({uid: 'lmesa', i: 4, j: 4}, pieza(MUE), yo), {t: 'prender', uid: 'lmesa'}, 'también la que está sobre la mesa');
+});
+
+test('queHace: tocar un asiento camina hasta su lado y se sienta', () => {
+  const r = queHace({uid: 'sil', i: 2, j: 2}, pieza(MUE), yo);
+  assert.equal(r.t, 'sentar'); assert.equal(r.uid, 'sil'); assert.deepEqual([r.i, r.j], [2, 2]);
+  assert.deepEqual(r.camino[0], [4, 8], 'parte donde estoy');
+  const fin = r.camino.at(-1);
+  assert.ok(Math.hypot((fin[0] + 0.5) * 16 - 2.5 * 16, (fin[1] + 0.5) * 16 - 2.5 * 16) <= 40, 'termina al alcance del asiento (SENTAR_R)');
+  const cerca = queHace({uid: 'sil', i: 2, j: 2}, pieza(MUE), {x: 2.5 * 16, y: 3.5 * 16});
+  assert.deepEqual(cerca.camino, [], 'si ya está al lado no camina');
+});
+
+test('queHace: tocar el sofá gato sin estar sentado ronronea solo en tu pantalla', () => {
+  assert.deepEqual(queHace({uid: 'gato', i: 7, j: 3}, pieza(MUE), yo), {t: 'ronronear', uid: 'gato'});
+});
+
+test('queHace: tocar el piso camina por casillas libres; un mueble sin uso lleva a su lado', () => {
+  const r = queHace({i: 1, j: 8}, pieza(MUE), yo);
+  assert.equal(r.t, 'caminar'); assert.deepEqual(r.camino.at(-1), [1, 8]);
+  for (let k = 1; k < r.camino.length; k++) assert.equal(Math.abs(r.camino[k][0] - r.camino[k - 1][0]) + Math.abs(r.camino[k][1] - r.camino[k - 1][1]), 1, 'pasos de una casilla');
+  const m = queHace({uid: 'mesa', i: 4, j: 4}, pieza(MUE), yo);
+  assert.equal(m.t, 'caminar'); assert.equal(Math.abs(m.camino.at(-1)[0] - 4) + Math.abs(m.camino.at(-1)[1] - 4), 1, 'queda junto a la mesa');
+  assert.equal(queHace({i: 20, j: 2}, pieza(MUE), yo), null, 'fuera de la pieza no hace nada');
+});
+
+test('queHace: tocar una alfombra camina encima de ella, como el piso', () => {
+  const r = queHace({uid: 'alf', i: 1, j: 5}, pieza([...MUE, {uid: 'alf', tpl: 'alfombra_basica', i: 0, j: 5, dir: 0}]), yo);
+  assert.equal(r.t, 'caminar'); assert.deepEqual(r.camino.at(-1), [1, 5]);
+});
