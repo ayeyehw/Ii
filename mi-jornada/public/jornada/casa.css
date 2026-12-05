@@ -165,3 +165,11 @@ canvas.ico{image-rendering:pixelated;display:block}
 @keyframes dlgEmpuja{to{transform:translateX(var(--u))}}
 @media (prefers-reduced-motion:reduce){#dialogo .flecha,#dialogo .opciones li.sel canvas{animation:none}}
 body.conTito #hud,body.conTito #hud2,body.conTito #accion,body.conTito #decorarBtn,body.conTito #charlaBtn{opacity:0;pointer-events:none}
+
+/* en vertical la Mochila va abajo, a lo ancho, y la pieza se ve arriba */
+@media (orientation:portrait){
+#mochila{top:auto;right:calc(10px + env(safe-area-inset-right,0px));height:min(46vh,calc(var(--u)*150));transform-origin:50% 100%}
+#mochila .rejilla{grid-template-columns:repeat(auto-fill,calc(var(--u)*30));grid-auto-rows:calc(var(--u)*30);justify-content:center}
+#mochila .pieza,#mochila .vacia{width:calc(var(--u)*30);height:calc(var(--u)*30)}
+#mochila .pie{width:auto}
+}

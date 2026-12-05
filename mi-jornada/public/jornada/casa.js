@@ -3,10 +3,10 @@
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
 import {conectar} from './casa-red.js?v=3';
-import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=7';
+import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=8';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
-import {montarDecorar} from './casa/decorar.js?v=5';
+import {montarDecorar} from './casa/decorar.js?v=6';
 import {montarMochila} from './casa/mochila.js?v=2';
 import {montarTienda} from './casa/tienda.js?v=1';
 import {montarCasas} from './casa/casas.js?v=1';
@@ -277,11 +277,18 @@ function modoDecorar(si) {
   document.body.classList.toggle('decorando', si);
   const b = $('decorarBtn'); PX.rotular(b, si ? 'Volver' : 'Decorar', si ? 'cerrar' : 'mochila', si ? 'cielo' : 'oro'); b.setAttribute('aria-expanded', String(si));
   $('mochila').hidden = !si; if (si) abrirCon($('mochila'));
-  esc.vista(si, si ? tapaAbajo() : 0); P().ocultar(si); barraColocar();
+  esc.vista(si, ...(si ? tapa() : [0, 0])); P().ocultar(si); barraColocar();
   window.SONIDO?.[si ? 'abre' : 'cierra']?.();
 }
-const tapaAbajo = () => { const m = $('mochila'); return m.offsetWidth ? Math.min(0.55, (m.offsetLeft + m.offsetWidth + 8) / innerWidth) : 0; };   // sin contar la animación de abrir
-addEventListener('resize', () => { if (decorando) esc.vista(true, tapaAbajo()); });
+// Lo que tapa la Mochila: [fracción del ancho a la izquierda, fracción del alto abajo] (en vertical va abajo).
+// Se mide sin contar la animación de abrir.
+const tapa = () => {
+  const m = $('mochila'); if (!m.offsetWidth) return [0, 0];
+  return innerHeight > innerWidth ? [0, Math.min(0.6, (innerHeight - m.offsetTop + 8) / innerHeight)] : [Math.min(0.55, (m.offsetLeft + m.offsetWidth + 8) / innerWidth), 0];
+};
+// Al girar el celular la escena se rehace a la medida nueva (Safari avisa antes de tener el tamaño, por eso se repite).
+const reajustar = () => { esc?.redimensionar(); if (decorando) esc.vista(true, ...tapa()); };
+for (const ev of ['resize', 'orientationchange']) addEventListener(ev, () => { reajustar(); for (const ms of [150, 400, 900]) setTimeout(reajustar, ms); });
 function listoBoton() { if (decorar?.activo() && !decorar.listo()) tiembla($('colListo')); }
 function decoAbajo(e) {
   if (arrastre || !decorar) return;

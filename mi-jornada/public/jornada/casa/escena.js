@@ -68,9 +68,10 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   await cargarModelos();
   const NOCHE = noche, MODO = NOCHE ? 'noche' : 'dia';
   // pantalla real con tope, para que el teléfono no sufra
-  const DPR = Math.min(devicePixelRatio || 1, 2), CAP = 1.9e6;
-  let RW = Math.round(innerWidth * DPR), RH = Math.round(innerHeight * DPR);
-  { const f = Math.min(1, Math.sqrt(CAP / (RW * RH))); RW = Math.round(RW * f); RH = Math.round(RH * f); }
+  // (se vuelve a medir al girar el celular: ver redimensionar)
+  const CAP = 1.9e6;
+  const tamano = () => { const DPR = Math.min(devicePixelRatio || 1, 2); let w = Math.round(innerWidth * DPR), h = Math.round(innerHeight * DPR); const f = Math.min(1, Math.sqrt(CAP / (w * h))); return [Math.round(w * f), Math.round(h * f)]; };
+  let [RW, RH] = tamano();
 
   const renderer = new THREE.WebGLRenderer({canvas: lienzo, antialias: false, powerPreference: 'high-performance'});
   renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
@@ -311,10 +312,13 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono});
 
   // ---- cámara de frente que sigue a tu personaje
-  const ANCHO = RW, ALTO = RH;
-  const PITCH = 40 * Math.PI / 180, FOV = 26, KPX = 18 * Math.min(ALTO / 1080, ANCHO / 2340);
+  // KPX: pixeles de pantalla por pixel del personaje. Se mide con el lado corto y el largo de la pantalla, así el personaje
+  // mide lo mismo con el celular en vertical o en horizontal.
+  const kpxDe = (w, h) => 18 * Math.min(Math.min(w, h) / 1080, Math.max(w, h) / 2340);
+  const PITCH = 40 * Math.PI / 180, FOV = 26;
+  let KPX = kpxDe(RW, RH);
   const PJY = -0.25, TECHO = 0.9, PISO = -0.97, YM = 0.5;
-  const camara = new THREE.PerspectiveCamera(FOV, ANCHO / ALTO, 0.5, 80);
+  const camara = new THREE.PerspectiveCamera(FOV, RW / RH, 0.5, 80);
   let dist = RH / (2 * Math.tan(FOV / 2 * Math.PI / 180) * 24 * KPX), tx = 0, tz = 0, xSuave = 0, zSuave = 0, primero = true;
   const ponerCamara = (x, z, d = dist) => { camara.position.set(x, YM + Math.sin(PITCH) * d, z + Math.cos(PITCH) * d); camara.lookAt(x, YM, z); camara.updateMatrixWorld(); };
   const ndc = (p) => p.clone().project(camara);
@@ -333,17 +337,25 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     if (Math.abs(xs) > LADO) { const sg = Math.sign(xs); tx = buscar((x) => { ponerCamara(x, tz); return -ndc(cpj).x; }, -sg * LADO, sg > 0 ? 0 : -SX, sg > 0 ? SX : 0); ponerCamara(tx, tz); }
   }
   const pxPorMetro = (p) => (ndc(p.clone().add(V(0.5, 0, 0))).x - ndc(p.clone().add(V(-0.5, 0, 0))).x) / 2 * RW;
-  for (let it = 0; it < 8; it++) { encuadrar(); const f = foco(); dist *= pxPorMetro(V(f.x, 0.5, f.z)) / (24 * KPX); }
+  const ajustarDist = () => { for (let it = 0; it < 8; it++) { encuadrar(); const f = foco(); dist *= pxPorMetro(V(f.x, 0.5, f.z)) / (24 * KPX); } };
+  ajustarDist();
   // la vista de decorar: mirando al medio, desde lo justo para ver del borde del muro del fondo hasta el frente, a la
   // derecha de lo que tape el lado izquierdo de la pantalla (`izq`: la fracción del ancho que ocupa la Mochila)
-  function vistaGeneral(izq = 0) {
-    const borde = V(0, H, -SZ - T), frente = V(0, 0, SZ + 0.25), der = V(SX + T, 0, SZ), izqP = V(-SX - T, 0, SZ), lim = -1 + 2 * izq + 0.04;
+  // (`abajo`: la fracción del alto que tapa la Mochila cuando va abajo, con el celular en vertical)
+  function vistaGeneral(izq = 0, abajo = 0) {
+    const borde = V(0, H, -SZ - T), frente = V(0, 0, SZ + 0.25), der = V(SX + T, 0, SZ), izqP = V(-SX - T, 0, SZ), lim = -1 + 2 * izq + 0.04, suelo = -1 + 2 * abajo + 0.04;
     for (let d = dist; d < dist * 6; d *= 1.03) {
       let x = 0;
       const z = buscar((z) => { ponerCamara(0, z, d); return ndc(borde).y; }, 0.86, -SZ - 6, SZ + 8);
       if (izq > 0) x = buscar((x) => { ponerCamara(x, z, d); return -ndc(der).x; }, -0.96, -SX * 4, SX * 4);
       ponerCamara(x, z, d);
-      if (ndc(frente).y >= -0.86 && ndc(der).x <= 0.97 && ndc(izqP).x >= lim) return {x, z, d};
+      if (ndc(frente).y >= Math.max(-0.86, suelo) && ndc(der).x <= 0.97 && ndc(izqP).x >= lim) {
+        if (abajo <= 0) return {x, z, d};
+        // en vertical manda el ancho: la pieza queda centrada en el espacio libre sobre la Mochila
+        const alto = ndc(borde).y - ndc(frente).y, techo = Math.min(0.86, (0.9 + suelo) / 2 + alto / 2);
+        const z2 = buscar((z) => { ponerCamara(x, z, d); return ndc(borde).y; }, techo, -SZ - 6, SZ + 8);
+        return {x, z: z2, d};
+      }
     }
     return {x: 0, z: 0, d: dist * 2};
   }
@@ -380,7 +392,21 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     if (fps >= 40) { nivel = 3; return; }
     nivel++;
     if (nivel === 1) ao.enabled = false;
-    else { const f = 0.7, w = Math.round(RW * f), h = Math.round(RH * f); mq.uniforms.res.value.set(w, h); renderer.setSize(w, h, false); composer.setSize(w, h); }
+    else { escala = 0.7; aplicarTamano(); }
+  }
+  let escala = 1;
+  function aplicarTamano() {
+    const w = Math.round(RW * escala), h = Math.round(RH * escala);
+    mq.uniforms.res.value.set(w, h); mq.uniforms.radio.value = 4 * RH / 1080; renderer.setSize(w, h, false); composer.setSize(w, h);
+  }
+  // Al girar el celular (o cambiar el tamaño de la ventana): la escena se vuelve a medir entera, sin estirarse.
+  let vistaArgs = [0, 0];
+  function redimensionar() {
+    const [w, h] = tamano(); if (w === RW && h === RH) return;
+    RW = w; RH = h; KPX = kpxDe(RW, RH);
+    camara.aspect = RW / RH; camara.updateProjectionMatrix();
+    aplicarTamano(); ajustarDist(); primero = true;
+    if (enVista) vg = vistaGeneral(...vistaArgs);
   }
 
   // ---- cuadro a cuadro
@@ -424,7 +450,8 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     poner, quitar, prender, estilo, cuadro,
     seguir(id) { sigue = id; primero = true; },
     alzar(n = 0) { alzado = n; },
-    vista(si, izq = 0) { enVista = !!si; if (si) vg = vistaGeneral(izq); },
+    vista(si, izq = 0, abajo = 0) { enVista = !!si; if (si) { vistaArgs = [izq, abajo]; vg = vistaGeneral(izq, abajo); } },
+    redimensionar,
     // el hueco de muro bajo un punto de la pantalla ({muro: 'f' | 'i' | 'd', k}), o null
     huecoEn(cx, cy) {
       const ray = rayo(cx, cy).ray, p = new THREE.Vector3(), hits = [];
