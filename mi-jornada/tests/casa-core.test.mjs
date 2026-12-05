@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing, at, esAlfombra, alfombraEn, tiendaDelDia, tipoDe, VENTANA, VUELTA} from '../lib/casa-core.mjs';
+import {MUEBLES, createCasa, fpOf, cellsOf, canPlace, place, rotate, move, pickUp, drawOrder, findPath, isFree, seatFacing, at, esAlfombra, alfombraEn, tiendaDelDia, tipoDe, VENTANA, VUELTA, formaDe, piezaDe, vueltaDe, VANO} from '../lib/casa-core.mjs';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 
 test('fpOf: la huella se voltea en las vistas impares', () => {
@@ -206,7 +206,7 @@ test('pared: un cuadro por lugar, dentro del muro y fuera de la ventana', () => 
   assert.ok(canPlace(c, {tpl: 'cuadro', muro: 'i', k: 9}) && canPlace(c, {tpl: 'cuadro', muro: 'd', k: 0}));
   assert.equal(canPlace(c, {tpl: 'cuadro', i: 0, j: 0, dir: 0}), false, 'el cuadro no va en el piso');
   assert.equal(canPlace(c, {tpl: 'puff_gato', muro: 'f', k: 0}), false, 'un puf no se cuelga');
-  assert.equal(VUELTA.length, 30); assert.deepEqual(VUELTA[0], ['i', 9]); assert.deepEqual(VUELTA[10], ['f', 0]); assert.deepEqual(VUELTA[29], ['d', 9]);
+  assert.equal(VUELTA.length, 28, 'sin las dos casillas de la ventana'); assert.deepEqual(VUELTA[0], ['i', 9, 0]); assert.deepEqual(VUELTA[10], ['f', 0, 0]); assert.deepEqual(VUELTA[27], ['d', 9, 0]);
 });
 
 test('findPath: ni los cuadros ni lo de encima estorban', () => {
@@ -217,4 +217,37 @@ test('findPath: ni los cuadros ni lo de encima estorban', () => {
   assert.ok(isFree(c, 0, 0));
   assert.ok(findPath(c, [0, 0], [4, 3]));
   assert.equal(at(c, 4, 4).uid, 'mesa');
+});
+
+test('formaDe: tres niveles, anchos 10, 19 y 28, con sus muros y ventanas', () => {
+  assert.deepEqual([0, 1, 2].map((n) => formaDe(n).w), [10, 19, 28]);
+  assert.deepEqual(formaDe(1).muros, [10]); assert.deepEqual(formaDe(2).muros, [10, 19]);
+  assert.deepEqual(formaDe(2).ventanas, [[4, 5], [14, 15], [23, 24]]);
+  assert.equal(formaDe(9).nivel, 2); assert.equal(formaDe(-1).nivel, 0);
+  assert.deepEqual([0, 9, 10, 11, 18, 19, 20, 27].map((i) => piezaDe(formaDe(2), i)), [0, 0, -1, 1, 1, -1, 2, 2]);
+});
+test('columna de muro: solo se pisa por el vano; ahí no va nada, ni alfombra', () => {
+  const f = formaDe(1), g = createCasa({...f, door: [[4, 9], [5, 9]]});
+  assert.equal(isFree(g, 10, 5), false); assert.equal(isFree(g, 10, 6), true); assert.equal(isFree(g, 10, 7), true);
+  assert.equal(canPlace(g, {uid: 'a', tpl: 'alfombra_basica', i: 10, j: 6, dir: 0}), false);
+  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 9, j: 0, dir: 0}), false, 'la mesa (2 x 1) no se mete en la columna');
+  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 11, j: 0, dir: 0}), true, 'en la pieza 2 sí');
+  assert.ok(findPath(g, [2, 2], [15, 2]).some(([i, j]) => i === 10 && (j === 6 || j === 7)), 'el camino pasa por el vano');
+});
+test('cuadros: en el costado de cada pieza, nunca en el vano ni en una ventana', () => {
+  const g = createCasa({...formaDe(2), door: [[4, 9], [5, 9]]});
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 6, p: 0}), false, 'vano');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 3, p: 0}), true);
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'i', k: 7, p: 1}), false, 'vano, del otro lado');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 14}), false, 'ventana de la pieza 2');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 10}), false, 'sobre la columna');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 6, p: 2}), true, 'el muro de afuera no tiene vano');
+  const v = vueltaDe(g);
+  assert.ok(!v.some(([m, k, p]) => m !== 'f' && VANO.includes(k) && !((m === 'i' && p === 0) || (m === 'd' && p === 2))));
+  assert.ok(!v.some(([m, k]) => m === 'f' && [4, 5, 10, 14, 15, 19, 23, 24].includes(k)));
+});
+test('casa de nivel 0: todo como antes', () => {
+  const g = createCasa({w: 10, h: 10, door: [[4, 9], [5, 9]]});
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 6}), true);
+  assert.equal(VUELTA.length, vueltaDe(formaDe(0)).length);
 });

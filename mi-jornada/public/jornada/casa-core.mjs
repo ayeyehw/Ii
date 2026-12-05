@@ -14,18 +14,55 @@ export const esAlfombra = (tpl) => !!MUEBLES[tpl]?.alfombra;
 // Cómo se ordena en la mochila: lo chico va encima de las mesas, lo de muro en la pared (las lámparas de pie son grandes).
 export const tipoDe = (tpl) => { const m = MUEBLES[tpl]; return !m ? null : m.alfombra ? 'alfombras' : m.muro ? 'cuadros' : m.chico ? 'chicos' : 'grandes'; };
 
-// door: una casilla [i, j] o una lista de casillas (la casa nueva tiene la puerta de dos al frente).
-export function createCasa({w = 8, h = 8, door = [0, 0]} = {}) {
-  const puerta = typeof door[0] === 'number' ? [door] : door;
-  return {w, h, door: puerta, items: new Map()};
+// La forma de la casa según su nivel (la ampliación): piezas en fila hacia la derecha. Entre dos piezas hay una columna
+// de muro de una casilla, que solo se cruza por el vano (dos casillas hacia el frente). Cada pieza tiene su ventana al fondo.
+export const PIEZAS = [{i0: 0, w: 10}, {i0: 11, w: 8}, {i0: 20, w: 8}];
+export const VANO = [6, 7];
+export const MUROS_I = [10, 19];
+export const VENTANAS = [[4, 5], [14, 15], [23, 24]];
+export function formaDe(nivel = 0) {
+  const n = Math.max(0, Math.min(2, Number.isInteger(nivel) ? nivel : 0)), piezas = PIEZAS.slice(0, n + 1).map((p) => ({...p})), u = piezas.at(-1);
+  return {nivel: n, w: u.i0 + u.w, h: 10, piezas, muros: MUROS_I.slice(0, n), ventanas: VENTANAS.slice(0, n + 1).map((v) => [...v])};
 }
-// Casillas del fondo tapadas por la ventana (al medio, sobre la puerta).
+// La pieza de la columna i (-1 en una columna de muro o fuera de la casa).
+export const piezaDe = (forma, i) => (forma.piezas || [{i0: 0, w: forma.w}]).findIndex((p) => i >= p.i0 && i < p.i0 + p.w);
+
+// door: una casilla [i, j] o una lista de casillas (la casa nueva tiene la puerta de dos al frente).
+// muros, ventanas y piezas vienen de formaDe (sin ellos, una sola pieza de w x h con la ventana de siempre).
+export function createCasa({w = 8, h = 8, door = [0, 0], muros = [], ventanas = [[4, 5]], piezas = null} = {}) {
+  const puerta = typeof door[0] === 'number' ? [door] : door;
+  return {w, h, door: puerta, items: new Map(), muros: [...muros], ventanas: ventanas.map((v) => [...v]), piezas: (piezas || [{i0: 0, w}]).map((p) => ({...p}))};
+}
+// Casillas del fondo tapadas por la ventana de la sala (al medio, sobre la puerta).
 export const VENTANA = [4, 5];
-// Los lugares de la pared en orden, dando la vuelta a la pieza: el izquierdo de adelante hacia atrás, el fondo de izquierda
-// a derecha y el derecho de atrás hacia adelante (así se mueve un cuadro con las flechas).
-export const vueltaDe = (w, h) => [...Array.from({length: h}, (_, k) => ['i', h - 1 - k]), ...Array.from({length: w}, (_, k) => ['f', k]), ...Array.from({length: h}, (_, k) => ['d', k])];
-export const VUELTA = vueltaDe(10, 10);
-const largoMuro = (casa, muro) => (muro === 'f' ? casa.w : muro === 'i' || muro === 'd' ? casa.h : 0);
+const enVentana = (casa, k) => (casa.ventanas || [VENTANA]).some((v) => v.includes(k));
+// ¿El costado `muro` de la pieza p da a otra pieza? (ahí está el vano)
+const interior = (casa, muro, p) => (muro === 'i' ? p > 0 : p < (casa.piezas?.length || 1) - 1);
+// Los lugares de la pared en orden, dando la vuelta a la casa pieza por pieza: el costado izquierdo de adelante hacia atrás,
+// el fondo de izquierda a derecha (k = la i de la casilla) y el costado derecho de atrás hacia adelante; sin ventanas ni vanos.
+// Cada lugar es [muro, k, p] (así se mueve un cuadro con las flechas).
+export function vueltaDe(casa) {
+  const out = [], h = casa.h, piezas = casa.piezas || [{i0: 0, w: casa.w}];
+  piezas.forEach((pz, p) => {
+    for (let k = h - 1; k >= 0; k--) if (!(interior(casa, 'i', p) && VANO.includes(k))) out.push(['i', k, p]);
+    for (let k = pz.i0; k < pz.i0 + pz.w; k++) if (!enVentana(casa, k)) out.push(['f', k, p]);
+    for (let k = 0; k < h; k++) if (!(interior(casa, 'd', p) && VANO.includes(k))) out.push(['d', k, p]);
+  });
+  return out;
+}
+export const VUELTA = vueltaDe(formaDe(0));
+// ¿Se puede colgar algo en ese lugar del muro? (m.p: la pieza del costado; sin p, la sala)
+function muroValido(casa, m) {
+  if (!Number.isInteger(m.k) || m.k < 0) return false;
+  if (m.muro === 'f') return m.k < casa.w && piezaDe(casa, m.k) >= 0 && !enVentana(casa, m.k);
+  const p = m.p ?? 0;
+  if ((m.muro !== 'i' && m.muro !== 'd') || !Number.isInteger(p) || p < 0 || p >= (casa.piezas?.length || 1) || m.k >= casa.h) return false;
+  return !(interior(casa, m.muro, p) && VANO.includes(m.k));
+}
+const mismoMuro = (a, b) => a.muro === b.muro && a.k === b.k && (a.muro === 'f' || (a.p ?? 0) === (b.p ?? 0));
+// Una casilla de columna de muro: fuera del vano es muro; en el vano es paso (como la puerta: no va nada).
+const enMuro = (casa, i, j) => (casa.muros || []).includes(i) && !VANO.includes(j);
+const enVano = (casa, i, j) => (casa.muros || []).includes(i) && VANO.includes(j);
 const enPiso = (m) => !m.sobre && !m.muro;
 
 export function fpOf(tpl, dir) {
@@ -46,9 +83,8 @@ export function canPlace(casa, m, ignoreUid = null, blocked = []) {
   if (!M) return false;
   const otros = [...casa.items.values()].filter((o) => o.uid !== ignoreUid);
   if (m.muro || M.muro) {
-    if (!M.muro || !m.muro || !Number.isInteger(m.k) || m.k < 0 || m.k >= largoMuro(casa, m.muro)) return false;
-    if (m.muro === 'f' && VENTANA.includes(m.k)) return false;
-    return !otros.some((o) => o.muro === m.muro && o.k === m.k);
+    if (!M.muro || !m.muro || !muroValido(casa, m)) return false;
+    return !otros.some((o) => o.muro && mismoMuro(o, m));
   }
   if (m.sobre) {
     const base = casa.items.get(m.sobre.uid), k = m.sobre.k;
@@ -60,6 +96,7 @@ export function canPlace(casa, m, ignoreUid = null, blocked = []) {
   for (const [a, b] of cellsOf(m)) {
     if (a < 0 || b < 0 || a >= casa.w || b >= casa.h) return false;
     if (!rug && casa.door.some(([di, dj]) => a === di && b === dj)) return false;
+    if (enMuro(casa, a, b) || enVano(casa, a, b)) return false;
     if (taken.has(a + ',' + b)) return false;
   }
   return true;
@@ -67,7 +104,7 @@ export function canPlace(casa, m, ignoreUid = null, blocked = []) {
 
 export function place(casa, m) {
   if (!canPlace(casa, m)) return false;
-  casa.items.set(m.uid, m.muro ? {uid: m.uid, tpl: m.tpl, muro: m.muro, k: m.k}
+  casa.items.set(m.uid, m.muro ? {uid: m.uid, tpl: m.tpl, muro: m.muro, k: m.k, ...(m.muro !== 'f' && m.p ? {p: m.p} : {})}
     : m.sobre ? {uid: m.uid, tpl: m.tpl, sobre: {uid: m.sobre.uid, k: m.sobre.k}, dir: (m.dir | 0) & 3}
       : {uid: m.uid, tpl: m.tpl, i: m.i, j: m.j, dir: m.dir & 3});
   return true;
@@ -116,7 +153,7 @@ function cellAt(casa, i, j, rug) {
 export const at = (casa, i, j) => cellAt(casa, i, j, false);
 export const alfombraEn = (casa, i, j) => cellAt(casa, i, j, true);
 
-export const isFree = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && !at(casa, i, j);
+export const isFree = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && !enMuro(casa, i, j) && !at(casa, i, j);
 
 // Camino más corto por casillas libres (pasos de una casilla). Con seat: true, la meta puede ser un asiento.
 export function findPath(casa, from, to, {seat = false} = {}) {
