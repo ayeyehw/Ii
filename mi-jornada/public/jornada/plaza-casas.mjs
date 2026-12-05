@@ -14,7 +14,9 @@ export const PUERTA = [[4, 9], [5, 9]];
 export const REGALO = ['cama_campamento', 4, 4, 1];
 export const BASICOS = ['mesa', 'silla', 'repisa', 'baul', 'lampara_mesa', 'tazon', 'planta_chica', 'alfombra_basica', 'cuadro'];
 // Arreglos que se hacen una sola vez en las casas que ya existían (el nombre queda en casa.arreglos).
-export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes'];
+export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes', 'vacia'];
+// El kit gato que traían de regalo las primeras casas: ahora es solo de la tienda, así que esos regalos salen.
+export const KIT_VIEJO = ['sofa_gato', 'alfombra_gato', 'lampara_gato'];
 
 export const isCasa = (map) => typeof map === 'string' && map.startsWith('casa:');
 export const casaIdDe = (map) => (isCasa(map) ? map.slice(5) : null);
@@ -83,6 +85,16 @@ export function arreglar(room, casa, f, now = 0) {
   if (!casa.arreglos.includes('paredes')) {
     for (const it of [...bag.values()]) if (TEMPLATES[it.tpl]?.retirado) { f.coins += TEMPLATES[it.tpl].costo; borrar(room, bag, it.uid); }
     hecho('paredes');
+  }
+  if (!casa.arreglos.includes('vacia')) {
+    const g = gridDe(room, casa), regalo = (it) => KIT_VIEJO.includes(it.tpl) && it.hist?.includes('regalo de bienvenida');
+    for (const it of [...bag.values()].filter(regalo)) {
+      if (g.items.has(it.uid)) for (const o of encimaDe(g, it.uid)) { const x = bag.get(o.uid); if (!x || regalo(x)) continue; x.lugar = 'mochila'; delete x.pos; delete x.sobre; delete x.on; touch(room, x.uid); }
+      borrar(room, bag, it.uid);
+    }
+    const cama = [...bag.values()].find((it) => it.tpl === REGALO[0] && it.lugar === 'mochila'), [, i, j, dir] = REGALO;
+    if (cama && canPlace(gridDe(room, casa), {uid: cama.uid, tpl: cama.tpl, i, j, dir}, cama.uid)) { cama.lugar = 'casa'; cama.pos = [i, j, dir]; touch(room, cama.uid); }
+    hecho('vacia');
   }
 }
 // Lo que tape la puerta nueva se corre a la casilla libre más cercana con la misma vista; si no cabe en ninguna, a la mochila.

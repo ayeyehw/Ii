@@ -79,11 +79,31 @@ test('casa vieja: la dueña recibe la cama y los básicos que le falten una sola
   const tpls = bag(r, 'ana@x').map((i) => i.tpl);
   assert.equal(tpls.filter((t) => t === 'mesa').length, 1, 'la mesa que ya tenía no se repite');
   for (const t of [...BASICOS, 'cama_campamento']) assert.ok(tpls.includes(t), t);
-  assert.equal(bag(r, 'ana@x').find((i) => i.tpl === 'cama_campamento').lugar, 'mochila', 'en una casa vieja la cama llega a la mochila');
+  assert.deepEqual(bag(r, 'ana@x').find((i) => i.tpl === 'cama_campamento').pos, [4, 4, 1], 'en una casa vieja la cama queda al medio si hay lugar');
   const n = bag(r, 'ana@x').length;
   for (const it of bag(r, 'ana@x').filter((i) => i.tpl === 'tazon')) r.ledger.get('ana@x').delete(it.uid);
   join(r, 'a2', who('ana@x', 'Ana Pérez', 'mia'), 1);
   assert.equal(bag(r, 'ana@x').length, n - 1, 'si después regala o vende el tazón, no le llega otro');
+});
+
+test('casa vieja: el kit gato de regalo sale de la pieza y queda la cama al medio; lo comprado se queda', () => {
+  const r = createRoom(), regalo = {hist: ['regalo de bienvenida']};
+  casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 0, 1], ...regalo}], ['alfombra_gato', {lugar: 'casa', pos: [3, 1, 0], ...regalo}],
+    ['lampara_gato', {lugar: 'casa', pos: [6, 0, 0], ...regalo}], ['puff_gato', {lugar: 'casa', pos: [8, 3, 0], hist: ['comprado en la tienda']}]]);
+  const h = self(join(r, 'a', who('ana@x', 'Ana Pérez', 'mia'), 0).out, 'hello');
+  assert.deepEqual(h.casa.muebles.map((m) => [m.tpl, m.i, m.j, m.dir]).sort(), [['cama_campamento', 4, 4, 1], ['puff_gato', 8, 3, 0]]);
+  const tpls = bag(r, 'ana@x').map((i) => i.tpl);
+  for (const t of ['sofa_gato', 'alfombra_gato', 'lampara_gato']) assert.equal(tpls.includes(t), false, t + ' de regalo ya no está');
+  assert.ok(r.casas.get(h.casa.id).arreglos.includes('vacia'));
+  const n = bag(r, 'ana@x').length;
+  join(r, 'a2', who('ana@x', 'Ana Pérez', 'mia'), 1);
+  assert.equal(bag(r, 'ana@x').length, n, 'una sola vez');
+});
+
+test('casa vieja: una visita no vacía la pieza', () => {
+  const r = createRoom(), casa = casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 0, 1], hist: ['regalo de bienvenida']}]]);
+  join(r, 'b', who('beto@x', 'Beto Ruiz', casa.id), 0);
+  assert.equal(bag(r, 'ana@x').find((i) => i.tpl === 'sofa_gato').lugar, 'casa');
 });
 
 test('paredes retiradas: +30 monedas por cada una, una sola vez; la casa vuelve a la pared de siempre', () => {

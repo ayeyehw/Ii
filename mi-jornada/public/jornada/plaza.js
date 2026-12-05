@@ -656,14 +656,20 @@ function startStampede(seed) {
 // ---------- dibujo ----------
 const cv = $('world'), ctx = cv.getContext('2d');
 let zoom = 2, camX = 0, camY = 0, snapCamera = true, dpr = 1;
+// El tamaño se mide del lienzo mismo (lo que de verdad se ve), no de innerWidth: al girar el celular Safari avisa antes de
+// tener el tamaño nuevo. Por eso además se revisa en cada cuadro (medida()) y se vuelve a medir un rato después del giro.
+const medida = () => { const r = cv.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1); return [Math.round(r.width * d), Math.round(r.height * d), d]; };
 function resize() {
-  dpr = Math.min(3, window.devicePixelRatio || 1);
-  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  const [w, h, d] = medida(); if (!w || !h) return;
+  dpr = d; cv.width = w; cv.height = h;
+  if (scrollX || scrollY) scrollTo(0, 0);
   // sin franjas: la vista nunca es más grande que el mapa
   zoom = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / MAP_W), Math.ceil(cv.height / MAP_H));
   snapCamera = true;
 }
-addEventListener('resize', resize);
+const reajustar = () => { resize(); for (const ms of [120, 350, 800]) setTimeout(resize, ms); };
+addEventListener('resize', reajustar); addEventListener('orientationchange', reajustar); visualViewport?.addEventListener('resize', reajustar);
+document.addEventListener('fullscreenchange', reajustar);
 const toWorld = (cx, cy) => [(cx * dpr + Math.round(camX * zoom)) / zoom, (cy * dpr + Math.round(camY * zoom)) / zoom];
 
 function updateCamera(dt, t) {
@@ -1512,6 +1518,7 @@ $('gestoBtn').onclick = () => { $('gestos').hidden = !$('gestos').hidden; Audio.
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  { const [w, h] = medida(); if (w && h && (w !== cv.width || h !== cv.height)) resize(); }
   try { step(dt, t); updateCamera(dt, t); render(t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
