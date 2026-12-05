@@ -454,7 +454,6 @@ let empezarCharla = () => {};
 async function hello(m) {
   yo = m.you;
   casa = {w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
-  $('titulo').textContent = m.mia ? 'Tu casa' : `Casa de ${m.casa.nombre}`;
   if (decorando && (!m.mia || decorar?.activo())) modoDecorar(false);
   mia = !!m.mia; abiertaCasa = m.casa.abierta !== false; $('corazonBtn').hidden = mia;
   gente = new Map(m.players.map((p) => [p.id, p.name]));

@@ -17,7 +17,6 @@ body{font:700 16px/1.25 Pixelify,ui-monospace,monospace;color:var(--tinta);-webk
 @media (hover:hover){.app:hover canvas{transform:translateY(calc(var(--u)*-1))}}
 .app:focus-visible{outline:2px solid var(--oro);outline-offset:4px}
 
-#titulo{position:fixed;z-index:2;margin:0;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-size:calc(var(--u)*5.4);white-space:nowrap;pointer-events:none;max-width:calc(100% - 200px);overflow:hidden;text-overflow:ellipsis}
 
 #carga{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg);transition:opacity .35s}
 #carga.listo{opacity:0;pointer-events:none}
