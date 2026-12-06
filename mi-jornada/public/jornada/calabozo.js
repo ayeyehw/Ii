@@ -2,7 +2,7 @@
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
 import {CAL_OLAS} from './plaza-calabozo.mjs';
-import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=1';
+import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=2';
 
 const W = 384, H = 224, T = 48; // mundo en pixeles; T = alto del muro de arriba
 const X0 = 26, X1 = 358, Y0 = 60, Y1 = 204; // donde se puede pisar (pies)
@@ -152,7 +152,7 @@ export function iniciarCalabozo(dep) {
   // ---------- estado ----------
   const w = S.weapon && FAM[S.weapon.fam] ? S.weapon : null, fam = w ? w.fam : 'puño', F = FAM[fam], q = w?.q ?? 0;
   const estilo = fx.estiloEfecto(q, w?.set || null), mult = 1 + q * 0.3;
-  const CB = combateMazmorra(S.stats || {}, setsDe(S.bag), fam), ESP = new Set(CB.especial), ESPERA = F.espera / CB.vel;
+  const CB = combateMazmorra(S.stats || {}, setsDe(S.bag), fam, S.nivel?.nivel || 1), ESP = new Set(CB.especial), ESPERA = F.espera / CB.vel;
   const yo = {x: 192, y: 150, hp: CB.corazones, max: CB.corazones, arm: CB.armadura, escudo: false, hojas: null, a: -Math.PI / 2, flip: false, inv: 0, rodar: null, rodarT: -9999, golpeT: -9999, combo: 0, carga: null, energia: 100, muerto: 0};
   let bajas = 0;
   let ene = [], balas = [], marcas = [], ondas = [], fxs = [], textos = [], jarrones = [], items = [];
@@ -763,6 +763,14 @@ export function iniciarCalabozo(dep) {
       else txt(val, xx + (et === 'Monedas' ? u * 2.5 : 0), vy, u * 5, et === 'Monedas' ? '#6fc3ff' : '#fff8e6');
       pixelText(ctx, et, xx, by0 + bh0 * 0.8, u * 3, {fill: '#8f98b5', stroke: null});
     });
+    // nivel y experiencia: la barra se llena cuando llega el premio del servidor
+    { const nv = S.nivel || {nivel: 1, xp: 0, falta: 0}, yb = by0 + bh0 + u * 2.2, bw = bwL - u * 22, xb = L + u * 11;
+      pixelText(ctx, 'Nv ' + nv.nivel, L + u * 5, yb + u * 2.4, u * 3.4, {fill: premio?.sube ? '#ffd84a' : '#fff8e6'});
+      ctx.fillStyle = '#1b2233'; ctx.fillRect(xb, yb, bw, u * 2.6);
+      const k = nv.falta ? clamp(nv.xp / nv.falta, 0, 1) * clamp(ease((t - 900) / 900), 0, 1) : 1;
+      ctx.fillStyle = '#4fa8ff'; ctx.fillRect(xb + u * 0.4, yb + u * 0.4, (bw - u * 0.8) * k, u * 1.8);
+      if (premio?.xp) pixelText(ctx, `+${premio.xp} XP`, xb + bw + u * 6, yb + u * 2.4, u * 3.2, {fill: '#6fc3ff'});
+      if (premio?.sube) { if (!fin.subio) { fin.subio = 1; son('fanfarria'); } if (Math.floor(t / 300) % 2 || t > 3000) pixelText(ctx, `¡Nivel ${premio.sube}!`, xb + bw / 2, yb + u * 2.6, u * 3.6, {fill: '#ffd84a'}); } }
     // estrellas si ganaste: ganar, terminar con 3 corazones o más, y en menos de 3 minutos
     if (gano) { const logros = [true, yo.hp >= 3, dur < 180]; for (let i = 0; i < 3; i++) { const ti = t - 1000 - i * 220; if (ti < 0) continue; if (!fin['e' + i]) { fin['e' + i] = 1; if (logros[i]) son('estrella'); } estrella(cx + (i - 1) * u * 11, H2 * 0.235, Math.max(1, Math.round(u * 0.9) * ease(ti / 300)), logros[i], ti > 300); } }
     // el objeto, en su vitrina

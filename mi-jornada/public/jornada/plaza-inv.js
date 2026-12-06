@@ -4,7 +4,8 @@
 import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=13';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
-import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=1';
+import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=2';
+import {reqNivel} from './plaza-nivel.mjs?v=1';
 import {MUESTRAS} from './casa/mochila.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -105,7 +106,7 @@ function slot(item, x, y, {key = null, onTap}) {
 }
 
 const sum = () => {
-  const st = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0, ...(CTX.S.stats || {})}, c = combateMazmorra(st, setsDe(CTX.S.bag), CTX.S.weapon?.fam || 'puño');
+  const st = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0, ...(CTX.S.stats || {})}, c = combateMazmorra(st, setsDe(CTX.S.bag), CTX.S.weapon?.fam || 'puño', CTX.S.nivel?.nivel || 1);
   return {...st, vida: c.corazones, arm: c.armadura, cri: Math.round(c.critProb * 100) + '%', dcr: Math.round(c.critDano * 100) + '%'};
 };
 const ilvl = () => { const e = Object.values(EQ); return e.length ? Math.round(e.reduce((a, i) => a + (i.ilvl || 0), 0) / e.length) : 0; };
@@ -138,7 +139,10 @@ function draw() {
   const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
   ctx.drawImage(ch, X(200), Y(26), 72 * U, 72 * U);
-  text('Nivel de objeto ' + ilvl(), 236, 112, {size: 7, color: INK2, align: 'center'});
+  { const nv = CTX.S.nivel || {nivel: 1, xp: 0, falta: 0}, k = nv.falta ? nv.xp / nv.falta : 1;
+    text('Nivel ' + nv.nivel, 236, 108, {size: 8, color: TEAL, align: 'center', weight: 700});
+    ctx.fillStyle = 'rgba(122,74,62,.35)'; ctx.fillRect(X(206), Y(112), 60 * U, 3 * U); ctx.fillStyle = '#49a9a0'; ctx.fillRect(X(206), Y(112), Math.round(60 * k) * U, 3 * U);
+    hit(206, 104, 60, 12, () => note(nv.falta ? `Experiencia: ${nv.xp} / ${nv.falta}` : 'Nivel máximo')); }
   const L = ['cabeza', 'collar', 'hombros', 'capa', 'pecho'], R = ['manos', 'piernas', 'pies', 'anillo1', 'anillo2'], B = ['arma', 'arma2', 'secundaria', 'abalorio'];
   L.forEach((k, i) => slot(EQ[k], 172, 22 + i * 22, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
   R.forEach((k, i) => slot(EQ[k], 280, 22 + i * 22, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
@@ -157,6 +161,7 @@ function tipLines(i, cmp) {
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
   if (i.unico) add('Único: solo existe uno', {color: QC[5]});
   if (i.liga === 'ligado') add('Ligado', {color: INK2}); else if (i.liga === 'al_recoger') add('Se liga al recogerlo', {color: INK2}); else if (i.liga === 'al_equipar') add('Se liga al equiparlo', {color: INK2});
+  if (i.cat === 'equipo' && reqNivel(i.tpl) > 1) add('Requiere nivel ' + reqNivel(i.tpl), {color: (CTX.S.nivel?.nivel || 1) >= reqNivel(i.tpl) ? INK2 : BAD});
   if (i.cat === 'equipo') { const w = SLOT_NAME[i.slot]; add(w, {right: w === i.tipo ? '' : i.tipo}); } else add(i.tipo, {right: i.n > 1 ? 'x' + i.n : ''});
   for (const [k, v] of Object.entries(i.st || {})) { const d = cmp ? v - (cmp.st?.[k] || 0) : 0; add(`+${v} ${STAT_N[k]}`, {right: cmp && d ? (d > 0 ? '+' : '') + d : '', rcolor: d > 0 ? GOOD : BAD}); }
   if (cmp) for (const [k, v] of Object.entries(cmp.st || {})) if (!(k in (i.st || {}))) add(`−${v} ${STAT_N[k]}`, {color: BAD});

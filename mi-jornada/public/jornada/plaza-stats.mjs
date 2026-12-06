@@ -18,15 +18,15 @@ export function setsDe(bag) {
   return out;
 }
 
-export function combateMazmorra(st = {}, sets = {}, fam = 'puño') {
-  const corazones = 5 + Math.min(5, Math.floor(n(st.agu) / 4));
+export function combateMazmorra(st = {}, sets = {}, fam = 'puño', nivel = 1) {
+  const lv = Math.max(1, Math.min(50, nivel | 0 || 1)), corazones = 5 + Math.min(5, Math.floor(n(st.agu) / 4)) + Math.floor(lv / 10);
   const tipo = (FAM[fam] || FAM['puño']).tipo;
   return {
     corazones,
     armadura: Math.min(corazones, Math.floor(n(st.def) / 3)),
     critProb: r2(Math.min(0.6, 0.05 + n(st.cri) * 0.015)),
     critDano: r2(Math.min(3, 1.5 + n(st.dcr) * 0.02)),
-    dano: r2(1 + n(st[STAT_TIPO[tipo]]) * 0.03),
+    dano: r2((1 + n(st[STAT_TIPO[tipo]]) * 0.03) * (1 + (lv - 1) * 0.02)),
     vel: r2(1 + Math.min(0.3, n(st.vel) * 0.01)),
     especial: Object.entries(sets).filter(([id, k]) => k >= 6 && SETS[id]?.especial).map(([id]) => SETS[id].especial),
   };

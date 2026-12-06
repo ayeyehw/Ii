@@ -9,6 +9,7 @@ import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas,
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 import {pagoCalabozo} from './plaza-calabozo.mjs';
+import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -67,6 +68,7 @@ export function cleanProfile(x, seedLook) {
     bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
     crown: typeof p.crown === 'string' ? p.crown : '',
     tranquilo: !!p.tranquilo,
+    xp: Number.isInteger(p.xp) && p.xp > 0 ? Math.min(p.xp, 1e7) : 0,
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -121,7 +123,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity, nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -642,6 +644,7 @@ export function handle(room, connId, msg, now) {
     case 'equip': case 'unequip': {
       const it = mine(msg.uid);
       if (!it) return done([]);
+      if (msg.t === 'equip' && !it.lugar.startsWith('equipo:') && nivelDe(prof(room, p).xp).nivel < reqNivel(it.tpl)) return done([{to: 'self', msg: {t: 'nivelReq', n: reqNivel(it.tpl)}}]);
       if (msg.t === 'unequip' ? !it.lugar.startsWith('equipo:') : !equip(room, p.owner, it.uid, String(msg.slot || ''))) return done([]);
       if (msg.t === 'unequip' && !unequip(room, p.owner, it.uid)) return full(it.tpl);
       const ch = refresh(room, p, now), out = [meMsg(room, p)];
@@ -673,11 +676,15 @@ export function handle(room, connId, msg, now) {
     case 'calabozoFin': {
       const dia = (room.calDia ||= new Map()), hoy = today(now), d = dia.get(p.owner);
       const pagadas = d && d.d === hoy ? d.n : 0, r = pagoCalabozo(p.calabozo, msg, now, pagadas);
+      // la experiencia se paga siempre que la partida sea creíble, aunque ya no queden monedas del día
+      const valida = r || pagoCalabozo(p.calabozo, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe) : 0, antes = nivelDe(f.xp).nivel;
       if (p.calabozo && msg.id === p.calabozo.id) p.calabozo = null; // una partida se cobra una sola vez
-      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true}}]);
+      if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
+      const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;
+      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube}}, ...(xp ? [meMsg(room, p)] : [])]);
       dia.set(p.owner, {d: hoy, n: pagadas + 1});
       f.coins += r.coins;
-      const out = [{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe}}, meMsg(room, p)];
+      const out = [{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube}}, meMsg(room, p)];
       if (r.objeto) out.push(...award(room, p.owner, pick(PRIZE_POOL), now));
       return done(out);
     }

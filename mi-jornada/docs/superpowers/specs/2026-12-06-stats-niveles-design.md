@@ -34,3 +34,10 @@ El inventario de la plaza casi no sirve: el calabozo ignora tu equipo (solo mira
 ## Anti-objetivos
 - Romper objetos ya guardados o cambiar el balance de peleas en la plaza.
 - Texto de instrucciones en el juego.
+
+## Parte B (decisiones mías, se pueden corregir)
+- Experiencia en el perfil (`xp`); `lib/plaza-nivel.mjs`: para pasar del nivel n al n+1 hacen falta round(15·n^1,3); total al 50 ≈ 50 mil.
+- El servidor paga 20 por oleada + 60 por el jefe con las mismas reglas de tiempo que las monedas, pero **sin** el tope diario de 5 partidas.
+- Cada nivel: +2 % de daño y +1 corazón cada 10 niveles (solo en la mazmorra).
+- Para equipar: azul nivel 10, morado 20, naranja 30. Lo ya equipado se queda.
+- Fin del calabozo: barra de nivel, "+XP" y "¡Nivel N!" con fanfarria. Inventario: "Nivel N" con barra y "Requiere nivel" en el detalle.

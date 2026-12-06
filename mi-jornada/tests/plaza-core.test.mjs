@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL} from '../lib/plaza-core.mjs';
+import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL,today} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
 import {BAG_SIZE,rollItem,addItem} from '../lib/plaza-items.mjs';
@@ -130,7 +130,7 @@ test('soltar un ejemplar: otro lo recoge con la misma serie e historial; dos tak
 });
 test('ligado no se puede soltar',()=>{
  const r=createRoom();enter(r,'c1','ana');
- const it=give(r,'ana','yelmo_guardian');handle(r,'c1',{t:'equip',uid:it.uid,slot:'cabeza'},10);handle(r,'c1',{t:'unequip',uid:it.uid},20);
+ const it=give(r,'ana','yelmo_guardian');r.profiles.get('ana').xp=1e6;handle(r,'c1',{t:'equip',uid:it.uid,slot:'cabeza'},10);handle(r,'c1',{t:'unequip',uid:it.uid},20);
  assert.equal(it.liga_a,'ana');const n=r.items.size;
  handle(r,'c1',{t:'drop',uid:it.uid},30);assert.equal(r.items.size,n);assert.equal(B(r,'ana').length,1);
 });
@@ -504,4 +504,22 @@ test('calabozo: abrir, vencer al jefe y cobrar una sola vez (monedas + objeto)',
  assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto del gacha');
  const otra=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300100).find((o)=>o.msg?.t==='calabozoPremio').msg;
  assert.equal(otra.coins,0);
+});
+test('calabozo: paga experiencia, también pasado el límite diario de monedas',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const id=handle(r,'c1',{t:'calabozo'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
+ assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.xp,160);assert.equal(r.profiles.get('ana').xp,160);
+ assert.equal(out.find((o)=>o.msg?.t==='me').msg.nivel.nivel>1,true);
+ r.calDia.set('ana',{d:today(400000),n:99});
+ const id2=handle(r,'c1',{t:'calabozo'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const pr=handle(r,'c1',{t:'calabozoFin',id:id2,olas:2,jefe:false},430000).find((o)=>o.msg?.t==='calabozoPremio').msg;
+ assert.equal(pr.coins,0);assert.equal(pr.xp,40);assert.equal(r.profiles.get('ana').xp,200);
+ assert.equal(cleanProfile({xp:500}).xp,500);assert.equal(cleanProfile({xp:-3}).xp,0);assert.equal(cleanProfile({}).xp,0);
+});
+test('equipar pide nivel desde azul',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const it=rollItem('espada_brasa',{now:1});addItem(r,'ana',it);
+ handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},1000);assert.equal(it.lugar,'mochila');
+ r.profiles.get('ana').xp=1e6;handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},2000);assert.equal(it.lugar,'equipo:arma');
 });
