@@ -13,7 +13,7 @@ export const Audio = {
       if (AC) {
         this.ctx = new AC();
         try {
-          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=3').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=3').then((r) => r.arrayBuffer())]);
+          const [meta, data] = await Promise.all([fetch('./plaza/sfx.json?v=4').then((r) => r.json()), fetch('./plaza/sfx.mp3?v=4').then((r) => r.arrayBuffer())]);
           this.sprite = meta.sprite;
           this.buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad));
         } catch { this.buf = null; }

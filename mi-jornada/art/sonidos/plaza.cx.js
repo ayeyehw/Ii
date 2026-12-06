@@ -92,4 +92,42 @@ sfx("crack", { vol: 0.5 }, noise({ color: "white", dur: 0.06, env: [0.001, 0.03,
 sfx("lluvia", { dur: 4, loop: true, vol: 1 }, noise({ color: "pink", dur: 4.5, filter: { type: "lp", cutoff: 3500 }, vol: 0.9 }),
   noise({ color: "white", dur: 4.5, filter: { type: "hp", cutoff: 5000 }, vol: 0.06, tremolo: { rate: 13, depth: 0.6 } }))
 
-bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto", "alarma", "silbido", "victoria", "largada", "crack", "lluvia"])
+// Armas nuevas: cortes, estocada, giro, arco, tirador, bastón, desvío y rodada.
+sfx("corte", { vol: 0.55 },
+  noise({ color: "white", dur: 0.09, env: [0.004, 0.06, 0.2, 0.04], filter: { type: "bp", from: 2500, to: 7000 } }),
+  at(0.01, tone({ wave: "triangle", freq: "C6", to: "G6", slide: 0.06, dur: 0.05, env: [0.001, 0.03, 0.2, 0.03], vol: 0.3 })))
+sfx("corte2", { base: "corte", pitch: 2 })
+sfx("corte_fuerte", { vol: 0.45, fx: [drive({ amount: 1.3 })] },
+  noise({ color: "white", dur: 0.16, env: [0.004, 0.1, 0.3, 0.06], filter: { type: "bp", from: 1200, to: 7000 } }),
+  tone({ wave: "sine", freq: 220, to: 70, dur: 0.12, env: [0.001, 0.06, 0.4, 0.05], vol: 0.6 }),
+  at(0.03, tone({ wave: "fm", fm: { ratio: 3.5, index: 3, decay: 0.2 }, freq: "A6", dur: 0.08, env: [0.001, 0.1, 0.2, 0.12], vol: 0.35 })))
+sfx("corte_leyenda", { vol: 0.6, fx: [reverb({ mix: 0.12, size: 0.3 })] },
+  noise({ color: "white", dur: 0.16, env: [0.004, 0.1, 0.3, 0.06], filter: { type: "bp", from: 1500, to: 8000 } }),
+  at(0.02, tone({ wave: "square", duty: 0.25, ...arp(["E6", "B6", "E7"], 0.04), dur: 0.14, env: [0.001, 0.06, 0.4, 0.1], vol: 0.25 })))
+sfx("estocada", { vol: 0.65 },
+  noise({ color: "pink", dur: 0.07, env: [0.002, 0.05, 0.1, 0.02], filter: { type: "hp", from: 1500, to: 5000 } }),
+  tone({ wave: "triangle", freq: 330, to: 880, slide: 0.05, dur: 0.06, env: [0.001, 0.03, 0.3, 0.03], vol: 0.4 }))
+sfx("giro", { vol: 0.5, fx: [drive({ amount: 1.4 })] },
+  noise({ color: "pink", dur: 0.28, env: [0.03, 0.12, 0.4, 0.08], filter: { type: "bp", from: 400, to: 2500 }, tremolo: { rate: 14, depth: 0.5 } }),
+  at(0.18, tone({ wave: "sine", freq: 150, to: 45, dur: 0.12, env: [0.001, 0.06, 0.4, 0.05] })))
+sfx("cuerda", { vol: 0.3 }, tone({ wave: "triangle", freq: "A3", to: "E4", slide: 0.35, dur: 0.35, vibrato: { rate: 22, depth: 0.15 }, env: [0.01, 0.1, 0.5, 0.05] }))
+sfx("flecha", { vol: 0.42 },
+  tone({ wave: "triangle", freq: "E4", dur: 0.04, env: [0.001, 0.03, 0, 0.02], vol: 0.6 }),
+  noise({ color: "white", dur: 0.12, env: [0.01, 0.08, 0.2, 0.04], filter: { type: "bp", from: 5000, to: 2000 } }))
+sfx("disparo", { vol: 0.4, fx: [crush({ bits: 6 })] },
+  noise({ color: "white", dur: 0.06, env: [0.001, 0.04, 0, 0.02], filter: { type: "lp", from: 7000, to: 1500 } }),
+  tone({ wave: "square", duty: 0.5, freq: 520, to: 160, dur: 0.06, env: [0.001, 0.03, 0.3, 0.02], vol: 0.35 }))
+sfx("hechizo", { vol: 0.35 },
+  tone({ wave: "fm", fm: { ratio: 2, index: 2.5, decay: 0.3 }, freq: "E5", to: "B5", slide: 0.15, dur: 0.18, env: [0.01, 0.08, 0.5, 0.1], vibrato: { rate: 12, depth: 0.3 } }),
+  noise({ color: "pink", dur: 0.15, env: [0.02, 0.08, 0.3, 0.05], filter: { type: "hp", cutoff: 4000 }, vol: 0.3 }))
+sfx("explosion_chica", { vol: 0.55, fx: [crush({ bits: 8 })] },
+  noise({ color: "brown", dur: 0.2, env: [0.002, 0.1, 0.4, 0.2], filter: { type: "lp", from: 3500, to: 300 } }),
+  tone({ wave: "sine", freq: 160, to: 60, dur: 0.15 }))
+sfx("desvio", { vol: 0.4 },
+  tone({ wave: "fm", fm: { ratio: 3.5, index: 4, decay: 0.3 }, freq: "B6", dur: 0.06, env: [0.001, 0.12, 0.2, 0.15] }),
+  noise({ color: "white", dur: 0.03, env: [0.001, 0.02, 0, 0.01], filter: { type: "hp", cutoff: 5000 } }))
+sfx("rodar", { vol: 0.9, fx: [drive({ amount: 2 })] }, noise({ color: "brown", dur: 0.22, env: [0.02, 0.1, 0.4, 0.06], filter: { type: "bp", from: 700, to: 300 } }))
+sfx("sin_energia", { vol: 0.3 }, tone({ ...UI, freq: "E4", to: "C4", slide: 0.08, dur: 0.1, env: [0.001, 0.04, 0.4, 0.04] }))
+sfx("tranquilo", { vol: 0.3 }, tone({ wave: "triangle", ...arp(["G5", "E5", "C5"], 0.07), dur: 0.24, env: [0.005, 0.08, 0.5, 0.1] }))
+
+bank("plaza_sfx", ["click", "abrir", "cerrar", "paso*", "recoger", "moneda", "golpe*", "espadazo", "dolor", "ko", "revivir", "lanzar", "explosion", "fuego", "eclosion", "cloc*", "sentarse", "tirar", "espada", "brillo", "curar", "rapido", "hongo", "deseo", "tambor", "comun", "raro", "epico", "legendario", "error", "viaje", "secreto", "gesto", "alarma", "silbido", "victoria", "largada", "crack", "lluvia", "corte*", "estocada", "giro", "cuerda", "flecha", "disparo", "hechizo", "explosion_chica", "desvio", "rodar", "sin_energia", "tranquilo"])

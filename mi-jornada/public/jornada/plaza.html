@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=12">
+<link rel="stylesheet" href="./plaza.css?v=13">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -18,7 +18,7 @@
 <div class="hud" id="hud">
   <div class="hud-tl">
     <button class="px-btn px-icon" id="menuBtn" type="button" aria-label="Menú" data-icon="menu"></button>
-    <div class="px-panel hud-stats"><span id="hearts" aria-label="Vida"></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span></div>
+    <div class="px-panel hud-stats"><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span></div>
   </div>
   <div class="hud-tr">
     <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
@@ -28,6 +28,7 @@
   <div class="hud-br">
     <div class="gestos" id="gestos" hidden></div>
     <button class="px-btn px-round small" id="gestoBtn" type="button" aria-label="Gestos" data-icon="gesto"></button>
+    <div class="combate"><button class="px-btn px-round small" id="cambiarBtn" type="button" aria-label="Cambiar de arma" data-icon="cambiar" hidden></button><button class="px-btn px-round small" id="rodarBtn" type="button" aria-label="Rodar" data-icon="rodar"></button></div>
     <button class="px-btn px-round big" id="actBtn" type="button" aria-label="Acción"><canvas id="actIcon" width="48" height="48"></canvas><small id="actLabel">Golpe</small></button>
   </div>
   <form class="chatbar" id="chat" autocomplete="off" hidden>
@@ -125,6 +126,6 @@
 <div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
-<script type="module" src="./plaza.js?v=30"></script>
+<script type="module" src="./plaza.js?v=31"></script>
 </body>
 </html>

@@ -78,6 +78,9 @@ export const ICONS = {
   corona: ['k...k...k', 'kk.kyk.kk', 'kykyyykyk', 'kyyyryyyk', 'kyyyyyyyk', 'kYYYYYYYk', 'kkkkkkkkk'],
   bombita: ['.....kk', '....k.y', '..kkk..', '.kddDk.', 'kdwdDDk', 'kddDDDk', 'kdDDDDk', '.kDDDk.', '..kkk..'],
   estrellita: ['...k...', '..kyk..', 'kkkyykk', 'kyyyyyk', '.kyyyk.', 'kyk.kyk', 'kk...kk'],
+  hoja: ['....kk.', '..kkgk.', '.kgggk.', 'kgggGk.', 'kggGk..', 'kgGk...', '.kk....', 'k......'],
+  rodar: ['..kkkk..', '.kwwwwk.', 'kwk..kwk', 'kwk...kk', 'kwk.....', 'kwwk..k.', '.kwwkkwk', '..kkwwk.', '....kk..'],
+  cambiar: ['...k.....', '..kwk....', '.kwwwkkkk', 'kwwwwwwwk', '.kwwwkkkk', '..kwk.k..', '....kkwk.', 'kkkkwwwwk', 'kwwwwwwwk', 'kkkkwwwk.', '....kwk..', '.....k...'],
   casita: ['....kkk....', '...krrrk...', '..krrrrrk..', '.krrrrrrrk.', 'kRRRRRRRRRk', '.kwwwwkkkk.', '.kbbwwkSSk.', '.kbbwwkSSk.', '.kwwwwkSyk.', 'kkkkkkkkkkk'],
 };
 export function drawIcon(ctx, name, x, y, s = 1) {

@@ -2,11 +2,13 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=11';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=12';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=12';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=13';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
-import {Audio} from './plaza-audio.js?v=10';
+import {Audio} from './plaza-audio.js?v=11';
+import {FAM} from './plaza-armas.mjs';
+import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -55,8 +57,10 @@ const S = {
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
+  mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
+const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
 const MAGO = new Image(); MAGO.src = './plaza/mago.png?v=1'; // la cabeza del mago (foto pasada a pixel, con su permiso)
 const meP = () => S.players.get(S.me);
 const now0 = () => performance.now();
@@ -81,6 +85,7 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
+      S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
       evSync(m.ev, t); raceSync(m.race, t); eggSync(m.eggs, t); if (m.ev?.phase === 'intro' && m.map === 'plaza' && m.ev.in > 600) S.mago = {start: t - (4200 - m.ev.in)};
       snapCamera = true; if (changed) { Audio.play('viaje'); S.flash = {start: t, color: '#000', dur: 350}; }
       break;
@@ -90,7 +95,7 @@ function onMsg(m) {
       if (!firstMe && gained > 0 && me) { floatText('+' + gained, me.x, me.y - 30, '#f7c548'); Audio.play('moneda'); }
       firstMe = false;
       Object.assign(S, {bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity});
-      quickbar();
+      quickbar(); renderCombateHud();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       invMod?.redraw();
@@ -129,10 +134,28 @@ function onMsg(m) {
       break;
     }
     case 'fx': useFx(m); break;
-    case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) renderHearts(); if (m.id === S.me && m.weapon) Audio.play('espadazo'); break; }
+    case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) Audio.play('espadazo', {vol: 0.6}); } break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } Audio.play('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
+    case 'prepara': { const p = S.players.get(m.id); if (p) { p.prepara = {a: m.a, t0: t, until: t + m.ms}; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; } break; }
+    case 'bala': onBala(m, t); break;
+    case 'pum': onPum(m, t); break;
+    case 'desvio': {
+      const b = S.balas.get(m.id); if (b) Object.assign(b, {x: m.x, y: m.y, a: m.a, t0: t, por: m.por});
+      const p = S.players.get(m.por); if (p) { addGolpeFx('impacto', m.x, m.y - 8, t, estiloEfecto(4), 220); }
+      Audio.play('desvio', {vol: cerca(m.x, m.y)}); break;
+    }
+    case 'rodar': { const p = S.players.get(m.id); if (p && m.id !== S.me) { p.rodar = {a: m.a, t0: t}; Audio.play('rodar', {vol: 0.5 * cerca(p.x, p.y)}); } break; }
+    case 'tranquilo': {
+      const p = S.players.get(m.id); if (!p) break;
+      p.tranquilo = false; clearTimeout(p.tranqT);
+      if (m.on) { if (m.en > 0) p.tranqT = setTimeout(() => { p.tranquilo = true; if (m.id === S.me) renderCombateHud(); }, m.en); else p.tranquilo = true; }
+      if (m.id === S.me) { S.tranquiloPedido = m.on; renderCombateHud(); Audio.play('tranquilo'); }
+      break;
+    }
+    case 'energia': S.energia = {e: m.e, max: m.max, at: t}; renderCombateHud(); break;
+    case 'sinEnergia': S.energia = {...(S.energia || {max: S.combat?.energia || 100}), e: m.e, at: t}; Audio.play('sin_energia'); $('energia')?.classList.add('vacia'); setTimeout(() => $('energia')?.classList.remove('vacia'), 300); break;
     case 'throw': onThrow(m, t); break;
     case 'ko': {
       const p = S.players.get(m.id); if (!p) return;
@@ -207,8 +230,10 @@ function wsNet() {
 }
 
 // Modo demo: la misma lógica del servidor, aquí mismo, con compañeros simulados.
+let demoDarArma = () => {};
 function demoNet() {
   const room = createRoom(), ME = 'me', bots = [];
+  demoDarArma = (k) => { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (!it) return; it.q = TEMPLATES[k].q; addItem(room, 'yo', it); deliver(ME, handle(room, ME, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); };
   const deliver = (from, out) => {
     const mine = room.players.get(ME);
     for (const {to, map, conn, msg} of out) {
@@ -274,13 +299,46 @@ function applyHits(hits, t, by) {
   }
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
+const cerca = (x, y) => { const me = meP(); return me ? Math.max(0.15, 1 - Math.hypot(me.x - x, me.y - y) / 200) : 0.5; };
+function addGolpeFx(kind, x, y, t, estilo, dur, extra = {}) { S.golpesFx.push({kind, x, y, t0: t, dur, estilo, sem: Math.random() * 100, ...extra}); }
+// Golpe cuerpo a cuerpo: corte en el ángulo que llegó, impactos y pausa breve al acertar.
 function onHit(m, t) {
   const p = S.players.get(m.id); if (!p) return;
-  p.swingAt = t; p.flip = m.dir < 0; p.sit = false;
-  addFx(m.w === 'espada' ? 'tajo' : 'puño', p.x + m.dir * 14, p.y - 10, 220, {flip: m.dir < 0});
-  if (!m.hits.length && m.id === S.me) Audio.play('lanzar', {vol: 0.6, rate: 1.4});
-  applyHits(m.hits, t, m.w === 'espada' ? 'espada' : m.id === S.me ? 'mine' : '');
-  for (const c of S.chicks.values()) if (Math.abs(c.x - (p.x + m.dir * 14)) < 18 && Math.abs(c.y - p.y) < 14) { c.hopAt = t; c.tx = c.x + m.dir * 30; c.ty = c.y; Audio.play('cloc', {vol: 0.5}); }
+  const a = typeof m.a === 'number' ? m.a : m.dir < 0 ? Math.PI : 0, fam = FAM[m.fam] ? m.fam : 'puño', f = FAM[fam];
+  p.swingAt = t; p.swingA = a; p.flip = Math.cos(a) < 0; p.sit = false; p.prepara = null; p.combo = m.combo || 0;
+  const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
+  if (fam === 'puño') addFx('puño', p.x + Math.cos(a) * 12, p.y - 10 + Math.sin(a) * 8, 220, {flip: Math.cos(a) < 0});
+  else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
+    {a, tipo: f.tipo, arco: f.arco, alcance: f.alcance, clave: claveCorte({fam, q: m.q, set: m.set, combo: (m.combo || 0) + 1}), id: m.id});
+  const vol = cerca(p.x, p.y);
+  if (fam !== 'puño') Audio.play(m.q >= 5 ? 'corte_leyenda' : fuerte || m.q >= 4 ? (fam === 'hacha' ? 'giro' : 'corte_fuerte') : fam === 'lanza' ? 'estocada' : m.combo === 1 ? 'corte2' : 'corte', {vol});
+  else if (!m.hits.length && m.id === S.me) Audio.play('lanzar', {vol: 0.6, rate: 1.4});
+  for (const h of m.hits) addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20);
+  acerto(m.hits, m.id, t, fuerte ? 80 : 50, estilo);
+  applyHits(m.hits, t, fam === 'puño' ? (m.id === S.me ? 'mine' : '') : 'espada');
+  for (const c of S.chicks.values()) if (Math.hypot(c.x - (p.x + Math.cos(a) * 14), c.y - (p.y + Math.sin(a) * 10)) < 18) { c.hopAt = t; c.tx = c.x + Math.cos(a) * 30; c.ty = c.y + Math.sin(a) * 20; Audio.play('cloc', {vol: 0.5}); }
+}
+// Pausa del golpe (hit-stop) y temblor, solo si me toca a mí (pegar o recibir).
+function acerto(hits, por, t, ms, estilo) {
+  if (!hits.length || !(por === S.me || hits.some((h) => h.id === S.me))) return;
+  S.stopUntil = Math.max(S.stopUntil, t + ms); S.stopT = t;
+  if (estilo.temblor || ms > 60) shake(Math.max(2, estilo.temblor), 160 + estilo.temblor * 30);
+}
+function onBala(m, t) {
+  const estilo = estiloEfecto(m.q ?? 1, m.set);
+  S.balas.set(m.id, {...m, x: m.x, y: m.y, t0: t, estilo});
+  const p = S.players.get(m.por); if (p) { p.swingAt = t; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.sit = false; }
+  if (m.por === S.me) S.carga = null;
+  Audio.play(m.fam === 'arco' ? 'flecha' : m.fam === 'baston' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y)});
+}
+function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b.t0) * b.v / 1000)); return [b.x + Math.cos(b.a) * d, b.y + Math.sin(b.a) * d, d >= b.alcance]; }
+function onPum(m, t) {
+  const b = S.balas.get(m.id); S.balas.delete(m.id);
+  const estilo = b?.estilo || estiloEfecto(1);
+  if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); Audio.play('explosion_chica', {vol: cerca(m.x, m.y)}); }
+  else if (m.hits.length) addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260);
+  acerto(m.hits, b?.por, t, 45, estilo);
+  applyHits(m.hits, t, b?.por === S.me ? 'mine' : '');
 }
 // ---------- lluvia de bombas ----------
 function evSync(e, t) {
@@ -785,6 +843,7 @@ function render(t) {
   // pantalla: nombres, vida, globos, textos flotantes
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const SX = (x) => ox + x * zoom, SY = (y) => oy + y * zoom;
+  drawCombate(t, SX, SY);
   drawTags(t, SX, SY);
   drawShout(t, SX, SY);
   if (S.mode === 'game') { drawEvBanner(t); drawRace(t); }
@@ -799,6 +858,28 @@ function render(t) {
   if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
+}
+// Cortes, balas, impactos y la mira del botón de acción (en pixeles de pantalla, bloques de tamaño zoom).
+function drawCombate(t, SX, SY) {
+  const z = zoom;
+  for (const g of S.golpesFx) {
+    const e = t - g.t0;
+    if (g.kind === 'corte') {
+      const p = S.players.get(g.id), x = SX(p ? p.x : g.x), y = SY(p ? p.y - 9 : g.y);
+      if (!dibujarCorteSprite(ctx, {x, y, a: g.a, t: e, dur: g.dur, img: CORTES.img.complete ? CORTES.img : null, cortes: CORTES.map, clave: g.clave, zoom: z}))
+        dibujarCorte(ctx, {x, y, a: g.a, arco: g.arco, alcance: g.alcance, tipo: g.tipo, t: e, dur: g.dur, estilo: g.estilo, zoom: z, sem: g.sem});
+    } else dibujarImpacto(ctx, {x: SX(g.x), y: SY(g.y), estilo: g.estilo, t: e, dur: g.dur, zoom: z, radio: g.radio || 0, sem: g.sem});
+  }
+  for (const b of S.balas.values()) {
+    const [x, y, fin] = posBalaCliente(b, t); if (fin && t - b.t0 > b.alcance / b.v * 1000 + 120) continue;
+    dibujarBala(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, estilo: b.estilo, t: t - b.t0, zoom: z});
+  }
+  const me = meP(), pr = S.actPress;
+  if (me && S.mode === 'game' && (pr?.a != null || S.carga)) { // línea fina de mira (nunca se pega a otro jugador)
+    const a = pr?.a ?? aimAngle(), largo = FAM[famMia()].alcance, carga = S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
+    ctx.fillStyle = carga >= 1 ? '#f7c548' : 'rgba(255,248,230,.75)';
+    for (let d = 10; d < largo; d += 6) ctx.fillRect(Math.round(SX(me.x + Math.cos(a) * d) - z / 2), Math.round(SY(me.y - 9 + Math.sin(a) * d) - z / 2), z, z);
+  }
 }
 // Joystick pixel: aro de bloques y perilla dorada. Si nunca lo usaste, aparece un fantasma que invita a arrastrar.
 function pxDisc(cx, cy, r, u, fill, line) {
@@ -862,12 +943,28 @@ function drawPlayer0(p, t) {
   else if (p.moving) { row = 1; col = Math.floor(t / (t < p.starUntil ? 60 : 100)) % 4; }
   else if (p.sit) { row = 4; col = Math.floor(t / 700) % 2; }
   else if (t < p.dance) { col = Math.floor(t / 90) % 8; flip = Math.floor(t / 250) % 2 === 0; }
-  if (p.weapon === 'espada' && !(t < p.hurtUntil)) { // espada en la mano
-    const ang = sw < 220 ? (flip ? 1 : -1) * (1.2 - sw / 220 * 2.4) : (flip ? 0.6 : -0.6);
-    ctx.save(); ctx.translate(Math.round(x + (flip ? -7 : 7) * big), Math.round(p.y - 9 * big)); ctx.rotate(-ang); if (flip) ctx.scale(-1, 1); drawFrame(ctx, 'item_espada', -2, -14, false, big * 0.85); ctx.restore();
+  const rod = p.rodar && t - p.rodar.t0 < 260 ? (t - p.rodar.t0) / 260 : 0;
+  if (rod) { // rodada: el personaje da una vuelta con una nubecita
+    ctx.save(); ctx.translate(Math.round(x), Math.round(p.y - 8 * big)); ctx.rotate((Math.cos(p.rodar.a) < 0 ? -1 : 1) * rod * Math.PI * 2);
+    drawChar(ctx, c, 1, 2, 0, 8 * big, flip, big); ctx.restore(); return;
   }
+  if (p.weapon && !(t < p.hurtUntil) && !p.sit) drawArmaMano(p, t, x, big, sw, flip);
   drawChar(ctx, c, row, col, x, p.y, flip, big);
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
+}
+// El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
+function drawArmaMano(p, t, x, big, sw, flip) {
+  const w = p.weapon, fam = FAM[w.fam] ? w.fam : 'espada', tpl = TEMPLATES[w.k], o = tpl?.icon && G.objMap?.[tpl.icon];
+  const mia = p.id === S.me, carga = mia && S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
+  const prep = p.prepara && t < p.prepara.until ? (t - p.prepara.t0) / (p.prepara.until - p.prepara.t0) : 0;
+  let a = sw < 260 || prep ? (p.swingA ?? (flip ? Math.PI : 0)) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
+  if (mia && (carga || S.actPress?.a != null)) a = S.actPress?.a ?? aimAngle();
+  const tipo = FAM[fam].tipo, k = Math.min(1, sw / 220);
+  const swing = sw < 220 && !prep ? (tipo === 'corte' ? ((p.combo === 1 ? 1 : -1) * (1 - 2 * k) * 1.1) : tipo === 'giro' ? k * Math.PI * 2 : 0) : prep ? -0.9 : 0;
+  const empuje = tipo === 'estocada' && sw < 180 ? Math.sin(sw / 180 * Math.PI) * 6 : 0;
+  const hx = x + Math.cos(a) * (5 + empuje) * big, hy = p.y - 9 * big + Math.sin(a) * 3 * big;
+  if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing});
+  else { ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(a + Math.PI / 4 + swing); drawFrame(ctx, 'item_espada', -4, -14, false, big * 0.85); ctx.restore(); }
 }
 function drawChick(c, t) {
   const gold = c.gold ? 'gallinaOro' : 'gallina', hop = t - c.hopAt < 400 ? Math.round(Math.sin((t - c.hopAt) / 400 * Math.PI) * 6) : 0;
@@ -895,6 +992,7 @@ function drawFx(f, t) {
       const s = f.flip ? -1 : 1; ctx.arc(f.x - s * 10, f.y, 14, s > 0 ? -1.2 : Math.PI - 0.6, s > 0 ? 0.6 + k : Math.PI + 1.2 - k); ctx.stroke();
       break;
     }
+    case 'polvo': for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.7 * (1 - k); ctx.fillStyle = i % 2 ? '#e8d6b0' : '#fff8e6'; const r = 2 + k * 6; ctx.fillRect(Math.round(f.x + Math.cos(i * 1.7) * r), Math.round(f.y - 2 - k * 4 + Math.sin(i * 2.3) * r * 0.4), 2, 2); } ctx.globalAlpha = 1; break;
     case 'puño': if (k < 0.7) drawFrame(ctx, 'guante', f.x - 6 + (f.flip ? -1 : 1) * k * 4, f.y - 6, f.flip, 0.75); break;
   }
 }
@@ -935,6 +1033,7 @@ function drawTags(t, SX, SY) {
     p.tagMeta = metas.get(p); p.tagDy = suavizar(p.tagDy, p.tagMeta, dt);
     const d = Math.round(p.tagDy), top = g.top + d;
     pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
+    if (p.tranquilo) { const w2 = ctx.measureText(p.name).width / 2; drawIcon(ctx, 'hoja', x - w2 - 9 * cs * 0.8, top - zoom - nameSize * 0.75, cs * 0.8); }
     let y = top - nameSize - zoom * 2;
     if (p.crown) { drawIcon(ctx, 'corona', x - 4.5 * cs, y - 6 * cs, cs); y -= 8 * cs; }
     if (g.bar) { // barra de vida chica
@@ -1080,6 +1179,9 @@ function step(dt, t) {
     if (Math.abs(dx) > 0.5) p.flip = dx < 0;
   }
   if (!S.joined) stepMenuNPC(t);
+  for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final
+  if (S.balas.size && S.joined && t - (S.ticAt || 0) > 100) { S.ticAt = t; send({t: 'tic'}); } // latido: hace avanzar las balas
+  if (S.golpesFx.length) S.golpesFx = S.golpesFx.filter((g) => t - g.t0 < g.dur);
   if ((S.ev || S.race || S.eg) && S.joined && t - S.evPing > 400) { S.evPing = t; send({t: 'ev'}); } // latido: hace avanzar la lluvia en el servidor
   if (S.ev?.phase === 'live' && t > S.ev.end + 8000) S.ev = null; // por si se perdió el final
   stepChicks(dt, t);
@@ -1089,6 +1191,11 @@ function step(dt, t) {
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
   if (S.keys.has('arrowup') || S.keys.has('w')) ky--; if (S.keys.has('arrowdown') || S.keys.has('s')) ky++;
+  if (t < S.rodarUntil) { // rodada: 36 px hacia donde miras en 250 ms
+    const v = 36 / 0.25 * dt, vx = Math.cos(S.rodarA) * v, vy = Math.sin(S.rodarA) * v;
+    if (walkable(S.map, me.x + vx, me.y)) me.x += vx; if (walkable(S.map, me.x, me.y + vy)) me.y += vy;
+    me.moving = true; flushMove(t, false); updateActButton(me); return;
+  }
   let mag = 1;
   if (!kx && !ky && S.joy?.active) { const [jx, jy, m] = joyVec(); if (m > 0) { kx = jx; ky = jy; mag = m; } }
   let moved = false;
@@ -1098,10 +1205,12 @@ function step(dt, t) {
     if (walkable(S.map, me.x + vx, me.y)) { me.x += vx; moved = true; }
     if (walkable(S.map, me.x, me.y + vy)) { me.y += vy; moved = true; }
     if (Math.abs(kx) > 0.2) me.flip = kx < 0;
+    S.mira = Math.atan2(ky, kx);
   } else if (S.path?.length) {
     const [tx, ty] = S.path[0], dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy), s = speed * dt;
     if (d <= s) { me.x = tx; me.y = ty; S.path.shift(); } else { me.x += dx / d * s; me.y += dy / d * s; }
     if (Math.abs(dx) > 0.5) me.flip = dx < 0;
+    if (d > 0.5) S.mira = Math.atan2(dy, dx);
     moved = true;
     if (!S.path.length) { S.path = null; flushMove(t, true); arrive(); }
   }
@@ -1195,26 +1304,66 @@ function interact(it) {
   else if (it.kind === 'casas') irACasas();
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
-function attack() { const me = meP(); if (!me) return; me.swingAt = now0(); send({t: 'hit', dir: me.flip ? -1 : 1}); }
+// Hacia dónde apunta: en PC el mouse; si no, hacia donde mira el personaje (S.mira). Nunca se apunta solo a otro jugador.
+function aimAngle() {
+  const me = meP(); if (!me) return S.mira;
+  if (S.mouseAim && S.pointer) { const [wx, wy] = toWorld(S.pointer[0], S.pointer[1]); if (Math.hypot(wx - me.x, wy - me.y + 9) > 4) return Math.atan2(wy - me.y + 9, wx - me.x); }
+  return S.mira;
+}
+const famMia = () => (FAM[S.weapon?.fam] ? S.weapon.fam : 'puño');
+const cargaMs = (t) => (S.carga ? Math.max(0, t - S.carga.t0) : 0);
+function attack(a = aimAngle(), extra = {}) {
+  const me = meP(); if (!me || S.mode !== 'game' || (me.ko && now0() >= me.ko.start)) return;
+  const t = now0(); me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a;
+  flushMove(t, true); send({t: 'hit', a: Math.round(a * 1000) / 1000, ...extra});
+}
+// Arco: mantener carga (se tensa y suena la cuerda); al soltar se dispara con la carga en ms.
+function pressAttack() {
+  if (famMia() === 'arco') { if (!S.carga) { S.carga = {t0: now0()}; Audio.play('cuerda', {vol: 0.7}); } return; }
+  attack();
+}
+function releaseAttack(a) { if (!S.carga) return; const ms = cargaMs(now0()); S.carga = null; attack(a ?? aimAngle(), {carga: Math.round(ms)}); }
+function rodar() {
+  const me = meP(), t = now0(); if (!me || S.mode !== 'game' || t < S.rodarUntil + 750 || me.sit) return;
+  const a = S.mira; S.rodarUntil = t + 250; S.rodarA = a; me.rodar = {a, t0: t}; S.path = null; S.goal = null;
+  send({t: 'rodar', a: Math.round(a * 1000) / 1000}); Audio.play('rodar');
+  addFx('polvo', me.x - Math.cos(a) * 4, me.y, 380);
+}
+function cambiarArma() { if (S.bag.some((it) => it.lugar === 'equipo:arma2')) { send({t: 'cambiar'}); Audio.play('click'); } }
+function renderCombateHud() {
+  const fam = famMia(), hay2 = S.bag.some((it) => it.lugar === 'equipo:arma2'), me = meP();
+  $('cambiarBtn').hidden = !hay2;
+  $('energia').hidden = fam !== 'baston';
+  $('tranqBtn')?.classList.toggle('on', !!S.tranquiloPedido);
+  $('tranqBtn')?.setAttribute('aria-pressed', S.tranquiloPedido ? 'true' : 'false');
+  if (me) me.tranquiloPedido = S.tranquiloPedido;
+}
+function energiaAhora(t) {
+  const max = S.energia?.max || S.combat?.energia || 100;
+  return S.energia ? Math.min(max, S.energia.e + (t - S.energia.at) * 20 / 1000) : max;
+}
 function action() {
   const me = meP(); if (!me || S.mode !== 'game') return;
   const it = nearInteract(me);
   if (it) interact(it); else attack();
 }
+function actionKey() { const me = meP(); if (!me || S.mode !== 'game') return; const it = nearInteract(me); if (it) interact(it); else pressAttack(); }
 let lastAct = '';
 function updateActButton(me) {
-  const it = nearInteract(me), key = it ? it.kind + it.label : 'hit' + (S.weapon || '');
+  const it = nearInteract(me), key = it ? it.kind + it.label : 'hit' + (S.weapon?.k || '');
   if (key === lastAct || !G.A) return; lastAct = key;
   const c = $('actIcon'), g = c.getContext('2d'); g.clearRect(0, 0, 48, 48); g.imageSmoothingEnabled = false;
-  const icon = it ? it.icon : S.weapon === 'espada' ? 'item_espada' : 'guante', f = G.A.frames[icon];
-  if (f) { const s = Math.max(1, Math.floor(44 / Math.max(f[2], f[3]))); drawFrame(g, icon, (48 - f[2] * s) / 2, (48 - f[3] * s) / 2, false, s); }
+  const wIcon = !it && S.weapon?.k && TEMPLATES[S.weapon.k]?.icon, o = wIcon && G.objMap?.[wIcon];
+  const icon = it ? it.icon : S.weapon?.k === 'espada_piedra' ? 'item_espada' : 'guante', f = G.A.frames[icon];
+  if (o) { const s = Math.max(1, Math.floor(40 / Math.max(o[2], o[3]))); g.drawImage(G.obj, o[0], o[1], o[2], o[3], Math.round((48 - o[2] * s) / 2), Math.round((48 - o[3] * s) / 2), o[2] * s, o[3] * s); }
+  else if (f) { const s = Math.max(1, Math.floor(44 / Math.max(f[2], f[3]))); drawFrame(g, icon, (48 - f[2] * s) / 2, (48 - f[3] * s) / 2, false, s); }
   else { const [w, h] = iconSize(icon), s = Math.max(1, Math.floor(40 / Math.max(w, h))); drawIcon(g, icon, Math.round((48 - w * s) / 2), Math.round((48 - h * s) / 2), s); }
-  $('actLabel').textContent = it ? it.label : 'Golpe';
+  $('actLabel').textContent = it ? it.label : FAM[S.weapon?.fam]?.tipo === 'disparo' || FAM[S.weapon?.fam]?.tipo === 'hechizo' ? 'Disparo' : 'Golpe';
 }
 
 // ---------- entrada ----------
 const hitBtn = (e) => S.menuButtons.findIndex((b) => e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h);
-cv.addEventListener('pointermove', (e) => { S.pointer = [e.clientX, e.clientY]; if (S.mode === 'menu') { const i = hitBtn(e); if (i >= 0 && i !== S.menuSel) { S.menuSel = i; Audio.play('click', {vol: 0.5}); } } });
+cv.addEventListener('pointermove', (e) => { S.pointer = [e.clientX, e.clientY]; S.mouseAim = e.pointerType === 'mouse'; if (S.mode === 'menu') { const i = hitBtn(e); if (i >= 0 && i !== S.menuSel) { S.menuSel = i; Audio.play('click', {vol: 0.5}); } } });
 cv.addEventListener('pointerdown', (e) => {
   S.pointer = [e.clientX, e.clientY];
   if (S.gacha) { if (S.gacha.done) { S.gacha = null; openSheet('fuente'); } return; }
@@ -1224,6 +1373,8 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   closePop(); $('gestos').hidden = true;
+  S.mouseAim = e.pointerType === 'mouse';
+  if (e.pointerType === 'mouse' && e.button === 2) { if (S.aim === null) pressAttack(); return; }
   if (S.aim !== null && e.pointerType !== 'mouse') { // en celular: arrastra para apuntar y suelta para lanzar
     S.aimTouch = true; S.aimHold = e.pointerId; $('aimText').textContent = 'Suelta para lanzar';
     try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -1257,6 +1408,8 @@ function joyEnd(e) {
   else flushMove(now0(), true);
 }
 cv.addEventListener('pointerup', joyEnd);
+cv.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && e.button === 2) releaseAttack(); });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerup', (e) => { if (S.aimHold === e.pointerId) { S.aimHold = null; S.pointer = [e.clientX, e.clientY]; throwAim(); } });
 cv.addEventListener('pointercancel', (e) => { if (S.aimHold === e.pointerId) { S.aimHold = null; $('aimText').textContent = aimHint(); } });
 // Apuntar: en celular el blanco queda un poco más arriba del dedo para que se vea.
@@ -1330,13 +1483,16 @@ addEventListener('keydown', (e) => {
   if (S.gacha) { if (S.gacha.done && (k === 'enter' || k === ' ' || k === 'escape')) { S.gacha = null; openSheet('fuente'); } return; }
   if (k === 'escape') { if (S.aim !== null) endAim(); else if (document.querySelector('.sheet:not([hidden])')) closeSheets(); else openMenu(); return; }
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) { S.keys.add(k); e.preventDefault(); }
-  if (k === ' ' || k === 'j' || k === 'e') { action(); e.preventDefault(); }
-  if (k === 'f') attack();
+  if (e.repeat) return;
+  if (k === ' ' || k === 'j' || k === 'e') { actionKey(); e.preventDefault(); }
+  if (k === 'f') pressAttack();
+  if (k === 'shift') rodar();
+  if (k === 'q') cambiarArma();
   if (k === 'enter') { openChat(); e.preventDefault(); }
   if (/^[1-6]$/.test(k)) slotTap(+k - 1);
 });
-addEventListener('keyup', (e) => S.keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => S.keys.clear());
+addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); S.keys.delete(k); if (['f', ' ', 'j', 'e'].includes(k)) releaseAttack(); });
+addEventListener('blur', () => { S.keys.clear(); S.carga = null; });
 
 // ---------- interfaz ----------
 let toastT = 0;
@@ -1360,7 +1516,7 @@ function renderHud() {
       b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', itemName(k));
       if (S.invN[i] > 1) { const s = document.createElement('span'); s.className = 'eq'; s.textContent = S.invN[i]; b.append(s); } b.onclick = () => { if (now0() - (S.dragEnd || 0) > 350) slotTap(i); };
       if (TEMPLATES[k]?.uso === 'lanzar') b.onpointerdown = (e) => { if (e.pointerType !== 'mouse') S.slotDrag = {i, id: e.pointerId, x: e.clientX, y: e.clientY, on: false}; };
-      if (k === 'espada' && S.weapon === 'espada') { const s = document.createElement('span'); s.className = 'eq'; s.textContent = 'EN MANO'; b.append(s); }
+      if (k === 'espada' && S.weapon?.k === 'espada_piedra') { const s = document.createElement('span'); s.className = 'eq'; s.textContent = 'EN MANO'; b.append(s); }
     } else { b.disabled = true; b.setAttribute('aria-label', 'Espacio vacío'); }
     box.append(b);
   }
@@ -1374,7 +1530,7 @@ function slotTap(i) {
   S.sel = i;
   const [verb, hint] = HINTS[k] || ['Usar', ''];
   $('itemPopName').textContent = itemName(k); $('itemPopHint').textContent = hint;
-  $('itemUse').textContent = k === 'espada' && S.weapon === 'espada' ? 'Guardar' : verb;
+  $('itemUse').textContent = k === 'espada' && S.weapon?.k === 'espada_piedra' ? 'Guardar' : verb;
   const g = $('itemPopIcon').getContext('2d'); g.clearRect(0, 0, 32, 32); g.imageSmoothingEnabled = false; drawFrame(g, 'item_' + k, 0, 0, false, 2);
   $('itemPop').hidden = false; renderHud();
 }
@@ -1501,7 +1657,25 @@ $('optSfx').onclick = () => { Audio.toggleSfx(); renderOptions(); Audio.play('cl
 $('optFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
 $('menuBtn').onclick = () => { Audio.play('abrir'); openMenu(); };
 $('onlineBtn').onclick = () => openSheet('online');
-$('actBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); action(); });
+$('actBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); const me = meP(); if (!me || S.mode !== 'game') return;
+  const it = nearInteract(me); if (it) { interact(it); return; }
+  S.actPress = {id: e.pointerId, x: e.clientX, y: e.clientY, a: null};
+  try { $('actBtn').setPointerCapture(e.pointerId); } catch {}
+  if (famMia() === 'arco') pressAttack();
+});
+$('actBtn').addEventListener('pointermove', (e) => {
+  const pr = S.actPress; if (!pr || pr.id !== e.pointerId) return;
+  const dx = e.clientX - pr.x, dy = e.clientY - pr.y; if (Math.hypot(dx, dy) > 14) pr.a = Math.atan2(dy, dx);
+});
+const actUp = (e) => {
+  const pr = S.actPress; if (!pr || pr.id !== e.pointerId) return; S.actPress = null;
+  if (e.type === 'pointercancel') { S.carga = null; return; }
+  const a = pr.a ?? S.mira; if (S.carga) releaseAttack(a); else attack(a);
+};
+$('actBtn').addEventListener('pointerup', actUp); $('actBtn').addEventListener('pointercancel', actUp);
+$('rodarBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); rodar(); });
+$('cambiarBtn').onclick = cambiarArma;
 function openChat() { $('chat').hidden = false; $('chatText').focus(); }
 $('chatBtn').onclick = () => { if ($('chat').hidden) openChat(); else $('chat').hidden = true; };
 $('chat').onsubmit = (e) => { e.preventDefault(); const i = $('chatText'), t = i.value.trim(); if (t) send({t: 'say', text: t}); i.value = ''; i.blur(); $('chat').hidden = true; };
@@ -1510,6 +1684,7 @@ for (const g of ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse']) { // g
   b.onclick = () => { send({t: 'emote', e: g}); $('gestos').hidden = true; if (g === 'sentarse') S.path = null; };
   $('gestos').append(b);
 }
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn'; b.id = 'tranqBtn'; b.setAttribute('aria-label', 'Tranquilo'); b.setAttribute('aria-pressed', 'false'); b.append(iconCanvas('hoja', 3)); b.onclick = () => { send({t: 'tranquilo', on: !S.tranquiloPedido}); $('gestos').hidden = true; }; $('gestos').append(b); }
 $('gestoBtn').onclick = () => { $('gestos').hidden = !$('gestos').hidden; Audio.play('click'); };
 { const g = $('rotateIcon').getContext('2d'); g.fillStyle = '#fff8e6'; g.fillRect(30, 10, 36, 76); g.fillStyle = '#2a1c28'; g.fillRect(34, 16, 28, 60); g.fillStyle = '#63ab3f'; g.fillRect(36, 18, 24, 56); g.fillStyle = '#fff8e6'; g.fillRect(44, 79, 8, 3); }
 
@@ -1518,12 +1693,13 @@ let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   { const [w, h] = medida(); if (w && h && (w !== cv.width || h !== cv.height)) resize(); }
-  try { step(dt, t); updateCamera(dt, t); render(t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); } catch (err) { console.error(err); }
+  const parado = t < S.stopUntil;
+  try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=10').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=11').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
