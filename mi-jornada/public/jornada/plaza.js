@@ -5,7 +5,7 @@ import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=12';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=13';
 import {TEMPLATES} from './plaza-catalog.mjs';
-import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
+import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=11';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
@@ -254,7 +254,11 @@ function demoNet() {
     if (msg.t === 'junto') { Object.assign(p, {map: me.map, x: me.x + msg.dx, y: me.y + (msg.dy || 0)}); bots[i].next = Infinity; bots[i].path = null; deliver(id, handle(room, id, {t: 'move', x: p.x, y: p.y}, Date.now())); return; }
     if (msg.t === 'arma') { const it = rollItem(msg.k, {now: Date.now(), por: 'Demo', serials: room.serials}); addItem(room, 'o' + i, it); deliver(id, handle(room, id, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); return; }
     deliver(id, handle(room, id, msg, Date.now())); };
-  demoDarArma = (k) => { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (!it) return; it.q = TEMPLATES[k].q; addItem(room, 'yo', it); deliver(ME, handle(room, ME, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); };
+  const dadas = new Set();
+  demoDarArma = (k) => { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (!it) return; it.q = TEMPLATES[k].q;
+    // La armería reemplaza el arma en la mano: las que dio antes se van (salvo la de reserva), así la mochila nunca se llena.
+    const bag = bagOf(room, 'yo'); for (const uid of dadas) if (bag.get(uid)?.lugar !== 'equipo:arma2') { bag.delete(uid); dadas.delete(uid); }
+    addItem(room, 'yo', it); dadas.add(it.uid); deliver(ME, handle(room, ME, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); };
   const deliver = (from, out) => {
     const mine = room.players.get(ME);
     for (const {to, map, conn, msg} of out) {
