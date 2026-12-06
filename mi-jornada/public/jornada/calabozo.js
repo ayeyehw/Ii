@@ -110,10 +110,11 @@ export function iniciarCalabozo(dep) {
   for (const n of ['calabozo', 'jefe']) { const a = new window.Audio(`./calabozo/m-${n}.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
   for (const n of ['estrella', 'conteo', 'fanfarria']) { const a = new window.Audio(`./calabozo/s-${n}.mp3?v=1`); a.preload = 'auto'; SFX[n] = a; }
   // grabados: portal, cortes, zombis, jefe
-  for (const n of ['portal', 'corte', 'corte2', 'corte_fuerte', 'carne', 'zgru1', 'zgru2', 'zataque', 'zmuere', 'dolor', 'rodar', 'ola', 'reja', 'jrugido', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) { const a = new window.Audio(`./calabozo/x-${n}.mp3?v=1`); a.preload = 'auto'; SFX[n] = a; }
+  for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) { const a = new window.Audio(`./calabozo/x-${n}.mp3?v=2`); a.preload = 'auto'; SFX[n] = a; }
   const ultimo = {};
   let tema = null;
-  const son = (n, vol = 1) => { if (!Audio.sfxOn || !SFX[n] || performance.now() - (ultimo[n] ?? -1e9) < 70) return; ultimo[n] = performance.now(); const a = SFX[n].cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => {}); };
+  const son = (n, vol = 1) => { if (!SFX[n]) { const v = Object.keys(SFX).filter((k) => k.startsWith(n) && /^\d$/.test(k.slice(n.length))); if (v.length) n = v[Math.floor(Math.random() * v.length)]; }
+    if (!Audio.sfxOn || !SFX[n] || performance.now() - (ultimo[n] ?? -1e9) < 70) return; ultimo[n] = performance.now(); const a = SFX[n].cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => {}); };
   const musica = (n) => { tema = n; };
   function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.5 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
   Audio.callar(true);
@@ -206,7 +207,7 @@ export function iniciarCalabozo(dep) {
       for (const j of jarrones) if (j.hp > 0 && Math.hypot(j.x - cx, j.y - 6 - cy) < F.alcance + 8 && (F.arco >= 360 || F.tipo === 'estocada' || angDif(Math.atan2(j.y - 6 - cy, j.x - cx), a) < 1.4)) romper(j);
       // la espada desvía piedras enemigas
       if (F.desvia) for (const b of balas) if (!b.mia && Math.hypot(b.x - cx, b.y - cy) < F.alcance + 6) { b.mia = true; b.vx *= -1.3; b.vy *= -1.3; b.a += Math.PI; b.dano = base; Audio.play('desvio'); fxAdd('impacto', {x: b.x, y: b.y, dur: 220}); }
-      son(F.tipo === 'giro' || q >= 4 || yo.combo === 2 ? 'corte_fuerte' : F.tipo === 'estocada' || yo.combo === 1 ? 'corte2' : 'corte', 0.7);
+      son(F.tipo === 'giro' || q >= 4 || yo.combo === 2 ? 'corte_fuerte' : 'corte', 0.7);
       if (n) acerto(F.tipo === 'giro' || yo.combo === 2 ? 80 : 50);
     };
     if (F.prepara) { yo.prepara = clock; setTimeout(pega, F.prepara); } else pega();
@@ -259,7 +260,7 @@ export function iniciarCalabozo(dep) {
     const p = PUERTAS[Math.floor(Math.random() * PUERTAS.length)], D = ENEM[k];
     ene.push({k, x: p.x + p.dx * 14 + (Math.random() - 0.5) * 16, y: p.y + p.dy * 14 + (Math.random() - 0.5) * 10, hp: D.hp, max: D.hp, r: D.r, esc: D.esc || 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1500 + Math.random() * 1200});
     fxAdd('polvo', {x: p.x + p.dx * 14, y: p.y + p.dy * 14, dur: 420});
-    if (k !== 'g' && Math.random() < 0.5) son(Math.random() < 0.5 ? 'zgru1' : 'zgru2', 0.5);
+    if (k !== 'g' && Math.random() < 0.5) son('zgru', 0.5);
   }
   function nacerJefe() {
     jefe = {jefe: true, x: 192, y: 40, hp: JEFE_HP, max: JEFE_HP, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
@@ -365,6 +366,7 @@ export function iniciarCalabozo(dep) {
     for (const m of ene) if (!m.muerto) iaEnemigo(m, dt);
     for (let i = 0; i < ene.length; i++) for (let k = i + 1; k < ene.length; k++) { const a = ene[i], b = ene[k]; if (a.muerto || b.muerto) continue; const d = dist(a, b), mm = a.r + b.r; if (d < mm && d > 0) { const p = (mm - d) / 2, ux = (a.x - b.x) / d, uy = (a.y - b.y) / d; a.x += ux * p; a.y += uy * p; b.x -= ux * p; b.y -= uy * p; } }
     ene = ene.filter((e) => !e.muerto || clock - e.muerto < 700);
+    if (jefe && !jefe.muerto && !jefe.entrando && clock > (jefe.queja ??= clock + 3500)) { if (jefe.st === 'piensa' || jefe.st === 'aturdido') { jefe.queja = clock + 4500 + Math.random() * 5000; son('jqueja', 0.75); } }
     if (jefe && !jefe.muerto) { iaJefe(dt); if (!jefe.entrando && jefe.st !== 'aturdido' && dist(jefe, yo) < jefe.r + 6) herirme(1, jefe); }
     // balas
     for (const b of balas) {

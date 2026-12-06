@@ -1,21 +1,28 @@
-corte	0.5	quick sword slash whoosh through the air, sharp metallic swish, video game
-corte2	0.5	fast blade swing whoosh, second slash of a combo, crisp air cut, video game
-corte_fuerte	0.7	heavy powerful sword slash, deep whoosh with metallic ring, strong attack, video game
-carne	0.5	sword hitting a zombie, wet fleshy impact thud, video game hit sound
-zgru1	1.2	zombie groan, low raspy undead moan, short
-zgru2	1.2	hungry zombie snarl and growl, guttural, short
-zataque	0.7	zombie lunging attack, aggressive short grunt with a claw swipe
-zmuere	1.2	zombie dying, gurgling death moan and body collapsing on stone floor
-dolor	0.6	cute small character getting hit, short pained grunt with soft impact, cartoon video game
-rodar	0.5	quick dodge roll, cloth rustle and swift whoosh on stone floor
-ola	1.2	big war drum hit, deep boom with short echo in a stone dungeon
-reja	1.2	heavy iron portcullis gate slamming shut, metal clang and chains, dungeon
-jrugido	2.5	giant stone golem roar, deep rumbling monstrous bellow with rocks grinding
-jcarga	1.2	stone golem charging forward, heavy fast thundering footsteps and rumble
-jchoque	1.2	huge stone body crashing into a dungeon wall, loud rock impact and crumbling debris
-jpisa	1.5	giant monster ground stomp, massive earth shaking boom with shockwave rumble
-jroca	0.8	large rock falling from the ceiling and smashing on stone floor
-jpilar	1.2	stone pillar bursting up out of the ground, grinding rock eruption
-jgolpe	0.5	sword striking solid stone, hard rocky clang with small chips
-jmuere	3	enormous stone golem collapsing and crumbling to pieces, long rockfall rumble, final defeat
-gescupe	0.6	stone gargoyle spitting a magic projectile, short hiss and pop
+portal	2.5	deep magical portal opening and pulling you in, swirling vortex whoosh, ethereal shimmer, rich reverb, fantasy RPG teleport, cinematic
+ola	2	epic fantasy battle wave announcement, huge taiko drum hit with low brass horn stab and cymbal swell, action RPG, cinematic
+corte1	0.6	realistic sword swing, sharp steel blade slicing through the air, fast whoosh, action RPG
+corte2	0.6	quick katana slash, crisp metallic blade whoosh with slight ring, action RPG
+corte3	0.6	sword swipe, swift steel blade cutting air, clean swoosh, action RPG
+corte_fuerte	0.9	heavy two handed sword power slash, deep powerful whoosh with steel ring, action RPG
+carne1	0.5	sword slicing into a zombie, wet fleshy cut with meaty thud, action RPG hit
+carne2	0.5	blade hitting undead flesh, squelchy impact with bone crack, action RPG
+zgru1	1.6	zombie groan, low raspy rotting moan, horror game, realistic
+zgru2	1.6	hungry zombie growling and snarling, guttural throat rattle, horror game
+zgru3	1.6	zombie moaning and gurgling as it shambles closer, creepy undead breath, horror game
+zataque1	0.8	zombie lunging to attack, aggressive snarl with a fast swipe, horror game
+zataque2	0.8	angry zombie screech as it strikes, short violent growl, horror game
+zmuere1	1.5	zombie death, gurgling last moan and body falling on stone floor, horror game
+zmuere2	1.5	undead creature dying, choking rattle then collapse thud, horror game
+dolor1	0.6	young hero getting hit, short pained grunt with a punch impact, action RPG
+dolor2	0.6	hero takes damage, sharp gasp of pain with body hit thud, action RPG
+jrugido	3	colossal stone golem roar, earth shaking monstrous bellow with grinding rocks and deep rumble, boss battle, cinematic
+jqueja1	2	giant stone golem grumbling, deep annoyed growl with rocks creaking, boss monster idle
+jqueja2	2	huge rock monster groaning and huffing, low rumbling breath, boss monster idle
+jqueja3	2	stone titan snarling impatiently, gravelly growl with grinding stone, boss monster idle
+jcarga	1.5	stone golem charging, heavy fast thundering footsteps shaking the ground with a war cry growl
+jchoque	1.5	massive stone body smashing into a dungeon wall, huge rock crash with crumbling debris, cinematic
+jpisa	2	giant boss ground smash, enormous earth shattering slam with shockwave boom and debris, cinematic
+jroca	1	big boulder falling from the ceiling and smashing on stone floor, heavy rock impact
+jpilar	1.5	stone pillar erupting out of the ground, violent rock burst and grinding, cinematic
+jgolpe	0.6	sword striking solid stone armor, hard clang with rock chips, action RPG
+jmuere	4	colossal stone golem final death, painful roar fading into collapsing rockfall and crumbling, cinematic boss defeat
