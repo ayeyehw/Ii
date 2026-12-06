@@ -10,6 +10,7 @@ import {Audio} from './plaza-audio.js?v=11';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
+import {iniciarCalabozo} from './calabozo.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -76,6 +77,7 @@ const hpOf = (p, t) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + 
 // ---------- conexión ----------
 let net = null, firstMe = true;
 function onMsg(m) {
+  if (S.cal) S.cal.msg(m);
   const t = now0(), me = meP();
   switch (m.t) {
     case 'hello': {
@@ -1101,7 +1103,7 @@ function menuItems() {
   if (S.sub === 'press') return [];
   return [
     {id: 'jugar', label: S.logged ? (S.mode === 'menu' && S.entered ? 'Volver' : 'Jugar') : 'Iniciar sesión'},
-    ...(S.logged ? [{id: 'coleccion', label: 'Colección'}] : []),
+    ...(S.logged ? [{id: 'calabozo', label: 'Calabozo'}, {id: 'coleccion', label: 'Colección'}] : []),
     {id: 'novedades', label: 'Novedades'},
     {id: 'opciones', label: 'Opciones'},
   ];
@@ -1148,6 +1150,7 @@ function drawMenu(t) {
 function menuAction(id) {
   Audio.play('abrir');
   if (id === 'jugar') { if (!S.logged) { location.href = './'; return; } enterGame(); }
+  else if (id === 'calabozo') { enterGame(); abrirCalabozo(); }
   else openSheet(id);
 }
 function enterGame(toque = true) {
@@ -1161,6 +1164,18 @@ function enterGame(toque = true) {
 // En celular: pantalla completa y horizontal (donde el navegador lo permite; solo después de un toque).
 function pantallaCompleta() {
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+}
+// Calabozo: zona de batalla encima de la plaza (pantalla propia); el servidor abre y paga la partida.
+function abrirCalabozo() {
+  if (S.cal) return;
+  const go = () => {
+    if (!S.joined) { setTimeout(go, 200); return; }
+    S.keys.clear(); S.joy = null;
+    S.cal = iniciarCalabozo({S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, cortes: {get img() { return CORTES.img.complete ? CORTES.img : null; }, get json() { return CORTES.map; }},
+      fx: {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano},
+      alSalir: () => { S.cal = null; }, otraVez: () => setTimeout(abrirCalabozo, 50)});
+  };
+  go();
 }
 function openMenu() { S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
 function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO) netState('ok'); }
@@ -1728,7 +1743,7 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, botsPelean: (on) => { S.botsPelean = !!on; }, bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=11').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {

@@ -495,3 +495,13 @@ test('tranquilo se guarda en el perfil',()=>{
  const {r}=duelo();handle(r,'c2',{t:'tranquilo',on:true},1000);assert.equal(F(r,'beto').tranquilo,true);
  assert.equal(cleanProfile({tranquilo:true}).tranquilo,true);assert.equal(cleanProfile({}).tranquilo,false);
 });
+test('calabozo: abrir, vencer al jefe y cobrar una sola vez (monedas + objeto)',()=>{
+ const r=createRoom();enter(r,'c1','ana');const c0=r.profiles.get('ana').coins;
+ const id=handle(r,'c1',{t:'calabozo'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
+ const pr=out.find((o)=>o.msg?.t==='calabozoPremio').msg;
+ assert.equal(pr.coins,70);assert.ok(r.profiles.get('ana').coins>=c0+70);
+ assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto del gacha');
+ const otra=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300100).find((o)=>o.msg?.t==='calabozoPremio').msg;
+ assert.equal(otra.coins,0);
+});

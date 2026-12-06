@@ -36,3 +36,4 @@ $('peleaBtn').onclick = () => {
   pz.botsPelean(on); $('peleaBtn').setAttribute('aria-pressed', String(on)); $('peleaBtn').textContent = on ? 'Bots pelean' : 'Bots tranquilos';
 };
 pz.darArma('espada_hierro');
+$('calBtn').onclick = () => pz.calabozo();
