@@ -23,8 +23,13 @@ const OLAS_DE = {
   infierno: [['d', 'i', 'b', 'i'], ['d', 'b', 'i', 'g', 'b', 'i'], ['d', 'd', 'i', 'b', 'g', 'i', 'b'], ['d', 'i', 'b', 'd', 'i', 'g', 'b', 'i'], ['d', 'd', 'i', 'i', 'b', 'b', 'g', 'i', 'd']],
 };
 OLAS = OLAS_DE.fortaleza;
+// hoja del infierno (calabozo/infierno.png): [x, y, ancho, alto]
+const INF = {piso: [[7, 7], [48, 7], [89, 7]], grieta: [[130, 7], [171, 7], [212, 7]], muro: [38, 48, 47, 53], rejaC: [131, 72, 57, 53], rejaA: [192, 72, 57, 53],
+  lava: [[6, 131, 58, 57], [130, 131, 58, 57]], pilar: [[10, 192, 21, 56], [40, 192, 20, 56]], cadena: [[71, 192, 5, 24], [87, 192, 5, 26], [111, 192, 5, 30], [136, 192, 5, 31]],
+  huesos: [[164, 194, 28, 26], [194, 194, 28, 26], [226, 198, 27, 22]], brasero: [71, 102, 134, 165, 197], escombro: [[7, 111, 37, 14], [48, 113, 37, 12], [89, 109, 37, 16]]};
+const CHARCOS = [{x: 20, y: 52}, {x: 306, y: 52}], BRASEROS = [100, 146, 238, 284];
 const JEFE_NOM = {cripta: 'Guardián musgoso', fortaleza: 'Guardián de piedra', infierno: 'Guardián de brasa'};
-const LUZ = {cripta: '#6f8f86', fortaleza: '#7d72a8', infierno: '#c06a5c'};
+const LUZ = {cripta: '#6f8f86', fortaleza: '#7d72a8', infierno: '#a89290'};
 const ENEM = {
   z: {hp: 5, vel: 30, r: 6, dano: 1},
   r: {hp: 3, vel: 54, r: 6, dano: 1},
@@ -164,6 +169,7 @@ export function iniciarCalabozo(dep) {
     A.garg = GARGOLA.map((f) => pintar(f)); A.jefes = Object.fromEntries(Object.keys(MAZMORRAS).map((k) => [k, pintar(GUARDIAN, PAL_JEFE[k] || PAL)])); A.jefe = A.jefes[maz || 'fortaleza'];
     A.spr = {}; for (const n of Object.keys(SPR)) if (n !== 'brujo') cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; if (n === 'soldado' && i) A.spr.brujo = brasa(i); });
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
+    cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
     A.pv = {}; for (const n of Object.keys(PV)) cargar(`./calabozo/v-${n}.png?v=1`).then((i) => { A.pv[n] = i; });
     cargar('./calabozo/ui.png?v=3').then((i) => { A.ui = i; A.armado = hacerArmado(i); ponerCursor(i); });
     listo = true;
@@ -205,7 +211,8 @@ export function iniciarCalabozo(dep) {
   // la mazmorra se elige al entrar ("Otra vez" repite la misma)
   function elegirMaz(k) {
     if (!MAZMORRAS[k] || miNivel() < MAZMORRAS[k].req) { Audio.play('error'); return; }
-    maz = k; OLAS = OLAS_DE[k]; PILARES = k === 'infierno' ? PILARES6 : PILARES4; ESC = escalaMonstruo(k, miNivel());
+    maz = k; OLAS = OLAS_DE[k];
+    if (k === 'infierno') jarrones = jarrones.filter((j) => !CHARCOS.some((c) => j.x > c.x && j.x < c.x + 58 && j.y > c.y && j.y < c.y + 57)); PILARES = k === 'infierno' ? PILARES6 : PILARES4; ESC = escalaMonstruo(k, miNivel());
     if (A.jefes) A.jefe = A.jefes[k];
     fase = 'abriendo'; send({t: 'calabozo', maz: k}); Audio.play('click');
   }
@@ -492,6 +499,7 @@ export function iniciarCalabozo(dep) {
       if (yo.kx) { yo.x += yo.kx * dt; yo.y += yo.ky * dt; yo.kx *= 0.8; yo.ky *= 0.8; if (Math.abs(yo.kx) < 2) yo.kx = yo.ky = 0; }
       const yy = yo.y, porPuerta = fin?.gano && !fin.panel && !rejas && Math.abs(yo.x - 192) < 12 && yy > Y1 - 1;
       chocar(yo, 6);
+      if (maz === 'infierno' && !(yo.rodar && clock - yo.rodar.t0 < 250)) for (const c of CHARCOS) if (yo.x > c.x + 8 && yo.x < c.x + 50 && yo.y > c.y + 10 && yo.y < c.y + 50 && herirme(1)) { vfx('fuego', yo.x + 8, yo.y - 6, 0.4, {desde: 300}); flotar('¡Lava!', yo.x, yo.y - 28, '#ff8a3a'); }
       if (porPuerta) { yo.y = Math.min(yy, H + 6); if (yo.y > H - 6 && !paso.saliendo) { paso.saliendo = clock; son('reja', 0.5); } }
       if (mouse && !tocando) { yo.a = mira(); }
       yo.flip = Math.cos(yo.a) < 0;
@@ -536,9 +544,28 @@ export function iniciarCalabozo(dep) {
 
   // ---------- dibujo ----------
   const tile = (sx, sy, w, h, dx, dy, flip) => { if (!A.set) return; if (flip) { ctx.save(); ctx.translate(dx + w, dy); ctx.scale(-1, 1); ctx.drawImage(A.set, sx, sy, w, h, 0, 0, w, h); ctx.restore(); } else ctx.drawImage(A.set, sx, sy, w, h, dx, dy, w, h); };
+  const pieza = (r, dx, dy) => ctx.drawImage(A.inf, r[0], r[1], r[2], r[3], Math.round(dx), Math.round(dy), r[2], r[3]);
+  function salaInfierno() { // piso de roca con grietas de lava, muro de ladrillo rojo, charcos y braseros
+    ctx.save(); ctx.beginPath(); ctx.rect(16, T, W - 32, H - T - 16); ctx.clip();
+    for (let y = T - 4, j = 0; y < H; y += 36, j++) for (let x = 10, i = 0; x < W; x += 36, i++) { const h = (i * 7 + j * 13 + i * j) % 11, [sx, sy] = h < 1 ? INF.grieta[h % 3] : INF.piso[h % 3]; ctx.drawImage(A.inf, sx, sy, 37, 37, x, y, 37, 37); }
+    ctx.restore();
+    for (const [i, [x, y]] of [[0, [120, 196]], [1, [250, 86]], [2, [40, 120]]]) pieza(INF.escombro[i], x, y);
+    for (const [i, [x, y]] of [[0, [150, 180]], [2, [318, 118]], [1, [70, 196]]]) pieza(INF.huesos[i], x, y);
+    // charcos de lava (queman si los pisas)
+    for (const [i, c] of CHARCOS.entries()) { pieza(INF.lava[i], c.x, c.y); ctx.save(); ctx.globalAlpha = 0.18 + 0.12 * Math.sin(clock / 300 + i); ctx.fillStyle = '#ffd24a'; ctx.fillRect(c.x + 10, c.y + 10, 38, 37); ctx.restore(); }
+    // muro de arriba
+    ctx.save(); ctx.beginPath(); ctx.rect(16, 16, W - 32, 32); ctx.clip(); for (let x = 16; x < W - 16; x += 46) ctx.drawImage(A.inf, INF.muro[0], INF.muro[1], 47, 32, x, 16, 47, 32); ctx.restore();
+    for (const [i, x] of [40, 132, 252, 344].entries()) pieza(INF.cadena[i], x, 18);
+    ctx.fillStyle = '#0c0608'; ctx.fillRect(0, 0, W, 16);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(16, T, W - 32, 6);
+    const fb = Math.floor(clock / 110) % 5;
+    for (const x of BRASEROS) ctx.drawImage(A.inf, INF.brasero[fb], 225, 21, 27, x - 10, 34, 21, 27);
+  }
   function sala() {
     ctx.fillStyle = '#191626'; ctx.fillRect(0, 0, W, H);
+    const inf = maz === 'infierno' && A.inf;
     // suelo de losas (tres variantes)
+    if (inf) salaInfierno(); else {
     ctx.save(); ctx.beginPath(); ctx.rect(16, T, W - 32, H - T - 16); ctx.clip();
     for (let y = T, j = 0; y < H; y += 64, j++) for (let x = 16, i = 0; x < W; x += 64, i++) tile(64 + ((i * 7 + j * 3) % 3) * 64, 16, 64, 64, x, y);
     ctx.restore();
@@ -548,17 +575,19 @@ export function iniciarCalabozo(dep) {
     ctx.save(); ctx.beginPath(); ctx.rect(16, 16, W - 32, 32); ctx.clip(); for (let x = 16; x < W - 16; x += 64) tile(64, 144, 64, 32, x, 16); ctx.restore();
     ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, W, 16);
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(16, T, W - 32, 6); // sombra al pie del muro
+    }
     // costados y abajo
     for (let y = 16; y < H - 16; y += 48) { tile(256, 112, 16, 48, 0, y); tile(256, 112, 16, 48, W - 16, y, true); }
     for (let x = 0; x < W; x += 48) tile(256, 144, 48, 16, x, H - 16);
     // agua que cae del muro
     const fa = Math.floor(clock / 110) % 8;
-    if (A.agua) for (const x of [40, 328]) { ctx.drawImage(A.agua, fa * 16, 0, 16, 32, x, 16, 16, 32); }
+    if (A.agua && !inf) for (const x of [40, 328]) { ctx.drawImage(A.agua, fa * 16, 0, 16, 32, x, 16, 16, 32); }
     // antorchas
     const ft = Math.floor(clock / 100) % 8;
-    if (A.antorcha) for (const x of [88, 152, 232, 296]) ctx.drawImage(A.antorcha, ft * 16, 0, 16, 16, x - 8, 22, 16, 16);
+    if (A.antorcha && !inf) for (const x of [88, 152, 232, 296]) ctx.drawImage(A.antorcha, ft * 16, 0, 16, 16, x - 8, 22, 16, 16);
     // puertas y rejas
     for (const p of PUERTAS) {
+      if (inf && p.dy > 0) { pieza(rejas > 0.5 ? INF.rejaC : INF.rejaA, p.x - 28, -3); continue; }
       const h = p.dy !== 0, bx = h ? p.x - 16 : p.x - 8, by = h ? (p.dy > 0 ? 28 : H - 16) : p.y - 16;
       ctx.fillStyle = '#07050c'; ctx.fillRect(bx, by, h ? 32 : 16, h ? (p.dy > 0 ? 20 : 16) : 32);
       if (h && p.dy > 0) tile(224, 176, 32, 16, bx, 28);
@@ -702,7 +731,8 @@ export function iniciarCalabozo(dep) {
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = LUZ[maz] || LUZ.fortaleza; ctx.fillRect(0, 0, W, H); ctx.restore();
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const fl = 1 + Math.sin(clock / 90) * 0.05;
-    for (const x of [88, 152, 232, 296]) { const g = ctx.createRadialGradient(x, 30, 2, x, 50, 70 * fl); g.addColorStop(0, 'rgba(255,170,80,.42)'); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80, 0, 160, 140); }
+    if (maz === 'infierno') { for (const [x, y, r] of [...BRASEROS.map((x) => [x, 44, 60]), ...PILARES.map(([x, y]) => [x, y - 14, 34]), ...CHARCOS.map((c) => [c.x + 29, c.y + 28, 60])]) { const g = ctx.createRadialGradient(x, y, 2, x, y, r * fl); g.addColorStop(0, 'rgba(255,140,60,.4)'); g.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g; ctx.fillRect(x - r - 10, y - r - 10, r * 2 + 20, r * 2 + 20); } }
+    else for (const x of [88, 152, 232, 296]) { const g = ctx.createRadialGradient(x, 30, 2, x, 50, 70 * fl); g.addColorStop(0, 'rgba(255,170,80,.42)'); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80, 0, 160, 140); }
     if (maz === 'infierno') for (let i = 0; i < 18; i++) { const t = (clock / 1000 + i * 0.37) % 4, x = (i * 53 + Math.sin(clock / 700 + i) * 10) % (W - 40) + 20, y = H - 20 - t * 40; ctx.fillStyle = `rgba(255,${120 + (i % 3) * 40},50,${0.6 * (1 - t / 4)})`; ctx.fillRect(Math.round(x), Math.round(y), 1 + (i % 2), 1 + (i % 2)); }
     const g = ctx.createRadialGradient(yo.x, yo.y - 8, 2, yo.x, yo.y - 8, 52); g.addColorStop(0, 'rgba(255,230,190,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(yo.x - 60, yo.y - 70, 120, 120);
     ctx.restore();
@@ -887,7 +917,7 @@ export function iniciarCalabozo(dep) {
     dibujarMarcas();
     // objetos ordenados por profundidad
     const cosas = [];
-    for (const [x, y] of PILARES) cosas.push({y, d: () => tile(80, 288, 16, 32, x - 8, y - 30)});
+    for (const [i, [x, y]] of PILARES.entries()) cosas.push({y, d: () => { if (maz === 'infierno' && A.inf) pieza(INF.pilar[i % 2], x - 10, y - 54); else tile(80, 288, 16, 32, x - 8, y - 30); }});
     for (const j of jarrones) if (j.hp > 0) cosas.push({y: j.y, d: () => { sombra(j.x, j.y, 5); if (A.jarron) { const f = (clock + j.brillo) % 5000 < 800 ? Math.floor(((clock + j.brillo) % 5000) / 50) : 0; ctx.drawImage(A.jarron, f * 16, 0, 16, 16, j.x - 8, j.y - 15, 16, 16); } }});
     for (const it of items) if (!it.tomado) cosas.push({y: it.y, d: () => { if (A.ui) ui('chico', it.x - 8, it.y - 14 + Math.sin(clock / 200) * 1.5, 1); else corazon(Math.round(it.x - 3), Math.round(it.y - 8 + Math.sin(clock / 200) * 1.5), 1, true); }});
     for (const m of ene) cosas.push({y: m.y, d: () => { if (m.k === 'g') dibujarGargola(m); else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); if (ENEM[m.k].spr) dibujarSpr(m); else dibujarZombi(m); } if (!m.muerto && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } }});
