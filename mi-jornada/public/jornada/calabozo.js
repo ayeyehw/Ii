@@ -7,18 +7,30 @@ const W = 384, H = 224, T = 48; // mundo en pixeles; T = alto del muro de arriba
 const X0 = 26, X1 = 358, Y0 = 60, Y1 = 204; // donde se puede pisar (pies)
 const PUERTAS = [{x: 192, y: 52, dx: 0, dy: 1}, {x: 18, y: 132, dx: 1, dy: 0}, {x: 366, y: 132, dx: -1, dy: 0}, {x: 192, y: 210, dx: 0, dy: -1}];
 const PILARES = [[124, 118], [260, 118], [124, 176], [260, 176]];
+// z zombi · r zombi rojo rápido · G zombi de piedra · g gárgola · o orco · a soldado arquero · b monstruo de sangre · d demonio
 const OLAS = [
-  ['z', 'z', 'z', 'z'],
-  ['z', 'z', 'z', 'z', 'g'],
-  ['z', 'r', 'z', 'r', 'z', 'r', 'g'],
-  ['z', 'r', 'g', 'z', 'r', 'z', 'r', 'g'],
-  ['G', 'r', 'g', 'r', 'z', 'r', 'g', 'z'],
+  ['z', 'z', 'z', 'o'],
+  ['z', 'b', 'z', 'a', 'g'],
+  ['o', 'b', 'z', 'a', 'b', 'g'],
+  ['d', 'b', 'a', 'z', 'o', 'a', 'b'],
+  ['G', 'd', 'b', 'a', 'o', 'r', 'a', 'g'],
 ];
 const ENEM = {
   z: {hp: 5, vel: 30, r: 6, dano: 1},
   r: {hp: 3, vel: 54, r: 6, dano: 1},
   G: {hp: 22, vel: 20, r: 10, dano: 2, esc: 1.5},
   g: {hp: 4, vel: 34, r: 6, dano: 1},
+  o: {hp: 12, vel: 26, r: 7, dano: 1, spr: 'orco', prep: 480, alcance: 22},              // bruto: hachazo
+  a: {hp: 5, vel: 32, r: 6, dano: 1, spr: 'soldado', tirador: true},                      // guarda distancia y dispara flechas
+  b: {hp: 6, vel: 40, r: 6, dano: 1, spr: 'sangre', prep: 520, embiste: true},           // se lanza en línea recta
+  d: {hp: 20, vel: 24, r: 8, dano: 2, spr: 'demonio', prep: 650, alcance: 26, area: 30}, // élite: corte en círculo
+};
+// hojas de los enemigos (Tiny RPG Character Asset Pack): cuadros de 72×46; fila y cantidad de cuadros por animación; cx/fy = centro y pies dentro del cuadro
+const SPR = {
+  orco: {cx: 35, fy: 35, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [4, 4], death: [5, 4]},
+  soldado: {cx: 30, fy: 38, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], attack03: [4, 9], hurt: [5, 4], death: [6, 4]},
+  sangre: {cx: 32, fy: 36, idle: [0, 6], walk: [1, 8], attack01: [2, 8], attack02: [3, 8], hurt: [4, 4], death: [5, 4]},
+  demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
 };
 const JEFE_HP = 190;
 const QCOL = ['#a3a7c2', '#fff8e6', '#9be7a0', '#5fb0e6', '#c07ef0', '#f7c548'];
@@ -102,11 +114,27 @@ export function iniciarCalabozo(dep) {
   medir(); addEventListener('resize', medir);
 
   const A = {}; let listo = false;
+  // interfaz de la mazmorra (corazones, botones y cursor) recortada en una sola hoja
+  const UI = {lleno: [0, 0, 16, 16], medio: [17, 0, 16, 16], vacio: [34, 0, 16, 16], bota: [51, 0, 24, 26], botaP: [76, 0, 24, 24], espada: [101, 0, 24, 26], espadaP: [126, 0, 24, 24], caja: [151, 0, 42, 26], cajaO: [194, 0, 42, 26], cursor: [237, 0, 8, 12]};
+  const ui = (n, x, y, k) => { const r = UI[n]; ctx.drawImage(A.ui, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), r[2] * k, r[3] * k); };
+  function caja9(n, x, y, w, h, k, b = 5) { // estira la caja sin deformar las esquinas
+    const [sx, sy, sw, sh] = UI[n], d = b * k; x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    const cs = [[0, b, 0, d], [b, sw - 2 * b, d, w - 2 * d], [sw - b, b, w - d, d]], fs = [[0, b, 0, d], [b, sh - 2 * b, d, h - 2 * d], [sh - b, b, h - d, d]];
+    for (const [cx0, cw, dx, dw] of cs) for (const [cy0, ch, dy, dh] of fs) ctx.drawImage(A.ui, sx + cx0, sy + cy0, cw, ch, x + dx, y + dy, dw, dh);
+  }
+  function ponerCursor(img) {
+    const k = 3, [sx, sy, sw, sh] = UI.cursor, c = document.createElement('canvas'); c.width = sw * k; c.height = sh * k;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
+    cv.style.cursor = `url(${c.toDataURL()}) 0 0, default`;
+  }
   Promise.all(['set', 'antorcha', 'jarron', 'agua', 'z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`))).then(([set, antorcha, jarron, agua, zq, zc, zg, zm]) => {
     Object.assign(A, {set, antorcha, jarron, agua});
     const rojo = (r, g, b) => [Math.min(255, g * 1.05 + 30), r * 0.55, b * 0.45], piedra = (r, g, b) => [g * 0.62, g * 0.68, g * 0.82];
     A.z = {q: zq, c: zc, g: zg, m: zm}; A.r = {q: teñir(zq, rojo), c: teñir(zc, rojo), g: zg, m: zm}; A.G = {q: teñir(zq, piedra), c: teñir(zc, piedra), g: zg, m: zm};
     A.garg = GARGOLA.map(pintar); A.jefe = pintar(GUARDIAN);
+    A.spr = {}; for (const n of Object.keys(SPR)) cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; });
+    cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
+    cargar('./calabozo/ui.png?v=2').then((i) => { A.ui = i; ponerCursor(i); });
     listo = true;
   });
 
@@ -280,7 +308,7 @@ export function iniciarCalabozo(dep) {
     const p = PUERTAS[Math.floor(Math.random() * PUERTAS.length)], D = ENEM[k];
     ene.push({k, x: p.x + p.dx * 14 + (Math.random() - 0.5) * 16, y: p.y + p.dy * 14 + (Math.random() - 0.5) * 10, hp: D.hp, max: D.hp, r: D.r, esc: D.esc || 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1500 + Math.random() * 1200});
     fxAdd('polvo', {x: p.x + p.dx * 14, y: p.y + p.dy * 14, dur: 420});
-    if (k !== 'g') son('zgru', 0.9);
+    if ('zrG'.includes(k)) son('zgru', 0.9);
   }
   function nacerJefe() {
     jefe = {jefe: true, x: 192, y: 40, hp: JEFE_HP, max: JEFE_HP, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
@@ -321,24 +349,42 @@ export function iniciarCalabozo(dep) {
     if (m.naciendo) { if (clock - m.naciendo > 450) m.naciendo = 0; else return; }
     const D = ENEM[m.k], d = dist(m, yo), a = Math.atan2(yo.y - m.y, yo.x - m.x);
     m.x += m.kx * dt; m.y += m.ky * dt; m.kx *= 0.82; m.ky *= 0.82;
+    if (m.st === 'dash') { // monstruo de sangre: embestida en línea recta
+      const v = 230 * (1 - (clock - m.t) / 380); m.x += Math.cos(m.apuntaA) * v * dt; m.y += Math.sin(m.apuntaA) * v * dt;
+      if (!m.pego && d < m.r + 8) { m.pego = 1; herirme(D.dano, m); }
+      if (clock - m.t > 380) { m.st = 'anda'; m.t = clock; }
+      chocar(m, m.r); return;
+    }
     if (m.st === 'prepara') {
-      if (clock - m.t > (m.k === 'G' ? 700 : 380)) {
+      if (clock - m.t > (D.prep ?? (m.k === 'G' ? 700 : 380))) {
         if (m.k === 'G') { temblor = 4; son('jpisa', 0.5); if (d < 30 && herirme(D.dano, m)) {} }
+        else if (D.embiste) { m.st = 'dash'; m.t = clock; m.pego = 0; son('rodar', 0.8); return; }
+        else if (D.area) { temblor = 3; son('corte_fuerte', 0.8); if (d < D.area) herirme(D.dano, m); }
+        else if (D.alcance) { son('corte_fuerte', 0.6); if (d < D.alcance) herirme(D.dano, m); }
         else if (d < m.r + 14) herirme(D.dano, m);
         m.st = 'anda'; m.t = clock;
-        if (m.k !== 'G') { m.kx = Math.cos(a) * 90; m.ky = Math.sin(a) * 90; }
+        if (m.k !== 'G' && !D.area) { m.kx = Math.cos(a) * 90; m.ky = Math.sin(a) * 90; }
       }
       return;
     }
-    if (m.k === 'g') { // gárgola: guarda distancia y escupe piedras con aviso
+    if (D.tirador) { // soldado: guarda distancia, tensa el arco (línea de aviso) y dispara una flecha
+      const quiere = m.st2 ? 0 : d < 80 ? -1 : d > 140 ? 1 : 0.2 * Math.sin(clock / 700 + m.fase);
+      m.x += Math.cos(a) * D.vel * quiere * dt; m.y += Math.sin(a) * D.vel * quiere * dt; m.mueve = quiere !== 0;
+      if (!m.st2 && clock > m.tiro) { m.st2 = clock; m.tiro = clock + 2600 + Math.random() * 1000; Audio.play('cuerda', {vol: 0.6}); }
+      if (m.st2) m.apuntaA = a; // sigue apuntando hasta soltar
+      if (m.st2 && clock - m.st2 > 700) { m.st2 = 0; const v = 150; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true}); Audio.play('flecha', {vol: 0.7}); }
+    } else if (m.k === 'g') { // gárgola: guarda distancia y escupe piedras con aviso
       const quiere = d < 90 ? -1 : d > 150 ? 1 : 0.15 * Math.sin(clock / 700 + m.fase);
       m.x += Math.cos(a) * D.vel * quiere * dt + Math.cos(a + Math.PI / 2) * 14 * dt * Math.sin(clock / 900 + m.fase); m.y += Math.sin(a) * D.vel * quiere * dt;
       if (clock > m.tiro) { m.st2 = clock; m.tiro = clock + 2300 + Math.random() * 900; m.apuntaA = a; }
       if (m.st2 && clock - m.st2 > 520) { m.st2 = 0; const v = 115; balas.push({x: m.x, y: m.y - 8, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 4}); son('gescupe', 0.6); }
     } else {
       m.x += Math.cos(a) * D.vel * dt; m.y += Math.sin(a) * D.vel * dt;
-      if (d < m.r + (m.k === 'G' ? 18 : 12) && clock - m.t > 500) { m.st = 'prepara'; m.t = clock; son('zataque', 1); if (m.k === 'G') marcas.push({tipo: 'circulo', x: m.x, y: m.y, r: 30, t0: clock, dur: 700, sinDano: true}); }
+      m.mueve = true;
+      if (D.embiste) { if (d < 75 && d > 18 && clock - m.t > 900) { m.st = 'prepara'; m.t = clock; m.apuntaA = a; son('zataque', 0.9); } }
+      else if (d < m.r + (m.k === 'G' ? 18 : D.alcance ? D.alcance - 6 : 12) && clock - m.t > 500) { m.st = 'prepara'; m.t = clock; son('zataque', 1); if (m.k === 'G' || D.area) marcas.push({tipo: 'circulo', x: m.x, y: m.y, r: D.area || 30, t0: clock, dur: D.prep || 700, sinDano: true}); }
     }
+    if (m.st !== 'prepara' || !D.embiste) m.izq = yo.x < m.x;
     m.face = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? 1 : 3) : (Math.sin(a) > 0 ? 0 : 2);
     chocar(m, m.r);
   }
@@ -468,6 +514,29 @@ export function iniciarCalabozo(dep) {
     ctx.drawImage(img, col * 32, row * 32, 32, 32, Math.round(m.x - s / 2), Math.round(m.y - s * 0.87), s, s);
     ctx.restore();
   }
+  function dibujarSpr(m) { // orco, soldado, monstruo de sangre y demonio
+    const D = ENEM[m.k], M = SPR[D.spr], img = A.spr?.[D.spr]; if (!img) return;
+    let an = 'walk', col = Math.floor((clock + m.fase) / 100) % M.walk[1];
+    const prog = (t, dur, n) => Math.min(n - 1, Math.floor(clamp(t / dur, 0, 0.999) * n));
+    if (m.muerto) { an = 'death'; col = prog(clock - m.muerto, 480, 4); }
+    else if (m.hurt && clock - m.hurt < 180) { an = 'hurt'; col = prog(clock - m.hurt, 180, 4); }
+    else if (m.st === 'dash') { an = 'attack02'; col = prog(clock - m.t, 380, M.attack02[1]); }
+    else if (m.st === 'prepara') { an = 'attack01'; col = prog(clock - m.t, (D.prep || 400) + 150, M.attack01[1]); }
+    else if (m.st2) { an = 'attack03'; col = prog(clock - m.st2, 820, M.attack03[1]); }
+    else if (m.naciendo || !m.mueve) { an = 'idle'; col = Math.floor((clock + m.fase) / 140) % M.idle[1]; }
+    const [row] = M[an];
+    // avisos: línea roja del arco y de la embestida
+    if (!m.muerto && (m.st2 || (m.st === 'prepara' && D.embiste))) {
+      const L = m.st2 ? 90 : 75, al = 0.35 + 0.3 * Math.sin(clock / 50);
+      ctx.strokeStyle = `rgba(255,80,90,${al})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(m.apuntaA) * L, m.y - 8 + Math.sin(m.apuntaA) * L); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.save();
+    if (m.naciendo) ctx.globalAlpha = (clock - m.naciendo) / 450;
+    if (m.st === 'prepara' && Math.floor(clock / 60) % 2) ctx.filter = 'brightness(1.8)';
+    ctx.translate(Math.round(m.x), Math.round(m.y - M.fy)); if (m.izq) ctx.scale(-1, 1);
+    ctx.drawImage(img, col * 72, row * 46, 72, 46, -M.cx, 0, 72, 46);
+    ctx.restore();
+  }
   function dibujarGargola(m) {
     const fr = A.garg[Math.floor(clock / 160 + m.fase) % 2], flota = Math.sin(clock / 260 + m.fase) * 2;
     sombra(m.x, m.y, 6);
@@ -538,7 +607,7 @@ export function iniciarCalabozo(dep) {
       }
     }
     fxs = fxs.filter((f) => !f.fin);
-    for (const b of balas) { const [x, y] = P(b.x, b.y); if (b.mia) fx.dibujarBala(ctx, {x, y, a: b.a, fam: b.fam, estilo, t: clock - b.t0, zoom: sc}); else { ctx.fillStyle = PAL.o; ctx.fillRect(x - 3 * sc, y - 3 * sc, 6 * sc, 6 * sc); ctx.fillStyle = PAL.s; ctx.fillRect(x - 2 * sc, y - 2 * sc, 4 * sc, 4 * sc); ctx.fillStyle = PAL.l; ctx.fillRect(x - 2 * sc, y - 2 * sc, 2 * sc, sc); } }
+    for (const b of balas) { const [x, y] = P(b.x, b.y); if (b.mia) fx.dibujarBala(ctx, {x, y, a: b.a, fam: b.fam, estilo, t: clock - b.t0, zoom: sc}); else if (b.flecha && A.flecha) { ctx.save(); ctx.translate(x, y); ctx.rotate(b.a); ctx.drawImage(A.flecha, -10.5 * sc, -4.5 * sc, 21 * sc, 9 * sc); ctx.restore(); } else { ctx.fillStyle = PAL.o; ctx.fillRect(x - 3 * sc, y - 3 * sc, 6 * sc, 6 * sc); ctx.fillStyle = PAL.s; ctx.fillRect(x - 2 * sc, y - 2 * sc, 4 * sc, 4 * sc); ctx.fillStyle = PAL.l; ctx.fillRect(x - 2 * sc, y - 2 * sc, 2 * sc, sc); } }
     // arma en la mano
     if (yo.hp > 0 && w && !(yo.rodar && clock - yo.rodar.t0 < 250)) {
       const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon], [x, y] = P(yo.x + Math.cos(yo.a) * 5, yo.y - 9 + Math.sin(yo.a) * 4);
@@ -559,7 +628,8 @@ export function iniciarCalabozo(dep) {
   function corazon(x, y, s, lleno) { const m = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...']; for (let r = 0; r < m.length; r++) for (let c = 0; c < 7; c++) if (m[r][c] === 'x') { ctx.fillStyle = lleno ? (r === 0 || (r === 1 && c < 2) ? '#ff9aa6' : '#e0384e') : '#3a2f4a'; ctx.fillRect(x + c * s, y + r * s, s, s); } }
   function hud() {
     const b = botones(), u = b.u * dpr;
-    for (let i = 0; i < Math.min(5, yo.max); i++) corazon(u * 3 + i * u * 6.5, u * 3, Math.round(u * 0.75), i < yo.hp);
+    if (A.ui) { const k = Math.max(2, Math.round(u * 0.42)); for (let i = 0; i < Math.min(5, yo.max); i++) ui(i < yo.hp ? 'lleno' : 'vacio', u * 2.5 + i * 15 * k, u * 2.5 - (i < yo.hp && yo.hp <= 1 && Math.sin(clock / 90) > 0 ? k : 0), k); }
+    else for (let i = 0; i < Math.min(5, yo.max); i++) corazon(u * 3 + i * u * 6.5, u * 3, Math.round(u * 0.75), i < yo.hp);
     if (F.energia) { ctx.fillStyle = '#231f30'; ctx.fillRect(u * 3, u * 9.5, u * 30, u * 2); ctx.fillStyle = '#6fa2e0'; ctx.fillRect(u * 3, u * 9.5, u * 30 * yo.energia / 100, u * 2); }
     if (ola && fase !== 'jefe' && fase !== 'victoria') pixelText(ctx, `${Math.min(ola, CAL_OLAS)}/${CAL_OLAS}`, cv.width / 2, u * 7, u * 5, {px: u / 3});
     if (jefe && !jefe.entrando && !jefe.muerto) {
@@ -569,8 +639,9 @@ export function iniciarCalabozo(dep) {
       ctx.fillStyle = fase2() ? '#ff5a4a' : '#e0384e'; ctx.fillRect(x, y + u * 2.5, bw * Math.max(0, jefe.hp) / jefe.max, u * 2);
     }
     if (tocando) { // controles táctiles
-      for (const [bt, lbl] of [[b.ataque, ''], [b.rodar, '']]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
-      if (w) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
+      if (A.ui) { const k = Math.max(2, Math.floor(b.ataque.r * dpr * 2 / 26)), n = apunta ? 'espadaP' : 'espada'; ui(n, b.ataque.x * dpr - 12 * k, b.ataque.y * dpr - 13 * k + (apunta ? 2 * k : 0), k); }
+      else for (const bt of [b.ataque]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
+      if (w && !A.ui) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
       if (joy) { ctx.fillStyle = 'rgba(255,248,230,.16)'; ctx.beginPath(); ctx.arc(joy.ox * dpr, joy.oy * dpr, 46 * dpr, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,248,230,.5)'; ctx.beginPath(); ctx.arc(joy.x * dpr, joy.y * dpr, 18 * dpr, 0, 7); ctx.fill(); }
       if (apunta?.a != null) { const [x, y] = P(yo.x, yo.y - 9); ctx.strokeStyle = 'rgba(255,248,230,.6)'; ctx.lineWidth = sc; ctx.setLineDash([sc * 2, sc * 3]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(apunta.a) * 60 * sc, y + Math.sin(apunta.a) * 60 * sc); ctx.stroke(); ctx.setLineDash([]); }
     }
@@ -582,6 +653,13 @@ export function iniciarCalabozo(dep) {
   const FLECHA = ['..xxxx...', '.x....x..', 'x......x.', 'x.......x', 'x.....xxx', '.x.....x.', '..x......', '...xx....'];
   function botonRodar(b) {
     const rr = b.rodar, x = rr.x * dpr, y = rr.y * dpr, r = rr.r * dpr, rec = clamp((clock - yo.rodarT) / 1000, 0, 1), listo2 = rec >= 1;
+    if (A.ui) { // bota del pack: se hunde al rodar y se oscurece mientras recarga, de abajo hacia arriba
+      const k = Math.max(2, Math.floor(r * 2 / 26)), hundida = yo.rodar && clock - yo.rodar.t0 < 250, x0 = Math.round(x - 12 * k), y0 = Math.round(y - 13 * k);
+      ui(hundida ? 'botaP' : 'bota', x0, y0 + (hundida ? 2 * k : 0), k);
+      if (!listo2) { const hh = Math.round(22 * k * (1 - rec)); ctx.fillStyle = 'rgba(18,15,28,.55)'; ctx.fillRect(x0 + k, y0 + k + 22 * k - hh, 22 * k, hh); }
+      else if (clock - yo.rodarT < 1250) { ctx.globalAlpha = 1 - (clock - yo.rodarT - 1000) / 250; ctx.fillStyle = '#fff8e6'; ctx.fillRect(x0 + k, y0 + k, 22 * k, 22 * k); ctx.globalAlpha = 1; }
+      return;
+    }
     ctx.fillStyle = 'rgba(10,6,20,.45)'; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r, 0, 7); ctx.fill();
     ctx.fillStyle = '#2a1c28'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     ctx.fillStyle = listo2 ? '#fff8e6' : '#b9ad95'; ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, 7); ctx.fill();
@@ -675,7 +753,7 @@ export function iniciarCalabozo(dep) {
     // botones que suben rebotando
     const tb = ease((t - 2000) / 420), by = H2 + u * 4 - (H2 + u * 4 - (y + bh + u * 4)) * tb;
     const b1 = {x: cx - u * 2 - bw * 0.36, y: by, w: bw * 0.36, h: u * 12, id: 'otra'}, b2 = {x: cx + u * 2, y: by, w: bw * 0.36, h: u * 12, id: 'volver'};
-    if (t > 2000) for (const bt of [b1, b2]) { const sel = bt.id === 'otra', bob = sel ? Math.round(Math.sin(clock / 260) * u * 0.6) : 0; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bt.x + u, bt.y + u * 2, bt.w, bt.h); pixelBox(ctx, bt.x, bt.y + bob, bt.w, bt.h, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'}); pixelText(ctx, sel ? 'Otra vez' : 'Volver', bt.x + bt.w / 2, bt.y + bob + bt.h * 0.68, u * 5.5, {fill: '#2a1c28', stroke: null}); }
+    if (t > 2000) for (const bt of [b1, b2]) { const sel = bt.id === 'otra', bob = sel ? Math.round(Math.sin(clock / 260) * u * 0.6) : 0; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bt.x + u, bt.y + u * 2, bt.w, bt.h); if (A.ui) caja9(sel ? 'cajaO' : 'caja', bt.x, bt.y + bob, bt.w, bt.h, Math.max(2, Math.round(u * 0.5))); else pixelBox(ctx, bt.x, bt.y + bob, bt.w, bt.h, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'}); pixelText(ctx, sel ? 'Otra vez' : 'Volver', bt.x + bt.w / 2, bt.y + bob + bt.h * 0.68, u * 5.5, {fill: '#2a1c28', stroke: null}); }
     botonesPanel = t > 2000 ? [b1, b2].map((bt) => ({...bt, x: bt.x / dpr, y: bt.y / dpr, w: bt.w / dpr, h: bt.h / dpr})) : [];
   }
   function panelToque(x, y) { const bt = botonesPanel.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (!bt) return; Audio.play('click'); if (bt.id === 'otra') { cerrar(); dep.otraVez?.(); } else if (fin.gano) { fin.panel = false; fin.oculto = 1; } else cerrar(); }
@@ -694,7 +772,7 @@ export function iniciarCalabozo(dep) {
     for (const [x, y] of PILARES) cosas.push({y, d: () => tile(80, 288, 16, 32, x - 8, y - 30)});
     for (const j of jarrones) if (j.hp > 0) cosas.push({y: j.y, d: () => { sombra(j.x, j.y, 5); if (A.jarron) { const f = (clock + j.brillo) % 5000 < 800 ? Math.floor(((clock + j.brillo) % 5000) / 50) : 0; ctx.drawImage(A.jarron, f * 16, 0, 16, 16, j.x - 8, j.y - 15, 16, 16); } }});
     for (const it of items) if (!it.tomado) cosas.push({y: it.y, d: () => corazon(Math.round(it.x - 3), Math.round(it.y - 8 + Math.sin(clock / 200) * 1.5), 1, true)});
-    for (const m of ene) cosas.push({y: m.y, d: () => { if (m.k === 'g') dibujarGargola(m); else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); dibujarZombi(m); } if (!m.muerto && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } }});
+    for (const m of ene) cosas.push({y: m.y, d: () => { if (m.k === 'g') dibujarGargola(m); else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); if (ENEM[m.k].spr) dibujarSpr(m); else dibujarZombi(m); } if (!m.muerto && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } }});
     if (jefe) cosas.push({y: jefe.y, d: dibujarJefe});
     cosas.push({y: yo.y, d: dibujarYo});
     cosas.sort((a, b) => a.y - b.y).forEach((c) => c.d());
