@@ -170,7 +170,7 @@ export function iniciarCalabozo(dep) {
     A.spr = {}; for (const n of Object.keys(SPR)) if (n !== 'brujo') cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; if (n === 'soldado' && i) A.spr.brujo = brasa(i); });
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
-    cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
+    cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); cargar('./calabozo/jefe-infierno-muere.png?v=1').then((i) => { A.jefeMuere = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
     A.pv = {}; for (const n of Object.keys(PV)) cargar(`./calabozo/v-${n}.png?v=1`).then((i) => { A.pv[n] = i; });
     cargar('./calabozo/ui.png?v=3').then((i) => { A.ui = i; A.armado = hacerArmado(i); ponerCursor(i); });
     listo = true;
@@ -653,7 +653,8 @@ export function iniciarCalabozo(dep) {
     let salto = 0; if (j.st === 'pisa' && !(maz === 'infierno' && A.jefeGolpe)) { const e = clock - j.t, av = fase2() ? 520 : 680; salto = e < av ? Math.sin(e / av * Math.PI) * 18 : 0; }
     sombra(j.x, j.y, 22);
     ctx.save();
-    if (j.muerto) { ctx.globalAlpha = Math.max(0, 1 - (clock - j.muerto) / 1400); }
+    const cae = maz === 'infierno' && A.jefeMuere && j.muerto; // cae, queda tirado y se apaga
+    if (j.muerto) { ctx.globalAlpha = cae ? Math.max(0, 1 - Math.max(0, clock - j.muerto - 1900) / 700) : Math.max(0, 1 - (clock - j.muerto) / 1400); }
     if (j.hurt && clock - j.hurt < 90) ctx.filter = 'brightness(2.2)';
     const dem = maz === 'infierno' && A.jefeInf, iw = img.width * 2, ih = dem ? 60 : img.height * 2, sx = j.x - iw / 2 + temb, sy = j.y - ih + 4 - salto;
     if (dem) { // respira, se balancea al caminar, se agacha antes de atacar y levanta el fuego en el anillo
@@ -662,9 +663,10 @@ export function iniciarCalabozo(dep) {
       if (j.st === 'piensa' && !j.entrando) bob = Math.abs(Math.sin(clock / 160)) * 2;
       if (['embiste', 'pisa', 'anillo', 'escombros', 'pilares'].includes(j.st) && e < 600) { const k = Math.sin(Math.min(1, e / 600) * Math.PI / 2); kx = 1 + 0.06 * k; ky = j.st === 'anillo' ? 1 + 0.08 * k : 1 - 0.08 * k; }
       if (j.st === 'aturdido') ky = 0.94;
-      if (j.muerto) { ky = Math.max(0.2, 1 - (clock - j.muerto) / 1600); if (!j.brasas) { j.brasas = 1; for (let i = 0; i < 5; i++) vfx('fuego', j.x - 16 + i * 8, j.y - 10 - (i % 2) * 14, 0.45, {desde: 200 + i * 120}); } }
+      if (j.muerto) { ky = cae ? 1 : Math.max(0.2, 1 - (clock - j.muerto) / 1600); if (!j.brasas && !cae) { j.brasas = 1; for (let i = 0; i < 5; i++) vfx('fuego', j.x - 16 + i * 8, j.y - 10 - (i % 2) * 14, 0.45, {desde: 200 + i * 120}); } }
       ctx.translate(Math.round(j.x + temb), Math.round(j.y + 3 - salto - bob)); const av = fase2() ? 520 : 680, golpe = A.jefeGolpe && !j.muerto && (j.st === 'pisa' || j.st === 'escombros') && e < av + 700;
-      if (golpe) { // levanta el hacha hasta que cae el golpe y luego lo suelta
+      if (cae) ctx.drawImage(A.jefeMuere, Math.min(8, Math.floor((clock - j.muerto) / 150)) * 88, 0, 88, 88, -44, -74, 88, 88);
+      else if (golpe) { // levanta el hacha hasta que cae el golpe y luego lo suelta
         const f = e < av ? Math.min(3, Math.floor(e / av * 4)) : Math.min(8, 4 + Math.floor((e - av) / 140));
         ctx.scale(1, 1); ctx.drawImage(A.jefeGolpe, f * 88, 0, 88, 88, -44, -74, 88, 88);
       } else { ctx.scale(kx, ky); ctx.drawImage(A.jefeInf, d * 64, 0, 64, 64, -32, -62, 64, 64); }
