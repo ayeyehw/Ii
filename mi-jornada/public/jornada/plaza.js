@@ -10,7 +10,7 @@ import {Audio} from './plaza-audio.js?v=13';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=15';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=16';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=1';
 
 const $ = (id) => document.getElementById(id);
