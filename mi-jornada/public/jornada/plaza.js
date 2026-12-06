@@ -11,7 +11,7 @@ import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=19';
-import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=1';
+import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -332,6 +332,13 @@ function applyHits(hits, t, by) {
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
 const cerca = (x, y) => { const me = meP(); return me ? Math.max(0.15, 1 - Math.hypot(me.x - x, me.y - y) / 200) : 0.5; };
+// Efectos en pixel del golpe: impacto, crítico si es fuerte y el elemento del set.
+function golpePv(x, y, a, estilo, fuerte, tipo = 'golpe') {
+  pvFx(tipo, x, y - 9, {esc: tipo === 'dolor' ? 0.6 : 0.5});
+  if (fuerte) pvFx('crit', x, y - 10, {esc: 0.45});
+  const el = estilo?.elemento, flip = Math.cos(a) < 0;
+  if (el === 'fuego') pvFx('fuego', x, y - 8, {esc: 0.4, flip}); else if (el === 'agua') pvFx('agua', x, y, {esc: 0.32}); else if (el === 'hojas') pvFx('hojas', x, y - 8, {esc: 0.4});
+}
 function addGolpeFx(kind, x, y, t, estilo, dur, extra = {}) { S.golpesFx.push({kind, x, y, t0: t, dur, estilo, sem: Math.random() * 100, ...extra}); }
 // Golpe cuerpo a cuerpo: corte en el ángulo que llegó, impactos y pausa breve al acertar.
 function onHit(m, t) {
@@ -346,6 +353,9 @@ function onHit(m, t) {
   if (fam !== 'puño') Audio.play(m.q >= 5 ? 'corte_leyenda' : fuerte || m.q >= 4 ? (fam === 'hacha' ? 'giro' : 'corte_fuerte') : fam === 'lanza' ? 'estocada' : m.combo === 1 ? 'corte2' : 'corte', {vol});
   else if (!m.hits.length && m.id === S.me) Audio.play('lanzar', {vol: 0.6, rate: 1.4});
   for (const h of m.hits) addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20);
+  if (fam === 'hacha') pvFx('giro', p.x, p.y - 8, {esc: 0.45});
+  else if (fam === 'lanza') pvFx('lanza', p.x + Math.cos(a) * 6, p.y - 9 + Math.sin(a) * 6, {esc: 0.6, rot: a});
+  for (const h of m.hits) golpePv(h.x, h.y, a, estilo, fuerte || m.q >= 5, fam === 'puño' ? 'dolor' : 'golpe');
   acerto(m.hits, m.id, t, fuerte ? 80 : 50, estilo);
   applyHits(m.hits, t, fam === 'puño' ? (m.id === S.me ? 'mine' : '') : 'espada');
   for (const c of S.chicks.values()) if (Math.hypot(c.x - (p.x + Math.cos(a) * 14), c.y - (p.y + Math.sin(a) * 10)) < 18) { c.hopAt = t; c.tx = c.x + Math.cos(a) * 30; c.ty = c.y + Math.sin(a) * 20; Audio.play('cloc', {vol: 0.5}); }
@@ -367,8 +377,8 @@ function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b
 function onPum(m, t) {
   const b = S.balas.get(m.id); S.balas.delete(m.id);
   const estilo = b?.estilo || estiloEfecto(1);
-  if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); Audio.play('explosion_chica', {vol: cerca(m.x, m.y)}); }
-  else if (m.hits.length) addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260);
+  if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); Audio.play('explosion_chica', {vol: cerca(m.x, m.y)}); }
+  else if (m.hits.length) { addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260); const a = b?.a ?? 0; if (b?.fam === 'arco') pvFx('flecha', m.x, m.y - 9, {esc: 0.55, flip: Math.cos(a) < 0}); else if (b?.fam === 'baston') pvFx('magia', m.x, m.y - 9, {esc: 0.6}); for (const h of m.hits) golpePv(h.x, h.y, a, estilo, false); }
   acerto(m.hits, b?.por, t, 45, estilo);
   applyHits(m.hits, t, b?.por === S.me ? 'mine' : '');
 }
