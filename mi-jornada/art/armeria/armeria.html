@@ -135,12 +135,14 @@ body.en-menu .armeria{display:none}
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
 <script>window.PZ_ARMERIA = 1; document.body.classList.add("en-menu");</script>
-<script type="module" src="./plaza.js?v=54"></script>
-<script type="module" src="./armeria.js"></script>
+<script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c3","./plaza-items.mjs":"./plaza-items.mjs?v=c3","./plaza-armas.mjs":"./plaza-armas.mjs?v=c3","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c3","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c3","./plaza-stats.mjs":"./plaza-stats.mjs?v=c3","./plaza-maps.mjs":"./plaza-maps.mjs?v=c3","./plaza-casas.mjs":"./plaza-casas.mjs?v=c3","./casa-core.mjs":"./casa-core.mjs?v=c3"}}</script>
+<script type="module" src="./plaza.js?v=55"></script>
+<script type="module" src="./armeria.js?v=2"></script>
 
 <div class="armeria" id="armeria">
   <button class="px-btn" id="armBtn" type="button" aria-expanded="false">Armas</button>
   <button class="px-btn" id="peleaBtn" type="button" aria-pressed="false">Bots tranquilos</button>
+  <button class="px-btn" id="nivelBtn" type="button">Nv 15</button>
   <button class="px-btn" id="calBtn" type="button">Calabozo</button>
 </div>
 <section class="sheet" id="armas" hidden aria-label="Armería">

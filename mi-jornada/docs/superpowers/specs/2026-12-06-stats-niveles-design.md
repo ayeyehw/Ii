@@ -41,3 +41,12 @@ El inventario de la plaza casi no sirve: el calabozo ignora tu equipo (solo mira
 - Cada nivel: +2 % de daño y +1 corazón cada 10 niveles (solo en la mazmorra).
 - Para equipar: azul nivel 10, morado 20, naranja 30. Lo ya equipado se queda.
 - Fin del calabozo: barra de nivel, "+XP" y "¡Nivel N!" con fanfarria. Inventario: "Nivel N" con barra y "Requiere nivel" en el detalle.
+
+## Parte C (decisiones mías, se pueden corregir)
+- Al entrar al calabozo eliges puerta: **Cripta** (nv 1, solo zombis), **Fortaleza** (nv 15, la de siempre, mismas oleadas) e **Infierno** (nv 30, demonios). Las de más nivel se ven cerradas; "Otra vez" repite la misma.
+- Monstruos al nivel del jugador, dentro del rango (Cripta 1–15, Fortaleza 15–35, Infierno 30–50): vida ×(1 + 2,5 % por nivel), +1 de daño desde el nivel 25 y otro desde el 40. Como el jugador gana 2 % de daño por nivel, la Fortaleza al nivel 15 queda tan difícil como hoy (no se pierde la dificultad).
+- Jefe: Cripta 110, Fortaleza 190, Infierno 300 de vida base (por la misma escala). Guardián musgoso / de piedra / de brasa.
+- Infierno: brujos que tiran tres bolas de fuego en abanico, gárgolas que escupen tres piedras, seis pilares para cubrirse y el jefe lanza anillos de fuego (dos en su segunda fase).
+- Pago: monedas ×0,5 / ×1 / ×2 y experiencia ×1 / ×2,5 / ×4. El servidor guarda la mazmorra en la partida y no la abre si te falta nivel.
+- Armería (página de prueba): botón de nivel 1 / 15 / 30 / 50 para probar las tres; parte en 15 para que la Fortaleza esté abierta.
+- Para navegadores con copias viejas: un mapa de importación pone versión a los módulos compartidos.

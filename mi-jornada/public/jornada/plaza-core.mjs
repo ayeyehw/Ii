@@ -8,7 +8,7 @@ import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-ca
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
-import {pagoCalabozo} from './plaza-calabozo.mjs';
+import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
@@ -670,14 +670,16 @@ export function handle(room, connId, msg, now) {
     }
     case 'calabozo': { // abre una partida del calabozo (una a la vez por conexión)
       if (slow(p, 'calabozo', 2000, now)) return done([]);
-      p.calabozo = {id: Math.random().toString(36).slice(2, 10), t0: now};
-      return done([{to: 'self', msg: {t: 'calabozo', id: p.calabozo.id}}]);
+      const maz = mazmorraDe(msg.maz), req = MAZMORRAS[maz].req;
+      if (nivelDe(f.xp).nivel < req) return done([{to: 'self', msg: {t: 'calabozoNo', maz, n: req}}]);
+      p.calabozo = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
+      return done([{to: 'self', msg: {t: 'calabozo', id: p.calabozo.id, maz}}]);
     }
     case 'calabozoFin': {
       const dia = (room.calDia ||= new Map()), hoy = today(now), d = dia.get(p.owner);
       const pagadas = d && d.d === hoy ? d.n : 0, r = pagoCalabozo(p.calabozo, msg, now, pagadas);
       // la experiencia se paga siempre que la partida sea creíble, aunque ya no queden monedas del día
-      const valida = r || pagoCalabozo(p.calabozo, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe) : 0, antes = nivelDe(f.xp).nivel;
+      const valida = r || pagoCalabozo(p.calabozo, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe, valida.maz) : 0, antes = nivelDe(f.xp).nivel;
       if (p.calabozo && msg.id === p.calabozo.id) p.calabozo = null; // una partida se cobra una sola vez
       if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
       const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;

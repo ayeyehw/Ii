@@ -496,8 +496,8 @@ test('tranquilo se guarda en el perfil',()=>{
  assert.equal(cleanProfile({tranquilo:true}).tranquilo,true);assert.equal(cleanProfile({}).tranquilo,false);
 });
 test('calabozo: abrir, vencer al jefe y cobrar una sola vez (monedas + objeto)',()=>{
- const r=createRoom();enter(r,'c1','ana');const c0=r.profiles.get('ana').coins;
- const id=handle(r,'c1',{t:'calabozo'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const r=createRoom();enter(r,'c1','ana');const c0=r.profiles.get('ana').coins;r.profiles.get('ana').xp=1e6;
+ const id=handle(r,'c1',{t:'calabozo',maz:'fortaleza'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
  const pr=out.find((o)=>o.msg?.t==='calabozoPremio').msg;
  assert.equal(pr.coins,70);assert.ok(r.profiles.get('ana').coins>=c0+70);
@@ -516,6 +516,19 @@ test('calabozo: paga experiencia, también pasado el límite diario de monedas',
  const pr=handle(r,'c1',{t:'calabozoFin',id:id2,olas:2,jefe:false},430000).find((o)=>o.msg?.t==='calabozoPremio').msg;
  assert.equal(pr.coins,0);assert.equal(pr.xp,40);assert.equal(r.profiles.get('ana').xp,200);
  assert.equal(cleanProfile({xp:500}).xp,500);assert.equal(cleanProfile({xp:-3}).xp,0);assert.equal(cleanProfile({}).xp,0);
+});
+test('calabozo: cada mazmorra pide su nivel y paga lo suyo',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const no=handle(r,'c1',{t:'calabozo',maz:'infierno'},1000);
+ assert.deepEqual(no.map((o)=>o.msg),[{t:'calabozoNo',maz:'infierno',n:30}]);
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},4000).find((o)=>o.msg?.t==='calabozo').msg;
+ assert.equal(id.maz,'cripta');
+ const pr=handle(r,'c1',{t:'calabozoFin',id:id.id,olas:5,jefe:true},300000).find((o)=>o.msg?.t==='calabozoPremio').msg;
+ assert.equal(pr.coins,35);assert.equal(pr.xp,160);
+ r.profiles.get('ana').xp=1e6;
+ const id2=handle(r,'c1',{t:'calabozo',maz:'infierno'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const pr2=handle(r,'c1',{t:'calabozoFin',id:id2,olas:5,jefe:true},700000).find((o)=>o.msg?.t==='calabozoPremio').msg;
+ assert.equal(pr2.coins,140);assert.equal(pr2.xp,640);
 });
 test('equipar pide nivel desde azul',()=>{
  const r=createRoom();enter(r,'c1','ana');
