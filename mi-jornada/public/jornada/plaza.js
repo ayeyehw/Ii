@@ -10,7 +10,7 @@ import {Audio} from './plaza-audio.js?v=11';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=1';
+import {iniciarCalabozo} from './calabozo.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -337,7 +337,7 @@ function onHit(m, t) {
   const a = typeof m.a === 'number' ? m.a : m.dir < 0 ? Math.PI : 0, fam = FAM[m.fam] ? m.fam : 'puño', f = FAM[fam];
   p.swingAt = t; p.swingA = a; p.flip = Math.cos(a) < 0; p.sit = false; p.prepara = null; p.combo = m.combo || 0;
   const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
-  if (fam === 'puño') addFx('puño', p.x + Math.cos(a) * 12, p.y - 10 + Math.sin(a) * 8, 220, {flip: Math.cos(a) < 0});
+  if (fam === 'puño') addFx('puño', p.x, p.y - 10, 280, {a});
   else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
     {a, tipo: f.tipo, arco: f.arco, alcance: f.alcance, clave: claveCorte({fam, q: m.q, set: m.set, combo: (m.combo || 0) + 1}), id: m.id});
   const vol = cerca(p.x, p.y);
@@ -1024,7 +1024,14 @@ function drawFx(f, t) {
       break;
     }
     case 'polvo': for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.7 * (1 - k); ctx.fillStyle = i % 2 ? '#e8d6b0' : '#fff8e6'; const r = 2 + k * 6; ctx.fillRect(Math.round(f.x + Math.cos(i * 1.7) * r), Math.round(f.y - 2 - k * 4 + Math.sin(i * 2.3) * r * 0.4), 2, 2); } ctx.globalAlpha = 1; break;
-    case 'puño': if (k < 0.7) drawFrame(ctx, 'guante', f.x - 6 + (f.flip ? -1 : 1) * k * 4, f.y - 6, f.flip, 0.75); break;
+    case 'puño': { // jab: el puño sale rápido en la dirección del golpe, con líneas de velocidad y un ¡pum! al llegar
+      const a = f.a ?? 0, ux = Math.cos(a), uy = Math.sin(a) * 0.85, ext = (k < 0.35 ? k / 0.35 : Math.max(0, 1 - (k - 0.35) / 0.5)) * 13;
+      const px = Math.round(f.x + ux * (5 + ext)), py = Math.round(f.y + uy * (5 + ext));
+      if (k < 0.45) { ctx.fillStyle = 'rgba(255,248,230,.75)'; for (let i = -1; i <= 1; i++) { const ox = -uy * i * 3, oy = ux * i * 3; for (let d = 4; d < 4 + 6 - Math.abs(i) * 2; d++) ctx.fillRect(Math.round(px - ux * d + ox), Math.round(py - uy * d + oy), 1, 1); } }
+      if (k > 0.25 && k < 0.65) { const r = 4 + (k - 0.25) * 18; ctx.fillStyle = k < 0.45 ? '#fff8e6' : '#f7c548'; for (let i = 0; i < 6; i++) { const b = a + i * Math.PI / 3; ctx.fillRect(Math.round(px + ux * 3 + Math.cos(b) * r), Math.round(py + uy * 3 + Math.sin(b) * r * 0.8), 2, 2); } }
+      if (k < 0.85) { ctx.fillStyle = '#2a1c28'; ctx.fillRect(px - 3, py - 3, 7, 7); ctx.fillStyle = '#fff8e6'; ctx.fillRect(px - 2, py - 2, 5, 5); ctx.fillStyle = '#d9bf8c'; ctx.fillRect(px - 2 + (ux > 0 ? 3 : 0), py - 2, 1, 5); ctx.fillRect(px - 2, py + 2, 5, 1); }
+      break;
+    }
   }
 }
 function emoteBubble(name, x, bottom, age) {
