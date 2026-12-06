@@ -8,7 +8,7 @@ import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-ca
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
-import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN} from './plaza-armas.mjs';
+import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
@@ -65,6 +65,7 @@ export function cleanProfile(x, seedLook) {
     day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0,
     bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
     crown: typeof p.crown === 'string' ? p.crown : '',
+    tranquilo: !!p.tranquilo,
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -104,7 +105,7 @@ export function isBanned(room, owner, now) { const u = room.bans.get(owner); ret
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const maxOf = (p) => p.maxHp || MAX_HP;
 const hpNow = (p, now) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now)});
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now)});
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
@@ -182,7 +183,7 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
+const EN_CASA = new Set(['tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -241,7 +242,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   const prevMap = prev ? prev.map : null;
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown});
+  Object.assign(p, {name: firstName(name), look: f.look, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
   refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now));
@@ -280,14 +281,21 @@ function slow(p, what, ms, now) {
   p.lastAct[what] = now; return false;
 }
 // Daño a otra persona; si queda sin vida, vuelve a aparecer en la entrada del mapa.
+// Modo tranquilo: activo desde tranquiloEn (null = apagado).
+const tranqOn = (p, now) => p.tranquiloEn !== undefined && p.tranquiloEn !== null && now >= p.tranquiloEn;
 function damage(room, by, target, dmg, now, push, delay = 0) {
   const out = [];
+  // rodando, recién golpeado o recién aparecido: no recibe daño
+  if (now < (target.rodar || 0) || now < (target.inv || 0) || now < (target.prot || 0)) return {hit: null, out};
+  // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
+  if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
+  target.inv = now + INVULN_GOLPE;
   target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.sit = false;
   if (push) { const nx = target.x + push[0], ny = target.y + push[1]; if (walkable(target.map, nx, ny)) { target.x = Math.round(nx); target.y = Math.round(ny); } }
   const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
   if (target.hp <= 0) {
     const [sx, sy] = MAPS[target.map].spawn, x0 = target.x, y0 = target.y;
-    Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: maxOf(target), lastHit: 0});
+    Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: maxOf(target), lastHit: 0, prot: now + PROTEGE_APARECER});
     if (!walkable(target.map, target.x, target.y)) { target.x = sx; target.y = sy; }
     out.push({to: 'map', map: target.map, msg: {t: 'ko', id: target.id, by: by.id, x0, y0, x: target.x, y: target.y, delay: delay + RESPAWN_KO}});
     // Quien cae con la espada la pierde: vuelve a la piedra del bosque y cualquiera puede sacarla otra vez.
@@ -457,7 +465,7 @@ function evStep(room, now) {
       if (!e.alive.has(q.id)) continue;
       const dd = Math.hypot(q.x - d.x, q.y - d.y); if (dd > EV_R) continue;
       const res = damage(room, q, q, EV_DMG, now, dd > 1 ? [(q.x - d.x) / dd * 10, (q.y - d.y) / dd * 10] : [0, 0]);
-      hits.push(res.hit); more.push(...res.out);
+      if (res.hit) hits.push(res.hit); more.push(...res.out);
     }
     out.push({to: 'map', map: 'plaza', msg: {t: 'boom', id: d.id, x: d.x, y: d.y, hits}}, ...more);
   }
@@ -662,6 +670,18 @@ export function handle(room, connId, msg, now) {
       return done([meMsg(room, p), gearMsg(p)]);
     }
     case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []); // latido: hace avanzar golpes preparados y balas
+    case 'rodar': {
+      if (slow(p, 'rodar', rodarEspera(statsOf(room, p.owner)), now)) return done([]);
+      const a = angulo(msg.a) ?? 0;
+      p.rodar = now + RODAR_MS; p.sit = false;
+      return done([{to: 'map', map: p.map, msg: {t: 'rodar', id: p.id, a}}]);
+    }
+    case 'tranquilo': {
+      if (slow(p, 'tranquilo', 300, now)) return done([]);
+      const on = !!msg.on; f.tranquilo = on;
+      p.tranquiloEn = !on ? null : now - (p.lastHit || 0) < TRANQUILO_ESPERA && p.lastHit ? p.lastHit + TRANQUILO_ESPERA : now;
+      return done([{to: 'map', map: p.map, msg: {t: 'tranquilo', id: p.id, on, en: on ? p.tranquiloEn - now : 0}}, meMsg(room, p)]);
+    }
     case 'throw': {
       const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl], k = it?.tpl;
       if (!tp || tp.uso !== 'lanzar' || it.lugar !== 'mochila' || slow(p, 'throw', 500, now)) return done([]);
@@ -676,7 +696,7 @@ export function handle(room, connId, msg, now) {
         const dd = Math.hypot(o.x - tx, o.y - ty);
         if (dd > r) continue;
         const res = damage(room, p, o, dmg, now, dd > 1 ? [(o.x - tx) / dd * 10, (o.y - ty) / dd * 10] : [0, 0], flight);
-        hits.push(res.hit); out.push(...res.out);
+        if (res.hit) hits.push(res.hit); out.push(...res.out);
       }
       return done([{to: 'map', map: p.map, msg: {t: 'throw', id: p.id, k, x0: p.x, y0: p.y, x: tx, y: ty, flight, hits}}, ...out, meMsg(room, p)]);
     }

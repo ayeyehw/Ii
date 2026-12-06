@@ -454,3 +454,44 @@ test('balas: la espada desvía una flecha si corta a tiempo; si corta tarde reci
  let {b,out}=run(1760);assert.ok(out.some(o=>o.msg.t==='desvio'));assert.equal(b.hp,MAX_HP);
  ({b,out}=run(1300));assert.ok(!out.some(o=>o.msg.t==='desvio'));assert.ok(b.hp<MAX_HP);
 });
+
+// ── Armas: rodada, invulnerabilidad, protección y modo tranquilo ──
+const pega=(r,t)=>golpe(handle(r,'c1',{t:'hit',a:0},t))?.hits.length;
+test('rodar: rodando no se recibe daño; al terminar sí',()=>{
+ const {r}=duelo();const out=handle(r,'c2',{t:'rodar',a:0},1000);assert.ok(out.find(o=>o.msg.t==='rodar'));
+ assert.equal(pega(r,1100),0);assert.equal(pega(r,1600),1);
+});
+test('rodar: no se puede rodar seguido (1 s de espera; menos con Velocidad)',()=>{
+ const {r}=duelo();const rod=(t)=>handle(r,'c2',{t:'rodar',a:0},t).some(o=>o.msg.t==='rodar');
+ assert.ok(rod(1000));assert.ok(!rod(1500));assert.ok(rod(2100));assert.ok(!rod(2200));
+});
+test('después de un golpe hay 450 ms sin daño (no se mata en cadena)',()=>{
+ const {r}=duelo();assert.equal(pega(r,1000),1);assert.equal(pega(r,1430),0);assert.equal(pega(r,1900),1);
+});
+test('al reaparecer tras un KO hay 3 s de protección',()=>{
+ const {r,a,b}=duelo();let t=1000,ko;
+ while(!ko&&t<20000){Object.assign(b,{x:212,y:224});ko=handle(r,'c1',{t:'hit',a:0},t+=500).find(o=>o.msg.t==='ko');}
+ Object.assign(b,{x:a.x+12,y:a.y});assert.equal(pega(r,t+600),0);Object.assign(b,{x:a.x+12,y:a.y});assert.equal(pega(r,t+3200),1);
+});
+test('tranquilo: no recibe ni hace daño a jugadores',()=>{
+ const {r,a,b}=duelo();const o=handle(r,'c2',{t:'tranquilo',on:true},1000);assert.ok(o.find(m=>m.msg.t==='tranquilo'&&m.msg.on));
+ assert.equal(pega(r,1100),0);Object.assign(a,{x:224,y:224});assert.equal(golpe(handle(r,'c2',{t:'hit',a:0},1200)).hits.length,0);
+ assert.equal(a.hp,MAX_HP);
+});
+test('tranquilo: activarlo justo después de un golpe tarda 5 s; apagarlo es inmediato',()=>{
+ const {r,b}=duelo();assert.equal(pega(r,1000),1);
+ const m=handle(r,'c2',{t:'tranquilo',on:true},1500).find(o=>o.msg.t==='tranquilo').msg;assert.ok(m.en>=4400&&m.en<=5000);
+ Object.assign(b,{x:212,y:224});assert.equal(pega(r,3000),1);Object.assign(b,{x:212,y:224});assert.equal(pega(r,7000),0);
+ handle(r,'c2',{t:'tranquilo',on:false},7100);Object.assign(b,{x:212,y:224});assert.equal(pega(r,7600),1);
+});
+test('tranquilo: la bomba de la lluvia sí lo daña; la bomba lanzada por otro no',()=>{
+ const r=createRoom();enter(r,'c1','ana',0,{inv:['bomba']});enter(r,'c2','beto');
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:300,y:240});handle(r,'c2',{t:'tranquilo',on:true},500);
+ const t=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:300,y:240},1000).find(o=>o.msg.t==='throw').msg;assert.equal(t.hits.length,0);assert.equal(b.hp,MAX_HP);
+ Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});F(r,'ana').coins+=50;handle(r,'c1',{t:'lluvia'},2000);handle(r,'c1',{t:'ev'},2000+EV_INTRO);
+ const T=2000+EV_INTRO+300;r.ev.drops.push({id:'z',x:b.x,y:b.y,at:T});handle(r,'c2',{t:'ev'},T);assert.ok(b.hp<MAX_HP);
+});
+test('tranquilo se guarda en el perfil',()=>{
+ const {r}=duelo();handle(r,'c2',{t:'tranquilo',on:true},1000);assert.equal(F(r,'beto').tranquilo,true);
+ assert.equal(cleanProfile({tranquilo:true}).tranquilo,true);assert.equal(cleanProfile({}).tranquilo,false);
+});

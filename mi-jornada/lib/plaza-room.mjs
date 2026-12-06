@@ -15,7 +15,7 @@ export const REGALOS = [
 ];
 const sha256 = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
-const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin, hp: p.hp, lastHit: p.lastHit, weapon: p.weapon || null});
+const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin, hp: p.hp, lastHit: p.lastHit, weapon: p.weapon || null, tranquiloEn: p.tranquiloEn ?? null});
 
 export class PlazaRoom {
   constructor(ctx, env) {
