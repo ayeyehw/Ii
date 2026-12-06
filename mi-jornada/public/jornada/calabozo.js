@@ -81,7 +81,17 @@ export function iniciarCalabozo(dep) {
   document.body.append(cv);
   const ctx = cv.getContext('2d');
   let dpr = 1, sc = 2, ox = 0, oy = 0;
-  function medir() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; sc = Math.min(cv.width / W, cv.height / H); ox = Math.round((cv.width - W * sc) / 2); oy = Math.round((cv.height - H * sc) / 2); }
+  function medir() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; sc = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / W), Math.ceil(cv.height / H)); camSnap = true; }
+  // cámara como la de la plaza: zoom entero que llena la pantalla y sigue al personaje con suavidad
+  let camX = 0, camY = 0, camSnap = true, camT = 0;
+  function camara(now) {
+    const vw = cv.width / sc, vh = cv.height / sc, dt = Math.min(0.05, (now - (camT || now)) / 1000); camT = now;
+    let fx = yo.x, fy = yo.y - 10;
+    if (jefe?.entrando) { fx = (yo.x + jefe.x) / 2; fy = (yo.y + jefe.y) / 2 - 10; }
+    const tx = W <= vw ? (W - vw) / 2 : clamp(fx - vw / 2, 0, W - vw), ty = H <= vh ? (H - vh) / 2 : clamp(fy - vh / 2, 0, H - vh);
+    if (camSnap) { camX = tx; camY = ty; camSnap = false; } else { const k = 1 - Math.exp(-dt * 6); camX += (tx - camX) * k; camY += (ty - camY) * k; }
+    ox = -Math.round(camX * sc); oy = -Math.round(camY * sc);
+  }
   medir(); addEventListener('resize', medir);
 
   const A = {}; let listo = false;
@@ -107,16 +117,16 @@ export function iniciarCalabozo(dep) {
 
   // música (oleadas / jefe) y sonidos propios del calabozo; respetan los interruptores de música y sonido
   const MUS = {}, SFX = {};
-  for (const n of ['calabozo', 'jefe']) { const a = new window.Audio(`./calabozo/m-${n}.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
+  for (const n of ['calabozo', 'jefe']) { const a = new window.Audio(`./calabozo/m-${n}2.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
   for (const n of ['estrella', 'conteo', 'fanfarria']) { const a = new window.Audio(`./calabozo/s-${n}.mp3?v=1`); a.preload = 'auto'; SFX[n] = a; }
   // grabados: portal, cortes, zombis, jefe
-  for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) { const a = new window.Audio(`./calabozo/x-${n}.mp3?v=2`); a.preload = 'auto'; SFX[n] = a; }
+  for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) { const a = new window.Audio(`./calabozo/x-${n}.mp3?v=3`); a.preload = 'auto'; SFX[n] = a; }
   const ultimo = {};
   let tema = null;
   const son = (n, vol = 1) => { if (!SFX[n]) { const v = Object.keys(SFX).filter((k) => k.startsWith(n) && /^\d$/.test(k.slice(n.length))); if (v.length) n = v[Math.floor(Math.random() * v.length)]; }
     if (!Audio.sfxOn || !SFX[n] || performance.now() - (ultimo[n] ?? -1e9) < 70) return; ultimo[n] = performance.now(); const a = SFX[n].cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => {}); };
   const musica = (n) => { tema = n; };
-  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.5 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
+  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.38 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
   Audio.callar(true);
   send({t: 'calabozo'});
   son('portal', 0.8);
@@ -224,7 +234,7 @@ export function iniciarCalabozo(dep) {
     if (e.hp <= 0) morir(e);
   }
   function morir(e) {
-    e.muerto = clock; son(e.jefe ? 'jmuere' : e.k === 'g' ? 'jroca' : 'zmuere', e.jefe ? 1 : 0.6);
+    e.muerto = clock; son(e.jefe ? 'jmuere' : e.k === 'g' ? 'jroca' : 'zmuere', e.jefe ? 1 : 0.9);
     if (e.jefe) { temblor = 8; fase = 'victoria'; faseT = clock; musica(null); return; }
     if (Math.random() < 0.12) items.push({k: 'corazon', x: e.x, y: e.y, t0: clock});
   }
@@ -260,7 +270,7 @@ export function iniciarCalabozo(dep) {
     const p = PUERTAS[Math.floor(Math.random() * PUERTAS.length)], D = ENEM[k];
     ene.push({k, x: p.x + p.dx * 14 + (Math.random() - 0.5) * 16, y: p.y + p.dy * 14 + (Math.random() - 0.5) * 10, hp: D.hp, max: D.hp, r: D.r, esc: D.esc || 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1500 + Math.random() * 1200});
     fxAdd('polvo', {x: p.x + p.dx * 14, y: p.y + p.dy * 14, dur: 420});
-    if (k !== 'g' && Math.random() < 0.5) son('zgru', 0.5);
+    if (k !== 'g') son('zgru', 0.9);
   }
   function nacerJefe() {
     jefe = {jefe: true, x: 192, y: 40, hp: JEFE_HP, max: JEFE_HP, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
@@ -317,7 +327,7 @@ export function iniciarCalabozo(dep) {
       if (m.st2 && clock - m.st2 > 520) { m.st2 = 0; const v = 115; balas.push({x: m.x, y: m.y - 8, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 4}); son('gescupe', 0.6); }
     } else {
       m.x += Math.cos(a) * D.vel * dt; m.y += Math.sin(a) * D.vel * dt;
-      if (d < m.r + (m.k === 'G' ? 18 : 12) && clock - m.t > 500) { m.st = 'prepara'; m.t = clock; son('zataque', m.k === 'G' ? 0.9 : 0.55); if (m.k === 'G') marcas.push({tipo: 'circulo', x: m.x, y: m.y, r: 30, t0: clock, dur: 700, sinDano: true}); }
+      if (d < m.r + (m.k === 'G' ? 18 : 12) && clock - m.t > 500) { m.st = 'prepara'; m.t = clock; son('zataque', 1); if (m.k === 'G') marcas.push({tipo: 'circulo', x: m.x, y: m.y, r: 30, t0: clock, dur: 700, sinDano: true}); }
     }
     m.face = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? 1 : 3) : (Math.sin(a) > 0 ? 0 : 2);
     chocar(m, m.r);
@@ -366,6 +376,7 @@ export function iniciarCalabozo(dep) {
     for (const m of ene) if (!m.muerto) iaEnemigo(m, dt);
     for (let i = 0; i < ene.length; i++) for (let k = i + 1; k < ene.length; k++) { const a = ene[i], b = ene[k]; if (a.muerto || b.muerto) continue; const d = dist(a, b), mm = a.r + b.r; if (d < mm && d > 0) { const p = (mm - d) / 2, ux = (a.x - b.x) / d, uy = (a.y - b.y) / d; a.x += ux * p; a.y += uy * p; b.x -= ux * p; b.y -= uy * p; } }
     ene = ene.filter((e) => !e.muerto || clock - e.muerto < 700);
+    if (clock > (paso.gru ??= clock + 2500)) { paso.gru = clock + 2200 + Math.random() * 2800; const vivos = ene.filter((m) => !m.muerto && !m.naciendo && m.k !== 'g'); if (vivos.length) son('zgru', 0.75); }
     if (jefe && !jefe.muerto && !jefe.entrando && clock > (jefe.queja ??= clock + 3500)) { if (jefe.st === 'piensa' || jefe.st === 'aturdido') { jefe.queja = clock + 4500 + Math.random() * 5000; son('jqueja', 0.75); } }
     if (jefe && !jefe.muerto) { iaJefe(dt); if (!jefe.entrando && jefe.st !== 'aturdido' && dist(jefe, yo) < jefe.r + 6) herirme(1, jefe); }
     // balas
@@ -663,6 +674,7 @@ export function iniciarCalabozo(dep) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#0b0912'; ctx.fillRect(0, 0, cv.width, cv.height);
     if (!listo) { pixelText(ctx, '…', cv.width / 2, cv.height / 2, 40, {}); return; }
+    camara(performance.now());
     const tx = (Math.random() - 0.5) * temblor * sc, ty = (Math.random() - 0.5) * temblor * sc;
     ctx.setTransform(sc, 0, 0, sc, ox + tx, oy + ty); ctx.imageSmoothingEnabled = false;
     sala(); flechaSalida();
