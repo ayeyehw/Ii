@@ -699,7 +699,7 @@ export function iniciarCalabozo(dep) {
     }
     if (on && brillo) { ctx.fillStyle = '#fff8e6'; const r = p * 7 + Math.sin(clock / 120) * p; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + clock / 500; ctx.fillRect(x + Math.cos(a) * r - p / 2, y + Math.sin(a) * r - p / 2, p, p); } }
   }
-  function moneda(x, y, r) { const sx = Math.max(0.25, Math.abs(Math.cos(clock / 180))); ctx.fillStyle = '#2a1c28'; ctx.fillRect(x - r * sx - r * 0.15, y - r * 1.15, (r * sx + r * 0.15) * 2, r * 2.3); ctx.fillStyle = '#f7c548'; ctx.fillRect(x - r * sx, y - r, r * sx * 2, r * 2); ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - r * sx * 0.6, y - r * 0.8, r * sx * 0.5, r * 0.6); ctx.fillStyle = '#d98a2b'; ctx.fillRect(x - r * sx * 0.2, y - r * 0.5, r * sx * 0.4, r); }
+  function moneda(x, y, r) { const sx = Math.max(0.25, Math.abs(Math.cos(clock / 180))); ctx.fillStyle = '#14203a'; ctx.fillRect(x - r * sx - r * 0.15, y - r * 1.15, (r * sx + r * 0.15) * 2, r * 2.3); ctx.fillStyle = '#4fa8ff'; ctx.fillRect(x - r * sx, y - r, r * sx * 2, r * 2); ctx.fillStyle = '#d4f0ff'; ctx.fillRect(x - r * sx * 0.6, y - r * 0.8, r * sx * 0.5, r * 0.6); ctx.fillStyle = '#2a6fd0'; ctx.fillRect(x - r * sx * 0.2, y - r * 0.5, r * sx * 0.4, r); }
   function titulo(txt, cx, y, size, cols) {
     ctx.font = `700 ${size}px ${FONT}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     const ws = [...txt].map((c) => ctx.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0), o = size / 14; let x = cx - tot / 2;
@@ -744,7 +744,7 @@ export function iniciarCalabozo(dep) {
       const xx = L + bwL * (i + 0.5) / datos.length, vy = by0 + bh0 * 0.45;
       if (et === 'Monedas') moneda(xx - u * 7, vy - u * 2.4, u * 2.2);
       if (et === 'Vida' && A.ui) { const kh = Math.max(1, Math.round(u * 0.22)); for (let h = 0; h < yo.max; h++) ui(h < yo.hp ? 'chico' : 'vacio', xx - yo.max * 6 * kh + h * 12 * kh - 2 * kh, vy - 12 * kh, kh); }
-      else txt(val, xx + (et === 'Monedas' ? u * 2.5 : 0), vy, u * 5, et === 'Monedas' ? '#f7c548' : '#fff8e6');
+      else txt(val, xx + (et === 'Monedas' ? u * 2.5 : 0), vy, u * 5, et === 'Monedas' ? '#6fc3ff' : '#fff8e6');
       pixelText(ctx, et, xx, by0 + bh0 * 0.8, u * 3, {fill: '#8f98b5', stroke: null});
     });
     // estrellas si ganaste: ganar, terminar con 3 corazones o más, y en menos de 3 minutos
