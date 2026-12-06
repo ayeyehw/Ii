@@ -37,12 +37,24 @@ gear('botas_viento', 'Botas del Viento', 'pies', 3, 'botas', {agi: [3, 5], vel: 
 // ── anillos ──
 gear('anillo_cobre', 'Anillo de cobre', 'anillo', 1, 'anillo', {cri: [1, 2]});
 gear('anillo_brasa', 'Anillo de Brasa', 'anillo', 2, 'anillo', {int: [2, 3], cri: [1, 2]}, {set: 'brasa'});
-// ── armas ──
-gear('arco_rama', 'Arco de rama', 'arma', 1, 'arco', {agi: [1, 3]}, {sub: 'arcos'});
-gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'baston', {int: [1, 3]}, {sub: 'bastones'});
-gear('arco_halcon', 'Arco del Halcón', 'arma', 4, 'arco', {agi: [4, 7], cri: [2, 4]}, {sub: 'arcos', txt: 'Silba antes de que sueltes la cuerda.'});
-gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'baston', {int: [4, 6], fue: [1, 2]}, {sub: 'bastones', set: 'brasa'});
-gear('espada_piedra', 'Espada de la Piedra', 'arma', 5, null, {fue: [6, 6], cri: [3, 3]}, {sub: 'espadas', atlas: 'item_espada', icon: undefined, unico: true, liga: 'libre', precio: 0, txt: 'Si caes con ella, vuelve a su piedra.'});
+// ── armas: cada una trae su familia (fam), que decide cómo se juega (ver plaza-armas.mjs) ──
+gear('espada_palo', 'Espada de palo', 'arma', 0, 'espada', {fue: [1, 1]}, {sub: 'espadas', fam: 'espada', txt: 'Para practicar. O para pelear de verdad, si hace falta.'});
+gear('espada_hierro', 'Espada de hierro', 'arma', 2, 'espada', {fue: [2, 4]}, {sub: 'espadas', fam: 'espada'});
+gear('espada_brasa', 'Espada de Brasa', 'arma', 3, 'espada', {fue: [3, 5], cri: [1, 2]}, {sub: 'espadas', fam: 'espada', set: 'brasa', txt: 'Deja el aire oliendo a carbón.'});
+gear('espada_piedra', 'Espada de la Piedra', 'arma', 5, null, {fue: [6, 6], cri: [3, 3]}, {sub: 'espadas', fam: 'espada', atlas: 'item_espada', icon: undefined, unico: true, liga: 'libre', precio: 0, txt: 'Si caes con ella, vuelve a su piedra.'});
+gear('lanza_cana', 'Lanza de caña', 'arma', 1, 'lanza', {fue: [1, 2], agi: [1, 1]}, {sub: 'lanzas', fam: 'lanza'});
+gear('lanza_guardian', 'Lanza del Guardián', 'arma', 3, 'lanza', {fue: [3, 5], agu: [1, 3]}, {sub: 'lanzas', fam: 'lanza', set: 'guardian'});
+gear('hacha_lenador', 'Hacha de leñador', 'arma', 1, 'hacha', {fue: [2, 3]}, {sub: 'hachas', fam: 'hacha', txt: 'Todavía tiene astillas.'});
+gear('martillo_fuente', 'Martillo de la Fuente', 'arma', 4, 'martillo', {fue: [5, 7], agu: [2, 3]}, {sub: 'hachas', fam: 'hacha', set: 'guardian', txt: 'Suena como una ola al caer.'});
+gear('arco_rama', 'Arco de rama', 'arma', 1, 'arco', {agi: [1, 3]}, {sub: 'arcos', fam: 'arco'});
+gear('arco_musgo', 'Arco de musgo', 'arma', 2, 'arco', {agi: [2, 4]}, {sub: 'arcos', fam: 'arco', set: 'bosque'});
+gear('arco_halcon', 'Arco del Halcón', 'arma', 4, 'arco', {agi: [4, 7], cri: [2, 4]}, {sub: 'arcos', fam: 'arco', txt: 'Silba antes de que sueltes la cuerda.'});
+gear('honda', 'Honda de goma', 'arma', 0, 'honda', {agi: [1, 1]}, {sub: 'tirador', fam: 'tirador'});
+gear('ballesta', 'Ballesta de taller', 'arma', 2, 'ballesta', {agi: [2, 3], cri: [1, 2]}, {sub: 'tirador', fam: 'tirador'});
+gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cri: [2, 4]}, {sub: 'tirador', fam: 'tirador', set: 'brasa', txt: 'Más ruido que puntería. Casi siempre.'});
+gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'baston', {int: [1, 3]}, {sub: 'bastones', fam: 'baston'});
+gear('baston_musgo', 'Bastón de musgo', 'arma', 2, 'baston', {int: [2, 4]}, {sub: 'bastones', fam: 'baston', set: 'bosque'});
+gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'baston', {int: [4, 6], fue: [1, 2]}, {sub: 'bastones', fam: 'baston', set: 'brasa'});
 // ── mano secundaria ──
 gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3]}, {sub: 'escudos'});
 gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2]}, {sub: 'escudos', set: 'guardian'});
@@ -142,5 +154,5 @@ export const LEGACY = {bomba: 'bomba', fuego: 'fuego', corazon: 'corazon', estre
 // Si un único viejo ya existe (antes podía haber varias espadas), quien tenía otra recibe esto en su lugar.
 export const LEGACY_FALLBACK = {espada_piedra: 'arco_halcon'};
 
-export const SPAWN_POOL = ['bomba', 'fuego', 'corazon', 'estrella', 'hongo', 'rosa', 'trigo', 'madera', 'mineral', 'pez', 'bota_vieja', 'pocion_roja', 'pocion_verde', 'casco_cuero', 'guantes_trabajo', 'botas_camino', 'anillo_cobre', 'trebol', 'llave_bronce'];
-export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa'];
+export const SPAWN_POOL = ['bomba', 'fuego', 'corazon', 'estrella', 'hongo', 'rosa', 'trigo', 'madera', 'mineral', 'pez', 'bota_vieja', 'pocion_roja', 'pocion_verde', 'casco_cuero', 'guantes_trabajo', 'botas_camino', 'anillo_cobre', 'trebol', 'llave_bronce', 'espada_palo', 'honda', 'lanza_cana', 'hacha_lenador'];
+export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa', 'espada_hierro', 'arco_musgo', 'ballesta', 'baston_musgo', 'espada_brasa', 'lanza_guardian'];

@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=11';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=10';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=11';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=10';
@@ -1523,7 +1523,7 @@ function frame(t) {
 }
 if (DEMO) window.__pz = {S, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=8').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=9').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

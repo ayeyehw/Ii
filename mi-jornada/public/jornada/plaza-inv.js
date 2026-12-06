@@ -1,7 +1,7 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=10';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=11';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {MUESTRAS} from './casa/mochila.js?v=2';
@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida'], ['fue', 'Fuerza'], ['agi', 'Agilidad'], ['agu', 'Aguante'], ['int', 'Intelecto'], ['cri', 'Crítico'], ['vel', 'Velocidad']];
 const STAT_N = Object.fromEntries(STAT);
 const SLOT_NAME = {cabeza: 'Cabeza', collar: 'Cuello', hombros: 'Hombros', capa: 'Espalda', pecho: 'Pecho', manos: 'Manos', piernas: 'Piernas', pies: 'Pies', anillo: 'Dedo', arma: 'Mano principal', secundaria: 'Mano secundaria', abalorio: 'Abalorio'};
-const SIL = {cabeza: 'casco', collar: 'collar', hombros: 'hombreras', capa: 'capa', pecho: 'peto', manos: 'guantes', piernas: 'pantalones', pies: 'botas', anillo1: 'anillo', anillo2: 'anillo', arma: 'baston', secundaria: 'escudo', abalorio: 'abalorio'};
+const SIL = {cabeza: 'casco', collar: 'collar', hombros: 'hombreras', capa: 'capa', pecho: 'peto', manos: 'guantes', piernas: 'pantalones', pies: 'botas', anillo1: 'anillo', anillo2: 'anillo', arma: 'espada', arma2: 'arco', secundaria: 'escudo', abalorio: 'abalorio'};
 const TABS = [['todo', 'mochila'], ['equipo', 'peto'], ['consumible', 'pocion_roja'], ['material', 'madera'], ['otro', 'llave']];
 const TAB_NAME = {todo: 'Todo', equipo: 'Equipo', consumible: 'Consumibles', material: 'Materiales', otro: 'Otros'};
 // colores sobre papel (más oscuros que en WoW para que se lean en crema)
@@ -40,7 +40,7 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=1'), fetch('./plaza/ui.json?v=1').then((r) => r.json()), loadImg('./plaza/objetos.png?v=1'), fetch('./plaza/objetos.json?v=1').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=1'), fetch('./plaza/ui.json?v=1').then((r) => r.json()), loadImg('./plaza/objetos.png?v=2'), fetch('./plaza/objetos.json?v=2').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
   [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=1'), fetch('./casa/iconos.json?v=1').then((r) => r.json()).catch(() => ({}))]);
 }
@@ -135,10 +135,10 @@ function draw() {
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
   ctx.drawImage(ch, X(200), Y(26), 72 * U, 72 * U);
   text('Nivel de objeto ' + ilvl(), 236, 112, {size: 7, color: INK2, align: 'center'});
-  const L = ['cabeza', 'collar', 'hombros', 'capa', 'pecho'], R = ['manos', 'piernas', 'pies', 'anillo1', 'anillo2'], B = ['arma', 'secundaria', 'abalorio'];
+  const L = ['cabeza', 'collar', 'hombros', 'capa', 'pecho'], R = ['manos', 'piernas', 'pies', 'anillo1', 'anillo2'], B = ['arma', 'arma2', 'secundaria', 'abalorio'];
   L.forEach((k, i) => slot(EQ[k], 172, 22 + i * 22, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
   R.forEach((k, i) => slot(EQ[k], 280, 22 + i * 22, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
-  B.forEach((k, i) => slot(EQ[k], 204 + i * 22, 122, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
+  B.forEach((k, i) => slot(EQ[k], 193 + i * 22, 122, {key: k, onTap: () => EQ[k] && pick(EQ[k], k)}));
   // cerrar: una esquina doblada arriba a la derecha
   ctx.fillStyle = '#c9a874'; ctx.fillRect(X(BW - 22), Y(5), 10 * U, 10 * U); text('×', BW - 17, 13, {size: 9, color: INK, align: 'center', weight: 700});
   hit(BW - 24, 3, 14, 14, close);
@@ -190,7 +190,7 @@ function nine(name, x, y, w, h, b) { // 9-slice con bordes de b pixeles
 }
 function drawTip() {
   if (!selRect) return;
-  const worn = Object.values(EQ).some((e) => e.uid === sel.uid), eqKey = sel.slot === 'anillo' ? (EQ.anillo1 ? 'anillo2' : 'anillo1') : sel.slot;
+  const worn = Object.values(EQ).some((e) => e.uid === sel.uid), eqKey = sel.slot === 'anillo' ? (EQ.anillo1 ? 'anillo2' : 'anillo1') : sel.slot === 'arma' && EQ.arma && !EQ.arma2 ? 'arma2' : sel.slot;
   const cmp = !worn && sel.cat === 'equipo' ? EQ[eqKey] : null;
   const W = 118, lines = wrapLines(tipLines(sel, cmp), W - 14);
   let h = 8; for (const l of lines) h += (l.gap || 0) + (l.size || 8) + 2;

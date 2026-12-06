@@ -105,8 +105,8 @@ test('statsOf suma equipo y bonificación de conjunto (2)', () => {
 });
 
 test('combatOf', () => {
-  assert.deepEqual(combatOf({agu: 12, fue: 12, cri: 30, agi: 40, int: 0, vel: 0}), {maxHp: 7, dmgBonus: 1, crit: 0.25, speed: 1.15});
-  assert.deepEqual(combatOf({agu: 0, fue: 0, cri: 0, agi: 0, int: 0, vel: 0}), {maxHp: 5, dmgBonus: 0, crit: 0, speed: 1});
+  assert.deepEqual(combatOf({agu: 12, fue: 12, cri: 30, agi: 40, int: 0, vel: 0}), {maxHp: 7, dmgBonus: 1, crit: 0.25, speed: 1.15, energia: 100});
+  assert.deepEqual(combatOf({agu: 0, fue: 0, cri: 0, agi: 0, int: 0, vel: 0}), {maxHp: 5, dmgBonus: 0, crit: 0, speed: 1, energia: 100});
   assert.equal(combatOf({agu: 99, fue: 99, cri: 0, agi: 0, int: 0, vel: 0}).maxHp, 8);
 });
 
@@ -139,4 +139,39 @@ test('migrateLegacy: una espada vieja repetida se compensa, no se pierde', () =>
   migrateLegacy(r, 'beto', ['espada'], {now: 2, por: 'Beto'});
   const b = [...bagOf(r, 'beto').values()];
   assert.equal(b.length, 1); assert.equal(b[0].tpl, LEGACY_FALLBACK.espada_piedra); assert.ok(TEMPLATES[b[0].tpl].q >= 4);
+});
+
+// ── Armas: familias y segunda arma ──
+import {FAM, famDe} from '../lib/plaza-armas.mjs';
+import {cambiarArmas} from '../lib/plaza-items.mjs';
+const lugarDe = (r, owner, uid) => bagOf(r, owner).get(uid)?.lugar;
+
+test('toda arma tiene familia conocida', () => {
+  for (const t of Object.values(TEMPLATES)) if (t.slot === 'arma') assert.ok(FAM[t.fam], t.id);
+  assert.equal(famDe('espada_piedra'), 'espada'); assert.equal(famDe('bomba'), 'puño'); assert.equal(famDe('no_existe'), 'puño');
+});
+test('hay al menos 2 armas por familia (sin contar puño)', () => {
+  for (const f of ['espada', 'lanza', 'hacha', 'arco', 'tirador', 'baston'])
+    assert.ok(Object.values(TEMPLATES).filter((t) => t.fam === f).length >= 2, f);
+});
+test('un arma se puede poner en arma2 y cambiarArmas las intercambia', () => {
+  const r = fresh(), a = put(r, 'ana', 'espada_hierro'), b = put(r, 'ana', 'honda');
+  assert.ok(equip(r, 'ana', a.uid, 'arma')); assert.ok(equip(r, 'ana', b.uid, 'arma2'));
+  assert.ok(cambiarArmas(r, 'ana'));
+  assert.equal(lugarDe(r, 'ana', b.uid), 'equipo:arma'); assert.equal(lugarDe(r, 'ana', a.uid), 'equipo:arma2');
+});
+test('cambiarArmas con arma2 vacía mueve el arma; sin armas devuelve false; nada se duplica', () => {
+  const r = fresh(); assert.equal(cambiarArmas(r, 'ana'), false);
+  const a = put(r, 'ana', 'lanza_cana'); assert.ok(equip(r, 'ana', a.uid, 'arma'));
+  const n = bagOf(r, 'ana').size;
+  assert.ok(cambiarArmas(r, 'ana')); assert.equal(lugarDe(r, 'ana', a.uid), 'equipo:arma2');
+  assert.ok(cambiarArmas(r, 'ana')); assert.equal(lugarDe(r, 'ana', a.uid), 'equipo:arma');
+  assert.equal(bagOf(r, 'ana').size, n);
+});
+test('un escudo no entra en arma2', () => {
+  const r = fresh(), e = put(r, 'ana', 'escudo_tabla'); assert.equal(equip(r, 'ana', e.uid, 'arma2'), false);
+});
+test('combatOf trae energía y el Intelecto la sube con tope', () => {
+  assert.equal(combatOf({fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0}).energia, 100);
+  assert.equal(combatOf({fue: 0, agi: 0, int: 99, agu: 0, cri: 0, vel: 0}).energia, 150);
 });

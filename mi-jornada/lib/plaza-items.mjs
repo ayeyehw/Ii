@@ -84,7 +84,7 @@ export function takeOne(room, owner, uid) {
   return it;
 }
 
-const slotOk = (t, key) => t.slot === 'anillo' ? ['anillo', 'anillo1', 'anillo2'].includes(key) : key === t.slot;
+const slotOk = (t, key) => t.slot === 'anillo' ? ['anillo', 'anillo1', 'anillo2'].includes(key) : t.slot === 'arma' ? key === 'arma' || key === 'arma2' : key === t.slot;
 const at = (bag, key) => { for (const it of bag.values()) if (it.lugar === 'equipo:' + key) return it; return null; };
 
 export function equip(room, owner, uid, slotKey) {
@@ -100,6 +100,15 @@ export function equip(room, owner, uid, slotKey) {
   it.lugar = 'equipo:' + key;
   if (t.liga === 'al_equipar') it.liga_a = owner;
   dirty(room, uid);
+  return true;
+}
+
+// Dos armas: intercambia la de la mano (arma) con la de reserva (arma2). Con una sola, la cambia de lugar.
+export function cambiarArmas(room, owner) {
+  const bag = bagOf(room, owner), a = at(bag, 'arma'), b = at(bag, 'arma2');
+  if (!a && !b) return false;
+  if (a) { a.lugar = 'equipo:arma2'; dirty(room, a.uid); }
+  if (b) { b.lugar = 'equipo:arma'; dirty(room, b.uid); }
   return true;
 }
 
@@ -127,6 +136,7 @@ export const combatOf = (s) => ({
   dmgBonus: Math.min(1, Math.floor(s.fue / 12)),
   crit: Math.min(0.25, s.cri * 0.01),
   speed: 1 + Math.min(0.15, s.agi * 0.005),
+  energia: 100 + Math.min(50, (s.int || 0) * 3),
 });
 
 export function migrateLegacy(room, owner, kinds, {now = Date.now(), por = ''} = {}) {
