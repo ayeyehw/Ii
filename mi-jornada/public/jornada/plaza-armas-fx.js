@@ -131,3 +131,29 @@ export function dibujarArmaEnMano(ctx, {x, y, a, img, fr, carga = 0, prepara = 0
     ctx.restore();
   }
 }
+
+// Cortes dibujados por artistas (packs Slashes y Frost Knight, de Frostwindz), en ./plaza/cortes.png.
+// La calidad baja sin set se queda con el corte dibujado en código (dibujarCorte).
+const COLOR_SET = {brasa: 'rojo', bosque: 'verde', guardian: 'azul'};
+export function claveCorte({fam, q = 0, set = null, combo = 1}) {
+  if (fam !== 'espada' && fam !== 'hacha') return null;
+  if ((Number(q) || 0) < 2 && !COLOR_SET[set]) return null;
+  const anim = fam === 'hacha' ? 'barrido' : 'luna';
+  let color = COLOR_SET[set] || (q >= 4 ? 'oro' : q >= 3 ? 'morado' : 'blanco');
+  if (set === 'guardian' && anim === 'luna') color = 'hielo';
+  return {anim: `${anim}_${color}`, espejo: fam === 'espada' && combo === 2, cruz: fam === 'espada' && combo === 3};
+}
+
+// t y dur en ms; img y cortes = cortes.png y cortes.json ya cargados.
+export function dibujarCorteSprite(ctx, {x, y, a, t, dur = 260, img, cortes, clave, zoom: s = 2}) {
+  const an = clave && cortes?.anims?.[clave.anim];
+  if (!an || !img || t < 0 || t >= dur) return false;
+  const [fx, fy, w, h, ox, oy] = an.fr[Math.min(an.fr.length - 1, Math.floor(t / dur * an.fr.length))];
+  for (const espejo of clave.cruz ? [false, true] : [clave.espejo]) {
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a);
+    if (espejo) ctx.scale(1, -1);
+    ctx.rotate(-an.dir); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, fx, fy, w, h, ox * s, oy * s, w * s, h * s); ctx.restore();
+  }
+  return true;
+}
