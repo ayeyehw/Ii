@@ -41,4 +41,4 @@ const NIVELES = [1, 15, 30, 50]; let nv = 1;
 const ponerNivel = () => { pz.nivel(NIVELES[nv]); $('nivelBtn').textContent = 'Nv ' + NIVELES[nv]; };
 $('nivelBtn').onclick = () => { nv = (nv + 1) % NIVELES.length; ponerNivel(); };
 ponerNivel();
-$('calBtn').onclick = () => pz.calabozo();
+$('calBtn').onclick = () => { ponerNivel(); pz.calabozo(); };
