@@ -4,7 +4,7 @@ const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload 
 export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, itemArt: null};
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
-  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=2'), img('./plaza/objetos.png?v=2'), fetch('./plaza/objetos.json?v=2').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
+  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=2'), img('./plaza/objetos.png?v=3'), fetch('./plaza/objetos.json?v=3').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=3`); }));
 }
 export const frame = (key) => G.A?.frames[key];
