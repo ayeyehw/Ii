@@ -6,7 +6,7 @@ import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP,
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=13';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
-import {Audio} from './plaza-audio.js?v=13';
+import {Audio} from './plaza-audio.js?v=14';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
@@ -121,7 +121,7 @@ function onMsg(m) {
       const p = S.players.get(m.id); if (!p) return;
       if (m.e === 'sentarse') { p.sit = true; Audio.play('sentarse', {vol: 0.6}); break; }
       p.emote = m.e; p.emoteAt = t; p.emoteUntil = t + 2400; Audio.play('gesto', {vol: 0.6});
-      if (p.map === S.map && {amor: 1, baile: 1, risa: 1, enojo: 1}[m.e]) pvFx(m.e, p.x + 9, p.y - 30);
+      if ({amor: 1, baile: 1, risa: 1, enojo: 1}[m.e]) pvFx(m.e, p.x + 9, p.y - 30);
       if (m.e === 'baile') p.dance = t + 2600;
       break;
     }
@@ -727,7 +727,11 @@ function useFx(m) {
 }
 const LUCES = [[0.18, 0.3, 0], [0.45, 0.22, 900], [0.72, 0.35, 1700], [0.3, 0.68, 600], [0.62, 0.72, 2300], [0.86, 0.6, 1300]];
 function addFx(kind, x, y, dur, extra = {}) { const t = now0(); S.fx.push({kind, x, y, start: t, until: t + dur, ...extra}); }
-const pvFx = (n, x, y, o = {}) => { cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o}); };
+const PV_SON = {amor: 0.8, baile: 0.7, risa: 0.8, enojo: 0.7, logro: 0.8, rayo: 0.6, chapuzon: 0.9};
+const pvFx = (n, x, y, o = {}) => {
+  cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o});
+  if (PV_SON[n]) { const me = meP(), d = me ? Math.hypot(me.x - x, me.y - y) : 0; if (d < 280) Audio.playFile('p-' + n, {vol: PV_SON[n] * Math.max(0.2, 1 - d / 280)}); }
+};
 function floatText(text, x, y, color) { const t = now0(); S.floats.push({text, x, y, color, start: t, until: t + 1100}); }
 function shake(mag, ms) { S.shakeMag = mag; S.shakeUntil = now0() + ms; }
 

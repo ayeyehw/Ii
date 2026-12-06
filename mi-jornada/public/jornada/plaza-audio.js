@@ -19,6 +19,7 @@ export const Audio = {
         } catch { this.buf = null; }
         this.loadFile('grito', './plaza/grito.mp3?v=1');
         this.loadFile('lluvia', './plaza/lluvia.mp3?v=2');
+        for (const n of ['amor', 'baile', 'risa', 'enojo', 'logro', 'rayo', 'chapuzon']) this.loadFile('p-' + n, `./plaza/p-${n}.mp3?v=1`);
       }
     }
     if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
