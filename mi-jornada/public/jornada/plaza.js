@@ -10,7 +10,7 @@ import {Audio} from './plaza-audio.js?v=13';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=5';
+import {iniciarCalabozo} from './calabozo.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -1384,7 +1384,7 @@ function interact(it) {
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
-  else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else { Audio.play('viaje'); abrirCalabozo(); } }
+  else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else abrirCalabozo(); }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 // Hacia dónde apunta: en PC el mouse; si no, hacia donde mira el personaje (S.mira). Nunca se apunta solo a otro jugador.
