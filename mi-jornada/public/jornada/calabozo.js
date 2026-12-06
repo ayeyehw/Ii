@@ -92,7 +92,7 @@ for (const n of ['estrella', 'conteo', 'fanfarria']) SFX[n] = `./calabozo/s-${n}
 for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'ogru1', 'ogru2', 'ogolpe1', 'ogolpe2', 'omuere', 'agru1', 'aarco', 'aflecha1', 'aflecha2', 'amuere', 'bgru1', 'bgru2', 'bchillido', 'bembiste', 'bmuere', 'dgru1', 'dgru2', 'dcarga', 'dcorte', 'dmuere', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) SFX[n] = `./calabozo/x-${n}.mp3?v=4`;
 for (const n of Object.keys(SFX)) { const m = n.match(/^(.*\D)\d$/); if (m) (VAR[m[1]] ??= []).push(n); }
 // efectos en pixel (PVFX Foundry, CC0): [ancho, alto, pivote x, pivote y, [[x, y, ms] por cuadro]]
-const PV = {"golpe":[64,64,32,32,[[0,0,80],[64,0,80],[128,0,80],[192,0,80],[256,0,80],[320,0,80],[384,0,80],[448,0,80]]],"sangre":[80,80,40,42,[[0,0,65],[80,0,65],[160,0,65],[240,0,65],[320,0,65],[400,0,65],[480,0,65],[560,0,65],[0,80,65],[80,80,65],[160,80,65],[240,80,65],[320,80,65],[400,80,65],[480,80,65]]],"muere":[48,48,24,28,[[0,0,70],[48,0,70],[96,0,70],[144,0,70],[192,0,70],[240,0,70],[288,0,70],[336,0,70],[0,48,70],[48,48,70],[96,48,70],[144,48,70],[192,48,70]]],"muereB":[96,96,48,48,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,96,70],[96,96,70],[192,96,70],[288,96,70],[384,96,70],[480,96,70],[576,96,70],[672,96,70]]],"muereD":[112,108,56,54,[[0,0,70],[112,0,70],[224,0,70],[336,0,70],[448,0,70],[560,0,70],[672,0,70],[784,0,70],[0,108,70],[112,108,70],[224,108,70],[336,108,70],[448,108,70],[560,108,70]]],"tumba":[64,64,32,52,[[0,0,70],[64,0,70],[128,0,70],[192,0,70],[256,0,70],[320,0,70],[384,0,70],[448,0,70],[0,64,70],[64,64,70],[128,64,70],[192,64,70],[256,64,70],[320,64,70],[384,64,70],[448,64,70],[0,128,70]]],"circulo":[96,80,48,60,[[0,0,75],[96,0,75],[192,0,75],[288,0,75],[384,0,75],[480,0,75],[576,0,75],[672,0,75],[0,80,75],[96,80,75],[192,80,75],[288,80,75],[384,80,75],[480,80,75],[576,80,75],[672,80,75],[0,160,75],[96,160,75],[192,160,75]]],"vasija":[64,56,30,44,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,56,60],[64,56,60],[128,56,60],[192,56,60],[256,56,60],[320,56,60],[384,56,60],[448,56,60],[0,112,60],[64,112,60]]],"rodar":[78,58,39,46,[[0,0,60],[78,0,60],[156,0,60],[234,0,60],[312,0,60],[390,0,60],[468,0,60],[546,0,60],[0,58,60],[78,58,60]]],"dolor":[48,40,17,21,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,40,60],[48,40,60],[96,40,60]]],"hacha":[128,104,66,50,[[0,0,80],[128,0,80],[256,0,80],[384,0,80],[512,0,80],[640,0,80],[768,0,80],[896,0,80],[0,104,80]]],"giro":[120,72,60,34,[[0,0,60],[120,0,60],[240,0,60],[360,0,60],[480,0,60],[600,0,60],[720,0,60],[840,0,60],[0,72,60],[120,72,60],[240,72,60],[360,72,60],[480,72,60],[600,72,60]]],"flecha":[64,32,50,17,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,32,60],[64,32,60],[128,32,60],[192,32,60],[256,32,60],[320,32,60],[384,32,60],[448,32,60],[0,64,60]]],"pisa":[128,64,64,44,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,64,70],[128,64,70],[256,64,70],[384,64,70],[512,64,70],[640,64,70],[768,64,70],[896,64,70],[0,128,70],[128,128,70],[256,128,70]]],"crater":[96,64,48,40,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,64,70],[96,64,70],[192,64,70],[288,64,70],[384,64,70],[480,64,70],[576,64,70],[672,64,70],[0,128,70]]],"rugido":[128,104,64,58,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,104,70],[128,104,70],[256,104,70],[384,104,70],[512,104,70],[640,104,70],[768,104,70]]],"corazon":[32,40,16,27,[[0,0,70],[32,0,70],[64,0,70],[96,0,70],[128,0,70],[160,0,70],[192,0,70],[224,0,70],[0,40,70],[32,40,70]]]};
+const PV = {"golpe":[64,64,32,32,[[0,0,80],[64,0,80],[128,0,80],[192,0,80],[256,0,80],[320,0,80],[384,0,80],[448,0,80]]],"sangre":[80,80,40,42,[[0,0,65],[80,0,65],[160,0,65],[240,0,65],[320,0,65],[400,0,65],[480,0,65],[560,0,65],[0,80,65],[80,80,65],[160,80,65],[240,80,65],[320,80,65],[400,80,65],[480,80,65]]],"muere":[48,48,24,28,[[0,0,70],[48,0,70],[96,0,70],[144,0,70],[192,0,70],[240,0,70],[288,0,70],[336,0,70],[0,48,70],[48,48,70],[96,48,70],[144,48,70],[192,48,70]]],"muereB":[96,96,48,48,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,96,70],[96,96,70],[192,96,70],[288,96,70],[384,96,70],[480,96,70],[576,96,70],[672,96,70]]],"muereD":[112,108,56,54,[[0,0,70],[112,0,70],[224,0,70],[336,0,70],[448,0,70],[560,0,70],[672,0,70],[784,0,70],[0,108,70],[112,108,70],[224,108,70],[336,108,70],[448,108,70],[560,108,70]]],"tumba":[64,64,32,52,[[0,0,70],[64,0,70],[128,0,70],[192,0,70],[256,0,70],[320,0,70],[384,0,70],[448,0,70],[0,64,70],[64,64,70],[128,64,70],[192,64,70],[256,64,70],[320,64,70],[384,64,70],[448,64,70],[0,128,70]]],"circulo":[96,80,48,60,[[0,0,75],[96,0,75],[192,0,75],[288,0,75],[384,0,75],[480,0,75],[576,0,75],[672,0,75],[0,80,75],[96,80,75],[192,80,75],[288,80,75],[384,80,75],[480,80,75],[576,80,75],[672,80,75],[0,160,75],[96,160,75],[192,160,75]]],"vasija":[64,56,30,44,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,56,60],[64,56,60],[128,56,60],[192,56,60],[256,56,60],[320,56,60],[384,56,60],[448,56,60],[0,112,60],[64,112,60]]],"rodar":[78,58,39,46,[[0,0,60],[78,0,60],[156,0,60],[234,0,60],[312,0,60],[390,0,60],[468,0,60],[546,0,60],[0,58,60],[78,58,60]]],"dolor":[48,40,17,21,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,40,60],[48,40,60],[96,40,60]]],"hacha":[128,104,66,50,[[0,0,80],[128,0,80],[256,0,80],[384,0,80],[512,0,80],[640,0,80],[768,0,80],[896,0,80],[0,104,80]]],"giro":[120,72,60,34,[[0,0,60],[120,0,60],[240,0,60],[360,0,60],[480,0,60],[600,0,60],[720,0,60],[840,0,60],[0,72,60],[120,72,60],[240,72,60],[360,72,60],[480,72,60],[600,72,60]]],"flecha":[64,32,50,17,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,32,60],[64,32,60],[128,32,60],[192,32,60],[256,32,60],[320,32,60],[384,32,60],[448,32,60],[0,64,60]]],"pisa":[128,64,64,44,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,64,70],[128,64,70],[256,64,70],[384,64,70],[512,64,70],[640,64,70],[768,64,70],[896,64,70],[0,128,70],[128,128,70],[256,128,70]]],"crater":[96,64,48,40,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,64,70],[96,64,70],[192,64,70],[288,64,70],[384,64,70],[480,64,70],[576,64,70],[672,64,70],[0,128,70]]],"rugido":[128,104,64,58,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,104,70],[128,104,70],[256,104,70],[384,104,70],[512,104,70],[640,104,70],[768,104,70]]],"corazon":[32,40,16,27,[[0,0,70],[32,0,70],[64,0,70],[96,0,70],[128,0,70],[160,0,70],[192,0,70],[224,0,70],[0,40,70],[32,40,70]]],"aviso":[48,48,24,28,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,48,60],[48,48,60],[96,48,60],[144,48,60]]],"sombra":[64,44,32,22,[[0,0,65],[64,0,65],[128,0,65],[192,0,65],[256,0,65],[320,0,65],[384,0,65],[448,0,65],[0,44,65],[64,44,65],[128,44,65],[192,44,65],[256,44,65],[320,44,65],[384,44,65],[448,44,65],[0,88,65],[64,88,65],[128,88,65]]],"pico":[128,64,62,54,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,64,70],[128,64,70],[256,64,70],[384,64,70],[512,64,70],[640,64,70],[768,64,70],[896,64,70],[0,128,70],[128,128,70],[256,128,70],[384,128,70],[512,128,70],[640,128,70]]],"mareo":[48,32,24,16,[[0,0,75],[48,0,75],[96,0,75],[144,0,75],[192,0,75],[240,0,75],[288,0,75],[336,0,75],[0,32,75],[48,32,75],[96,32,75],[144,32,75],[192,32,75],[240,32,75],[288,32,75],[336,32,75]]],"furia":[64,64,32,54,[[0,0,75],[64,0,75],[128,0,75],[192,0,75],[256,0,75],[320,0,75],[384,0,75],[448,0,75],[0,64,75],[64,64,75],[128,64,75],[192,64,75]]],"berserk":[56,64,28,61,[[0,0,70],[56,0,70],[112,0,70],[168,0,70],[224,0,70],[280,0,70],[336,0,70],[392,0,70],[0,64,70],[56,64,70],[112,64,70],[168,64,70],[224,64,70],[280,64,70],[336,64,70],[392,64,70]]],"polvoC":[68,32,24,28,[[0,0,60],[68,0,60],[136,0,60],[204,0,60],[272,0,60],[340,0,60],[408,0,60],[476,0,60],[0,32,60],[68,32,60],[136,32,60],[204,32,60],[272,32,60]]],"lanza":[72,32,12,16,[[0,0,60],[72,0,60],[144,0,60],[216,0,60],[288,0,60],[360,0,60],[432,0,60],[504,0,60],[0,32,60],[72,32,60]]],"fuego":[96,64,72,38,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,64,70],[96,64,70],[192,64,70],[288,64,70],[384,64,70],[480,64,70],[576,64,70]]],"agua":[112,80,56,66,[[0,0,70],[112,0,70],[224,0,70],[336,0,70],[448,0,70],[560,0,70],[672,0,70],[784,0,70],[0,80,70],[112,80,70],[224,80,70],[336,80,70],[448,80,70],[560,80,70],[672,80,70],[784,80,70],[0,160,70],[112,160,70],[224,160,70],[336,160,70],[448,160,70],[560,160,70]]],"hojas":[80,56,40,28,[[0,0,65],[80,0,65],[160,0,65],[240,0,65],[320,0,65],[400,0,65],[480,0,65],[560,0,65],[0,56,65],[80,56,65],[160,56,65],[240,56,65],[320,56,65],[400,56,65],[480,56,65],[560,56,65],[0,112,65],[80,112,65]]],"arcano":[72,72,36,38,[[0,0,65],[72,0,65],[144,0,65],[216,0,65],[288,0,65],[360,0,65],[432,0,65],[504,0,65],[0,72,65],[72,72,65],[144,72,65],[216,72,65],[288,72,65],[360,72,65],[432,72,65],[504,72,65],[0,144,65],[72,144,65],[144,144,65],[216,144,65]]],"magia":[48,48,24,24,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,48,60],[48,48,60],[96,48,60],[144,48,60],[192,48,60],[240,48,60]]],"aterriza":[88,46,44,40,[[0,0,70],[88,0,70],[176,0,70],[264,0,70],[352,0,70],[440,0,70],[528,0,70],[616,0,70],[0,46,70],[88,46,70],[176,46,70],[264,46,70]]],"crit":[96,80,48,40,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,80,70],[96,80,70],[192,80,70]]],"grieta":[84,56,42,34,[[0,0,70],[84,0,70],[168,0,70],[252,0,70],[336,0,70],[420,0,70],[504,0,70],[588,0,70],[0,56,70],[84,56,70],[168,56,70],[252,56,70],[336,56,70],[420,56,70],[504,56,70],[588,56,70]]]};
 export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; for (const [n, url] of Object.entries(SFX)) if (Audio.files['cal:' + n] === undefined) { Audio.files['cal:' + n] = 0; Audio.loadFile('cal:' + n, url); } return true; };
 
 export function iniciarCalabozo(dep) {
@@ -150,7 +150,7 @@ export function iniciarCalabozo(dep) {
   for (const [x, y] of [[44, 74], [340, 74], [44, 196], [340, 196], [192, 92], [96, 150], [288, 150]]) jarrones.push({x, y, hp: 1, brillo: Math.random() * 5000});
 
   const fxAdd = (k, o) => fxs.push({k, t0: clock, ...o});
-  const vfx = (n, x, y, esc = 1, o = {}) => fxs.push({k: 'pv', n, x, y, esc, t0: clock, dur: PV[n][4].reduce((a, f) => a + f[2], 0), ...o});
+  const vfx = (n, x, y, esc = 1, o = {}) => { const f = {k: 'pv', n, x, y, esc, t0: clock - (o.desde || 0), dur: PV[n][4].reduce((a, c) => a + c[2], 0), ...o}; if (o.sigue) { f.dx = x - o.sigue.x; f.dy = y - o.sigue.y; } if (o.loop) f.dur = 1e9; fxs.push(f); return f; };
   const flotar = (txt, x, y, col = '#fff8e6') => textos.push({txt, x, y, col, t0: clock});
   const decir = (txt, dur = 1600) => { cartel = {txt, t0: clock, dur}; };
 
@@ -248,13 +248,15 @@ export function iniciarCalabozo(dep) {
     const pega = () => {
       const fuerte = yo.combo === 2 ? 1.5 : 1;
       fxAdd('corte', {x: cx, y: cy, a, combo: yo.combo + 1, dur: F.tipo === 'giro' ? 320 : 240});
+      if (fam === 'lanza') vfx('lanza', cx + Math.cos(a) * 6, cy + Math.sin(a) * 6, 0.8, {rot: a});
+      if (fam === 'hacha') { vfx('giro', cx, cy + 4, F.alcance * 2 / 110); vfx('aterriza', yo.x, yo.y, 0.45); }
       let n = 0;
       for (const e of objetivos()) {
         const d = Math.hypot(e.x - cx, e.y - 8 * (e.esc || 1) - cy), ang = Math.atan2(e.y - 8 - cy, e.x - cx);
         let ok;
         if (F.tipo === 'estocada') { const px = (e.x - cx) * Math.cos(a) + (e.y - 8 - cy) * Math.sin(a), pp = Math.abs(-(e.x - cx) * Math.sin(a) + (e.y - 8 - cy) * Math.cos(a)); ok = px > -4 && px < F.alcance + e.r && pp < F.ancho / 2 + e.r; }
         else ok = d < F.alcance + e.r + 4 && (F.arco >= 360 || angDif(ang, a) < F.arco / 360 * Math.PI + 0.25);
-        if (ok) { dañar(e, base * fuerte, a, F.empuje); n++; }
+        if (ok) { dañar(e, base * fuerte, a, F.empuje); n++; if (fuerte > 1 || q >= 5) vfx('crit', e.x, e.y - 8, 0.5); if (fam === 'puño') vfx('dolor', e.x, e.y - 10, 0.6); }
       }
       for (const j of jarrones) if (j.hp > 0 && Math.hypot(j.x - cx, j.y - 6 - cy) < F.alcance + 8 && (F.arco >= 360 || F.tipo === 'estocada' || angDif(Math.atan2(j.y - 6 - cy, j.x - cx), a) < 1.4)) romper(j);
       // la espada desvía piedras enemigas
@@ -268,16 +270,17 @@ export function iniciarCalabozo(dep) {
   function acerto(ms) { stopHasta = performance.now() + ms; temblor = Math.max(temblor, estilo.temblor + 1.5); }
   function dañar(e, d, a, empuje) {
     if (e.muerto) return;
-    if (e.jefe && e.st === 'aturdido') d *= 2;
+    if (e.jefe && e.st === 'aturdido') { d *= 2; vfx('crit', e.x, e.y - 16, 0.6); }
     d = Math.round(d * 10) / 10; e.hp -= d; e.hurt = clock;
     if (!e.jefe) { e.kx = Math.cos(a) * empuje * 9; e.ky = Math.sin(a) * empuje * 9; }
     flotar(String(Math.round(d * 10) / 10).replace('.', ','), e.x, e.y - 22 * (e.esc || 1), e.jefe && e.st === 'aturdido' ? '#f7c548' : '#fff8e6');
-    vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55); if (!e.jefe && !'gG'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
+    vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
+    if (estilo.elemento === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (estilo.elemento === 'agua') vfx('agua', e.x, e.y, 0.35); else if (estilo.elemento === 'hojas') vfx('hojas', e.x, e.y - 8, 0.45); if (!e.jefe && !'gG'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
     if (e.hp <= 0) morir(e);
   }
   function morir(e) {
     e.muerto = clock; son(e.jefe ? 'jmuere' : e.k === 'g' ? 'jroca' : ENEM[e.k]?.muere || 'zmuere', e.jefe ? 1 : 0.9);
-    if (e.jefe) vfx('crater', e.x, e.y, 1); else vfx(e.k === 'b' ? 'muereB' : e.k === 'd' ? 'muereD' : 'gG'.includes(e.k) ? 'vasija' : 'muere', e.x, e.y - (e.k === 'g' ? 0 : 8), e.k === 'b' ? 0.4 : e.k === 'd' ? 0.5 : 0.6);
+    if (e.jefe) { vfx('crater', e.x, e.y, 1); vfx('vasija', e.x, e.y - 6, 1.3); vfx('aterriza', e.x, e.y, 1.1); } else vfx(e.k === 'b' ? 'muereB' : e.k === 'd' ? 'muereD' : 'gG'.includes(e.k) ? 'vasija' : 'muere', e.x, e.y - (e.k === 'g' ? 0 : 8), e.k === 'b' ? 0.4 : e.k === 'd' ? 0.5 : 0.6);
     if (e.jefe) { temblor = 8; fase = 'victoria'; faseT = clock; musica(null); return; }
     if (Math.random() < 0.12) items.push({k: 'corazon', x: e.x, y: e.y, t0: clock});
   }
@@ -319,15 +322,16 @@ export function iniciarCalabozo(dep) {
     jefe = {jefe: true, x: 192, y: 40, hp: JEFE_HP, max: JEFE_HP, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
     decir('Guardián de piedra', 2200); son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); musica('jefe'); temblor = 6;
   }
-  const fase2 = () => { const f2 = jefe.hp < jefe.max / 2; if (f2 && !jefe.f2) { jefe.f2 = 1; son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); temblor = 6; } return f2; };
+  const fase2 = () => { const f2 = jefe.hp < jefe.max / 2; if (f2 && !jefe.f2) { jefe.f2 = 1; son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); vfx('furia', jefe.x, jefe.y, 0.9); const jj = jefe; vfx('berserk', jefe.x, jefe.y + 2, 0.75, {sigue: jj, loop: true, hasta: () => !jj.muerto}); temblor = 6; } return f2; };
   function iaJefe(dt) {
     const j = jefe, p2 = fase2(), e = clock - j.t;
-    if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { j.entrando = false; j.st = 'piensa'; j.t = clock; } return; }
+    if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { vfx('aterriza', j.x, j.y, 0.9); j.entrando = false; j.st = 'piensa'; j.t = clock; } return; }
     if (j.st === 'piensa') {
       const a = Math.atan2(yo.y - j.y, yo.x - j.x); j.x += Math.cos(a) * 16 * dt; j.y += Math.sin(a) * 16 * dt; chocar(j, j.r);
-      if (e > (p2 ? 650 : 1100)) { const op = ['embiste', 'pisa', 'escombros', 'pilares']; j.st = op[(j.n++ + Math.floor(Math.random() * 2)) % 4]; j.t = clock; j.dir = Math.atan2(yo.y - j.y, yo.x - j.x); j.hecho = 0;
+      if (e > (p2 ? 650 : 1100)) { const op = ['embiste', 'pisa', 'escombros', 'pilares']; j.st = op[(j.n++ + Math.floor(Math.random() * 2)) % 4]; j.t = clock; j.dir = Math.atan2(yo.y - j.y, yo.x - j.x); j.hecho = 0; vfx('aviso', j.x, j.y - 46, 0.8, {sigue: j});
+        if (j.st === 'pisa') vfx('grieta', j.x, j.y, 0.95);
         if (j.st === 'pisa') marcas.push({tipo: 'circulo', x: j.x, y: j.y, r: 38, t0: clock, dur: p2 ? 520 : 680, dano: 2, jefe: true});
-        if (j.st === 'escombros') { const n = p2 ? 10 : 6; for (let i = 0; i < n; i++) { const r = i ? 14 + Math.random() * 60 : 0, a2 = Math.random() * 7; marcas.push({tipo: 'roca', x: clamp(yo.x + Math.cos(a2) * r, X0, X1), y: clamp(yo.y + Math.sin(a2) * r, Y0, Y1), r: 12, t0: clock + i * 90, dur: 900, dano: 1}); } Audio.play('alarma', {vol: 0.5}); }
+        if (j.st === 'escombros') { const n = p2 ? 10 : 6; for (let i = 0; i < n; i++) { const r = i ? 14 + Math.random() * 60 : 0, a2 = Math.random() * 7; marcas.push({tipo: 'roca', x: clamp(yo.x + Math.cos(a2) * r, X0, X1), y: clamp(yo.y + Math.sin(a2) * r, Y0, Y1), r: 12, t0: clock + i * 90, dur: 900, dano: 1}); vfx('sombra', marcas.at(-1).x, marcas.at(-1).y, 0.45, {t0: clock + i * 90}); } Audio.play('alarma', {vol: 0.5}); }
         if (j.st === 'pilares') { const n = p2 ? 8 : 5; for (let i = 0; i < n; i++) marcas.push({tipo: 'pilar', sigue: true, x: 0, y: 0, r: 11, t0: clock + i * (p2 ? 140 : 190), dur: 600, dano: 1}); }
       }
       return;
@@ -335,16 +339,17 @@ export function iniciarCalabozo(dep) {
     if (j.st === 'embiste') {
       const aviso = p2 ? 520 : 780;
       if (e < aviso) { j.dir = e < aviso * 0.6 ? Math.atan2(yo.y - j.y, yo.x - j.x) : j.dir; return; }
-      if (!j.hecho) { j.hecho = 1; son('jcarga'); }
+      if (!j.hecho) { j.hecho = 1; son('jcarga'); j.polvo = 0; }
+      if (clock > (j.polvo || 0)) { j.polvo = clock + 90; vfx('polvoC', j.x, j.y, 0.7, {flip: Math.cos(j.dir) > 0}); }
       j.x += Math.cos(j.dir) * 270 * dt; j.y += Math.sin(j.dir) * 270 * dt;
       if (dist(j, yo) < j.r + 6) herirme(1, j);
-      if (j.x <= X0 + 2 || j.x >= X1 - 2 || j.y <= Y0 + 2 || j.y >= Y1 - 2 || e > aviso + 1300) { chocar(j, j.r); j.st = 'aturdido'; j.t = clock; temblor = 7; son('jchoque'); vfx('crater', j.x, j.y, 0.7); fxAdd('trozos', {x: j.x, y: j.y - 10, dur: 600}); }
+      if (j.x <= X0 + 2 || j.x >= X1 - 2 || j.y <= Y0 + 2 || j.y >= Y1 - 2 || e > aviso + 1300) { chocar(j, j.r); j.st = 'aturdido'; j.t = clock; temblor = 7; son('jchoque'); vfx('crater', j.x, j.y, 0.7); vfx('vasija', j.x, j.y - 4, 0.9); vfx('mareo', j.x, j.y - 40, 0.8, {sigue: j, loop: true, hasta: () => j.st === 'aturdido' && !j.muerto}); }
       chocar(j, j.r); return;
     }
     if (j.st === 'aturdido') { if (e > (p2 ? 900 : 1400)) { j.st = 'piensa'; j.t = clock; } return; }
     if (j.st === 'pisa') {
       const aviso = p2 ? 520 : 680;
-      if (e >= aviso && !j.hecho) { j.hecho = 1; temblor = 7; son('jpisa'); vfx('pisa', j.x, j.y, 0.7); for (let i = 0; i < (p2 ? 2 : 1); i++) ondas.push({x: j.x, y: j.y, t0: clock + i * 380, vel: 95, max: 230}); }
+      if (e >= aviso && !j.hecho) { j.hecho = 1; temblor = 7; son('jpisa'); vfx('pisa', j.x, j.y, 0.7); vfx('aterriza', j.x, j.y, 0.8); for (let i = 0; i < (p2 ? 2 : 1); i++) ondas.push({x: j.x, y: j.y, t0: clock + i * 380, vel: 95, max: 230}); }
       if (e > aviso + 500) { j.st = 'piensa'; j.t = clock; }
       return;
     }
@@ -445,16 +450,16 @@ export function iniciarCalabozo(dep) {
       b.x += b.vx * dt; b.y += b.vy * dt;
       let fuera = clock - b.t0 > b.vida || b.x < 10 || b.x > W - 10 || b.y < T - 4 || b.y > H - 10;
       for (const [px, py] of PILARES) if (Math.hypot(b.x - px, b.y - (py - 10)) < 8) fuera = true;
-      if (b.mia) { for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - (e.y - 8 * e.esc)) < e.r + b.r + 2) { dañar(e, b.dano, b.a, F.empuje || 6); acerto(40); fuera = true; break; }
+      if (b.mia) { for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - (e.y - 8 * e.esc)) < e.r + b.r + 2) { dañar(e, b.dano, b.a, F.empuje || 6); vfx(b.fam === 'arco' ? 'flecha' : b.fam === 'baston' ? 'magia' : 'golpe', b.x, b.y, b.fam === 'tirador' ? 0.4 : 0.6, {flip: Math.cos(b.a) < 0}); acerto(40); fuera = true; break; }
         for (const j of jarrones) if (j.hp > 0 && Math.hypot(b.x - j.x, b.y - j.y + 6) < 8) { romper(j); fuera = true; } }
       else if (Math.hypot(b.x - yo.x, b.y - (yo.y - 8)) < 7 && herirme(b.dano, b)) fuera = true;
-      if (fuera) { b.fin = 1; if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) { fxAdd('estalla', {x: b.x, y: b.y, r: b.radio, dur: 320}); Audio.play('explosion_chica'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); } }
+      if (fuera) { b.fin = 1; if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) { vfx('arcano', b.x, b.y, b.radio * 2.2 / 72); Audio.play('explosion_chica'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); } }
     }
     balas = balas.filter((b) => !b.fin);
     // marcas del jefe (avisos que pegan)
     for (const mk of marcas) {
       if (mk.sigue && !mk.fijo && clock >= mk.t0) { mk.fijo = 1; mk.x = clamp(yo.x + (yo.kx || 0) * 0.05, X0, X1); mk.y = yo.y; }
-      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) herirme(mk.dano, mk); if (mk.tipo !== 'circulo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
+      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) herirme(mk.dano, mk); if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
     }
     marcas = marcas.filter((mk) => !mk.pego || clock - mk.pego < (mk.tipo === 'pilar' ? 450 : 250));
     for (const o of ondas) { if (clock < o.t0) continue; const r = (clock - o.t0) / 1000 * o.vel, d = Math.hypot(yo.x - o.x, yo.y - o.y); if (!o.pego && Math.abs(d - r) < 6) { if (herirme(1, o)) o.pego = 1; } if (r > o.max) o.fin = 1; }
@@ -599,11 +604,13 @@ export function iniciarCalabozo(dep) {
     const cortesImg = dep.cortes?.img, cortes = dep.cortes?.json;
     for (const f of fxs) {
       const t = clock - f.t0; if (t > f.dur) { f.fin = 1; continue; }
-      const [x, y] = P(f.x, f.y);
+      let [x, y] = P(f.x, f.y);
       if (f.k === 'pv') {
+        if (f.hasta && !f.hasta()) { f.fin = 1; continue; } if (t < 0) continue;
         const img = A.pv?.[f.n]; if (!img) continue; const [w2, h2, px, py, frs] = PV[f.n]; let acc = 0, fr = frs[frs.length - 1];
-        for (const c of frs) { acc += c[2]; if (t < acc) { fr = c; break; } }
-        const s2 = Math.max(1, Math.round(f.esc * sc)); ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (f.flip) ctx.scale(-1, 1);
+        const tt = f.loop ? t % frs.reduce((a, c) => a + c[2], 0) : t; for (const c of frs) { acc += c[2]; if (tt < acc) { fr = c; break; } }
+        if (f.sigue) { [x, y] = P(f.sigue.x + f.dx, f.sigue.y + f.dy); }
+        const s2 = Math.max(1, Math.round(f.esc * sc)); ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (f.rot) ctx.rotate(f.rot); if (f.flip) ctx.scale(-1, 1);
         ctx.drawImage(img, fr[0], fr[1], w2, h2, -px * s2, -py * s2, w2 * s2, h2 * s2); ctx.restore();
       } else if (f.k === 'corte') {
         const clave = fx.claveCorte({fam, q, set: w?.set || null, combo: f.combo});
