@@ -10,7 +10,7 @@ import {Audio} from './plaza-audio.js?v=13';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=9';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -948,6 +948,7 @@ function drawJoy(t) {
 // Portal del bosque (animación de Frostwindz: 7 cuadros de 64×64 en una hoja de 4 columnas); runas en el suelo que laten.
 const PORTAL_IMG = new Image(); PORTAL_IMG.src = './plaza/portal.png?v=1';
 function drawPortal(t) {
+  if (!drawPortal.pre && precargarCalabozo(Audio)) drawPortal.pre = 1; // en el bosque ya se decodifican los sonidos del calabozo
   const {x, y} = PORTAL;
   ctx.save(); ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t / 400); ctx.fillStyle = '#b48cff';
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t / 3000; ctx.fillRect(Math.round(x + Math.cos(a) * 20 - 1), Math.round(y + 2 + Math.sin(a) * 7), 2, 1); }

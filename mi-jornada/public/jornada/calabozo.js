@@ -74,6 +74,13 @@ const GUARDIAN = [
   '......dddd....dddd....',
 ];
 
+// efectos: se decodifican una sola vez con Web Audio (como el banco de la plaza) y se reproducen sin crear elementos nuevos
+const SFX = {}, VAR = {}, ultimo = {};
+for (const n of ['estrella', 'conteo', 'fanfarria']) SFX[n] = `./calabozo/s-${n}.mp3?v=1`;
+for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) SFX[n] = `./calabozo/x-${n}.mp3?v=3`;
+for (const n of Object.keys(SFX)) { const m = n.match(/^(.*\D)\d$/); if (m) (VAR[m[1]] ??= []).push(n); }
+export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; for (const [n, url] of Object.entries(SFX)) if (Audio.files['cal:' + n] === undefined) { Audio.files['cal:' + n] = 0; Audio.loadFile('cal:' + n, url); } return true; };
+
 export function iniciarCalabozo(dep) {
   const {S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
   const cv = document.createElement('canvas'); cv.className = 'calabozo';
@@ -116,15 +123,18 @@ export function iniciarCalabozo(dep) {
   const decir = (txt, dur = 1600) => { cartel = {txt, t0: clock, dur}; };
 
   // música (oleadas / jefe) y sonidos propios del calabozo; respetan los interruptores de música y sonido
-  const MUS = {}, SFX = {};
+  const MUS = {};
   for (const n of ['calabozo', 'jefe']) { const a = new window.Audio(`./calabozo/m-${n}2.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
-  for (const n of ['estrella', 'conteo', 'fanfarria']) { const a = new window.Audio(`./calabozo/s-${n}.mp3?v=1`); a.preload = 'auto'; SFX[n] = a; }
-  // grabados: portal, cortes, zombis, jefe
-  for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) { const a = new window.Audio(`./calabozo/x-${n}.mp3?v=3`); a.preload = 'auto'; SFX[n] = a; }
-  const ultimo = {};
-  let tema = null;
-  const son = (n, vol = 1) => { if (!SFX[n]) { const v = Object.keys(SFX).filter((k) => k.startsWith(n) && /^\d$/.test(k.slice(n.length))); if (v.length) n = v[Math.floor(Math.random() * v.length)]; }
-    if (!Audio.sfxOn || !SFX[n] || performance.now() - (ultimo[n] ?? -1e9) < 70) return; ultimo[n] = performance.now(); const a = SFX[n].cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => {}); };
+  if (!precargarCalabozo(Audio)) { const t = setInterval(() => { if (precargarCalabozo(Audio)) clearInterval(t); }, 500); setTimeout(() => clearInterval(t), 15000); }
+  let voces = 0, tema = null;
+  const son = (n, vol = 1) => {
+    if (!SFX[n] && VAR[n]) n = VAR[n][Math.floor(Math.random() * VAR[n].length)];
+    const b = Audio.files['cal:' + n], c = Audio.ctx, ahora = performance.now();
+    if (!Audio.sfxOn || !b || c?.state !== 'running' || ahora - (ultimo[n] ?? -1e9) < 70 || voces >= 10) return;
+    ultimo[n] = ahora; voces++;
+    const src = c.createBufferSource(), g = c.createGain(); src.buffer = b; g.gain.value = Math.min(1, vol);
+    src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start();
+  };
   const musica = (n) => { tema = n; };
   function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.38 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
   Audio.callar(true);
