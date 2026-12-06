@@ -178,3 +178,4 @@ body.conTito #hud,body.conTito #hud2,body.conTito #accion,body.conTito #decorarB
 .girar canvas{width:96px;height:96px;image-rendering:pixelated;animation:girarCel 1.6s ease-in-out infinite}
 @keyframes girarCel{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){.girar{display:flex}}
+

@@ -16,13 +16,13 @@ export const tipoDe = (tpl) => { const m = MUEBLES[tpl]; return !m ? null : m.al
 
 // La forma de la casa según su nivel (la ampliación): piezas en fila hacia la derecha. Entre dos piezas hay una columna
 // de muro de una casilla, que solo se cruza por el vano (dos casillas hacia el frente). Cada pieza tiene su ventana al fondo.
-export const PIEZAS = [{i0: 0, w: 10}, {i0: 11, w: 8}, {i0: 20, w: 8}];
-export const VANO = [6, 7];
-export const MUROS_I = [10, 19];
-export const VENTANAS = [[4, 5], [14, 15], [23, 24]];
+export const PIEZAS = [{i0: 0, w: 6}, {i0: 7, w: 6}, {i0: 14, w: 6}];
+export const VANO = [3, 4];
+export const MUROS_I = [6, 13];
+export const VENTANAS = [[2, 3], [9, 10], [16, 17]];
 export function formaDe(nivel = 0) {
   const n = Math.max(0, Math.min(2, Number.isInteger(nivel) ? nivel : 0)), piezas = PIEZAS.slice(0, n + 1).map((p) => ({...p})), u = piezas.at(-1);
-  return {nivel: n, w: u.i0 + u.w, h: 10, piezas, muros: MUROS_I.slice(0, n), ventanas: VENTANAS.slice(0, n + 1).map((v) => [...v])};
+  return {nivel: n, w: u.i0 + u.w, h: 6, piezas, muros: MUROS_I.slice(0, n), ventanas: VENTANAS.slice(0, n + 1).map((v) => [...v])};
 }
 // La pieza de la columna i (-1 en una columna de muro o fuera de la casa).
 export const piezaDe = (forma, i) => (forma.piezas || [{i0: 0, w: forma.w}]).findIndex((p) => i >= p.i0 && i < p.i0 + p.w);
@@ -34,7 +34,7 @@ export function createCasa({w = 8, h = 8, door = [0, 0], muros = [], ventanas = 
   return {w, h, door: puerta, items: new Map(), muros: [...muros], ventanas: ventanas.map((v) => [...v]), piezas: (piezas || [{i0: 0, w}]).map((p) => ({...p}))};
 }
 // Casillas del fondo tapadas por la ventana de la sala (al medio, sobre la puerta).
-export const VENTANA = [4, 5];
+export const VENTANA = [2, 3];
 const enVentana = (casa, k) => (casa.ventanas || [VENTANA]).some((v) => v.includes(k));
 // ¿El costado `muro` de la pieza p da a otra pieza? (ahí está el vano)
 const interior = (casa, muro, p) => (muro === 'i' ? p > 0 : p < (casa.piezas?.length || 1) - 1);

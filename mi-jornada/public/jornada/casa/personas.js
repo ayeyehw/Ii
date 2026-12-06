@@ -42,7 +42,7 @@ function marco(g, w, h, o) { const c = document.createElement('canvas'); window.
 function sprite(cv, datos, orden) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, fog: false}));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false}));
   s.userData = {sinAO: true, ...datos}; s.renderOrder = orden;
   return s;
 }
@@ -90,7 +90,8 @@ const globoIcono = (ic) => globo((g, x, y) => g.drawImage(ic, x, y), ic.width, i
 
 // personas(scene, {hd2d, talla, aMundo, icono}) → {agregar, quitar, mover, decir, gesto, de, cuadro, todas}
 // icono(nombre) → canvas del gesto (los mismos íconos de la plaza).
-export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null} = {}) {
+// capa: la escena que se dibuja encima, a la resolución de la pantalla y sin el filtro pixel (nombres y globos nítidos).
+export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null, capa = scene} = {}) {
   const gente = new Map();
   let est = 1, ocultas = false;   // ocultas: mientras decoras no hay nadie en la pieza
   const sombraTex = TX.sombraSuave();
@@ -115,7 +116,7 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
     const sombra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({map: sombraTex, transparent: true, depthWrite: false, opacity: 0.8}));
     sombra.rotation.x = -Math.PI / 2; sombra.scale.set(talla, 0.55 * talla, 1); sombra.userData.sinAO = true;
     const nombre = cartel(p.name || '');
-    scene.add(cuerpo, sombra, nombre);
+    scene.add(cuerpo, sombra); capa.add(nombre);
     const w = aMundo(p.x / 16 - 0.5, p.y / 16 - 0.5);
     const q = {id: p.id, cuerpo, sombra, nombre, dibujar, pos: new THREE.Vector3(w.x, 0, w.z), meta: new THREE.Vector3(w.x, 0, w.z),
       base: 0, sentado: !!p.sit, voltea: false, mueve: 0, estira: est};
@@ -124,18 +125,18 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
   }
   function quitar(id) {
     const q = gente.get(id); if (!q) return;
-    scene.remove(q.cuerpo, q.sombra, q.nombre); q.cuerpo.material.map.dispose(); q.nombre.material.map.dispose(); gente.delete(id);
+    scene.remove(q.cuerpo, q.sombra); capa.remove(q.nombre); q.cuerpo.material.map.dispose(); q.nombre.material.map.dispose(); gente.delete(id);
     soltar(q, 'dice'); soltar(q, 'hace');
   }
-  function soltar(q, k) { if (q[k]) { scene.remove(q[k].s); q[k].s.material.map.dispose(); q[k] = null; } }
+  function soltar(q, k) { if (q[k]) { capa.remove(q[k].s); q[k].s.material.map.dispose(); q[k] = null; } }
   // Lo que alguien dice queda sobre su cabeza unos segundos (más si es largo); un gesto, un par de segundos.
   function decir(id, texto, ahora = performance.now()) {
     const q = gente.get(id); if (!q || !texto) return;
-    soltar(q, 'dice'); q.dice = {s: globoTexto(String(texto)), hasta: ahora + 4500 + texto.length * 70, desde: ahora}; scene.add(q.dice.s);
+    soltar(q, 'dice'); q.dice = {s: globoTexto(String(texto)), hasta: ahora + 4500 + texto.length * 70, desde: ahora}; capa.add(q.dice.s);
   }
   function gesto(id, e, ahora = performance.now()) {
     const q = gente.get(id), ic = icono?.(e); if (!q || !ic) return;
-    soltar(q, 'hace'); q.hace = {s: globoIcono(ic), hasta: ahora + 2400, desde: ahora}; scene.add(q.hace.s);
+    soltar(q, 'hace'); q.hace = {s: globoIcono(ic), hasta: ahora + 2400, desde: ahora}; capa.add(q.hace.s);
   }
   // Mover: va hacia la nueva casilla (el servidor manda pasitos; aquí se suaviza). ya: sin caminar (al entrar).
   function mover(id, x, y, {ya = false, sentado = false, base = 0} = {}) {

@@ -20,7 +20,7 @@ const anaEnCasa = (r, now = 0) => self(join(r, 'a', who('ana@x', 'Ana Pérez', '
 // Los muebles gato de antes, puestos por Ana donde iba el kit viejo: devuelve {sofa, alfombra, lamp}.
 const ponerGatos = (r, now = 10) => {
   const x = {};
-  for (const [k, tpl, i, j, dir] of [['sofa', 'sofa_gato', 3, 0, 1], ['alfombra', 'alfombra_gato', 3, 1, 0], ['lamp', 'lampara_gato', 6, 0, 0]]) {
+  for (const [k, tpl, i, j, dir] of [['sofa', 'sofa_gato', 3, 0, 1], ['alfombra', 'alfombra_gato', 3, 1, 0], ['lamp', 'lampara_gato', 1, 0, 0]]) {
     const it = give(r, 'ana@x', tpl); x[k] = all(handle(r, 'a', {t: 'poner', uid: it.uid, i, j, dir}, now += 10), 'mueble')[0].m; assert.ok(x[k], tpl);
   }
   return x;
@@ -32,17 +32,17 @@ const casaVieja = (r, owner, items) => {
   for (const [tpl, extra] of items) { const it = give(r, owner, tpl); Object.assign(it, extra); }
   return casa;
 };
-const entrada = {x: 5 * CASA_U, y: 9 * CASA_U + CASA_U / 2};
+const entrada = {x: 3 * CASA_U, y: 5 * CASA_U + CASA_U / 2};
 
 test('casa nueva: solo la cama colocada; nueve básicos en la mochila', () => {
   const r = createRoom(), out = join(r, 'a', who('ana@x', 'Ana Pérez', 'mia'), 0).out, h = self(out, 'hello');
   assert.ok(isCasa(h.map)); assert.equal(h.mia, true);
   assert.equal(h.casa.nombre, 'Ana'); assert.match(h.casa.id, /^[0-9a-f]{8}$/); assert.equal(h.map, 'casa:' + h.casa.id);
-  assert.deepEqual(h.casa.muebles.map((m) => [m.tpl, m.i, m.j, m.dir]), [['cama_campamento', 4, 4, 1]]);
+  assert.deepEqual(h.casa.muebles.map((m) => [m.tpl, m.i, m.j, m.dir]), [['cama_campamento', 0, 1, 0]]);
   assert.ok(h.casa.muebles.every((m) => m.uid && m.serie >= 1));
   assert.deepEqual(item(r, 'ana@x', h.casa.muebles[0].uid).hist, ['regalo de bienvenida']);
   assert.equal(h.casa.abierta, true); assert.equal(h.casa.corazones, 0); assert.equal(h.casa.pared, null); assert.equal(h.casa.piso, null);
-  assert.deepEqual(h.casa.door, [[4, 9], [5, 9]]);
+  assert.deepEqual(h.casa.door, [[2, 5], [3, 5]]);
   assert.deepEqual([P(r, 'a').x, P(r, 'a').y], [entrada.x, entrada.y], 'entra por el medio de la puerta');
   assert.equal(h.casa.bienvenida, false, 'a la dueña le llega si ya vio la bienvenida');
   assert.ok(self(out, 'me'));
@@ -55,20 +55,20 @@ test('casa nueva: solo la cama colocada; nueve básicos en la mochila', () => {
 });
 
 test('casa vieja con el sofá tapando la puerta: al entrar se corre con su vista a la casilla libre más cercana', () => {
-  const r = createRoom(), casa = casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 9, 1]}]]);
+  const r = createRoom(), casa = casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 5, 1]}]]);
   const sofa = bag(r, 'ana@x').find((i) => i.tpl === 'sofa_gato');
   const h = self(join(r, 'b', who('beto@x', 'Beto Ruiz', casa.id), 0).out, 'hello');
-  assert.deepEqual(sofa.pos, [3, 8, 1], 'se corre una fila, con la misma vista');
+  assert.deepEqual(sofa.pos, [3, 4, 1], 'se corre una fila, con la misma vista');
   assert.equal(sofa.lugar, 'casa');
-  assert.deepEqual(h.casa.muebles.find((m) => m.uid === sofa.uid), {uid: sofa.uid, tpl: 'sofa_gato', i: 3, j: 8, dir: 1, on: false, serie: sofa.serie, por: sofa.por});
+  assert.deepEqual(h.casa.muebles.find((m) => m.uid === sofa.uid), {uid: sofa.uid, tpl: 'sofa_gato', i: 3, j: 4, dir: 1, on: false, serie: sofa.serie, por: sofa.por});
   assert.ok(r.casas.get(casa.id).arreglos.includes('puerta'));
   assert.equal(mochila(r, 'ana@x'), 0, 'una visita no le da los básicos a la dueña');
 });
 
 test('casa vieja sin lugar para lo que tapa la puerta: va a la mochila', () => {
-  const r = createRoom(), casa = casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 9, 1]}]]);
+  const r = createRoom(), casa = casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 5, 1]}]]);
   const sofa = bag(r, 'ana@x').find((i) => i.tpl === 'sofa_gato');
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) if (j < 9 || i < 3 || i > 5) { const it = give(r, 'ana@x', 'puff_gato'); Object.assign(it, {lugar: 'casa', pos: [i, j, 0]}); }
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (j < 5 || i < 2) { const it = give(r, 'ana@x', 'puff_gato'); Object.assign(it, {lugar: 'casa', pos: [i, j, 0]}); }
   join(r, 'b', who('beto@x', 'Beto Ruiz', casa.id), 0);
   assert.equal(sofa.lugar, 'mochila'); assert.equal(sofa.pos, undefined);
 });
@@ -79,7 +79,7 @@ test('casa vieja: la dueña recibe la cama y los básicos que le falten una sola
   const tpls = bag(r, 'ana@x').map((i) => i.tpl);
   assert.equal(tpls.filter((t) => t === 'mesa').length, 1, 'la mesa que ya tenía no se repite');
   for (const t of [...BASICOS, 'cama_campamento']) assert.ok(tpls.includes(t), t);
-  assert.deepEqual(bag(r, 'ana@x').find((i) => i.tpl === 'cama_campamento').pos, [4, 4, 1], 'en una casa vieja la cama queda al medio si hay lugar');
+  assert.deepEqual(bag(r, 'ana@x').find((i) => i.tpl === 'cama_campamento').pos, [0, 1, 0], 'en una casa vieja la cama queda en su lugar si hay espacio');
   const n = bag(r, 'ana@x').length;
   for (const it of bag(r, 'ana@x').filter((i) => i.tpl === 'tazon')) r.ledger.get('ana@x').delete(it.uid);
   join(r, 'a2', who('ana@x', 'Ana Pérez', 'mia'), 1);
@@ -89,9 +89,9 @@ test('casa vieja: la dueña recibe la cama y los básicos que le falten una sola
 test('casa vieja: el kit gato de regalo sale de la pieza y queda la cama al medio; lo comprado se queda', () => {
   const r = createRoom(), regalo = {hist: ['regalo de bienvenida']};
   casaVieja(r, 'ana@x', [['sofa_gato', {lugar: 'casa', pos: [3, 0, 1], ...regalo}], ['alfombra_gato', {lugar: 'casa', pos: [3, 1, 0], ...regalo}],
-    ['lampara_gato', {lugar: 'casa', pos: [6, 0, 0], ...regalo}], ['puff_gato', {lugar: 'casa', pos: [8, 3, 0], hist: ['comprado en la tienda']}]]);
+    ['lampara_gato', {lugar: 'casa', pos: [1, 0, 0], ...regalo}], ['puff_gato', {lugar: 'casa', pos: [4, 3, 0], hist: ['comprado en la tienda']}]]);
   const h = self(join(r, 'a', who('ana@x', 'Ana Pérez', 'mia'), 0).out, 'hello');
-  assert.deepEqual(h.casa.muebles.map((m) => [m.tpl, m.i, m.j, m.dir]).sort(), [['cama_campamento', 4, 4, 1], ['puff_gato', 8, 3, 0]]);
+  assert.deepEqual(h.casa.muebles.map((m) => [m.tpl, m.i, m.j, m.dir]).sort(), [['cama_campamento', 0, 1, 0], ['puff_gato', 4, 3, 0]]);
   const tpls = bag(r, 'ana@x').map((i) => i.tpl);
   for (const t of ['sofa_gato', 'alfombra_gato', 'lampara_gato']) assert.equal(tpls.includes(t), false, t + ' de regalo ya no está');
   assert.ok(r.casas.get(h.casa.id).arreglos.includes('vacia'));
@@ -135,11 +135,11 @@ test('bienvenida: de una visita no marca; de la dueña sí; hello.casa.bienvenid
 test('tazón sobre una mesa: se pone y se mueve con ella; quitar la mesa guarda los dos', () => {
   const r = createRoom(); anaEnCasa(r);
   const mesa = bag(r, 'ana@x').find((i) => i.tpl === 'mesa'), tazon = bag(r, 'ana@x').find((i) => i.tpl === 'tazon');
-  assert.ok(all(handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 6, j: 6, dir: 0}, 1000), 'mueble')[0]);
+  assert.ok(all(handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 3, j: 3, dir: 0}, 1000), 'mueble')[0]);
   const m = all(handle(r, 'a', {t: 'poner', uid: tazon.uid, sobre: {uid: mesa.uid, k: 1}, dir: 2}, 1100), 'mueble')[0].m;
   assert.deepEqual(m, {uid: tazon.uid, tpl: 'tazon', sobre: {uid: mesa.uid, k: 1}, dir: 2, on: false, serie: tazon.serie, por: tazon.por});
   assert.deepEqual(tazon.sobre, {uid: mesa.uid, k: 1});
-  assert.equal(all(handle(r, 'a', {t: 'mover', uid: mesa.uid, i: 1, j: 6, dir: 0}, 1200), 'mueble').length, 1);
+  assert.equal(all(handle(r, 'a', {t: 'mover', uid: mesa.uid, i: 0, j: 3, dir: 0}, 1200), 'mueble').length, 1);
   assert.deepEqual(tazon.sobre, {uid: mesa.uid, k: 1}, 'el tazón sigue en su hoyo');
   const out = handle(r, 'a', {t: 'quitar', uid: mesa.uid}, 1300);
   assert.deepEqual(all(out, 'quitado')[0], {t: 'quitado', uids: [mesa.uid, tazon.uid]});
@@ -149,7 +149,7 @@ test('tazón sobre una mesa: se pone y se mueve con ella; quitar la mesa guarda 
 test('quitar la mesa con la mochila a un espacio de llena: full y la mesa y el tazón siguen en la casa', () => {
   const r = createRoom(); anaEnCasa(r);
   const mesa = bag(r, 'ana@x').find((i) => i.tpl === 'mesa'), tazon = bag(r, 'ana@x').find((i) => i.tpl === 'tazon');
-  handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 6, j: 6, dir: 0}, 1000);
+  handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 3, j: 3, dir: 0}, 1000);
   handle(r, 'a', {t: 'poner', uid: tazon.uid, sobre: {uid: mesa.uid, k: 0}, dir: 0}, 1100);
   while (mochila(r, 'ana@x') < BAG_SIZE - 1) give(r, 'ana@x', 'casco_cuero');
   const out = handle(r, 'a', {t: 'quitar', uid: mesa.uid}, 1200);
@@ -160,15 +160,15 @@ test('quitar la mesa con la mochila a un espacio de llena: full y la mesa y el t
 test('tazón sobre una mesa de otra casa: se rechaza; un cuadro va en la pared', () => {
   const r = createRoom(), id = anaEnCasa(r);
   const mesa = bag(r, 'ana@x').find((i) => i.tpl === 'mesa');
-  handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 6, j: 6, dir: 0}, 1000);
+  handle(r, 'a', {t: 'poner', uid: mesa.uid, i: 3, j: 3, dir: 0}, 1000);
   join(r, 'b', who('beto@x', 'Beto Ruiz', 'mia'), 1100);
   const tz = bag(r, 'beto@x').find((i) => i.tpl === 'tazon');
   assert.equal(all(handle(r, 'b', {t: 'poner', uid: tz.uid, sobre: {uid: mesa.uid, k: 0}, dir: 0}, 1200), 'mueble').length, 0);
   assert.equal(tz.lugar, 'mochila');
   const cuadro = bag(r, 'ana@x').find((i) => i.tpl === 'cuadro');
-  const m = all(handle(r, 'a', {t: 'poner', uid: cuadro.uid, muro: 'f', k: 2}, 1300), 'mueble')[0].m;
-  assert.deepEqual(m, {uid: cuadro.uid, tpl: 'cuadro', muro: 'f', k: 2, on: false, serie: cuadro.serie, por: cuadro.por});
-  assert.equal(all(handle(r, 'a', {t: 'poner', uid: give(r, 'ana@x', 'cuadro').uid, muro: 'f', k: 4}, 1400), 'mueble').length, 0, 'la ventana no');
+  const m = all(handle(r, 'a', {t: 'poner', uid: cuadro.uid, muro: 'f', k: 1}, 1300), 'mueble')[0].m;
+  assert.deepEqual(m, {uid: cuadro.uid, tpl: 'cuadro', muro: 'f', k: 1, on: false, serie: cuadro.serie, por: cuadro.por});
+  assert.equal(all(handle(r, 'a', {t: 'poner', uid: give(r, 'ana@x', 'cuadro').uid, muro: 'f', k: 2}, 1400), 'mueble').length, 0, 'la ventana no');
   assert.ok(id);
 });
 
@@ -207,18 +207,18 @@ test('poner, mover, girar y quitar: solo la dueña en su casa; no encima de algu
   assert.equal(item(r, 'ana@x', puf.uid).lugar, 'casa'); assert.ok(self(out, 'me'));
   join(r, 'b', who('beto@x', 'Beto Ruiz', id), 1100);
   const antes = JSON.stringify(bag(r, 'ana@x'));
-  handle(r, 'b', {t: 'mover', uid: puf.uid, i: 7, j: 7, dir: 0}, 1200); handle(r, 'b', {t: 'quitar', uid: puf.uid}, 1300);
+  handle(r, 'b', {t: 'mover', uid: puf.uid, i: 4, j: 4, dir: 0}, 1200); handle(r, 'b', {t: 'quitar', uid: puf.uid}, 1300);
   const beto = give(r, 'beto@x', 'puff_gato');
-  handle(r, 'b', {t: 'poner', uid: beto.uid, i: 8, j: 8, dir: 0}, 1400);
+  handle(r, 'b', {t: 'poner', uid: beto.uid, i: 4, j: 3, dir: 0}, 1400);
   assert.equal(JSON.stringify(bag(r, 'ana@x')), antes, 'una visita no toca los muebles');
   assert.equal(item(r, 'beto@x', beto.uid).lugar, 'mochila', 'ni pone los suyos en casa ajena');
-  assert.equal(all(handle(r, 'a', {t: 'poner', uid: beto.uid, i: 8, j: 8, dir: 0}, 1500), 'mueble').length, 0, 'ni la dueña pone algo ajeno');
-  const b = cell(5, 7); handle(r, 'b', {t: 'move', ...b}, 2000);
-  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 5, j: 7, dir: 0}, 2100), 'mueble').length, 0, 'no encima de Beto');
-  out = handle(r, 'a', {t: 'mover', uid: puf.uid, i: 8, j: 8, dir: 2}, 2200);
-  assert.deepEqual((({i, j, dir}) => [i, j, dir])(all(out, 'mueble')[0].m), [8, 8, 2]);
-  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 10, j: 0, dir: 0}, 2300), 'mueble').length, 0, 'fuera del cuarto no');
-  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 5, j: 9, dir: 0}, 2400), 'mueble').length, 0, 'tapando la puerta no');
+  assert.equal(all(handle(r, 'a', {t: 'poner', uid: beto.uid, i: 4, j: 3, dir: 0}, 1500), 'mueble').length, 0, 'ni la dueña pone algo ajeno');
+  const b = cell(4, 4); handle(r, 'b', {t: 'move', ...b}, 2000);
+  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 4, j: 4, dir: 0}, 2100), 'mueble').length, 0, 'no encima de Beto');
+  out = handle(r, 'a', {t: 'mover', uid: puf.uid, i: 1, j: 4, dir: 2}, 2200);
+  assert.deepEqual((({i, j, dir}) => [i, j, dir])(all(out, 'mueble')[0].m), [1, 4, 2]);
+  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 6, j: 0, dir: 0}, 2300), 'mueble').length, 0, 'fuera del cuarto no');
+  assert.equal(all(handle(r, 'a', {t: 'mover', uid: puf.uid, i: 2, j: 5, dir: 0}, 2400), 'mueble').length, 0, 'tapando la puerta no');
   while (mochila(r, 'ana@x') < BAG_SIZE) give(r, 'ana@x', 'casco_cuero');
   out = handle(r, 'a', {t: 'quitar', uid: puf.uid}, 3000);
   assert.ok(self(out, 'full')); assert.equal(item(r, 'ana@x', puf.uid).lugar, 'casa');
@@ -259,17 +259,17 @@ test('sentarse: en una casilla de un asiento cercano y libre; caminar solo por c
   assert.equal(all(handle(r, 'a', {t: 'move', ...cell(3, 1)}, 200), 'move').length, 1, 'sobre la alfombra sí');
   assert.equal(all(handle(r, 'a', {t: 'move', ...cell(4, 0)}, 400), 'move').length, 0, 'dentro del sofá no');
   assert.equal(all(handle(r, 'a', {t: 'move', x: -8, y: 20}, 600), 'move').length, 0, 'fuera del cuarto no');
-  assert.equal(all(handle(r, 'a', {t: 'move', x: 10 * CASA_U + 2, y: 20}, 800), 'move').length, 0);
+  assert.equal(all(handle(r, 'a', {t: 'move', x: 6 * CASA_U + 2, y: 20}, 800), 'move').length, 0);
   const s = all(handle(r, 'a', {t: 'sentar', uid: sofa.uid, i: 4, j: 0}, 1000), 'sit')[0];
   assert.deepEqual([s.x, s.y], [cell(4, 0).x, cell(4, 0).y]); assert.equal(P(r, 'a').sit, true);
   join(r, 'b', who('beto@x', 'Beto Ruiz', id), 1100); handle(r, 'b', {t: 'move', ...cell(4, 1)}, 1200);
   assert.equal(all(handle(r, 'b', {t: 'sentar', uid: sofa.uid, i: 4, j: 0}, 1300), 'sit').length, 0, 'ocupado');
-  assert.equal(all(handle(r, 'b', {t: 'sentar', uid: sofa.uid, i: 6, j: 0}, 1400), 'sit').length, 0, 'esa casilla no es del sofá');
-  assert.equal(all(handle(r, 'b', {t: 'sentar', uid: lamp.uid, i: 6, j: 0}, 1500), 'sit').length, 0, 'una lámpara no es asiento');
+  assert.equal(all(handle(r, 'b', {t: 'sentar', uid: sofa.uid, i: 2, j: 0}, 1400), 'sit').length, 0, 'esa casilla no es del sofá');
+  assert.equal(all(handle(r, 'b', {t: 'sentar', uid: lamp.uid, i: 1, j: 0}, 1500), 'sit').length, 0, 'una lámpara no es asiento');
   assert.equal(all(handle(r, 'b', {t: 'sentar', uid: sofa.uid, i: 5, j: 0}, 1600), 'sit').length, 1);
   // si mueven el sofá, quien estaba sentada queda de pie
-  handle(r, 'a', {t: 'move', ...cell(7, 7)}, 1700);
-  handle(r, 'a', {t: 'mover', uid: sofa.uid, i: 3, j: 5, dir: 1}, 1800);
+  handle(r, 'a', {t: 'move', ...cell(1, 4)}, 1700);
+  handle(r, 'a', {t: 'mover', uid: sofa.uid, i: 3, j: 3, dir: 1}, 1800);
   assert.equal(P(r, 'b').sit, false);
 });
 
@@ -367,28 +367,28 @@ test('ampliar: sin monedas avisa; una visita no puede; en nivel 2 no hay más', 
   r.casas.get(id).nivel = 2; r.profiles.get('ana@x').coins = 9999;
   assert.equal(self(handle(r, 'a', {t: 'ampliar'}, NOW_A), 'aviso').k, 'max');
 });
-test('la obra queda lista al cambiar el día: sube el nivel, ancho 19, estreno solo a la dueña', () => {
+test('la obra queda lista al cambiar el día: sube el nivel, ancho 13, estreno solo a la dueña', () => {
   const r = createRoom(), id = anaEnCasa(r); r.profiles.get('ana@x').coins = 700;
   handle(r, 'a', {t: 'ampliar'}, NOW_A);
   const mismoDia = self(join(r, 'a2', who('ana@x', 'Ana Pérez', 'mia'), NOW_A + 1000).out, 'hello');
   assert.equal(mismoDia.casa.nivel, 0); assert.equal(mismoDia.casa.obra, true);
   const h = self(join(r, 'a3', who('ana@x', 'Ana Pérez', 'mia'), NOW_A + 86400000).out, 'hello');
-  assert.equal(h.casa.nivel, 1); assert.equal(h.casa.w, 19); assert.equal(h.casa.estreno, true); assert.equal(h.casa.precio, 1200);
-  assert.deepEqual(h.casa.muros, [10]); assert.equal(h.casa.piezas.length, 2);
+  assert.equal(h.casa.nivel, 1); assert.equal(h.casa.w, 13); assert.equal(h.casa.estreno, true); assert.equal(h.casa.precio, 1200);
+  assert.deepEqual(h.casa.muros, [6]); assert.equal(h.casa.piezas.length, 2);
   const hb = self(join(r, 'b', who('beto@x', 'Beto Ruiz', id), NOW_A + 86400000).out, 'hello');
   assert.equal('estreno' in hb.casa, false); assert.equal('precio' in hb.casa, false);
   handle(r, 'a3', {t: 'estreno'}, NOW_A + 86400001); assert.equal(r.casas.get(id).estreno, false);
 });
-test('al ampliar, el cuadro en el vano vuelve a la mochila; el de j = 3 se queda', () => {
+test('al ampliar, el cuadro en el vano vuelve a la mochila; el de j = 1 se queda', () => {
   const r = createRoom(), id = anaEnCasa(r), c1 = give(r, 'ana@x', 'cuadro'), c2 = give(r, 'ana@x', 'cuadro');
-  Object.assign(c1, {lugar: 'casa', muro: {lado: 'd', k: 6}, pos: [0, 0, 0]}); Object.assign(c2, {lugar: 'casa', muro: {lado: 'd', k: 3}, pos: [0, 0, 0]});
+  Object.assign(c1, {lugar: 'casa', muro: {lado: 'd', k: 3}, pos: [0, 0, 0]}); Object.assign(c2, {lugar: 'casa', muro: {lado: 'd', k: 1}, pos: [0, 0, 0]});
   r.casas.get(id).obra = {nivel: 1, dia: '2000-01-01'};
   join(r, 'a2', who('ana@x', 'Ana Pérez', 'mia'), NOW_A);
   assert.equal(c1.lugar, 'mochila'); assert.equal(c2.lugar, 'casa');
 });
-test('casa vieja sin nivel en su registro: nivel 0, ancho 10', () => {
+test('casa vieja sin nivel en su registro: nivel 0, ancho 6', () => {
   const c = registrar(createRoom(), {id: 'c0ffee01', owner: 'x@x', nombre: 'X', creada: 0});
-  assert.equal(c.nivel, 0); assert.equal(c.w, 10); assert.equal(c.obra, null);
+  assert.equal(c.nivel, 0); assert.equal(c.w, 6); assert.equal(c.obra, null);
 });
 test('papel por pieza: pintar en la pieza 1 no cambia la sala', () => {
   const r = createRoom(), id = anaEnCasa(r); r.casas.get(id).nivel = 1; registrar(r, r.casas.get(id));
@@ -400,14 +400,30 @@ test('papel por pieza: pintar en la pieza 1 no cambia la sala', () => {
 });
 test('servidor: no se camina a través de la columna de muro', () => {
   const r = createRoom(), id = anaEnCasa(r); r.casas.get(id).nivel = 1; registrar(r, r.casas.get(id));
-  const p = P(r, 'a'); p.x = 9 * CASA_U + 8; p.y = 2 * CASA_U + 8;
-  handle(r, 'a', {t: 'move', x: 10 * CASA_U + 4, y: p.y}, NOW_A);
-  assert.ok(P(r, 'a').x < 10 * CASA_U);
+  const p = P(r, 'a'); p.x = 5 * CASA_U + 8; p.y = 1 * CASA_U + 8;
+  handle(r, 'a', {t: 'move', x: 6 * CASA_U + 4, y: p.y}, NOW_A);
+  assert.ok(P(r, 'a').x < 6 * CASA_U);
 });
 test('cuadro en el costado de la pieza 2: se pone con p y vuelve con p', () => {
   const r = createRoom(), id = anaEnCasa(r); r.casas.get(id).nivel = 1; registrar(r, r.casas.get(id));
   const c = give(r, 'ana@x', 'cuadro');
-  const m = all(handle(r, 'a', {t: 'poner', uid: c.uid, muro: 'i', k: 3, p: 1}, NOW_A), 'mueble')[0]?.m;
-  assert.deepEqual([m.muro, m.k, m.p], ['i', 3, 1]);
-  assert.equal(all(handle(r, 'a', {t: 'mover', uid: c.uid, muro: 'i', k: 6, p: 1}, NOW_A + 1), 'mueble').length, 0, 'el vano no');
+  const m = all(handle(r, 'a', {t: 'poner', uid: c.uid, muro: 'i', k: 1, p: 1}, NOW_A), 'mueble')[0]?.m;
+  assert.deepEqual([m.muro, m.k, m.p], ['i', 1, 1]);
+  assert.equal(all(handle(r, 'a', {t: 'mover', uid: c.uid, muro: 'i', k: 3, p: 1}, NOW_A + 1), 'mueble').length, 0, 'el vano no');
+});
+
+test('sala 6 x 6: lo que quedó fuera de la pieza chica (o en la puerta) vuelve a la mochila; lo de adentro se queda', () => {
+  const r = createRoom();
+  casaVieja(r, 'ana@x', [['puff_gato', {lugar: 'casa', pos: [1, 1, 0]}], ['sofa_gato', {lugar: 'casa', pos: [8, 3, 0]}],
+    ['helecho', {lugar: 'casa', pos: [2, 5, 0]}], ['cuadro', {lugar: 'casa', pos: [0, 0, 0], muro: {lado: 'f', k: 8}}],
+    ['cuadro', {lugar: 'casa', pos: [0, 0, 0], muro: {lado: 'f', k: 1}}]]);
+  const h = self(join(r, 'a', who('ana@x', 'Ana Pérez', 'mia'), 0).out, 'hello');
+  assert.equal(h.casa.w, 6); assert.equal(h.casa.h, 6);
+  const en = (tpl) => bag(r, 'ana@x').filter((i) => i.tpl === tpl).map((i) => i.lugar).sort();
+  assert.deepEqual(en('puff_gato'), ['casa']);
+  assert.deepEqual(en('sofa_gato'), ['mochila']);
+  const hel = bag(r, 'ana@x').find((i) => i.tpl === 'helecho');
+  assert.ok(hel.lugar === 'mochila' || !(hel.pos[1] === 5 && [2, 3].includes(hel.pos[0])), 'el helecho ya no tapa la puerta');
+  assert.deepEqual(en('cuadro'), ['casa', 'mochila']);
+  assert.ok(r.casas.get(h.casa.id).arreglos.includes('sala6'));
 });

@@ -189,7 +189,7 @@ test('hibernación con gente dentro de una casa: al despertar todo sigue funcion
  const a=await enter(room,ctx,'ana',{casa:'mia'}),id=a.last('hello').casa.id;
  const b=await enter(room,ctx,'beto',{casa:id});
  const lamp=[...room.room.ledger.get('ana').values()].find(i=>i.tpl==='lampara_mesa');
- await room.webSocketMessage(a,JSON.stringify({t:'poner',uid:lamp.uid,i:7,j:2,dir:0}));
+ await room.webSocketMessage(a,JSON.stringify({t:'poner',uid:lamp.uid,i:4,j:2,dir:0}));
  await room.webSocketClose(a,1000);
  const woke=new PlazaRoom(ctx,{}); // despierta con Beto conectado dentro de la casa de Ana (que ya se fue)
  await woke.webSocketMessage(b,JSON.stringify({t:'prender',uid:lamp.uid}));

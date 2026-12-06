@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {canPlace, cellsOf, encimaDe, fpOf, MUEBLES, VUELTA, VENTANA} from '../casa-core.mjs';
 import {grillaDe} from './toques.js?v=1';
-import {aMundo, huecoMundo, Y_MURO, NI, NJ, C} from './escena.js?v=8';
+import {aMundo, huecoMundo, Y_MURO, NI, NJ, C} from './escena.js?v=9';
 
 const ESPERA = 1600;                                            // ms sin respuesta del servidor = no lo aceptó
 
@@ -51,7 +51,7 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
       return {uid, tpl, muro: 'f', k: 0};
     }
     const celdas = [];
-    for (let i = 0; i < NI; i++) for (let j = 0; j < NJ; j++) celdas.push([Math.hypot(i - 4.5, j - 4), i, j]);
+    for (let i = 0; i < NI; i++) for (let j = 0; j < NJ; j++) celdas.push([Math.hypot(i - (NI - 1) / 2, j - (NJ - 1) / 2), i, j]);
     celdas.sort((a, b) => a[0] - b[0]);
     for (const dir of [0, 1]) for (const [, i, j] of celdas) { const m = limitar({uid, tpl, i, j, dir}); if (cabe(m)) return m; }
     return limitar({uid, tpl, i: 4, j: 4, dir: 0});

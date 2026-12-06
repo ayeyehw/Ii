@@ -1,5 +1,5 @@
 // Los muebles de la casa en 3D, hechos en código (colecciones Gato, Musgo y Gallina) y los básicos modelados en Blender.
-// Cada mueble se arma con formas simples a su medida real (metros, a la escala del personaje de 84 cm) y se pinta con
+// Cada mueble se arma con formas simples a su medida real (metros; el personaje mide una casilla, 64 cm) y se pinta con
 // texturas de pixel a la densidad del mundo: un pixel de la textura mide lo mismo que un pixel del personaje (D por metro).
 // Las texturas se arman con DataTexture (sin document): así la regla de los muebles corre en las pruebas de Node.
 // Ejes del modelo: x a lo largo, y arriba, +z al frente. Cada mueble entrega {grupo, alto, medidas, asientos, luz?,
@@ -681,8 +681,8 @@ export const CATALOGO = {
   mesa_tronco: {nombre: 'Mesa de tronco', fp: [1, 1], superficie: {lado: 0.32}, crear: mesaTronco},
   helecho: {nombre: 'Helecho en maceta', fp: [1, 1], crear: helecho},
   alfombra_musgo: {nombre: 'Alfombra de musgo', fp: [2, 2], crear: alfombraMusgo},
-  sillon_huevo: {nombre: 'Sillón huevo', fp: [1, 1], crear: sillonHuevo},
-  lampara_gallina: {nombre: 'Lámpara gallina', fp: [1, 1], crear: lamparaGallina},
+  sillon_huevo: {nombre: 'Sillón huevo', fp: [1, 1], escala: 0.85, crear: sillonHuevo},
+  lampara_gallina: {nombre: 'Lámpara gallina', fp: [1, 1], escala: 0.8, crear: lamparaGallina},
   mesa_granero: {nombre: 'Mesa de granero', fp: [2, 1], superficie: {lado: 0.46}, crear: mesaGranero},
   alfombra_paja: {nombre: 'Alfombra de paja', fp: [2, 2], crear: alfombraPaja},
 };
@@ -759,7 +759,7 @@ export const BASICOS = {
   silla: {nombre: 'Silla', fp: [1, 1], crear: glb('silla', {medidas: {asiento: 0.23, respaldo: 0.56}, asientos: [V(0, 0.23, 0.02)]})},
   repisa: {nombre: 'Repisa', fp: [1, 1], superficie: {lado: 0.42}, crear: glb('repisa')},
   alfombra_basica: {nombre: 'Alfombra trenzada', fp: [2, 1], crear: glb('alfombra_basica', {alfombra: true})},
-  planta_chica: {nombre: 'Planta chica', fp: [1, 1], encima: true, crear: glb('planta_chica')},
+  planta_chica: {nombre: 'Planta chica', fp: [1, 1], encima: true, escala: 1.4, crear: glb('planta_chica')},
   cuadro: {nombre: 'Cuadro', fp: [1, 1], muro: true, crear: glb('cuadro')},
   baul: {nombre: 'Baúl', fp: [1, 1], superficie: {lado: 0.38}, crear: glb('baul')},
 };
@@ -773,6 +773,12 @@ export function crearMueble(tpl, {texturas = true} = {}) {
   const f = INFO[tpl];
   if (!f) throw new Error('No hay modelo para ' + tpl);
   const o = f.crear();
+  // escala: el ajuste de tamaño contra el personaje de una casilla (sillón huevo y gallina más chicos, la planta más grande)
+  if (f.escala) {
+    const s = f.escala, w = new THREE.Group(); o.grupo.scale.multiplyScalar(s); w.add(o.grupo); o.grupo = w; o.alto *= s;   // va dentro de otro grupo: las animaciones de colocar le cambian la escala al de afuera
+    for (const v of o.asientos || []) v.multiplyScalar(s);
+    for (const k of Object.keys(o.medidas || {})) if (typeof o.medidas[k] === 'number') o.medidas[k] *= s;
+  }
   if (!texturas) o.grupo.traverse((m) => { if (m.isMesh) for (const x of [m.material].flat()) { x.map = null; x.normalMap = null; } });
   return o;
 }
@@ -784,7 +790,7 @@ export function giroModelo(tpl, dir) {
 }
 
 // ---------------------------------------------------------------- la regla: cada mueble contra el personaje
-export const CASILLA = 0.64;                                   // la pieza de 6,4 m tiene 10 x 10 casillas (como la demo)
+export const CASILLA = 0.64;                                   // la sala de 3,84 m tiene 6 x 6 casillas
 // El personaje de la plaza es un cuadro de 24 px en un plano de 1 m: mide 23 px de alto y 16 de ancho. La cabeza es
 // grande (16 px) y las piernas cortas (4 px): la cadera queda a 0,17 m; la cabeza parte en el cuello, a 0,29 m.
 export const PJ = {alto: 23 / 24, ancho: 16 / 24, cadera: 4 / 24, cuello: 7 / 24, sentado: 5 / 24, pies: 0.3};

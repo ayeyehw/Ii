@@ -151,21 +151,21 @@ test('tienda: misma tienda el mismo día, cambia otro día, sin repetidos y del 
 });
 
 // ── casa nueva: puerta al frente, cosas encima y en la pared ──
-const casaNueva = () => createCasa({w: 10, h: 10, door: [[4, 9], [5, 9]]});
+const casaNueva = () => createCasa({...formaDe(0), door: [[2, 5], [3, 5]]});
 
-test('puerta: (4,9) y (5,9) no aceptan muebles; una alfombra sí', () => {
+test('puerta: (2,5) y (3,5) no aceptan muebles; una alfombra sí', () => {
   const c = casaNueva();
-  assert.equal(canPlace(c, {tpl: 'puff_gato', i: 4, j: 9, dir: 0}), false);
-  assert.equal(canPlace(c, {tpl: 'puff_gato', i: 5, j: 9, dir: 0}), false);
-  assert.ok(canPlace(c, {tpl: 'puff_gato', i: 6, j: 9, dir: 0}));
-  assert.ok(canPlace(c, {tpl: 'alfombra_basica', i: 4, j: 9, dir: 0}), 'la alfombra va en la puerta');
+  assert.equal(canPlace(c, {tpl: 'puff_gato', i: 2, j: 5, dir: 0}), false);
+  assert.equal(canPlace(c, {tpl: 'puff_gato', i: 3, j: 5, dir: 0}), false);
+  assert.ok(canPlace(c, {tpl: 'puff_gato', i: 4, j: 5, dir: 0}));
+  assert.ok(canPlace(c, {tpl: 'alfombra_basica', i: 2, j: 5, dir: 0}), 'la alfombra va en la puerta');
   assert.equal(canPlace(createCasa({w: 6, h: 6, door: [0, 5]}), {tpl: 'puff_gato', i: 0, j: 5, dir: 0}), false, 'la puerta de una casilla sigue valiendo');
 });
 
 test('encima: un tazón en un hoyo libre de una mesa; ocupado, en una silla o sin mesa, no', () => {
   const c = casaNueva();
   assert.ok(place(c, {uid: 'mesa', tpl: 'mesa', i: 2, j: 2, dir: 0}));
-  assert.ok(place(c, {uid: 'silla', tpl: 'silla', i: 6, j: 2, dir: 0}));
+  assert.ok(place(c, {uid: 'silla', tpl: 'silla', i: 5, j: 2, dir: 0}));
   assert.ok(place(c, {uid: 'taza', tpl: 'tazon', sobre: {uid: 'mesa', k: 1}, dir: 0}));
   assert.deepEqual(c.items.get('taza').sobre, {uid: 'mesa', k: 1});
   assert.equal(canPlace(c, {tpl: 'planta_chica', sobre: {uid: 'mesa', k: 1}, dir: 0}), false, 'hoyo ocupado');
@@ -176,9 +176,9 @@ test('encima: un tazón en un hoyo libre de una mesa; ocupado, en una silla o si
   assert.equal(canPlace(c, {tpl: 'puff_gato', sobre: {uid: 'mesa', k: 0}, dir: 0}), false, 'lo grande no va encima');
   assert.equal(canPlace(c, {tpl: 'planta_chica', sobre: {uid: 'taza', k: 0}, dir: 0}), false, 'no encima de algo que está encima');
   assert.ok(canPlace(c, {tpl: 'planta_chica', i: 0, j: 0, dir: 0}), 'lo chico también va en el piso');
-  assert.ok(move(c, 'mesa', 3, 5));
+  assert.ok(move(c, 'mesa', 3, 4));
   assert.deepEqual(c.items.get('taza').sobre, {uid: 'mesa', k: 1}, 'el tazón se va con la mesa');
-  assert.ok(isFree(c, 2, 2) && !isFree(c, 3, 5));
+  assert.ok(isFree(c, 2, 2) && !isFree(c, 3, 4));
   assert.deepEqual(cellsOf(c.items.get('taza')), []);
 });
 
@@ -196,17 +196,17 @@ test('guardar la mesa devuelve la mesa y lo de encima', () => {
 
 test('pared: un cuadro por lugar, dentro del muro y fuera de la ventana', () => {
   const c = casaNueva();
-  assert.ok(place(c, {uid: 'q1', tpl: 'cuadro', muro: 'f', k: 2}));
-  assert.deepEqual(c.items.get('q1'), {uid: 'q1', tpl: 'cuadro', muro: 'f', k: 2});
-  assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'f', k: 2}), false, 'ocupado');
+  assert.ok(place(c, {uid: 'q1', tpl: 'cuadro', muro: 'f', k: 1}));
+  assert.deepEqual(c.items.get('q1'), {uid: 'q1', tpl: 'cuadro', muro: 'f', k: 1});
+  assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'f', k: 1}), false, 'ocupado');
   for (const k of VENTANA) assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'f', k}), false, 'ventana ' + k);
-  assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'f', k: 10}), false);
+  assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'f', k: 6}), false);
   assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'i', k: -1}), false);
   assert.equal(canPlace(c, {tpl: 'cuadro', muro: 'x', k: 1}), false);
-  assert.ok(canPlace(c, {tpl: 'cuadro', muro: 'i', k: 9}) && canPlace(c, {tpl: 'cuadro', muro: 'd', k: 0}));
+  assert.ok(canPlace(c, {tpl: 'cuadro', muro: 'i', k: 5}) && canPlace(c, {tpl: 'cuadro', muro: 'd', k: 0}));
   assert.equal(canPlace(c, {tpl: 'cuadro', i: 0, j: 0, dir: 0}), false, 'el cuadro no va en el piso');
   assert.equal(canPlace(c, {tpl: 'puff_gato', muro: 'f', k: 0}), false, 'un puf no se cuelga');
-  assert.equal(VUELTA.length, 28, 'sin las dos casillas de la ventana'); assert.deepEqual(VUELTA[0], ['i', 9, 0]); assert.deepEqual(VUELTA[10], ['f', 0, 0]); assert.deepEqual(VUELTA[27], ['d', 9, 0]);
+  assert.equal(VUELTA.length, 16, 'sin las dos casillas de la ventana'); assert.deepEqual(VUELTA[0], ['i', 5, 0]); assert.deepEqual(VUELTA[6], ['f', 0, 0]); assert.deepEqual(VUELTA[15], ['d', 5, 0]);
 });
 
 test('findPath: ni los cuadros ni lo de encima estorban', () => {
@@ -219,32 +219,32 @@ test('findPath: ni los cuadros ni lo de encima estorban', () => {
   assert.equal(at(c, 4, 4).uid, 'mesa');
 });
 
-test('formaDe: tres niveles, anchos 10, 19 y 28, con sus muros y ventanas', () => {
-  assert.deepEqual([0, 1, 2].map((n) => formaDe(n).w), [10, 19, 28]);
-  assert.deepEqual(formaDe(1).muros, [10]); assert.deepEqual(formaDe(2).muros, [10, 19]);
-  assert.deepEqual(formaDe(2).ventanas, [[4, 5], [14, 15], [23, 24]]);
+test('formaDe: tres niveles, anchos 6, 13 y 20, alto 6, con sus muros y ventanas', () => {
+  assert.deepEqual([0, 1, 2].map((n) => formaDe(n).w), [6, 13, 20]); assert.equal(formaDe(0).h, 6);
+  assert.deepEqual(formaDe(1).muros, [6]); assert.deepEqual(formaDe(2).muros, [6, 13]);
+  assert.deepEqual(formaDe(2).ventanas, [[2, 3], [9, 10], [16, 17]]);
   assert.equal(formaDe(9).nivel, 2); assert.equal(formaDe(-1).nivel, 0);
-  assert.deepEqual([0, 9, 10, 11, 18, 19, 20, 27].map((i) => piezaDe(formaDe(2), i)), [0, 0, -1, 1, 1, -1, 2, 2]);
+  assert.deepEqual([0, 5, 6, 7, 12, 13, 14, 19].map((i) => piezaDe(formaDe(2), i)), [0, 0, -1, 1, 1, -1, 2, 2]);
 });
 test('columna de muro: solo se pisa por el vano; ahí no va nada, ni alfombra', () => {
-  const f = formaDe(1), g = createCasa({...f, door: [[4, 9], [5, 9]]});
-  assert.equal(isFree(g, 10, 5), false); assert.equal(isFree(g, 10, 6), true); assert.equal(isFree(g, 10, 7), true);
-  assert.equal(canPlace(g, {uid: 'a', tpl: 'alfombra_basica', i: 10, j: 6, dir: 0}), false);
-  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 9, j: 0, dir: 0}), false, 'la mesa (2 x 1) no se mete en la columna');
-  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 11, j: 0, dir: 0}), true, 'en la pieza 2 sí');
-  assert.ok(findPath(g, [2, 2], [15, 2]).some(([i, j]) => i === 10 && (j === 6 || j === 7)), 'el camino pasa por el vano');
+  const f = formaDe(1), g = createCasa({...f, door: [[2, 5], [3, 5]]});
+  assert.equal(isFree(g, 6, 2), false); assert.equal(isFree(g, 6, 3), true); assert.equal(isFree(g, 6, 4), true);
+  assert.equal(canPlace(g, {uid: 'a', tpl: 'alfombra_basica', i: 6, j: 3, dir: 0}), false);
+  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 5, j: 0, dir: 0}), false, 'la mesa (2 x 1) no se mete en la columna');
+  assert.equal(canPlace(g, {uid: 'b', tpl: 'mesa', i: 7, j: 0, dir: 0}), true, 'en la pieza 2 sí');
+  assert.ok(findPath(g, [2, 1], [10, 1]).some(([i, j]) => i === 6 && (j === 3 || j === 4)), 'el camino pasa por el vano');
 });
 test('cuadros: en el costado de cada pieza, nunca en el vano ni en una ventana', () => {
-  const g = createCasa({...formaDe(2), door: [[4, 9], [5, 9]]});
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 6, p: 0}), false, 'vano');
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 3, p: 0}), true);
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'i', k: 7, p: 1}), false, 'vano, del otro lado');
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 14}), false, 'ventana de la pieza 2');
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 10}), false, 'sobre la columna');
-  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 6, p: 2}), true, 'el muro de afuera no tiene vano');
+  const g = createCasa({...formaDe(2), door: [[2, 5], [3, 5]]});
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 3, p: 0}), false, 'vano');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 1, p: 0}), true);
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'i', k: 4, p: 1}), false, 'vano, del otro lado');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 9}), false, 'ventana de la pieza 2');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'f', k: 6}), false, 'sobre la columna');
+  assert.equal(canPlace(g, {uid: 'c', tpl: 'cuadro', muro: 'd', k: 3, p: 2}), true, 'el muro de afuera no tiene vano');
   const v = vueltaDe(g);
   assert.ok(!v.some(([m, k, p]) => m !== 'f' && VANO.includes(k) && !((m === 'i' && p === 0) || (m === 'd' && p === 2))));
-  assert.ok(!v.some(([m, k]) => m === 'f' && [4, 5, 10, 14, 15, 19, 23, 24].includes(k)));
+  assert.ok(!v.some(([m, k]) => m === 'f' && [2, 3, 6, 9, 10, 13, 16, 17].includes(k)));
 });
 test('casa de nivel 0: todo como antes', () => {
   const g = createCasa({w: 10, h: 10, door: [[4, 9], [5, 9]]});

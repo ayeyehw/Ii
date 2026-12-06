@@ -7,14 +7,14 @@ import {TEMPLATES} from './plaza-catalog.mjs';
 import {MUEBLES, createCasa, canPlace, isFree, cellsOf, tiendaDelDia, encimaDe, esAlfombra, formaDe, VANO} from './casa-core.mjs';
 import {rollItem, bagOf, canAdd, addItem} from './plaza-items.mjs';
 
-export const CASA_U = 16, CASA_W = 10, CASA_H = 10, CASA_MAX = 12, VETO_MS = 600000, SENTAR_R = 40;
+export const CASA_U = 16, CASA_W = 6, CASA_H = 6, CASA_MAX = 12, VETO_MS = 600000, SENTAR_R = 40;
 // La puerta: dos casillas al frente, al medio.
-export const PUERTA = [[4, 9], [5, 9]];
+export const PUERTA = [[2, 5], [3, 5]];
 // Una casa nueva viene vacía: solo la cama de campamento de regalo, al medio, y los básicos en la mochila.
-export const REGALO = ['cama_campamento', 4, 4, 1];
+export const REGALO = ['cama_campamento', 0, 1, 0];
 export const BASICOS = ['mesa', 'silla', 'repisa', 'baul', 'lampara_mesa', 'tazon', 'planta_chica', 'alfombra_basica', 'cuadro'];
 // Arreglos que se hacen una sola vez en las casas que ya existían (el nombre queda en casa.arreglos).
-export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes', 'vacia'];
+export const ARREGLOS = ['puerta', 'cama', 'basicos', 'paredes', 'vacia', 'sala6'];
 // La ampliación: lo que cuesta cada una (la primera, la segunda). La obra queda lista al cambiar el día.
 export const PRECIOS_AMPLIAR = [600, 1200];
 // El kit gato que traían de regalo las primeras casas: ahora es solo de la tienda, así que esos regalos salen.
@@ -80,6 +80,7 @@ export function arreglar(room, casa, f, now = 0, dia = '') {
   if (dia) terminarObra(room, casa, dia);
   const bag = bagOf(room, casa.owner);
   if (!casa.arreglos.includes('puerta')) { despejarPuerta(room, casa); hecho('puerta'); }
+  if (!casa.arreglos.includes('sala6')) { achicar(room, casa); hecho('sala6'); }
   if (!f) return;
   if (!casa.arreglos.includes('cama')) {
     const tiene = [...bag.values()].some((it) => it.tpl === REGALO[0]);
@@ -102,6 +103,16 @@ export function arreglar(room, casa, f, now = 0, dia = '') {
     const cama = [...bag.values()].find((it) => it.tpl === REGALO[0] && it.lugar === 'mochila'), [, i, j, dir] = REGALO;
     if (cama && canPlace(gridDe(room, casa), {uid: cama.uid, tpl: cama.tpl, i, j, dir}, cama.uid)) { cama.lugar = 'casa'; cama.pos = [i, j, dir]; touch(room, cama.uid); }
     hecho('vacia');
+  }
+}
+// La sala pasó de 10 x 10 a 6 x 6: se vuelve a armar la pieza en orden (alfombras, muebles, lo de encima, lo colgado) y lo
+// que ya no cabe (fuera de la pieza, en la puerta, en la ventana o sobre algo que se fue) vuelve a la mochila.
+function achicar(room, casa) {
+  const g = gridDe(room, casa), bag = bagOf(room, casa.owner), nueva = createCasa({w: casa.w, h: casa.h, door: casa.door, muros: casa.muros, ventanas: casa.ventanas, piezas: casa.piezas});
+  const orden = (m) => (m.muro ? 3 : m.sobre ? 2 : esAlfombra(m.tpl) ? 0 : 1);
+  for (const m of [...g.items.values()].sort((a, b) => orden(a) - orden(b))) {
+    if (canPlace(nueva, m, m.uid)) { nueva.items.set(m.uid, m); continue; }
+    const x = bag.get(m.uid); x.lugar = 'mochila'; delete x.pos; delete x.sobre; delete x.on; delete x.muro; touch(room, x.uid);
   }
 }
 // Lo que tape la puerta nueva se corre a la casilla libre más cercana con la misma vista; si no cabe en ninguna, a la mochila.

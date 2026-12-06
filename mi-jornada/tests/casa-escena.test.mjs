@@ -7,10 +7,10 @@ const cerca = (a, b) => Math.abs(a - b) < 1e-9;
 
 test('aMundo: la casilla (0, 0) es el centro de la esquina del fondo a la izquierda', () => {
   const p = aMundo(0, 0);
-  assert.ok(cerca(p.x, -5 * CASILLA + CASILLA / 2) && cerca(p.z, -5 * CASILLA + CASILLA / 2), JSON.stringify(p));
-  const q = aMundo(9, 9);
-  assert.ok(cerca(q.x, 5 * CASILLA - CASILLA / 2) && cerca(q.z, 5 * CASILLA - CASILLA / 2), 'la (9, 9) es la esquina de adelante a la derecha');
-  const m = aMundo(4.5, 9);
+  assert.ok(cerca(p.x, -3 * CASILLA + CASILLA / 2) && cerca(p.z, -3 * CASILLA + CASILLA / 2), JSON.stringify(p));
+  const q = aMundo(5, 5);
+  assert.ok(cerca(q.x, 3 * CASILLA - CASILLA / 2) && cerca(q.z, 3 * CASILLA - CASILLA / 2), 'la (5, 5) es la esquina de adelante a la derecha');
+  const m = aMundo(2.5, 5);
   assert.ok(cerca(m.x, 0), 'al medio de la puerta, x = 0');
 });
 

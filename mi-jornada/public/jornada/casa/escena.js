@@ -18,12 +18,12 @@ import {DISENOS, PISOS, paredDe, pisoDe} from './paredes.js';
 import * as TX from './texturas.js';
 import {cortina} from './tela.js';
 import {pixelarMundo, MAQUETA} from './hd2d.js';
-import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js';
+import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=2';
 import {fpOf, cellsOf} from '../casa-core.mjs';
-import {crearPersonas} from './personas.js?v=4';
+import {crearPersonas} from './personas.js?v=5';
 
 // ---------------------------------------------------------------- lo puro (se prueba en Node)
-export const NI = 10, NJ = 10, C = CASILLA, SX = NI * C / 2, SZ = NJ * C / 2;
+export const NI = 6, NJ = 6, C = CASILLA, SX = NI * C / 2, SZ = NJ * C / 2;
 // Centro de la casilla (i, j) en metros: i hacia +x desde el muro izquierdo, j hacia +z desde el muro del fondo.
 export const aMundo = (i, j) => ({x: -SX + (i + 0.5) * C, z: -SZ + (j + 0.5) * C});
 // De noche según la hora de Chile: de 20:00 a 6:59.
@@ -39,8 +39,8 @@ export const lucesCercanas = (lamparas, cam, n = LUCES) => [...lamparas]
 
 // ---------------------------------------------------------------- la pieza
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const TALLA = 0.88, HD2D = 24 / TALLA;                          // el personaje mide 0,88 m; el mundo va en sus pixeles
-const K = 0.72, H = 2.6 * K, T = 0.14 * K, FR = 0.95 * K;       // alto de la pared, grosor, friso
+const TALLA = 0.64, HD2D = 24 / TALLA;                          // el personaje mide una casilla (0,64 m), como en Animal Crossing
+const K = 0.58, H = 2.6 * K, T = 0.14 * K, FR = 0.95 * K;       // alto de la pared, grosor, friso
 const VEN0 = {w: 1.3, y0: 1.0, y1: 2.12}, VX = 0;               // la ventana, al medio del fondo (casillas 4 y 5)
 const VEN = {x0: VX - VEN0.w * K / 2, x1: VX + VEN0.w * K / 2, y0: VEN0.y0 * K, y1: VEN0.y1 * K};
 export const Y_MURO = 0.84;                                     // altura de lo colgado
@@ -103,7 +103,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     paredId = pid; pisoId = sid;
     cuarto = new THREE.Group(); scene.add(cuarto);
     const D = {...DISENOS[pid]({NOCHE, S: SX, H, FR, K, P: C, u0: -SX, muros: MUROS, escalaPapel: 1.4}), tapa: tapaDe(pid)};
-    const F = PISOS[sid]({NOCHE, S: SX, SZ, Q: new URLSearchParams(), ni: NI, nj: NJ, rejillas: {'8,4': 'cian', '8,5': 'cian', '0,3': 'rosa', '0,4': 'rosa'}, trampas: ['5,1', '2,6']});
+    const F = PISOS[sid]({NOCHE, S: SX, SZ, Q: new URLSearchParams(), ni: NI, nj: NJ, rejillas: {'5,2': 'cian', '5,3': 'cian', '0,3': 'rosa', '0,4': 'rosa'}, trampas: ['3,1', '1,4']});
     const base = new THREE.MeshStandardMaterial({color: '#6e4b3b', roughness: 0.7}), canto = F.canto || base;
     malla(new THREE.BoxGeometry(2 * SX, 0.1, 2 * SZ), [canto, canto, F.piso, canto, canto, canto], {pos: [0, -0.05, 0], padre: cuarto});
     const extrasPiso = new THREE.Group(); cuarto.add(extrasPiso); F.extras({scene: extrasPiso});
@@ -273,7 +273,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
     m.needsUpdate = true;
   }
-  function estilo({pared, piso}, {animar = false, centro = [4.5, 4.5]} = {}) {
+  function estilo({pared, piso}, {animar = false, centro = [(NI - 1) / 2, (NJ - 1) / 2]} = {}) {
     const p = paredDe(pared), s = pisoDe(piso);
     if (p === paredId && s === pisoId) return;
     if (revela) terminarRevela();
@@ -309,13 +309,14 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   for (const m of casa.muebles || []) if (m.sobre) poner(m);
 
   // ---- gente
-  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono});
+  const capa = new THREE.Scene();                                // nombres y globos: encima de todo, sin el filtro pixel
+  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono, capa});
 
   // ---- cámara de frente que sigue a tu personaje
   // KPX: pixeles de pantalla por pixel del personaje. Se mide con el lado corto y el largo de la pantalla, así el personaje
   // mide lo mismo con el celular en vertical o en horizontal.
   const kpxDe = (w, h) => 18 * Math.min(Math.min(w, h) / 1080, Math.max(w, h) / 2340);
-  const PITCH = 40 * Math.PI / 180, FOV = 26;
+  const PITCH = 30 * Math.PI / 180, FOV = 26;                   // baja: se ve el muro del fondo y su ventana
   let KPX = kpxDe(RW, RH);
   const PJY = -0.25, TECHO = 0.9, PISO = -0.97, YM = 0.5;
   const camara = new THREE.PerspectiveCamera(FOV, RW / RH, 0.5, 80);
@@ -324,7 +325,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   const ndc = (p) => p.clone().project(camara);
   const buscar = (f, meta, a, b) => { for (let k = 0; k < 48; k++) { const m = (a + b) / 2; if (f(m) < meta) a = m; else b = m; } return (a + b) / 2; };
   let sigue = null;
-  const foco = () => personas.de(sigue)?.pos || V(0, 0, aMundo(4.5, 7).z);
+  const foco = () => personas.de(sigue)?.pos || V(0, 0, aMundo((NI - 1) / 2, NJ - 2).z);
   let alzado = 0;                                                // > 0: tu personaje sube en la pantalla (un globo abajo)
   function encuadrar() {
     const f = foco(), cpj = V(f.x, 0.5, f.z), borde = V(0, H, -SZ - T), zona = [-SZ - 2, SZ + 4];
@@ -437,7 +438,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     const f = foco(), alto = (ndc(V(f.x, 1, f.z)).y - ndc(V(f.x, 0, f.z)).y) / 2 * RH;
     personas.estirar(24 * KPX * TALLA / alto);
     luces();
-    if (dibujar) composer.render();
+    if (dibujar) { composer.render(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(capa, camara); renderer.autoClear = true; }
   }
   function paso(ahora) {
     const dt = antes ? Math.min(0.05, (ahora - antes) / 1000) : 0.016; antes = ahora;

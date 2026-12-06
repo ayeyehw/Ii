@@ -1,7 +1,7 @@
 // Conexión de la casa con la plaza: el servidor de verdad (WebSocket) o la demo (?demo), que corre
 // la misma lógica del servidor aquí mismo, con compañeros simulados que vienen de visita.
 import {createRoom, join, handle} from './plaza-core.mjs?v=12';
-import {rollItem, addItem} from './plaza-items.mjs';
+import {rollItem, addItem, bagOf} from './plaza-items.mjs';
 import {gridDe} from './plaza-casas.mjs';
 import {MUEBLES, findPath, cellsOf, isFree} from './casa-core.mjs';
 
@@ -38,7 +38,7 @@ const NOMBRES = ['Valeria', 'Diego', 'Sofía', 'Mateo'];
 const FRASES = ['¡Qué linda tu casa!', 'Me encanta el sofá gato', '¿Dónde compraste esa lámpara?', 'Aquí se está calentito', 'Vengo por el cafecito',
   '¿Me prestas el puf?', 'Qué buen piso', 'jajaja', '¿Hoy quién cierra?', 'Mañana te visito otra vez', 'Ese helecho necesita agua'];
 const MUESTRA = ['sofa_gato', 'puff_gato', 'lampara_hongo', 'mesa_tronco', 'helecho', 'sillon_huevo', 'lampara_gallina', 'alfombra_musgo', 'mesita_gato',
-  'pared_hojas', 'pared_neon', 'piso_neon', 'piso_baldosa'];
+  'pared_hojas', 'pared_neon', 'piso_neon', 'piso_baldosa', 'repisa', 'planta_chica', 'baul', 'cuadro', 'silla'];
 const U = 16;                                                          // unidades por casilla dentro de una casa
 
 function demoNet({nombre, look, onMsg}) {
@@ -56,6 +56,13 @@ function demoNet({nombre, look, onMsg}) {
   deliver(ME, join(room, ME, {owner: 'yo', name: nombre, look: null, admin: false, casa: 'mia'}, t0, {coins: 260, own: [look], look: {c: look}}).out);
   for (const tpl of MUESTRA) { const it = rollItem(tpl, {now: t0, por: 'Tienda', serials: room.serials}); if (it) addItem(room, 'yo', it); }
   deliver(ME, handle(room, ME, {t: 'look', c: look}, t0));          // manda la mochila con lo nuevo
+  // en la demo la pieza viene amueblada, para ver cómo se llena
+  { const bag = bagOf(room, 'yo');
+    for (const [tpl, i, j] of [['sofa_gato', 1, 0], ['repisa', 4, 0], ['helecho', 5, 0], ['lampara_hongo', 0, 0], ['alfombra_musgo', 2, 2], ['mesa_tronco', 2, 2], ['puff_gato', 3, 2], ['sillon_huevo', 5, 2], ['mesita_gato', 5, 3], ['lampara_gallina', 5, 4], ['planta_chica', 0, 4]]) {
+      const uid = [...bag.values()].find((x) => x.tpl === tpl && x.lugar === 'mochila')?.uid;
+      if (uid) deliver(ME, handle(room, ME, {t: 'poner', uid, i, j, dir: 0}, t0));
+    }
+    deliver(ME, handle(room, ME, {t: 'look', c: look}, t0)); }
   const miCasa = room.casaDe.get('yo');
   NOMBRES.forEach((n, k) => {
     const id = 'bot' + k, c = (k * 13 + 5) % 60;
