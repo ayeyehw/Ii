@@ -68,6 +68,8 @@ Son **dos proyectos, en este orden**:
    - *Idea por confirmar:* **La Cocina**, un guiño a Chicken Love You.
 
    La primera versión trae **solo el Bosque**.
+
+   **Por afinar en esta etapa (pedido de Alejandro):** las armas son las mismas del catálogo de la plaza, pero en la mazmorra **cada arma debe sentirse distinta**, como en Guardian Tales: no solo cada familia, sino cada arma con su propio golpe, ritmo y algo que la haga especial.
 3. **Partida = un mundo completo:** 1-1 → 1-2 → 1-3 → 1-4 → **Jefe**. Cada etapa dura unos 2–3 minutos; el mundo, unos 12–15. **Si mueres, empiezas el mundo de nuevo.**
 4. **Etapa = mapa de salas como en Isaac.** Cada sala cabe justo en la pantalla horizontal del teléfono. Un minimapa muestra lo descubierto. Las salas están **hechas a mano** y **se ordenan al azar** en cada partida.
 5. **Tipos de sala:**
