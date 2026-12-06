@@ -410,3 +410,47 @@ test('armas: en casa no se golpea',()=>{
  const r=createRoom();enter(r,'c1','ana');const p=P(r,'c1');handle(r,'c1',{t:'casa'},10);
  if(!p.map.startsWith('casa:'))return; assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)),undefined);
 });
+
+// ── Armas: balas ──
+const tiro=(tpl,{bx=300,by=224}={})=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:bx,y:by});
+ const it=give(r,'ana',tpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);return {r,a,b};};
+const msgOf=(out,t)=>out.find(o=>o.msg.t===t)?.msg;
+test('balas: la flecha avanza con tic y daña al llegar',()=>{
+ const {r,b}=tiro('arco_rama');const s=msgOf(handle(r,'c1',{t:'hit',a:0},1000),'bala');assert.ok(s);assert.equal(s.fam,'arco');
+ assert.equal(msgOf(handle(r,'c2',{t:'tic'},1500),'pum'),undefined);assert.equal(b.hp,MAX_HP);
+ const pum=msgOf(handle(r,'c2',{t:'tic'},2000),'pum');assert.ok(pum);assert.equal(pum.hits[0].id,b.id);assert.ok(b.hp<MAX_HP);assert.equal(r.balas.size,0);
+});
+test('balas: no daña a su dueño ni a nadie de otro mapa',()=>{
+ const {r,a,b}=tiro('honda');const otro=Object.keys(MAPS).find(m=>m!=='plaza');b.map=otro;
+ handle(r,'c1',{t:'hit',a:0},1000);for(let t=1100;t<3000;t+=100)handle(r,'c2',{t:'tic'},t);
+ assert.equal(b.hp,MAX_HP);assert.equal(a.hp,MAX_HP);assert.equal(r.balas.size,0);
+});
+test('balas: el dueño se va y la bala igual termina, sin dar monedas',()=>{
+ const {r,b}=tiro('arco_rama');const c0=F(r,'ana').coins;handle(r,'c1',{t:'hit',a:0},1000);leave(r,'c1',1050);
+ let pum;for(let t=1100;t<2500&&!pum;t+=100)pum=msgOf(handle(r,'c2',{t:'tic'},t),'pum');
+ assert.ok(pum);assert.equal(pum.hits[0].id,b.id);assert.equal(F(r,'ana').coins,c0);
+});
+test('balas: flecha cargada atraviesa a dos',()=>{
+ const {r,b}=tiro('arco_rama');enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:330,y:224});
+ handle(r,'c1',{t:'hit',a:0,carga:900},1000);for(let t=1100;t<3000;t+=100)handle(r,'c2',{t:'tic'},t);
+ assert.ok(b.hp<MAX_HP);assert.ok(c.hp<MAX_HP);
+});
+test('balas: bastón sin energía no dispara; con energía explota alrededor',()=>{
+ let {r,a,b}=tiro('baston_aprendiz');a.energia=10;a.energiaT=1000;
+ const out=handle(r,'c1',{t:'hit',a:0},1000);assert.equal(msgOf(out,'bala'),undefined);assert.ok(msgOf(out,'sinEnergia'));
+ ({r,a,b}=tiro('baston_aprendiz',{bx:290}));enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:300,y:236});
+ assert.ok(msgOf(handle(r,'c1',{t:'hit',a:0},1000),'bala'));let pum;for(let t=1100;t<3000&&!pum;t+=100)pum=msgOf(handle(r,'c2',{t:'tic'},t),'pum');
+ assert.equal(pum.hits.length,2);
+});
+test('balas: carga imposible se recorta',()=>{
+ const {r}=tiro('arco_rama');handle(r,'c1',{t:'hit',a:0},1000);for(let t=1100;t<4000;t+=100)handle(r,'c2',{t:'tic'},t);handle(r,'c1',{t:'hit',a:0},4000);
+ const s=msgOf(handle(r,'c1',{t:'hit',a:0,carga:1e9},4300),'bala');assert.ok(s.v<200,'solo 300 ms desde el último tiro: no sale cargada');
+ const k=msgOf(handle(r,'c1',{t:'hit',a:0,carga:-5},9000),'bala');assert.equal(Math.round(k.v),120);
+});
+test('balas: la espada desvía una flecha si corta a tiempo; si corta tarde recibe el daño',()=>{
+ const run=(cuando)=>{const {r,a,b}=tiro('arco_rama');const e=give(r,'beto','espada_hierro');handle(r,'c2',{t:'equip',uid:e.uid,slot:'arma'},10);
+  handle(r,'c1',{t:'hit',a:0},1000);handle(r,'c2',{t:'tic'},1700);handle(r,'c2',{t:'hit',a:Math.PI},cuando);
+  let out=[];for(let t=1800;t<4000;t+=100)out.push(...handle(r,'c1',{t:'tic'},t));return {b,out};};
+ let {b,out}=run(1760);assert.ok(out.some(o=>o.msg.t==='desvio'));assert.equal(b.hp,MAX_HP);
+ ({b,out}=run(1300));assert.ok(!out.some(o=>o.msg.t==='desvio'));assert.ok(b.hp<MAX_HP);
+});

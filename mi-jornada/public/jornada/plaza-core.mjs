@@ -8,7 +8,7 @@ import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-ca
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
-import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe} from './plaza-armas.mjs';
+import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
@@ -215,6 +215,7 @@ export function tick(room, now) {
     const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
     for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...golpear(room, p, {...g, x: p.x, y: p.y}, now)); }
   }
+  if (room.balas.size) out.push(...balasStep(room, now));
   if (room.ev) out.push(...evStep(room, now));
   if (room.race) out.push(...raceStep(room, now));
   if (room.eg) out.push(...eggStep(room, now));
@@ -300,7 +301,7 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
       out.push({to: 'all', msg: swordMsg(room, now, {back: target.id, name: target.name})}, meMsg(room, target, 'conn'));
       if (hadIt) out.push(gearMsg(target));
     }
-    if (by !== target) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
+    if (by !== target && by.owner && prof(room, by)) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
     out.push(...evOut(room, target));
   }
   return {hit, out};
@@ -493,8 +494,74 @@ function golpear(room, p, g, now) {
   const w = g.w || {};
   return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out];
 }
-// Disparos y hechizos: los completa la tarea de las balas.
-function disparar(room, p, a, fam, w, st, msg, prev, now) { return []; }
+// Energía de los bastones: se recupera sola, sin timer (como la vida).
+const energiaMax = (room, p) => combatOf(statsOf(room, p.owner)).energia;
+export const energiaNow = (room, p, now) => { const m = energiaMax(room, p); return p.energia === undefined ? m : Math.min(m, p.energia + Math.max(0, now - (p.energiaT ?? now)) * ENERGIA_REGEN / 1000); };
+
+// Disparos y hechizos: la bala vive en room.balas y avanza en tick().
+function disparar(room, p, a, fam, w, st, msg, prev, now) {
+  const f = FAM[fam], out = [];
+  if (f.energia) {
+    const e = energiaNow(room, p, now);
+    if (e < f.energia) return [{to: 'self', msg: {t: 'sinEnergia', e: Math.floor(e)}}];
+    p.energia = e - f.energia; p.energiaT = now;
+    out.push({to: 'self', msg: {t: 'energia', e: Math.floor(p.energia), max: energiaMax(room, p)}});
+  }
+  let carga = 0;
+  if (f.carga) {
+    const llena = cargaLlena(st);
+    let ms = Number(msg.carga); ms = Number.isFinite(ms) ? Math.max(0, Math.min(llena, ms)) : 0;
+    if (prev !== undefined) ms = Math.min(ms, now - prev);
+    carga = ms / llena;
+  }
+  const ang = angulo(a + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
+  const cb = combatOf(st), dano = danoPlaza(fam, st, {carga, crit: !!cb.crit && Math.random() < cb.crit});
+  const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano});
+  room.balas.set(b.id, b);
+  out.unshift({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio}});
+  return out;
+}
+
+// Avanza las balas: revisa el tramo recorrido desde la última vez contra los jugadores del mismo mapa.
+function balasStep(room, now) {
+  const out = [];
+  for (const b of [...room.balas.values()]) {
+    const ini = b.last || {x: b.x0, y: b.y0}, cur = posBala(b, now), tFin = b.t0 + b.alcance / b.v * 1000;
+    // si nadie avisó a tiempo, la bala ya pasó: termina sin tocar a quien llegó después
+    if (cur.fin && now > tFin + 300) { room.balas.delete(b.id); out.push({to: 'map', map: b.map, msg: {t: 'pum', id: b.id, x: cur.x, y: cur.y, hits: []}}); continue; }
+    const by = [...room.players.values()].find((q) => q.id === b.por && q.map === b.map) || {id: b.por};
+    let fin = cur.fin, impacto = null, desviada = false;
+    const hits = [], mas = [];
+    const cerca = inMap(room, b.map).filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
+      .sort((o1, o2) => Math.hypot(o1.x - ini.x, o1.y - ini.y) - Math.hypot(o2.x - ini.x, o2.y - ini.y));
+    for (const o of cerca) {
+      const viene = Math.atan2(-b.dy, -b.dx);
+      if (o.weapon?.fam === 'espada' && now - (o.swingAt ?? -Infinity) <= FAM.espada.desvia && Math.abs(angulo(o.swingA - viene)) <= FAM.espada.arco / 2 * Math.PI / 180) {
+        const a2 = angulo(b.a + Math.PI);
+        Object.assign(b, {x0: o.x, y0: o.y, t0: now, dx: Math.cos(a2), dy: Math.sin(a2), a: a2, por: o.id, tocados: [], last: {x: o.x, y: o.y}});
+        out.push({to: 'map', map: b.map, msg: {t: 'desvio', id: b.id, por: o.id, x: o.x, y: o.y, a: a2}});
+        desviada = true; break;
+      }
+      if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
+      const r = damage(room, by, o, b.dano, now, [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje]);
+      if (r.hit) hits.push(r.hit); mas.push(...r.out); b.tocados.push(o.id);
+      if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
+    }
+    if (desviada) continue;
+    b.last = {x: cur.x, y: cur.y};
+    if (!fin) continue;
+    const pt = impacto || cur;
+    if (b.radio) for (const o of inMap(room, b.map)) {
+      const d = Math.hypot(o.x - pt.x, o.y - pt.y);
+      if (o.id === b.por || d > b.radio) continue;
+      const r = damage(room, by, o, b.dano, now, d > 1 ? [(o.x - pt.x) / d * FAM[b.fam].empuje, (o.y - pt.y) / d * FAM[b.fam].empuje] : [0, 0]);
+      if (r.hit) hits.push(r.hit); mas.push(...r.out);
+    }
+    room.balas.delete(b.id);
+    out.push({to: 'map', map: b.map, msg: {t: 'pum', id: b.id, x: Math.round(pt.x), y: Math.round(pt.y), hits}}, ...mas);
+  }
+  return out;
+}
 
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
