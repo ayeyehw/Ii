@@ -10,7 +10,7 @@ import {Audio} from './plaza-audio.js?v=13';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=6';
+import {iniciarCalabozo} from './calabozo.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -781,7 +781,7 @@ function interactables(map) {
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
-  if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 16, PORTAL.y - 38, 32, 44]});
+  if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 18, PORTAL.y - 46, 36, 48]});
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
@@ -945,32 +945,17 @@ function drawJoy(t) {
   pxDisc(kx, ky, R * 0.42, u, m > 0 ? '#f7c548' : '#e8d6b0', '#2a1c28');
   ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(kx - R * 0.2), Math.round(ky - R * 0.2), u * 2, u);
 }
-// Portal del bosque: arco de piedra con un remolino violeta que gira; runas en el suelo que laten.
+// Portal del bosque (animación de Frostwindz: 7 cuadros de 64×64 en una hoja de 4 columnas); runas en el suelo que laten.
+const PORTAL_IMG = new Image(); PORTAL_IMG.src = './plaza/portal.png?v=1';
 function drawPortal(t) {
-  const {x, y} = PORTAL, R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
-  // círculo de runas en el suelo
-  ctx.save(); ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t / 400);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t / 3000; R('#b48cff', x + Math.cos(a) * 20 - 1, y + 2 + Math.sin(a) * 7, 2, 1); }
+  const {x, y} = PORTAL;
+  ctx.save(); ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t / 400); ctx.fillStyle = '#b48cff';
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t / 3000; ctx.fillRect(Math.round(x + Math.cos(a) * 20 - 1), Math.round(y + 2 + Math.sin(a) * 7), 2, 1); }
   ctx.restore();
-  R('rgba(0,0,0,.25)', x - 16, y - 1, 32, 3);
-  // remolino (óvalo de anillos que se encogen hacia el centro)
-  const cx = x, cy = y - 18, cols = ['#2b1650', '#4a2390', '#7440d8', '#a77bff', '#e3d2ff'];
-  for (let r = 0; r < 5; r++) {
-    const rx = 10 - r * 2, ry = 15 - r * 3;
-    for (let k = 0; k < 28; k++) {
-      const a = k / 28 * Math.PI * 2 + t / (260 - r * 30) * (r % 2 ? -1 : 1), j = Math.sin(a * 3 + t / 200) * 0.8;
-      R(cols[r], cx + Math.cos(a) * (rx + j) - 1, cy + Math.sin(a) * (ry + j) - 1, 2, 2);
-    }
-  }
-  R('#1a0d33', cx - 2, cy - 3, 4, 6); R('#ffffff', cx - 1 + Math.round(Math.sin(t / 150)), cy - 1, 1, 1);
-  // chispas que suben
-  for (let i = 0; i < 5; i++) { const p = ((t / 1400 + i / 5) % 1); ctx.globalAlpha = 1 - p; R(i % 2 ? '#d8c2ff' : '#8f5cff', cx - 9 + ((i * 37) % 18), cy + 12 - p * 34, 1, 1); }
-  ctx.globalAlpha = 1;
-  // arco de piedra
-  for (const s of [-1, 1]) { const px = x + s * 14 - 3; R('#3d4466', px, y - 34, 6, 34); R('#5a6390', px + 1, y - 33, 2, 32); R('#262b45', px, y - 2, 6, 2); for (let b = 0; b < 4; b++) R('#262b45', px, y - 32 + b * 8, 6, 1); }
-  R('#3d4466', x - 17, y - 40, 34, 7); R('#5a6390', x - 16, y - 39, 32, 2); R('#262b45', x - 17, y - 34, 34, 1);
-  R('#262b45', x - 3, y - 42, 6, 3); R('#8f5cff', x - 1, y - 41, 2, 2); // piedra clave con gema
-  ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t / 300); R('#e3d2ff', x, y - 41, 1, 1); ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(40,10,90,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 15, 4, 0, 0, 7); ctx.fill();
+  if (!PORTAL_IMG.complete || !PORTAL_IMG.naturalWidth) return;
+  const f = Math.floor(t / 100) % 7;
+  ctx.drawImage(PORTAL_IMG, (f % 4) * 64, Math.floor(f / 4) * 64, 64, 64, Math.round(x - 32), Math.round(y - 54), 64, 64);
 }
 function drawObject(o, t) {
   const s = SPRITES[o.k];

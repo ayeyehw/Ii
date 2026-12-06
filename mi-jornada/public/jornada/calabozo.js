@@ -137,11 +137,12 @@ export function iniciarCalabozo(dep) {
     const u = Math.min(innerWidth, innerHeight) / 100;
     return {salir: {x: innerWidth - u * 11, y: u * 3, r: u * 4.5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, u};
   };
+  const tactil = () => tocando || matchMedia('(pointer:coarse)').matches;
   const dentro = (b, x, y) => Math.hypot(x - b.x, y - b.y) <= b.r;
   cv.addEventListener('pointerdown', (e) => {
     const b = botones(); tocando = e.pointerType !== 'mouse';
     if (fin?.panel) { panelToque(e.clientX, e.clientY); return; }
-    if (dentro(b.rodar, e.clientX, e.clientY)) { rodar(); return; }
+    if (tactil() && dentro(b.rodar, e.clientX, e.clientY)) { rodar(); return; }
     if (e.pointerType === 'mouse') { mouse = [e.clientX, e.clientY]; presionar(); return; }
     if (dentro(b.ataque, e.clientX, e.clientY)) { apunta = {id: e.pointerId, x0: e.clientX, y0: e.clientY, a: null}; presionar(true); cv.setPointerCapture(e.pointerId); return; }
     if (e.clientX < innerWidth * 0.55 && !joy) { joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY}; cv.setPointerCapture(e.pointerId); }
@@ -550,7 +551,7 @@ export function iniciarCalabozo(dep) {
       if (joy) { ctx.fillStyle = 'rgba(255,248,230,.16)'; ctx.beginPath(); ctx.arc(joy.ox * dpr, joy.oy * dpr, 46 * dpr, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,248,230,.5)'; ctx.beginPath(); ctx.arc(joy.x * dpr, joy.y * dpr, 18 * dpr, 0, 7); ctx.fill(); }
       if (apunta?.a != null) { const [x, y] = P(yo.x, yo.y - 9); ctx.strokeStyle = 'rgba(255,248,230,.6)'; ctx.lineWidth = sc; ctx.setLineDash([sc * 2, sc * 3]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(apunta.a) * 60 * sc, y + Math.sin(apunta.a) * 60 * sc); ctx.stroke(); ctx.setLineDash([]); }
     }
-    if (!fin?.panel) botonRodar(b);
+    if (!fin?.panel && tactil()) botonRodar(b); // en PC se rueda con espacio o shift
     if (cartel) { const k = (clock - cartel.t0) / cartel.dur; if (k > 1) cartel = null; else { ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.8 ? (1 - k) / 0.2 : 1; pixelText(ctx, cartel.txt, cv.width / 2, cv.height * 0.42, u * 9, {fill: '#f7c548', px: u / 2}); ctx.globalAlpha = 1; } }
     if (fin?.panel) panel(u);
   }
