@@ -1,0 +1,150 @@
+<title>Armería de La Plaza</title>
+<meta name="theme-color" content="#2a1c28">
+<meta name="theme-color" content="#2a1c28">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="./plaza.css?v=13">
+<link rel="stylesheet" href="./plaza-inv.css?v=4">
+<style>
+.armeria{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5}
+body.en-menu .armeria{display:none}
+.armeria .px-btn{height:44px;white-space:nowrap}
+#peleaBtn[aria-pressed=true]{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #ff8a8f}
+.arm-box{width:min(560px,92vw);max-height:84vh;overflow:auto;padding:12px}
+.arm-top{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:8px}
+.arm-fam{margin:10px 0 4px;font-size:14px;opacity:.75}
+.arm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.arm-it{justify-content:flex-start;padding:4px 8px;font-size:14px;text-align:left;line-height:1.1}
+.arm-it canvas{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.arm-it.on{background:var(--gold)}
+.arm-it i{display:block;font-style:normal;font-size:11px;font-weight:400}
+@media (max-height:500px){.armeria .px-btn{height:32px;padding:2px 8px;font-size:14px}.armeria{top:calc(5px + env(safe-area-inset-top))}}
+</style>
+<canvas id="world" aria-label="La Plaza"></canvas>
+
+<div class="hud" id="hud">
+  <div class="hud-tl">
+    <button class="px-btn px-icon" id="menuBtn" type="button" aria-label="Menú" data-icon="menu"></button>
+    <div class="px-panel hud-stats"><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span></div>
+  </div>
+  <div class="hud-tr">
+    <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
+    <button class="px-btn px-icon" id="chatBtn" type="button" aria-label="Escribir en el chat" data-icon="chat"></button>
+  </div>
+  <div class="hud-bl"><button class="px-btn" id="bagBtn" type="button" aria-label="Inventario" hidden><canvas id="bagIcon" width="32" height="32"></canvas></button><div class="inv" id="inv" aria-label="Tu mochila"></div></div>
+  <div class="hud-br">
+    <div class="gestos" id="gestos" hidden></div>
+    <button class="px-btn px-round small" id="gestoBtn" type="button" aria-label="Gestos" data-icon="gesto"></button>
+    <div class="combate"><button class="px-btn px-round small" id="cambiarBtn" type="button" aria-label="Cambiar de arma" data-icon="cambiar" hidden></button><button class="px-btn px-round small" id="rodarBtn" type="button" aria-label="Rodar" data-icon="rodar"></button></div>
+    <button class="px-btn px-round big" id="actBtn" type="button" aria-label="Acción"><canvas id="actIcon" width="48" height="48"></canvas><small id="actLabel">Golpe</small></button>
+  </div>
+  <form class="chatbar" id="chat" autocomplete="off" hidden>
+    <input id="chatText" maxlength="80" placeholder="Di algo…" enterkeyhint="send">
+    <button class="px-btn" type="submit">Enviar</button>
+  </form>
+  <div class="aim" id="aim" hidden><span id="aimText">Toca dónde lanzar</span> <button class="px-btn" type="button" id="aimCancel">Cancelar</button></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="itempop px-panel" id="itemPop" hidden>
+  <div class="itempop-head"><canvas id="itemPopIcon" width="32" height="32"></canvas><div><b id="itemPopName"></b><p id="itemPopHint"></p></div></div>
+  <div class="row"><button class="px-btn" type="button" id="itemDrop">Soltar</button><button class="px-btn primary" type="button" id="itemUse">Usar</button></div>
+</div>
+
+<section class="sheet" id="coleccion" hidden aria-label="Tu colección">
+  <div class="px-panel sheet-box">
+    <header><h2>Colección <small id="colCount"></small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted">Toca un personaje tuyo para usarlo. Los demás se consiguen en la <b>fuente de los deseos</b> de la plaza.</p>
+    <div class="col-grid" id="colGrid"></div>
+  </div>
+</section>
+
+<section class="sheet" id="fuente" hidden aria-label="Fuente de los deseos">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Fuente de los deseos</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted">Lanza <b>30 monedas</b> y la fuente te trae un compañero nuevo. Si te sale uno que ya tienes, te devuelve monedas.</p>
+    <ul class="odds" id="odds"></ul>
+    <p class="muted" id="pity"></p>
+    <button class="px-btn primary wide" type="button" id="wishBtn">Lanzar moneda (30)</button>
+    <hr class="sep">
+    <p class="muted"><b>¿Y si echas 10 monedas?</b> Dicen que alguien vive dentro de la fuente… y que se enoja. Todos los que estén en la plaza juegan: el último que quede en pie gana 50 monedas y una corona por el día.</p>
+    <button class="px-btn wide danger" type="button" id="lluviaBtn">Echar 10 monedas…</button>
+    <p class="muted tiny">Las monedas se ganan jugando: recogiéndolas en el suelo, con el regalo del día y descubriendo secretos. No se compran.</p>
+  </div>
+</section>
+
+<section class="sheet" id="carrera" hidden aria-label="Carrera de gallinas">
+  <div class="px-panel sheet-box">
+    <header><h2>Carrera de gallinas</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted" id="raceStatus"></p>
+    <div class="race-pick" id="racePick"></div>
+    <div class="race-amt" id="raceAmt"></div>
+    <button class="px-btn primary wide" type="button" id="raceBtn">Apostar</button>
+    <p class="muted tiny" id="raceTip"></p>
+  </div>
+</section>
+
+<section class="sheet" id="huevos" hidden aria-label="Atrapa los huevos">
+  <div class="px-panel sheet-box narrow sign">
+    <h2>Atrapa los huevos</h2>
+    <p>Durante 40 segundos caen huevos sobre el huerto. Párate donde ves la sombra para atraparlos.</p>
+    <p class="tiny">Normal: 1 punto · <b>Dorado: 3</b> · Podrido (verde): −2. El que junte más gana <b>30 monedas</b>, y todos se llevan una moneda por punto.</p>
+    <button class="px-btn primary wide" type="button" id="eggBtn">¡Que caigan!</button>
+    <p class="tiny" id="eggTip"></p>
+  </div>
+</section>
+
+<section class="sheet" id="opciones" hidden aria-label="Opciones">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Opciones</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <button class="px-btn wide" type="button" id="optMusic"></button>
+    <button class="px-btn wide" type="button" id="optSfx"></button>
+    <button class="px-btn wide" type="button" id="optFull">Pantalla completa</button>
+    <a class="px-btn wide" href="./">Volver a Mi Jornada</a>
+    <p class="muted tiny">Arte: Pixel Plains por SnowHex · Cortes: Frostwindz · Gallinas: Sprout Lands por Cup Nooble · Música del menú: “Chaotic Periods” · Letra: Pixelify Sans. El chat no se guarda.</p>
+  </div>
+</section>
+
+<section class="sheet" id="online" hidden aria-label="Conectados">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>En la plaza ahora</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <ul class="list" id="onlineList"></ul>
+  </div>
+</section>
+
+<section class="sheet" id="novedades" hidden aria-label="Novedades">
+  <div class="tablon">
+    <div class="cinta"><span>Novedades</span></div>
+    <button class="cerrarNov" type="button" data-close aria-label="Cerrar"><canvas></canvas></button>
+    <div id="novLista"></div>
+    <button class="jugarNov" type="button" data-close><span>¡A jugar!</span></button>
+  </div>
+</section>
+<section class="sheet" id="leer" hidden aria-label="Cartel">
+  <div class="px-panel sheet-box narrow sign">
+    <p id="leerText"></p>
+    <button class="px-btn primary wide" type="button" data-close>Seguir</button>
+  </div>
+</section>
+
+<canvas class="inv-cv" id="invCv" hidden aria-label="Inventario"></canvas>
+
+<div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
+<audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
+<script src="./casa/ui.js?v=4"></script>
+<script>window.PZ_ARMERIA = 1; document.body.classList.add("en-menu");</script>
+<script type="module" src="./plaza.js?v=31"></script>
+<script type="module" src="./armeria.js"></script>
+
+<div class="armeria" id="armeria">
+  <button class="px-btn" id="armBtn" type="button" aria-expanded="false">Armas</button>
+  <button class="px-btn" id="peleaBtn" type="button" aria-pressed="false">Bots tranquilos</button>
+</div>
+<section class="sheet" id="armas" hidden aria-label="Armería">
+  <div class="px-panel sheet-box arm-box">
+    <div class="arm-top"><b>Armería</b><button class="px-btn" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <div id="armLista" class="arm-lista"></div>
+  </div>
+</section>

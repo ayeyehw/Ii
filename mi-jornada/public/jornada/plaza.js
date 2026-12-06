@@ -12,7 +12,8 @@ import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala,
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 
 const $ = (id) => document.getElementById(id);
-const DEMO = new URLSearchParams(location.search).has('demo');
+const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
+const DEMO = new URLSearchParams(location.search).has('demo') || ARMERIA;
 // Objetos: la mochila real llega en 'me' (S.bag); la barra rápida muestra lo que se usa o se lanza, más la espada.
 const tplOf = (k) => (k === 'espada' ? 'espada_piedra' : k);
 const kindOf = (tpl) => (tpl === 'espada_piedra' ? 'espada' : tpl);
@@ -231,6 +232,21 @@ function wsNet() {
 
 // Modo demo: la misma lógica del servidor, aquí mismo, con compañeros simulados.
 let demoDarArma = () => {}, demoBot = () => {};
+const BOT_ARMAS = ['espada_hierro', 'arco_rama', 'lanza_cana', 'baston_musgo', 'hacha_lenador', 'honda'];
+// Bot que pelea: se acerca (o se aleja si dispara), apunta hacia ti con un poco de error y a veces descansa.
+function botPelea(b, p, yo, now) {
+  const fam = FAM[p.weapon?.fam] ? p.weapon.fam : 'puño', f = FAM[fam], dx = yo.x - p.x, dy = yo.y - p.y, d = Math.hypot(dx, dy) || 1;
+  const lejos = f.tipo === 'disparo' || f.tipo === 'hechizo', quiero = lejos ? 85 : Math.max(14, f.alcance * 0.7);
+  if (now < (b.pausa || 0)) return;
+  if (d > quiero + 8 || (lejos && d < 50)) {
+    const s = (d > quiero ? 1 : -1) * 9, nx = Math.round(p.x + dx / d * s + (Math.random() - 0.5) * 5), ny = Math.round(p.y + dy / d * s + (Math.random() - 0.5) * 5);
+    if (walkable(p.map, nx, ny)) b.mover?.(nx, ny);
+  }
+  if (d < quiero + 35 && Math.random() < 0.3) {
+    b.golpe?.(Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.5, fam === 'arco' ? 300 + Math.random() * 600 : 0);
+    if (Math.random() < 0.25) b.pausa = now + 600 + Math.random() * 900;
+  }
+}
 function demoNet() {
   const room = createRoom(), ME = 'me', bots = [];
   demoBot = (i, msg) => { const id = 'bot' + i, p = room.players.get(id), me = room.players.get(ME);
@@ -255,14 +271,17 @@ function demoNet() {
   for (const k of ['casco_cuero', 'peto_cuero', 'botas_camino', 'anillo_cobre', 'trebol', 'arco_rama', 'capa_bosque', 'yelmo_guardian', 'pocion_roja', 'trigo', 'madera', 'bota_vieja']) { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (it) addItem(room, 'yo', it); }
   deliver(ME, handle(room, ME, {t: 'look', c: 22}, Date.now()));
   names.forEach((n, i) => {
-    const id = 'bot' + i; bots.push({id, path: null, next: Date.now() + 800 * i});
+    const id = 'bot' + i; bots.push({id, path: null, next: Date.now() + 800 * i, mover: (x, y) => deliver(id, handle(room, id, {t: 'move', x, y}, Date.now())), golpe: (a, carga) => deliver(id, handle(room, id, {t: 'hit', a, carga}, Date.now()))});
     const c = (i * 9 + 3) % CHARACTER_COUNT;
     deliver(id, join(room, id, {owner: 'o' + i, name: n}, Date.now(), {own: [c], look: {c}}).out);
   });
+  if (ARMERIA) bots.forEach((b, i) => { const k = BOT_ARMAS[i % BOT_ARMAS.length], it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (it) { addItem(room, 'o' + i, it); deliver(b.id, handle(room, b.id, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); } });
   setInterval(() => {
     const now = Date.now(); deliver(null, tick(room, now));
+    const yo = room.players.get(ME); let peleando = 0;
     for (const b of bots) {
       const p = room.players.get(b.id); if (!p) continue;
+      if (S.botsPelean && yo && yo.map === p.map && peleando < 3 && Math.hypot(yo.x - p.x, yo.y - p.y) < 240) { peleando++; botPelea(b, p, yo, now); continue; }
       if (b.path?.length) { const [x, y] = b.path.shift(); deliver(b.id, handle(room, b.id, {t: 'move', x, y}, now)); if (!b.path.length && b.take) { deliver(b.id, handle(room, b.id, {t: 'take', id: b.take}, now)); b.take = null; } continue; }
       if (b.warpAfter && exitAt(p.map, p.x, p.y, 8)) { b.warpAfter = false; deliver(b.id, handle(room, b.id, {t: 'warp'}, now)); continue; }
       if (now < b.next) continue;
@@ -591,6 +610,7 @@ $('eggBtn').onclick = () => send({t: 'huevos'});
 const QS = new URLSearchParams(location.search);
 function chileHour() {
   if (QS.has('hora')) return +QS.get('hora');
+  if (ARMERIA) return 13;
   try {
     const p = new Intl.DateTimeFormat('en-US', {timeZone: 'America/Santiago', hour: 'numeric', minute: 'numeric', hour12: false}).formatToParts(new Date());
     const h = +p.find((x) => x.type === 'hour').value % 24, m = +p.find((x) => x.type === 'minute').value; return h + m / 60;
@@ -1279,6 +1299,7 @@ function flushMove(t, force) {
 // El camino de arriba de la plaza lleva a las casas (otra página: casa.html).
 const enPuerta = (map, x, y, m = 0) => map === CASAS_DOOR.map && x >= CASAS_DOOR.x - m && x <= CASAS_DOOR.x + CASAS_DOOR.w + m && y >= CASAS_DOOR.y - m && y <= CASAS_DOOR.y + CASAS_DOOR.h + m;
 function irACasas() {
+  if (ARMERIA) return;
   if (S.yendo) return; S.yendo = true; S.warping = true; S.path = null; S.keys.clear(); S.joy = null;
   Audio.play('viaje'); const f = document.createElement('div'); f.className = 'fundido'; document.body.append(f);
   setTimeout(() => { location.href = DEMO ? './casa.html?demo' : './casa.html'; }, 280);
@@ -1612,6 +1633,7 @@ function renderNovedades() {
   try { localStorage.setItem(NOV_VISTO, ULTIMA); } catch {}
 }
 function novedadesAlEntrar() {
+  if (ARMERIA) return;
   let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {}
   if (pendientes(visto).length) setTimeout(() => { if (S.mode === 'game') openSheet('novedades'); }, 700);
 }
@@ -1702,7 +1724,7 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, botsPelean: (on) => { S.botsPelean = !!on; }, bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=11').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
@@ -1713,7 +1735,7 @@ async function boot() {
   else {
     try { const r = await fetch('/api/plaza/avatar'); if (r.ok) { const d = await r.json(); S.logged = true; S.name = d.name; S.admin = !!d.admin; } } catch {}
   }
-  if (QS.has('entrar') && S.logged) { // vuelve de una casa: directo a la plaza; el sonido arranca con el primer toque
+  if ((QS.has('entrar') || ARMERIA) && S.logged) { // vuelve de una casa: directo a la plaza; el sonido arranca con el primer toque
     S.sub = 'main'; enterGame(false);
     const despertar = () => { Audio.unlock(); pantallaCompleta(); removeEventListener('pointerdown', despertar); removeEventListener('keydown', despertar); };
     addEventListener('pointerdown', despertar); addEventListener('keydown', despertar);
