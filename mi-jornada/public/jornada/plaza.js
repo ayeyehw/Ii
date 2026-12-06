@@ -230,9 +230,14 @@ function wsNet() {
 }
 
 // Modo demo: la misma lógica del servidor, aquí mismo, con compañeros simulados.
-let demoDarArma = () => {};
+let demoDarArma = () => {}, demoBot = () => {};
 function demoNet() {
   const room = createRoom(), ME = 'me', bots = [];
+  demoBot = (i, msg) => { const id = 'bot' + i, p = room.players.get(id), me = room.players.get(ME);
+    if (msg.t === 'id') return p.id;
+    if (msg.t === 'junto') { Object.assign(p, {map: me.map, x: me.x + msg.dx, y: me.y + (msg.dy || 0)}); bots[i].next = Infinity; bots[i].path = null; deliver(id, handle(room, id, {t: 'move', x: p.x, y: p.y}, Date.now())); return; }
+    if (msg.t === 'arma') { const it = rollItem(msg.k, {now: Date.now(), por: 'Demo', serials: room.serials}); addItem(room, 'o' + i, it); deliver(id, handle(room, id, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); return; }
+    deliver(id, handle(room, id, msg, Date.now())); };
   demoDarArma = (k) => { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (!it) return; it.q = TEMPLATES[k].q; addItem(room, 'yo', it); deliver(ME, handle(room, ME, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); };
   const deliver = (from, out) => {
     const mine = room.players.get(ME);
@@ -1697,7 +1702,7 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=11').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
