@@ -243,7 +243,7 @@ function demoNet() {
       else if (r < 0.55) { const path = findPath(p.map, p.x, p.y, 30 + Math.random() * (MAP_W - 60), 40 + Math.random() * (MAP_H - 70)); if (path) b.path = densify(p.x, p.y, path, 14); }
       else if (r < 0.66) deliver(b.id, handle(room, b.id, {t: 'say', text: lines[Math.floor(Math.random() * lines.length)]}, now));
       else if (r < 0.8) deliver(b.id, handle(room, b.id, {t: 'emote', e: ['saludo', 'baile', 'risa', 'amor', 'enojo'][Math.floor(Math.random() * 5)]}, now));
-      else if (r < 0.88) { const me = room.players.get(ME); if (me && me.map === p.map && Math.hypot(me.x - p.x, me.y - p.y) < 30) deliver(b.id, handle(room, b.id, {t: 'hit', dir: me.x < p.x ? -1 : 1}, now)); }
+      else if (r < 0.88) { const me = room.players.get(ME); if (me && me.map === p.map && Math.hypot(me.x - p.x, me.y - p.y) < 30) deliver(b.id, handle(room, b.id, {t: 'hit', a: Math.atan2(me.y - p.y, me.x - p.x)}, now)); }
       else if (r < 0.94 && m.exits.length) { const e = m.exits[0], path = findPath(p.map, p.x, p.y, e.x + e.w / 2, e.y + e.h / 2); if (path) { b.path = densify(p.x, p.y, path, 14); b.warpAfter = true; } }
     }
   }, 140);

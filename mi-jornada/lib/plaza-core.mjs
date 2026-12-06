@@ -5,9 +5,10 @@
 import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
-import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
+import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
+import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
@@ -69,7 +70,7 @@ export function cleanProfile(x, seedLook) {
 }
 
 export function createRoom() {
-  return {players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
+  return {golpes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set()};
 }
@@ -124,8 +125,10 @@ const meMsg = (room, p, to = 'self') => {
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
 function refresh(room, p, now) {
   const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
-  let w = null; for (const it of bag.values()) if (it.lugar === 'equipo:arma' && it.tpl === 'espada_piedra') w = 'espada';
-  const changed = w !== (p.weapon || null) || c.maxHp !== maxOf(p);
+  let w = null;
+  for (const it of bag.values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]) w = {k: it.tpl, fam: famDe(it.tpl), q: it.q ?? TEMPLATES[it.tpl].q, set: TEMPLATES[it.tpl].set || null};
+  const old = p.weapon && typeof p.weapon === 'object' ? p.weapon : null;
+  const changed = JSON.stringify(w) !== JSON.stringify(old) || c.maxHp !== maxOf(p);
   // p.hp no se toca: hpNow ya topa con la vida máxima nueva (reescribirla contaba dos veces la regeneración).
   p.weapon = w; p.maxHp = c.maxHp;
   return changed;
@@ -208,6 +211,10 @@ export function tick(room, now) {
     room.nextSpawn.set(map, now + SPAWN_EVERY);
   }
   for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
+  if (room.golpes.length) {
+    const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
+    for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...golpear(room, p, {...g, x: p.x, y: p.y}, now)); }
+  }
   if (room.ev) out.push(...evStep(room, now));
   if (room.race) out.push(...raceStep(room, now));
   if (room.eg) out.push(...eggStep(room, now));
@@ -287,7 +294,7 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
     if (sw) {
       tb.delete(sw.uid); room.gone.add(sw.uid); room.dirty.delete(sw.uid);
       hist(sw, 'volvió a la piedra'); sw.lugar = 'piedra'; room.stone = sw;
-      const hadIt = target.weapon === 'espada';
+      const hadIt = target.weapon?.k === 'espada_piedra';
       refresh(room, target); target.hp = maxOf(target);
       room.sword.emptyUntil = 0; room.sword.pulls = 0; room.sword.last = 0;
       out.push({to: 'all', msg: swordMsg(room, now, {back: target.id, name: target.name})}, meMsg(room, target, 'conn'));
@@ -471,6 +478,24 @@ function evStep(room, now) {
   return out;
 }
 
+// Golpe cuerpo a cuerpo (corte, estocada o giro) desde g.x, g.y hacia g.a.
+function golpear(room, p, g, now) {
+  const f = FAM[g.fam], cb = combatOf(g.st), out = [], hits = [];
+  for (const o of inMap(room, p.map)) {
+    if (o === p) continue;
+    const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
+    if (!toca) continue;
+    const dmg = danoPlaza(g.fam, g.st, {crit: !!cb.crit && Math.random() < cb.crit});
+    const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
+    const r = damage(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
+    if (r.hit) hits.push(r.hit); out.push(...r.out);
+  }
+  const w = g.w || {};
+  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out];
+}
+// Disparos y hechizos: los completa la tarea de las balas.
+function disparar(room, p, a, fam, w, st, msg, prev, now) { return []; }
+
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
   if (!p || !msg || typeof msg !== 'object') return [];
@@ -548,21 +573,28 @@ export function handle(room, connId, msg, now) {
       return done(out);
     }
     case 'hit': {
-      if (slow(p, 'hit', 420, now)) return done([]);
-      const dir = msg.dir === -1 ? -1 : 1, sword = p.weapon === 'espada', reach = sword ? 30 : 20, cb = combatOf(statsOf(room, p.owner));
-      const dmg = ((sword ? 2 : 1) + cb.dmgBonus) * (cb.crit && Math.random() < cb.crit ? 2 : 1);
-      p.sit = false;
-      const out = [], hits = [];
-      for (const o of inMap(room, p.map)) {
-        if (o === p) continue;
-        const dx = (o.x - p.x) * dir, dy = Math.abs(o.y - p.y);
-        if (dx < -4 || dx > reach || dy > 12) continue;
-        const r = damage(room, p, o, dmg, now, [dir * (sword ? 14 : 9), 0]);
-        hits.push(r.hit); out.push(...r.out);
+      // Ángulo libre (a, en radianes). Los clientes viejos mandan dir ±1.
+      const a = msg.a !== undefined ? angulo(msg.a) : msg.dir === -1 ? Math.PI : msg.dir === 1 || msg.dir === undefined ? 0 : null;
+      if (a === null) return done([]);
+      const w = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, fam = w?.fam && FAM[w.fam] ? w.fam : 'puño', f = FAM[fam], st = statsOf(room, p.owner);
+      const prev = p.lastAct.hit;
+      if (slow(p, 'hit', esperaDe(fam, st), now)) return done([]);
+      p.sit = false; p.swingA = a; p.swingAt = now;
+      if (f.tipo === 'disparo' || f.tipo === 'hechizo') return done(disparar(room, p, a, fam, w, st, msg, prev, now));
+      p.combo = f.combo && prev !== undefined && now - prev < f.espera + 350 ? ((p.combo || 0) + 1) % f.combo : 0;
+      const g = {por: p.id, map: p.map, a, fam, w, st, combo: p.combo, x: p.x, y: p.y};
+      if (f.prepara) {
+        room.golpes.push({...g, at: now + f.prepara});
+        return done([{to: 'map', map: p.map, msg: {t: 'prepara', id: p.id, a, ms: f.prepara, fam}}]);
       }
-      // las gallinas también salen volando (solo se ve)
-      return done([{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, dir, w: sword ? 'espada' : null, hits}}, ...out]);
+      return done(golpear(room, p, g, now));
     }
+    case 'cambiar': {
+      if (slow(p, 'cambiar', 250, now) || !cambiarArmas(room, p.owner)) return done([]);
+      refresh(room, p, now);
+      return done([meMsg(room, p), gearMsg(p)]);
+    }
+    case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []); // latido: hace avanzar golpes preparados y balas
     case 'throw': {
       const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl], k = it?.tpl;
       if (!tp || tp.uso !== 'lanzar' || it.lugar !== 'mochila' || slow(p, 'throw', 500, now)) return done([]);

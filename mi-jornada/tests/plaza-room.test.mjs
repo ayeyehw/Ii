@@ -119,11 +119,11 @@ test('objetos: se guardan y vuelven al reconectar, con lo equipado equipado',asy
  const room=new PlazaRoom(ctx,{}),a=await enter(room,ctx,'ana');
  const esp=a.last('me').bag.find(i=>i.tpl==='espada_piedra');
  await room.webSocketMessage(a,JSON.stringify({t:'use',uid:esp.uid}));
- assert.equal(a.last('me').weapon,'espada');
+ assert.equal(a.last('me').weapon.k,'espada_piedra');
  const c2=again(ctx),fresh=new PlazaRoom(c2,{}),a2=await enter(fresh,c2,'ana');
  const bag=a2.last('me').bag;
  assert.deepEqual(bag.map(i=>i.tpl).sort(),['bomba','espada_piedra']);
- assert.equal(bag.find(i=>i.uid===esp.uid).lugar,'equipo:arma');assert.equal(a2.last('me').weapon,'espada');
+ assert.equal(bag.find(i=>i.uid===esp.uid).lugar,'equipo:arma');assert.equal(a2.last('me').weapon.k,'espada_piedra');
  assert.equal(rows(ctx).length,2);assert.ok(rows(ctx).every(r=>r.owner==='ana'));
 });
 test('hibernación: una sala nueva sobre la misma base devuelve los mismos objetos y series',async()=>{

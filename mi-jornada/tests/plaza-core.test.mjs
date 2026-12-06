@@ -172,7 +172,7 @@ test('usar: huevo saca una gallina, corazón cura, diamante da monedas, la espad
  const e=handle(r,'c1',{t:'use',uid:U(r,'ana','huevo')},1000);assert.ok(e.some(o=>o.msg.t==='chick'&&o.to==='map'));assert.equal(r.chicks.size,1);
  P(r,'c1').hp=1;P(r,'c1').lastHit=900;handle(r,'c1',{t:'use',uid:U(r,'ana','corazon')},2000);assert.equal(P(r,'c1').hp,MAX_HP);
  const d=handle(r,'c1',{t:'use',uid:U(r,'ana','diamante')},3000);assert.equal(self(d,'me').coins,START_COINS+25);
- const esp=U(r,'ana','espada_piedra'),s=handle(r,'c1',{t:'use',uid:esp},4000);assert.equal(self(s,'me').weapon,'espada');assert.deepEqual(self(s,'me').bag.map(i=>i.tpl),['espada_piedra'],'no se gasta');
+ const esp=U(r,'ana','espada_piedra'),s=handle(r,'c1',{t:'use',uid:esp},4000);assert.equal(self(s,'me').weapon.k,'espada_piedra');assert.deepEqual(self(s,'me').bag.map(i=>i.tpl),['espada_piedra'],'no se gasta');
  assert.equal(self(s,'me').bag[0].lugar,'equipo:arma');
  const dr=handle(r,'c1',{t:'drop',uid:esp},5000);assert.equal(P(r,'c1').weapon,null,'al soltarla se desequipa');
  assert.equal(dr.find(o=>o.msg.t==='spawn').msg.it.k,'espada_piedra');
@@ -241,7 +241,7 @@ test('si te dejan K.O. con la espada, la pierdes y vuelve a la piedra para todos
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
  const a=P(r,'c1'),b=P(r,'c2');b.map='bosque';Object.assign(b,{x:SWORD.x,y:SWORD.y+10});
  for(let i=0;i<8;i++)handle(r,'c2',{t:'pull'},1000+i*300);
- const esp=B(r,'beto')[0];handle(r,'c2',{t:'use',uid:esp.uid},4000);assert.equal(b.weapon,'espada');
+ const esp=B(r,'beto')[0];handle(r,'c2',{t:'use',uid:esp.uid},4000);assert.equal(b.weapon.k,'espada_piedra');
  a.map='bosque';
  let out=[];for(let t=5000;t<20000&&!out.some(o=>o.msg.t==='ko');t+=500){Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});out=handle(r,'c1',{t:'hit',dir:1},t);}
  assert.ok(out.some(o=>o.msg.t==='ko'));
@@ -370,4 +370,43 @@ test('equiparse y desequiparse no cura de más',()=>{
  const casco=give(r,'ana','casco_cuero');Object.assign(a,{hp:1,lastHit:0});
  for(let i=0;i<4;i++)handle(r,'c1',{t:'use',uid:casco.uid},41000+i*400);
  const j=enter(r,'c2','beto',43000);assert.equal(self(j.out,'hello').players.find(p=>p.name==='ana').hp,3);
+});
+
+// ── Armas: golpe en 360°, familias cuerpo a cuerpo, hacha y cambio de arma ──
+const duelo=(armaTpl)=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ if(armaTpl){const it=give(r,'ana',armaTpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);}return {r,a,b};};
+const golpe=(out)=>out.find(o=>o.msg.t==='hit')?.msg;
+test('armas: golpe con ángulo pega hacia arriba',()=>{
+ const {r,b}=duelo();Object.assign(b,{x:200,y:206});
+ const h=golpe(handle(r,'c1',{t:'hit',a:-Math.PI/2},1000));assert.equal(h.hits.length,1);assert.equal(h.fam,'puño');assert.ok(b.y<206,'empujado hacia arriba');
+});
+test('armas: cliente viejo con dir sigue pegando',()=>{
+ const {r}=duelo();assert.equal(golpe(handle(r,'c1',{t:'hit',dir:1},1000)).hits.length,1);
+});
+test('armas: ángulo basura no hace nada',()=>{
+ const {r}=duelo();let T=1000;for(const a of [NaN,'x',Infinity,null])assert.equal(golpe(handle(r,'c1',{t:'hit',a},T+=1000)),undefined,String(a));
+});
+test('armas: la lanza llega a 44 px en línea; el puño no',()=>{
+ let {r,b}=duelo();Object.assign(b,{x:244,y:224});assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)).hits.length,0);
+ ({r,b}=duelo('lanza_cana'));Object.assign(b,{x:244,y:224});const h=golpe(handle(r,'c1',{t:'hit',a:0},1000));assert.equal(h.fam,'lanza');assert.equal(h.hits.length,1);assert.equal(h.k,'lanza_cana');
+});
+test('armas: espada, el tercer golpe seguido es combo 2 y empuja más',()=>{
+ const {r,a,b}=duelo('espada_hierro');const xs=[];let T=1000;
+ for(let i=0;i<3;i++){Object.assign(b,{x:212,y:224});Object.assign(a,{x:200,y:224});const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=500));assert.equal(h.combo,i);xs.push(b.x-212);}
+ assert.ok(xs[2]>xs[0],'el tercero empuja más');
+ const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=2000));assert.equal(h.combo,0,'vuelve a empezar');
+});
+test('armas: hacha avisa con prepara y el daño llega al vencer',()=>{
+ const {r,b}=duelo('hacha_lenador');const out=handle(r,'c1',{t:'hit',a:0},1000);
+ assert.ok(out.find(o=>o.msg.t==='prepara'));assert.equal(golpe(out),undefined);assert.equal(b.hp,MAX_HP);
+ const later=handle(r,'c2',{t:'tic'},1300);const h=golpe(later);assert.ok(h);assert.equal(h.fam,'hacha');assert.equal(h.hits.length,1);assert.ok(b.hp<MAX_HP);
+});
+test('armas: cambiar intercambia las armas y avisa gear',()=>{
+ const {r,a}=duelo('espada_hierro');const h2=give(r,'ana','honda');handle(r,'c1',{t:'equip',uid:h2.uid,slot:'arma2'},20);
+ assert.equal(a.weapon.k,'espada_hierro');const out=handle(r,'c1',{t:'cambiar'},30);
+ assert.equal(a.weapon.k,'honda');assert.equal(a.weapon.fam,'tirador');assert.ok(out.find(o=>o.msg.t==='gear'));
+});
+test('armas: en casa no se golpea',()=>{
+ const r=createRoom();enter(r,'c1','ana');const p=P(r,'c1');handle(r,'c1',{t:'casa'},10);
+ if(!p.map.startsWith('casa:'))return; assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)),undefined);
 });
