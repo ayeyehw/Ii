@@ -11,6 +11,7 @@ import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=15';
+import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -120,6 +121,7 @@ function onMsg(m) {
       const p = S.players.get(m.id); if (!p) return;
       if (m.e === 'sentarse') { p.sit = true; Audio.play('sentarse', {vol: 0.6}); break; }
       p.emote = m.e; p.emoteAt = t; p.emoteUntil = t + 2400; Audio.play('gesto', {vol: 0.6});
+      if (p.map === S.map && {amor: 1, baile: 1, risa: 1, enojo: 1}[m.e]) pvFx(m.e, p.x + 9, p.y - 30);
       if (m.e === 'baile') p.dance = t + 2600;
       break;
     }
@@ -179,7 +181,7 @@ function onMsg(m) {
       break;
     }
     case 'boom': {
-      S.drops.delete(m.id); addFx('explosion', m.x, m.y, 700);
+      S.drops.delete(m.id); addFx('explosion', m.x, m.y, 700); pvFx('explota', m.x, m.y + 6);
       const me = meP(), d = me ? Math.hypot(me.x - m.x, me.y - m.y) : 999;
       if (d < 170) Audio.play('explosion', {vol: Math.max(0.2, 1 - d / 170)});
       if (d < 60) shake(5, 300);
@@ -191,7 +193,7 @@ function onMsg(m) {
       Object.assign(S.sword, {pulls: m.pulls, empty: m.empty, at: t});
       if (m.by) { S.sword.shakeAt = t; Audio.play('tirar', {vol: m.by === S.me ? 1 : 0.5}); }
       if (m.won) {
-        Audio.play('espada'); addFx('estallido', SWORD.x, SWORD.y - 14, 900); shake(5, 400);
+        Audio.play('espada'); addFx('estallido', SWORD.x, SWORD.y - 14, 900); pvFx('rayo', SWORD.x, SWORD.y + 4); pvFx('logro', SWORD.x, SWORD.y - 18); shake(5, 400);
         toast(m.by === S.me ? '¡Sacaste la espada legendaria! Está en tu mochila.' : `¡${S.players.get(m.by)?.name || 'Alguien'} sacó la espada!`, true);
       } else if (m.back) {
         if (S.map === SWORD.map) { addFx('chispas', SWORD.x, SWORD.y - 14, 900); addFx('estallido', SWORD.x, SWORD.y - 20, 700); }
@@ -202,7 +204,7 @@ function onMsg(m) {
     }
     case 'wish': if (m.error) { Audio.play('error'); toast(m.error); } else startGacha(m); break;
     case 'secret': {
-      Audio.play('secreto'); const p = meP(); if (p) addFx('estallido', p.x, p.y - 14, 900);
+      Audio.play('secreto'); const p = meP(); if (p) { addFx('estallido', p.x, p.y - 14, 900); pvFx('logro', p.x, p.y - 16); }
       toast(m.k === 'bancas' ? `¡Secreto! Te sentaste en las cuatro bancas: +${m.coins} monedas` : '¡Secreto! Encontraste un diamante escondido.', true);
       break;
     }
@@ -393,7 +395,7 @@ function onEvent(m, t) {
   } else if (m.phase === 'end') {
     S.ev = null; S.drops.clear();
     S.evEnd = {winners: m.winners, prize: m.prize, crown: m.crown, start: t, until: t + 5500};
-    for (const w of m.winners) { const p = S.players.get(w.id); if (p) { if (m.crown) p.crown = true; addFx('estallido', p.x, p.y - 14, 900); } }
+    for (const w of m.winners) { const p = S.players.get(w.id); if (p) { if (m.crown) p.crown = true; addFx('estallido', p.x, p.y - 14, 900); pvFx('logro', p.x, p.y - 16); } }
     if (m.winners.some((w) => w.id === S.me)) { Audio.play('victoria'); S.flash = {start: t, color: '#f7c548', dur: 500}; }
     else Audio.play('comun');
   }
@@ -428,7 +430,7 @@ function drawMago(t) {
     let tx, ty; do { tx = 40 + Math.random() * (MAP_W - 80); ty = 60 + Math.random() * (MAP_H - 100); } while (!walkable('plaza', tx, ty));
     S.proj.push({k: 'bomba', x0: FOUNTAIN.x, y0: y + MH * 0.9, x: tx, y: ty, start: t, end: t + 650});
     const loud = m.n % 3 === 0;
-    setTimeout(() => { addFx('explosion', tx, ty, 600); if (loud) Audio.play('explosion', {vol: 0.4}); }, 650);
+    setTimeout(() => { addFx('explosion', tx, ty, 600); pvFx('explota', tx, ty + 6); if (loud) Audio.play('explosion', {vol: 0.4}); }, 650);
   }
 }
 function drawShout(t, SX, SY) {
@@ -720,10 +722,12 @@ function useFx(m) {
       else addFx('sube', x, y, 900, {k: 'rosa'});
       break;
     }
-    case 'deseo': addFx('chispas', FOUNTAIN.x, FOUNTAIN.y - 30, 900); if (m.rarity >= 2) addFx('estallido', FOUNTAIN.x, FOUNTAIN.y - 30, 900); Audio.play('deseo', {vol: 0.5}); break;
+    case 'deseo': addFx('chispas', FOUNTAIN.x, FOUNTAIN.y - 30, 900); pvFx('chapuzon', FOUNTAIN.x, FOUNTAIN.y - 8, {esc: 1}); if (m.rarity >= 3) pvFx('rayo', FOUNTAIN.x, FOUNTAIN.y - 6); if (m.rarity >= 2) addFx('estallido', FOUNTAIN.x, FOUNTAIN.y - 30, 900); Audio.play('deseo', {vol: 0.5}); break;
   }
 }
+const LUCES = [[0.18, 0.3, 0], [0.45, 0.22, 900], [0.72, 0.35, 1700], [0.3, 0.68, 600], [0.62, 0.72, 2300], [0.86, 0.6, 1300]];
 function addFx(kind, x, y, dur, extra = {}) { const t = now0(); S.fx.push({kind, x, y, start: t, until: t + dur, ...extra}); }
+const pvFx = (n, x, y, o = {}) => { cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o}); };
 function floatText(text, x, y, color) { const t = now0(); S.floats.push({text, x, y, color, start: t, until: t + 1100}); }
 function shake(mag, ms) { S.shakeMag = mag; S.shakeUntil = now0() + ms; }
 
@@ -859,6 +863,10 @@ function render(t) {
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(Math.round(p.x0 + (p.x - p.x0) * k) - 3, Math.round(p.y0 + 14 + (p.y - p.y0) * k), 6, 2);
     ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(p.soft ? 0 : Math.round(k * 8) * Math.PI / 4); drawFrame(ctx, 'item_' + p.k, -8, -8); ctx.restore();
   }
+  // ambiente: motas junto al portal y luciérnagas en el bosque de noche
+  cargarPv();
+  if (S.map === PORTAL.map) dibujarPv(ctx, 'motas', PORTAL.x, PORTAL.y - 18, t, {loop: true, alpha: 0.8});
+  if (S.map === 'bosque' || S.map === 'huerto') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) drawFx(f, t);
@@ -1022,6 +1030,7 @@ function drawChick(c, t) {
 function drawFx(f, t) {
   const k = Math.max(0, (t - f.start) / (f.until - f.start));
   switch (f.kind) {
+    case 'pv': dibujarPv(ctx, f.n, f.x, f.y, t - f.start, f); break;
     case 'sube': ctx.globalAlpha = 1 - k; drawFrame(ctx, 'item_' + f.k, f.x - 8, f.y - 40 - k * 18); ctx.globalAlpha = 1; break;
     case 'chispas': case 'estallido': {
       const n = f.kind === 'estallido' ? 6 : 3, r = f.kind === 'estallido' ? 18 : 9;
@@ -1537,7 +1546,7 @@ addEventListener('keydown', (e) => {
   S.konami = [...S.konami, k].slice(-10);
   if (S.konami.join() === KONAMI.join() && S.mode === 'game') {
     S.konami = []; Audio.play('secreto'); send({t: 'emote', e: 'baile'});
-    const me = meP(); if (me) { me.dance = now0() + 4000; for (let i = 0; i < 5; i++) setTimeout(() => addFx('estallido', me.x + (Math.random() - 0.5) * 40, me.y - 10 - Math.random() * 20, 900), i * 200); }
+    const me = meP(); if (me) { me.dance = now0() + 4000; pvFx('baile', me.x + 9, me.y - 30); for (let i = 0; i < 5; i++) setTimeout(() => addFx('estallido', me.x + (Math.random() - 0.5) * 40, me.y - 10 - Math.random() * 20, 900), i * 200); }
     toast('¡Modo fiesta!', true);
   }
   if (S.mode === 'menu') {
