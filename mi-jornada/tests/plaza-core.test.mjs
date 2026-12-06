@@ -101,11 +101,6 @@ test('mochila llena: take, unequip y regalo de rosa se rechazan con {t:\'full\'}
  const it=[...r.items.values()].find(i=>i.map==='plaza');it.k='rosa';Object.assign(P(r,'c1'),{x:it.x,y:it.y});
  assert.ok(self(handle(r,'c1',{t:'take',id:it.id},10),'full'));assert.ok(r.items.has(it.id),'sigue en el suelo');
  assert.ok(self(handle(r,'c1',{t:'unequip',uid:casco.uid},20),'full'));assert.equal(casco.lugar,'equipo:cabeza');
- // beto con la mochila llena no recibe la rosa y ana no la pierde
- for(let i=0;i<BAG_SIZE;i++)give(r,'beto','anillo_cobre');
- r.ledger.get('ana').clear();const mia=give(r,'ana','rosa');
- Object.assign(P(r,'c1'),{x:200,y:224});Object.assign(P(r,'c2'),{x:210,y:224});
- assert.ok(self(handle(r,'c1',{t:'use',uid:mia.uid},40),'full'));assert.equal(B(r,'ana')[0].n,1);assert.ok(!tpls(r,'beto').includes('rosa'));
 });
 test('equip con uid ajeno, casilla equivocada o consumible no cambia nada',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
@@ -535,4 +530,15 @@ test('equipar pide nivel desde azul',()=>{
  const it=rollItem('espada_brasa',{now:1});addItem(r,'ana',it);
  handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},1000);assert.equal(it.lugar,'mochila');
  r.profiles.get('ana').xp=1e6;handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},2000);assert.equal(it.lugar,'equipo:arma');
+});
+test('regalar una rosa: se gasta, cura al otro y le suma una rosa recibida (una por amigo al día)',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ Object.assign(P(r,'c1'),{x:200,y:224});Object.assign(P(r,'c2'),{x:210,y:224,hp:1});
+ const a=give(r,'ana','rosa'),b=give(r,'ana','rosa');
+ const o=handle(r,'c1',{t:'use',uid:a.uid},1000);
+ assert.ok(!tpls(r,'ana').includes('rosa')||B(r,'ana').find(i=>i.tpl==='rosa').n===1);assert.ok(!tpls(r,'beto').includes('rosa'),'no le llega como objeto');
+ assert.equal(P(r,'c2').hp,5);assert.equal(F(r,'beto').rosas,1);
+ assert.ok(o.some(x=>x.msg.t==='roster'&&x.msg.list.find(l=>l.name==='beto').rosas===1));
+ handle(r,'c1',{t:'use',uid:b.uid},4000);assert.equal(F(r,'beto').rosas,1,'la segunda del mismo día no suma');
+ assert.equal(cleanProfile({rosas:7}).rosas,7);assert.equal(cleanProfile({rosas:-2}).rosas,0);
 });

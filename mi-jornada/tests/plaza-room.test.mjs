@@ -74,14 +74,14 @@ test('perfil viejo: el inventario guardado antes pasa a objetos',async()=>{
  const room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana');
  assert.deepEqual(a.last('me').bag.map(i=>i.tpl),['bomba']);assert.equal(store.get('pl:ana').migrated,true);
 });
-test('regalar una rosa: le llega a la otra persona y se guarda su perfil',async()=>{
+test('regalar una rosa: se gasta, le llega el aviso y se guarda su contador',async()=>{
  const store=new Map([['pl:ana',{inv:['rosa']}]]),ctx={...fakeCtx(),storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))}};
  const room=new PlazaRoom(ctx,{});
  const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
  const pa=[...room.room.players.values()].find(p=>p.owner==='ana'),pb=[...room.room.players.values()].find(p=>p.owner==='beto');
  pb.x=pa.x+10;pb.y=pa.y;
  await room.webSocketMessage(a,JSON.stringify({t:'use',uid:a.last('me').bag[0].uid}));
- assert.deepEqual(b.last('me').bag.map(i=>i.tpl),['rosa']);assert.equal(b.last('gift').from,'ana');assert.deepEqual(a.last('me').bag,[]);
+ assert.deepEqual(b.last('me').bag,[]);assert.equal(b.last('gift').from,'ana');assert.deepEqual(a.last('me').bag,[]);assert.equal(store.get('pl:beto').rosas,1);
 });
 test('hibernación: los ítems del suelo son los mismos para todos al despertar',async()=>{
  const store=new Map(),storage={get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};

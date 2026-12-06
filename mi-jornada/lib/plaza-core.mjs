@@ -69,6 +69,7 @@ export function cleanProfile(x, seedLook) {
     crown: typeof p.crown === 'string' ? p.crown : '',
     tranquilo: !!p.tranquilo,
     xp: Number.isInteger(p.xp) && p.xp > 0 ? Math.min(p.xp, 1e7) : 0,
+    rosas: Number.isInteger(p.rosas) && p.rosas > 0 ? Math.min(p.rosas, 99999) : 0, // rosas recibidas
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -114,7 +115,7 @@ const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now 
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
 const itemsIn = (room, map) => [...room.items.values()].filter((i) => i.map === map);
 const chicksIn = (room, map) => [...room.chicks.values()].filter((c) => c.map === map);
-const roster = (room) => ({to: 'all', msg: {t: 'roster', list: [...room.players.values()].map((p) => ({id: p.id, name: p.name, map: p.map}))}});
+const roster = (room) => ({to: 'all', msg: {t: 'roster', list: [...room.players.values()].map((p) => ({id: p.id, name: p.name, map: p.map, rosas: room.profiles.get(p.owner)?.rosas || 0}))}});
 // La espada es única: la piedra está vacía mientras alguien la tenga (o esté tirada en el suelo).
 const swordFree = (room) => !!room.stone || !(room.serials.get('espada_piedra') > 0);
 const swordMsg = (room, now, extra = {}) => ({t: 'sword', pulls: room.sword.pulls, empty: now < room.sword.emptyUntil || !swordFree(room), ...extra});
@@ -740,13 +741,14 @@ export function handle(room, connId, msg, now) {
       const k = {curar: 'corazon', rapido: 'estrella', gigante: 'hongo'}[tp.uso] || it.tpl;
       const fx = (extra = {}) => ({to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, ...extra}});
       if (it.tpl === 'rosa') {
-        // Se la regala a quien esté más cerca; si nadie tiene espacio, no se pierde.
-        const others = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-        if (!others.length) return done([fx()]);
-        const to = others.find((o) => canAdd(room, o.owner, 'rosa'));
-        if (!to) return full('rosa');
-        addItem(room, to.owner, takeOne(room, p.owner, it.uid));
-        return done([fx({to: to.id}), meMsg(room, p), meMsg(room, to, 'conn'), {to: 'conn', conn: connOf(room, to), msg: {t: 'gift', from: p.name, k: 'rosa'}}]);
+        // Se la regala a quien esté más cerca: la rosa se gasta, le cura la vida y le suma una rosa recibida (una por amigo al día).
+        const to = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+        if (!to) return done([fx()]);
+        takeOne(room, p.owner, it.uid);
+        const tf = prof(room, to), dia = (room.rosasDia ||= new Map()), clave = p.owner + '>' + to.owner, cuenta = dia.get(clave) !== today(now);
+        if (cuenta && tf) { dia.set(clave, today(now)); tf.rosas = (tf.rosas || 0) + 1; }
+        to.hp = maxOf(to); to.lastHit = 0;
+        return done([fx({to: to.id, hp: to.hp}), meMsg(room, p), meMsg(room, to, 'conn'), {to: 'conn', conn: connOf(room, to), msg: {t: 'gift', from: p.name, k: 'rosa', n: tf?.rosas || 0}}, ...(cuenta ? [roster(room)] : [])]);
       }
       if (it.tpl === 'huevo') {
         takeOne(room, p.owner, it.uid);

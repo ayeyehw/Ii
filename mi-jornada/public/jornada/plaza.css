@@ -160,3 +160,5 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 @keyframes sacude{33%{transform:translateX(-2px)}66%{transform:translateX(2px)}}
 #tranqBtn.on{background:#9be7a0;box-shadow:inset -3px -3px 0 #3b7d4f,inset 3px 3px 0 #d6ffd0}
 @media (max-height:500px){.combate{gap:5px}.energia{width:30px;height:7px}}
+
+#onlineList .rosas{display:inline-flex;align-items:center;gap:2px;margin-left:6px;font-size:14px;color:#c2456a}#onlineList .rosas canvas{width:16px;height:16px;image-rendering:pixelated}

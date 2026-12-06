@@ -2,7 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=14';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=15';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=14';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -32,7 +32,7 @@ let invMod = null; // el cuaderno, cuando termina de cargar
 const SPEED = 64, REMOTE_SPEED = 75, SEND_EVERY = 120, REGEN_MS = 20000;
 const RCOL = ['#9be7a0', '#5fb0e6', '#c07ef0', '#f7c548'];
 const HINTS = {
-  rosa: ['Regalar', 'Se la das a quien tengas más cerca. Le llega a su mochila.'],
+  rosa: ['Regalar', 'Se la das a quien tengas más cerca: le cura toda la vida y suma una rosa a su nombre.'],
   corazon: ['Comer', 'Recuperas toda tu vida.'],
   estrella: ['Usar', 'Corres mucho más rápido durante 15 segundos.'],
   bomba: ['Lanzar', 'Tócala y luego toca dónde tirarla. Quita 2 corazones a quien esté cerca.'],
@@ -209,7 +209,7 @@ function onMsg(m) {
       toast(m.k === 'bancas' ? `¡Secreto! Te sentaste en las cuatro bancas: +${m.coins} monedas` : '¡Secreto! Encontraste un diamante escondido.', true);
       break;
     }
-    case 'gift': toast(`${m.from} te regaló una rosa`, true); Audio.play('brillo'); break;
+    case 'gift': toast(`${m.from} te regaló una rosa` + (m.n > 1 ? ` · llevas ${m.n}` : ''), true); Audio.play('brillo'); Audio.play('curar', {vol: 0.6}); renderHearts(); break;
     case 'full': toast('Tu mochila está llena.'); Audio.play('error'); break;
     case 'nivelReq': toast(`Necesitas nivel ${m.n}.`); Audio.play('error'); break;
     case 'kicked': netState('bad'); toast('Un administrador te sacó de la plaza por un rato.'); break;
@@ -732,7 +732,7 @@ function useFx(m) {
     case 'diamante': addFx('sube', x, y, 900, {k: 'diamante'}); Audio.play('brillo'); break;
     case 'rosa': {
       const to = S.players.get(m.to);
-      if (to) { S.proj.push({k: 'rosa', x0: x, y0: y - 14, x: to.x, y: to.y - 10, start: t, end: t + 500, soft: true}); setTimeout(() => { to.emote = 'amor'; to.emoteAt = now0(); to.emoteUntil = now0() + 2200; Audio.play('brillo'); }, 500); }
+      if (to) { S.proj.push({k: 'rosa', x0: x, y0: y - 14, x: to.x, y: to.y - 10, start: t, end: t + 500, soft: true}); setTimeout(() => { to.emote = 'amor'; to.emoteAt = now0(); to.emoteUntil = now0() + 2200; Audio.play('brillo'); if (m.hp) { to.hp = m.hp; to.hitAt = 0; addFx('sube', to.x, to.y, 900, {k: 'corazon'}); if (m.to === S.me) renderHearts(); } }, 500); }
       else addFx('sube', x, y, 900, {k: 'rosa'});
       break;
     }
@@ -1743,6 +1743,7 @@ function renderOnline() {
   for (const r of S.roster) {
     const li = document.createElement('li'), name = document.createElement('b');
     name.textContent = r.name + (r.id === S.me ? ' (tú)' : ''); li.append(name);
+    if (r.rosas > 0 && G.A) { const ro = document.createElement('span'); ro.className = 'rosas'; ro.append(frameCanvas('item_rosa', 1), String(r.rosas)); li.append(ro); }
     if (S.admin && r.id !== S.me) {
       const k = document.createElement('button'); k.type = 'button'; k.className = 'px-btn'; k.textContent = 'Sacar 10 min';
       k.onclick = () => { if (confirm(`¿Sacar a ${r.name} de la plaza por 10 minutos?`)) send({t: 'kick', id: r.id}); };
