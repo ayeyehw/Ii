@@ -7,7 +7,7 @@ import {relieveSprite} from './hd2d.js';
 
 const CELDA = 24, HOJA_W = 216, HOJA_H = 120;
 let atlas = null;
-const cargarAtlas = () => (atlas ||= new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = new URL('../plaza/atlas.png?v=2', import.meta.url).href; }));
+const cargarAtlas = () => (atlas ||= new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = new URL('../plaza/atlas.png?v=3', import.meta.url).href; }));
 
 // Filtro pastel: colores más claros y menos saturados, y el contorno negro pasa a un ciruela suave.
 export function pastel(g) {

@@ -20,7 +20,7 @@ import {cortina} from './tela.js';
 import {pixelarMundo, MAQUETA} from './hd2d.js';
 import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=2';
 import {fpOf, cellsOf} from '../casa-core.mjs';
-import {crearPersonas} from './personas.js?v=5';
+import {crearPersonas} from './personas.js?v=6';
 
 // ---------------------------------------------------------------- lo puro (se prueba en Node)
 export const NI = 6, NJ = 6, C = CASILLA, SX = NI * C / 2, SZ = NJ * C / 2;
