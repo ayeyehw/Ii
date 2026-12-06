@@ -166,6 +166,16 @@ sprite("st_vel", `
 ..ww.....
 .........
 .........`)
+sprite("st_dcr", `
+w...w...w
+.w..w..w.
+..w.w.w..
+...www...
+wwwwwwwww
+...www...
+..w.w.w..
+.w..w..w.
+w...w...w`)
 sprite("st_vida", `
 .ww...ww.
 wwww.wwww

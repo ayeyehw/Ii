@@ -1,6 +1,6 @@
 // Catálogo de objetos de La Plaza: datos puros, compartidos por el servidor y el navegador.
 // Calidades: 0 gris, 1 blanco, 2 verde, 3 azul, 4 morado, 5 naranja (legendario/único).
-// Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (aguante), cri (crítico), vel (velocidad).
+// Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (vida), cri (prob. crítico), vel (velocidad), def (defensa), dcr (daño crítico).
 
 const T = {};
 const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
@@ -9,22 +9,22 @@ const subOf = (slot) => ['arma', 'secundaria'].includes(slot) ? 'armas' : ['anil
 const pila = (id, name, cat, sub, q, art, o = {}) => def(id, {name, cat, sub, q, stack: 99, ...(art.startsWith('item_') ? {atlas: art} : {icon: art}), ...o});
 
 // ── Equipo: cabeza ──
-gear('casco_cuero', 'Gorro de cuero', 'cabeza', 1, 'casco', {agu: [1, 3]}, {txt: 'Huele a lluvia vieja.'});
-gear('yelmo_hierro', 'Yelmo de hierro', 'cabeza', 2, 'casco', {agu: [2, 4], fue: [1, 2]});
-gear('yelmo_guardian', 'Yelmo del Guardián', 'cabeza', 3, 'casco', {agu: [3, 6], fue: [1, 3]}, {set: 'guardian', txt: 'Lo forjaron para cuidar la fuente.'});
+gear('casco_cuero', 'Gorro de cuero', 'cabeza', 1, 'casco', {agu: [1, 3], def: [1, 2]}, {txt: 'Huele a lluvia vieja.'});
+gear('yelmo_hierro', 'Yelmo de hierro', 'cabeza', 2, 'casco', {agu: [2, 4], fue: [1, 2], def: [2, 3]});
+gear('yelmo_guardian', 'Yelmo del Guardián', 'cabeza', 3, 'casco', {agu: [3, 6], fue: [1, 3], def: [3, 5]}, {set: 'guardian', txt: 'Lo forjaron para cuidar la fuente.'});
 // ── collar ──
-gear('collar_conchas', 'Collar de conchas', 'collar', 1, 'collar', {cri: [1, 2]});
+gear('collar_conchas', 'Collar de conchas', 'collar', 1, 'collar', {cri: [1, 2], dcr: [4, 8]});
 gear('collar_musgo', 'Collar de musgo', 'collar', 2, 'collar', {agi: [1, 3], cri: [1, 2]}, {set: 'bosque'});
 // ── hombros ──
 gear('hombreras_cuero', 'Hombreras de cuero', 'hombros', 1, 'hombreras', {agu: [1, 2]});
-gear('hombreras_guardian', 'Hombreras del Guardián', 'hombros', 2, 'hombreras', {agu: [2, 4], fue: [1, 2]}, {set: 'guardian', liga: 'al_equipar'});
+gear('hombreras_guardian', 'Hombreras del Guardián', 'hombros', 2, 'hombreras', {agu: [2, 4], fue: [1, 2], def: [2, 3]}, {set: 'guardian', liga: 'al_equipar'});
 // ── capa ──
 gear('capa_lana', 'Capa de lana', 'capa', 1, 'capa', {agu: [1, 2]}, {txt: 'Tejida en la plaza, un martes.'});
 gear('capa_bosque', 'Capa del Bosque', 'capa', 2, 'capa', {agi: [2, 4]}, {set: 'bosque', liga: 'al_equipar'});
-gear('capa_brasa', 'Capa de Brasa', 'capa', 3, 'capa', {int: [2, 5], cri: [1, 2]}, {set: 'brasa'});
+gear('capa_brasa', 'Capa de Brasa', 'capa', 3, 'capa', {int: [2, 5], cri: [1, 2], dcr: [8, 15]}, {set: 'brasa'});
 // ── pecho ──
-gear('peto_cuero', 'Peto de cuero', 'pecho', 1, 'peto', {agu: [2, 4]});
-gear('peto_guardian', 'Peto del Guardián', 'pecho', 3, 'peto', {agu: [4, 7], fue: [2, 3]}, {set: 'guardian'});
+gear('peto_cuero', 'Peto de cuero', 'pecho', 1, 'peto', {agu: [2, 4], def: [1, 3]});
+gear('peto_guardian', 'Peto del Guardián', 'pecho', 3, 'peto', {agu: [4, 7], fue: [2, 3], def: [4, 6]}, {set: 'guardian'});
 // ── manos ──
 gear('guantes_trabajo', 'Guantes de trabajo', 'manos', 1, 'guantes', {fue: [1, 2]}, {txt: 'Con callos de otro.'});
 gear('guantes_bosque', 'Guantes del Bosque', 'manos', 2, 'guantes', {agi: [1, 3], cri: [1, 2]}, {set: 'bosque'});
@@ -36,14 +36,14 @@ gear('botas_camino', 'Botas de camino', 'pies', 1, 'botas', {agi: [1, 2]});
 gear('botas_viento', 'Botas del Viento', 'pies', 3, 'botas', {agi: [3, 5], vel: [2, 4]}, {txt: 'Nunca tocan del todo el suelo.'});
 // ── anillos ──
 gear('anillo_cobre', 'Anillo de cobre', 'anillo', 1, 'anillo', {cri: [1, 2]});
-gear('anillo_brasa', 'Anillo de Brasa', 'anillo', 2, 'anillo', {int: [2, 3], cri: [1, 2]}, {set: 'brasa'});
+gear('anillo_brasa', 'Anillo de Brasa', 'anillo', 2, 'anillo', {int: [2, 3], cri: [1, 2], dcr: [6, 12]}, {set: 'brasa'});
 // ── armas: cada una trae su familia (fam), que decide cómo se juega (ver plaza-armas.mjs) ──
 gear('espada_palo', 'Espada de palo', 'arma', 0, 'pp_espada_madera', {fue: [1, 1]}, {sub: 'espadas', fam: 'espada', txt: 'Para practicar. O para pelear de verdad, si hace falta.'});
 gear('espada_hierro', 'Espada de hierro', 'arma', 2, 'pp_espada_hierro', {fue: [2, 4]}, {sub: 'espadas', fam: 'espada'});
-gear('espada_brasa', 'Espada de Brasa', 'arma', 3, 'pp_espada_fuego', {fue: [3, 5], cri: [1, 2]}, {sub: 'espadas', fam: 'espada', set: 'brasa', txt: 'Deja el aire oliendo a carbón.'});
+gear('espada_brasa', 'Espada de Brasa', 'arma', 3, 'pp_espada_fuego', {fue: [3, 5], cri: [1, 2], dcr: [10, 20]}, {sub: 'espadas', fam: 'espada', set: 'brasa', txt: 'Deja el aire oliendo a carbón.'});
 gear('espada_piedra', 'Espada de la Piedra', 'arma', 5, null, {fue: [6, 6], cri: [3, 3]}, {sub: 'espadas', fam: 'espada', atlas: 'item_espada', icon: undefined, unico: true, liga: 'libre', precio: 0, txt: 'Si caes con ella, vuelve a su piedra.'});
 gear('lanza_cana', 'Lanza de caña', 'arma', 1, 'pp_lanza_madera', {fue: [1, 2], agi: [1, 1]}, {sub: 'lanzas', fam: 'lanza'});
-gear('lanza_guardian', 'Lanza del Guardián', 'arma', 3, 'pp_lanza_diamante', {fue: [3, 5], agu: [1, 3]}, {sub: 'lanzas', fam: 'lanza', set: 'guardian'});
+gear('lanza_guardian', 'Lanza del Guardián', 'arma', 3, 'pp_lanza_diamante', {fue: [3, 5], agu: [1, 3], def: [1, 2]}, {sub: 'lanzas', fam: 'lanza', set: 'guardian'});
 gear('hacha_lenador', 'Hacha de leñador', 'arma', 1, 'pp_hacha_madera', {fue: [2, 3]}, {sub: 'hachas', fam: 'hacha', txt: 'Todavía tiene astillas.'});
 gear('martillo_fuente', 'Martillo de la Fuente', 'arma', 4, 'pp_hacha_diamante', {fue: [5, 7], agu: [2, 3]}, {sub: 'hachas', fam: 'hacha', set: 'guardian', txt: 'Suena como una ola al caer.'});
 gear('arco_rama', 'Arco de rama', 'arma', 1, 'pp_arco_madera', {agi: [1, 3]}, {sub: 'arcos', fam: 'arco'});
@@ -51,16 +51,16 @@ gear('arco_musgo', 'Arco de musgo', 'arma', 2, 'pp_arco_esmeralda', {agi: [2, 4]
 gear('arco_halcon', 'Arco del Halcón', 'arma', 4, 'pp_arco_halcon', {agi: [4, 7], cri: [2, 4]}, {sub: 'arcos', fam: 'arco', txt: 'Silba antes de que sueltes la cuerda.'});
 gear('honda', 'Honda de goma', 'arma', 0, 'honda', {agi: [1, 1]}, {sub: 'tirador', fam: 'tirador'});
 gear('ballesta', 'Ballesta de taller', 'arma', 2, 'pp_ballesta', {agi: [2, 3], cri: [1, 2]}, {sub: 'tirador', fam: 'tirador'});
-gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cri: [2, 4]}, {sub: 'tirador', fam: 'tirador', set: 'brasa', txt: 'Más ruido que puntería. Casi siempre.'});
+gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cri: [2, 4], dcr: [12, 24]}, {sub: 'tirador', fam: 'tirador', set: 'brasa', txt: 'Más ruido que puntería. Casi siempre.'});
 gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'pp_baston_madera', {int: [1, 3]}, {sub: 'bastones', fam: 'baston'});
 gear('baston_musgo', 'Bastón de musgo', 'arma', 2, 'pp_baston_esmeralda', {int: [2, 4]}, {sub: 'bastones', fam: 'baston', set: 'bosque'});
-gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4, 6], fue: [1, 2]}, {sub: 'bastones', fam: 'baston', set: 'brasa'});
+gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4, 6], fue: [1, 2], dcr: [8, 14]}, {sub: 'bastones', fam: 'baston', set: 'brasa'});
 // ── mano secundaria ──
-gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3]}, {sub: 'escudos'});
-gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2]}, {sub: 'escudos', set: 'guardian'});
+gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3], def: [2, 3]}, {sub: 'escudos'});
+gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2], def: [3, 5]}, {sub: 'escudos', set: 'guardian'});
 // ── abalorios ──
 gear('trebol', 'Trébol de la suerte', 'abalorio', 1, 'abalorio', {cri: [1, 2]}, {txt: 'Tiene cuatro hojas. Casi.'});
-gear('brasa_viva', 'Brasa viva', 'abalorio', 2, 'abalorio', {int: [1, 3]}, {set: 'brasa'});
+gear('brasa_viva', 'Brasa viva', 'abalorio', 2, 'abalorio', {int: [1, 3], dcr: [10, 18]}, {set: 'brasa'});
 gear('ojo_mago', 'Ojo del Mago', 'abalorio', 5, 'abalorio', {int: [5, 5], cri: [4, 4]}, {unico: true, liga: 'al_recoger', precio: 0, txt: 'Lo soltó el mago cuando dejó de llover fuego.'});
 
 // ── Consumibles (los de hoy conservan su id) ──
@@ -135,9 +135,9 @@ for (const t of Object.values(T)) if (t.icon === undefined) delete t.icon;
 export const TEMPLATES = T;
 
 export const SETS = {
-  guardian: {name: 'Guardián de la Fuente', bonus: {2: {agu: 3}, 4: {fue: 2, agu: 3}}},
-  bosque: {name: 'Andanzas del Bosque', bonus: {2: {agi: 3}, 4: {agi: 3, cri: 3}}},
-  brasa: {name: 'Brasa Eterna', bonus: {2: {int: 3}, 4: {int: 3, cri: 2}}},
+  guardian: {name: 'Guardián de la Fuente', bonus: {2: {def: 3}, 4: {def: 3, agu: 4}}, especial: 'escudo', especialTxt: 'El primer golpe de cada oleada rebota en tu escudo.'},
+  bosque: {name: 'Andanzas del Bosque', bonus: {2: {vel: 5}, 4: {agi: 3, vel: 5}}, especial: 'hojas', especialTxt: 'Al rodar dejas hojas que cortan.'},
+  brasa: {name: 'Brasa Eterna', bonus: {2: {cri: 4}, 4: {dcr: 25}}, especial: 'quema', especialTxt: 'Tus críticos queman.'},
 };
 
 export const SUFFIXES = [

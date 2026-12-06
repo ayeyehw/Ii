@@ -3,7 +3,7 @@
 import {TEMPLATES, SETS, SUFFIXES, LEGACY, LEGACY_FALLBACK} from './plaza-catalog.mjs';
 
 export const BAG_SIZE = 30;
-export const STATS = ['fue', 'agi', 'int', 'agu', 'cri', 'vel'];
+export const STATS = ['fue', 'agi', 'int', 'agu', 'cri', 'vel', 'def', 'dcr'];
 const zero = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
 const newUid = () => { const b = new Uint8Array(6); crypto.getRandomValues(b); return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };

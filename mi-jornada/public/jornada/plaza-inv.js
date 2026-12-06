@@ -4,11 +4,12 @@
 import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=13';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
+import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=1';
 import {MUESTRAS} from './casa/mochila.js?v=2';
 
 const $ = (id) => document.getElementById(id);
-const STAT = [['vida', 'Vida'], ['fue', 'Fuerza'], ['agi', 'Agilidad'], ['agu', 'Aguante'], ['int', 'Intelecto'], ['cri', 'Crítico'], ['vel', 'Velocidad']];
-const STAT_N = Object.fromEntries(STAT);
+const STAT = [['vida', 'Vida', 'vida'], ['arm', 'Armadura', 'agu'], ['fue', 'Fuerza', 'fue'], ['agi', 'Agilidad', 'agi'], ['int', 'Intelecto', 'int'], ['cri', 'Prob. crítico', 'cri'], ['dcr', 'Daño crítico', 'dcr'], ['vel', 'Velocidad', 'vel']];
+const STAT_N = {...Object.fromEntries(STAT), fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Vida', cri: 'Prob. crítico', dcr: 'Daño crítico', vel: 'Velocidad', def: 'Defensa'};
 const SLOT_NAME = {cabeza: 'Cabeza', collar: 'Cuello', hombros: 'Hombros', capa: 'Espalda', pecho: 'Pecho', manos: 'Manos', piernas: 'Piernas', pies: 'Pies', anillo: 'Dedo', arma: 'Mano principal', secundaria: 'Mano secundaria', abalorio: 'Abalorio'};
 const SIL = {cabeza: 'casco', collar: 'collar', hombros: 'hombreras', capa: 'capa', pecho: 'peto', manos: 'guantes', piernas: 'pantalones', pies: 'botas', anillo1: 'anillo', anillo2: 'anillo', arma: 'espada', arma2: 'arco', secundaria: 'escudo', abalorio: 'abalorio'};
 const TABS = [['todo', 'mochila'], ['equipo', 'peto'], ['consumible', 'pocion_roja'], ['material', 'madera'], ['otro', 'llave']];
@@ -40,7 +41,7 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=1'), fetch('./plaza/ui.json?v=1').then((r) => r.json()), loadImg('./plaza/objetos.png?v=3'), fetch('./plaza/objetos.json?v=3').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=3'), fetch('./plaza/objetos.json?v=3').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
   [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=1'), fetch('./casa/iconos.json?v=1').then((r) => r.json()).catch(() => ({}))]);
 }
@@ -103,7 +104,10 @@ function slot(item, x, y, {key = null, onTap}) {
   hit(x, y, 20, 20, onTap);
 }
 
-const sum = () => ({vida: CTX.S.combat?.maxHp ?? 5, fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, ...(CTX.S.stats || {})});
+const sum = () => {
+  const st = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0, ...(CTX.S.stats || {})}, c = combateMazmorra(st, setsDe(CTX.S.bag), CTX.S.weapon?.fam || 'puño');
+  return {...st, vida: c.corazones, arm: c.armadura, cri: Math.round(c.critProb * 100) + '%', dcr: Math.round(c.critDano * 100) + '%'};
+};
 const ilvl = () => { const e = Object.values(EQ); return e.length ? Math.round(e.reduce((a, i) => a + (i.ilvl || 0), 0) / e.length) : 0; };
 
 function draw() {
@@ -120,7 +124,7 @@ function draw() {
   });
   spr('cuaderno', 0, 0);
   const s = sum();
-  STAT.forEach(([k], i) => { const y = 14 + i * 18; spr('stat', BW - 12, y); spr('st_' + k, BW - 8, y + 3); text(String(s[k]), BW + 14, y + 11, {size: 8, color: '#fff6dc', align: 'right', weight: 700}); hit(BW - 12, y, 30, 15, () => note(STAT_N[k] + ': ' + s[k])); });
+  STAT.forEach(([k, , ic], i) => { const y = 12 + i * 18; spr('stat', BW - 12, y); spr('st_' + ic, BW - 8, y + 3); text(String(s[k]), BW + 14, y + 11, {size: String(s[k]).length > 3 ? 5 : String(s[k]).length > 2 ? 6 : 8, color: '#fff6dc', align: 'right', weight: 700}); hit(BW - 12, y, 30, 15, () => note(STAT_N[k] + ': ' + s[k])); });
   TABS.forEach(([k, ic], i) => { const x = 18 + i * 24, on = tab === k; icon({icon: ic}, x + 10, on ? -2 : 1, {alpha: on ? 1 : 0.75}); });
   // página izquierda: mochila
   text(TAB_NAME[tab], 18, 17, {size: 8, color: TEAL, weight: 700});
@@ -162,6 +166,7 @@ function tipLines(i, cmp) {
     const S2 = SETS[i.set], have = Object.values(EQ).filter((e) => e.set === i.set).length, total = Object.values(TEMPLATES).filter((t) => t.set === i.set).length;
     add(`${S2.name} (${have}/${total})`, {color: TEAL, gap: 3});
     for (const [n, b] of Object.entries(S2.bonus)) add(`(${n}) ` + Object.entries(b).map(([k, v]) => `+${v} ${STAT_N[k]}`).join(', '), {color: have >= +n ? GOOD : INK2, wrap: true});
+    if (S2.especialTxt) add('(6) ' + S2.especialTxt, {color: have >= 6 ? GOOD : INK2, wrap: true});
   }
   if (i.txt) add('“' + i.txt + '”', {color: '#9a6a3a', wrap: true, gap: 3});
   if (i.serie) add(`#${i.serie}${i.unico ? ' de 1' : ''}${i.por ? ' · lo encontró ' + i.por : ''}`, {color: INK2, size: 7, gap: 3});

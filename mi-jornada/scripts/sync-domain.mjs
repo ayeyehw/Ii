@@ -9,5 +9,6 @@ copyFileSync('lib/plaza-catalog.mjs','public/jornada/plaza-catalog.mjs');
 copyFileSync('lib/plaza-items.mjs','public/jornada/plaza-items.mjs');
 copyFileSync('lib/plaza-armas.mjs','public/jornada/plaza-armas.mjs');
 copyFileSync('lib/plaza-calabozo.mjs','public/jornada/plaza-calabozo.mjs');
+copyFileSync('lib/plaza-stats.mjs','public/jornada/plaza-stats.mjs');
 copyFileSync('lib/casa-core.mjs','public/jornada/casa-core.mjs');
 copyFileSync('lib/plaza-casas.mjs', 'public/jornada/plaza-casas.mjs');

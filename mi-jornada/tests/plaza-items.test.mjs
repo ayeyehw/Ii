@@ -95,10 +95,10 @@ test('statsOf suma equipo y bonificación de conjunto (2)', () => {
   const slots = [...new Set(piezas.map((t) => t.slot))];
   assert.ok(slots.length >= 2);
   const items = slots.slice(0, 2).map((s) => put(r, 'ana', piezas.find((t) => t.slot === s).id));
-  assert.deepEqual(statsOf(r, 'ana'), {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0});
+  assert.deepEqual(statsOf(r, 'ana'), {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0});
   equip(r, 'ana', items[0].uid, items[0].slot ?? TEMPLATES[items[0].tpl].slot);
   equip(r, 'ana', items[1].uid, TEMPLATES[items[1].tpl].slot);
-  const s = statsOf(r, 'ana'), want = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0};
+  const s = statsOf(r, 'ana'), want = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0};
   for (const it of items) for (const [k, v] of Object.entries(it.st)) want[k] += v;
   for (const [k, v] of Object.entries(set.bonus[2])) want[k] += v;
   assert.deepEqual(s, want);
@@ -172,6 +172,6 @@ test('un escudo no entra en arma2', () => {
   const r = fresh(), e = put(r, 'ana', 'escudo_tabla'); assert.equal(equip(r, 'ana', e.uid, 'arma2'), false);
 });
 test('combatOf trae energía y el Intelecto la sube con tope', () => {
-  assert.equal(combatOf({fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0}).energia, 100);
+  assert.equal(combatOf({fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0}).energia, 100);
   assert.equal(combatOf({fue: 0, agi: 0, int: 99, agu: 0, cri: 0, vel: 0}).energia, 150);
 });
