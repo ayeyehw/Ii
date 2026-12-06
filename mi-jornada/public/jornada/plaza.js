@@ -11,7 +11,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=25';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=26';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -1596,10 +1596,15 @@ let toastT = 0;
 function toast(text, gold = false) { const el = $('toast'); el.textContent = text; el.className = 'toast show' + (gold ? ' gold' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200); }
 function netState(cls) { $('netDot').className = 'dot ' + cls; }
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceChildren(iconCanvas(el.dataset.icon, el.tagName === 'I' ? 2 : 3));
+const CORAZONES = new Image(); CORAZONES.onload = () => { const b = $('hearts'); if (b) b.dataset.hp = ''; renderHearts(); }; CORAZONES.src = './calabozo/corazones.png?v=1';
+function corazonRojo(lleno) { // rojos de la plaza: 10 lleno, 14 vacío
+  const c = document.createElement('canvas'); c.width = c.height = 16; c.className = 'cor';
+  c.getContext('2d').drawImage(CORAZONES, (lleno ? 10 : 14) * 16, 0, 16, 16, 0, 0, 16, 16); return c;
+}
 function renderHearts() {
   const me = meP(), hp = me ? hpOf(me, now0()) : MAX_HP, box = $('hearts'), key = hp + '/' + maxOf(me);
   if (box.dataset.hp === key) return; box.dataset.hp = key;
-  box.replaceChildren(...Array.from({length: maxOf(me)}, (_, i) => iconCanvas(i < hp ? 'corazon' : 'corazonVacio', 2)));
+  box.replaceChildren(...Array.from({length: maxOf(me)}, (_, i) => CORAZONES.complete && CORAZONES.naturalWidth ? corazonRojo(i < hp) : iconCanvas(i < hp ? 'corazon' : 'corazonVacio', 2)));
 }
 function renderHud() {
   $('coins').textContent = S.coins;

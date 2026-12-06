@@ -26,6 +26,7 @@ body.en-juego .hud>*{pointer-events:auto}
 .hud-stats{display:flex;gap:10px;align-items:center;padding:6px 10px;height:44px}
 #hearts{display:flex;gap:2px}
 #hearts canvas{width:18px;height:18px}
+#hearts canvas.cor{width:24px;height:24px;image-rendering:pixelated;margin:-3px -1px}
 .coins{display:flex;gap:4px;align-items:center;font-size:18px}
 .coins canvas{width:22px;height:22px}
 #onlineBtn{height:44px;position:relative}
@@ -93,7 +94,7 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 @media (max-height:420px){
 .hud-tl,.hud-tr{gap:5px;top:calc(5px + env(safe-area-inset-top))}
 .hud-stats,.px-icon,#onlineBtn{height:32px}.px-icon{width:32px}.px-icon canvas{width:auto;height:20px}
-.hud-stats{padding:2px 7px;gap:7px}#hearts canvas{width:12px;height:12px}.coins{font-size:14px}.coins canvas{width:15px;height:15px}
+.hud-stats{padding:2px 7px;gap:7px}#hearts canvas{width:12px;height:12px}#hearts canvas.cor{width:16px;height:16px;margin:-2px -1px}.coins{font-size:14px}.coins canvas{width:15px;height:15px}
 .hud-bl{bottom:calc(6px + env(safe-area-inset-bottom))}.inv{gap:3px}
 .slot{width:34px;height:34px}.slot canvas{width:22px;height:22px}.slot.empty{display:none}.slot .eq{font-size:9px;right:2px;bottom:2px}
 .hud-br{gap:6px;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom))}
