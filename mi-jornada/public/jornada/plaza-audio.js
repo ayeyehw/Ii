@@ -5,7 +5,7 @@ const read = (k) => { try { return localStorage.getItem(k) !== '0'; } catch { re
 const write = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
 
 export const Audio = {
-  musicOn: read(KEY_M), sfxOn: read(KEY_S), ctx: null, buf: null, sprite: null, music: null, target: 0.55, fadeT: 0,
+  musicOn: read(KEY_M), sfxOn: read(KEY_S), ctx: null, buf: null, sprite: null, music: null, target: 0.55, fadeT: 0, callado: false,
   init(el) { this.music = el; el.volume = 0; },
   async unlock() {
     if (!this.ctx) {
@@ -26,10 +26,12 @@ export const Audio = {
   },
   // Volumen de la música: más alto en el menú, más bajo jugando.
   setLevel(v) { this.target = v; this.applyMusic(); },
+  // Una zona con música propia (el calabozo) calla la de la plaza; nada la vuelve a subir hasta soltarla.
+  callar(v) { this.callado = v; this.applyMusic(); },
   applyMusic() {
     const m = this.music; if (!m) return;
     clearInterval(this.fadeT);
-    const goal = this.musicOn ? this.target : 0;
+    const goal = this.musicOn && !this.callado ? this.target : 0;
     if (goal > 0 && m.paused) m.play().catch(() => {});
     this.fadeT = setInterval(() => {
       const d = goal - m.volume;

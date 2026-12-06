@@ -90,6 +90,7 @@ export const MAP_IDS = Object.keys(MAPS);
 // Cosas con las que se puede interactuar.
 export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
 export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
+export const PORTAL = {map: 'bosque', x: 352, y: 122};           // portal del bosque: entrada al calabozo
 export const BOARD = {map: 'plaza', x: 240, y: 80};              // tablón: apuestas de la carrera de gallinas
 export const CASAS_DOOR = {map: 'plaza', x: 274, y: 0, w: 36, h: 22}; // camino de arriba de la plaza: lleva a las casas (casa.html)
 export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"

@@ -113,7 +113,7 @@ export function iniciarCalabozo(dep) {
   const son = (n, vol = 1) => { if (!Audio.sfxOn || !SFX[n]) return; const a = SFX[n].cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => {}); };
   const musica = (n) => { tema = n; };
   function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.5 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
-  Audio.setLevel(0);
+  Audio.callar(true);
   send({t: 'calabozo'});
   Audio.play('viaje');
 
@@ -677,7 +677,7 @@ export function iniciarCalabozo(dep) {
   function salir() { if (fin?.panel) { cerrar(); return; } if (run && !fin && (ola > 1 || fase === 'jefe')) { terminar(false); fin.panel = true; return; } cerrar(); }
   function cerrar() {
     cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir);
-    for (const a of Object.values(MUS)) a.pause(); Audio.setLevel(0.28);
+    for (const a of Object.values(MUS)) a.pause(); Audio.callar(false);
     cv.remove(); alSalir?.();
   }
   return {

@@ -1,16 +1,16 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
-import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
+import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=12';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=13';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
-import {Audio} from './plaza-audio.js?v=11';
+import {Audio} from './plaza-audio.js?v=12';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=3';
+import {iniciarCalabozo} from './calabozo.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -654,7 +654,7 @@ function drawSky(t) {
     else { const fl = Math.sin(t / 300 + p.ph) > 0; ctx.fillStyle = p.s > 0.5 ? '#f28fb5' : '#7cc45a'; ctx.fillRect(Math.round(p.x), Math.round(p.y), fl ? 2 : 1, 1); ctx.fillRect(Math.round(p.x) + (fl ? 0 : 1), Math.round(p.y) + 1, 1, 1); }
   }
   // sonido de lluvia
-  const rainOn = w === 'lluvia' && S.mode === 'game' && Audio.sfxOn;
+  const rainOn = w === 'lluvia' && S.mode === 'game' && Audio.sfxOn && !S.cal;
   if (rainOn && S.rainSnd && !S.rainSnd.file && Audio.files.lluvia) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; } // ya cargó la grabación
   if (rainOn && !S.rainSnd) S.rainSnd = Audio.loop('lluvia', 0.2);
   if (!rainOn && S.rainSnd) { try { S.rainSnd.src.stop(); } catch {} S.rainSnd = null; }
@@ -781,6 +781,7 @@ function interactables(map) {
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
+  if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 16, PORTAL.y - 38, 32, 44]});
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
@@ -824,12 +825,14 @@ function render(t) {
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
   for (const it of S.items.values()) list.push({y: it.y, it});
+  if (S.map === PORTAL.map) list.push({y: PORTAL.y, portal: 1});
   // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
   for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   list.sort((a, b) => a.y - b.y);
   for (const o of list) {
-    if (o.p) drawPlayer(o.p, t);
+    if (o.portal) drawPortal(t);
+    else if (o.p) drawPlayer(o.p, t);
     else if (o.c) drawChick(o.c, t);
     else if (o.it) {
       const b = Math.round(Math.sin(t / 260 + o.it.x) * 1.5);
@@ -941,6 +944,33 @@ function drawJoy(t) {
   pxDisc(kx, ky + u, R * 0.42, u, 'rgba(0,0,0,.35)', 'rgba(0,0,0,.35)');
   pxDisc(kx, ky, R * 0.42, u, m > 0 ? '#f7c548' : '#e8d6b0', '#2a1c28');
   ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(kx - R * 0.2), Math.round(ky - R * 0.2), u * 2, u);
+}
+// Portal del bosque: arco de piedra con un remolino violeta que gira; runas en el suelo que laten.
+function drawPortal(t) {
+  const {x, y} = PORTAL, R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
+  // círculo de runas en el suelo
+  ctx.save(); ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t / 400);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t / 3000; R('#b48cff', x + Math.cos(a) * 20 - 1, y + 2 + Math.sin(a) * 7, 2, 1); }
+  ctx.restore();
+  R('rgba(0,0,0,.25)', x - 16, y - 1, 32, 3);
+  // remolino (óvalo de anillos que se encogen hacia el centro)
+  const cx = x, cy = y - 18, cols = ['#2b1650', '#4a2390', '#7440d8', '#a77bff', '#e3d2ff'];
+  for (let r = 0; r < 5; r++) {
+    const rx = 10 - r * 2, ry = 15 - r * 3;
+    for (let k = 0; k < 28; k++) {
+      const a = k / 28 * Math.PI * 2 + t / (260 - r * 30) * (r % 2 ? -1 : 1), j = Math.sin(a * 3 + t / 200) * 0.8;
+      R(cols[r], cx + Math.cos(a) * (rx + j) - 1, cy + Math.sin(a) * (ry + j) - 1, 2, 2);
+    }
+  }
+  R('#1a0d33', cx - 2, cy - 3, 4, 6); R('#ffffff', cx - 1 + Math.round(Math.sin(t / 150)), cy - 1, 1, 1);
+  // chispas que suben
+  for (let i = 0; i < 5; i++) { const p = ((t / 1400 + i / 5) % 1); ctx.globalAlpha = 1 - p; R(i % 2 ? '#d8c2ff' : '#8f5cff', cx - 9 + ((i * 37) % 18), cy + 12 - p * 34, 1, 1); }
+  ctx.globalAlpha = 1;
+  // arco de piedra
+  for (const s of [-1, 1]) { const px = x + s * 14 - 3; R('#3d4466', px, y - 34, 6, 34); R('#5a6390', px + 1, y - 33, 2, 32); R('#262b45', px, y - 2, 6, 2); for (let b = 0; b < 4; b++) R('#262b45', px, y - 32 + b * 8, 6, 1); }
+  R('#3d4466', x - 17, y - 40, 34, 7); R('#5a6390', x - 16, y - 39, 32, 2); R('#262b45', x - 17, y - 34, 34, 1);
+  R('#262b45', x - 3, y - 42, 6, 3); R('#8f5cff', x - 1, y - 41, 2, 2); // piedra clave con gema
+  ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t / 300); R('#e3d2ff', x, y - 41, 1, 1); ctx.globalAlpha = 1;
 }
 function drawObject(o, t) {
   const s = SPRITES[o.k];
@@ -1354,6 +1384,7 @@ function interact(it) {
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
+  else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else { Audio.play('viaje'); abrirCalabozo(); } }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 // Hacia dónde apunta: en PC el mouse; si no, hacia donde mira el personaje (S.mira). Nunca se apunta solo a otro jugador.
@@ -1514,6 +1545,7 @@ function tapAt(cx, cy) {
 }
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
 addEventListener('keydown', (e) => {
+  if (S.cal) return; // el calabozo maneja sus propias teclas
   if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') { e.target.blur(); $('chat').hidden = true; } return; }
   const k = e.key.toLowerCase();
   S.konami = [...S.konami, k].slice(-10);
