@@ -126,7 +126,6 @@ export function iniciarCalabozo(dep) {
       keys.add(k);
       if (k === ' ' || k === 'shift') { rodar(); e.preventDefault(); }
       if (k === 'f' || k === 'j' || k === 'e') presionar();
-      if (k === 'escape') salir();
     } else { keys.delete(k); if (k === 'f' || k === 'j' || k === 'e') soltar(); }
   };
   addEventListener('keydown', tecla, true); addEventListener('keyup', tecla, true);
@@ -139,7 +138,6 @@ export function iniciarCalabozo(dep) {
   cv.addEventListener('pointerdown', (e) => {
     const b = botones(); tocando = e.pointerType !== 'mouse';
     if (fin?.panel) { panelToque(e.clientX, e.clientY); return; }
-    if (dentro(b.salir, e.clientX, e.clientY)) { salir(); return; }
     if (dentro(b.rodar, e.clientX, e.clientY)) { rodar(); return; }
     if (e.pointerType === 'mouse') { mouse = [e.clientX, e.clientY]; presionar(); return; }
     if (dentro(b.ataque, e.clientX, e.clientY)) { apunta = {id: e.pointerId, x0: e.clientX, y0: e.clientY, a: null}; presionar(true); cv.setPointerCapture(e.pointerId); return; }
@@ -351,7 +349,9 @@ export function iniciarCalabozo(dep) {
       if (yo.rodar && clock - yo.rodar.t0 < 250) { yo.x += yo.rodar.dx * 190 * dt; yo.y += yo.rodar.dy * 190 * dt; }
       else { yo.rodar = null; if (m) { yo.x += mx * 72 * dt; yo.y += my * 72 * dt; yo.corre = true; if (!(mouse && !tocando) && !apunta) yo.a = Math.atan2(my, mx); } else yo.corre = false; }
       if (yo.kx) { yo.x += yo.kx * dt; yo.y += yo.ky * dt; yo.kx *= 0.8; yo.ky *= 0.8; if (Math.abs(yo.kx) < 2) yo.kx = yo.ky = 0; }
+      const yy = yo.y, porPuerta = fin?.gano && !fin.panel && !rejas && Math.abs(yo.x - 192) < 12 && yy > Y1 - 1;
       chocar(yo, 6);
+      if (porPuerta) { yo.y = Math.min(yy, H + 6); if (yo.y > H - 6 && !paso.saliendo) { paso.saliendo = clock; son('reja', 0.5); } }
       if (mouse && !tocando) { yo.a = mira(); }
       yo.flip = Math.cos(yo.a) < 0;
       yo.energia = Math.min(100, yo.energia + 20 * dt);
@@ -386,7 +386,7 @@ export function iniciarCalabozo(dep) {
   function terminar(gano) {
     fin = {gano, t0: clock, inicio, olas: gano ? CAL_OLAS : Math.max(0, ola - 1)};
     if (run) send({t: 'calabozoFin', id: run, olas: fin.olas, jefe: gano}); else fin.panel = true;
-    setTimeout(() => { if (fin && !fin.panel) fin.panel = true; }, 4000);
+    setTimeout(() => { if (fin && !fin.panel && !fin.oculto) fin.panel = true; }, 4000);
   }
 
   // ---------- dibujo ----------
@@ -420,6 +420,12 @@ export function iniciarCalabozo(dep) {
       const cierre = Math.round(rejas * 7);
       if (cierre > 0) { ctx.fillStyle = '#9aa2bf'; if (h) for (let i = 2; i < 32; i += 5) ctx.fillRect(bx + i, by, 2, Math.round((p.dy > 0 ? 20 : 16) * rejas)); else for (let i = 2; i < 32; i += 5) ctx.fillRect(bx, by + i, Math.round(16 * rejas), 2); }
     }
+  }
+  function flechaSalida() { // puerta de abajo abierta: flechas que bajan
+    if (!(fin?.gano && !fin.panel && !rejas)) return;
+    ctx.globalAlpha = 0.5 + 0.4 * Math.sin(clock / 250); ctx.fillStyle = '#fff8e6';
+    for (let i = 0; i < 2; i++) { const y = Math.round(196 + i * 6 + (clock / 120) % 4); for (let r = 0; r < 4; r++) ctx.fillRect(192 - 4 + r, y + r, 8 - r * 2, 1); }
+    ctx.globalAlpha = 1;
   }
   function sombra(x, y, r) { ctx.fillStyle = 'rgba(10,6,20,.32)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); }
   function dibujarZombi(m) {
@@ -535,9 +541,6 @@ export function iniciarCalabozo(dep) {
       ctx.fillStyle = '#231f30'; ctx.fillRect(x - u / 2, y + u * 2, bw + u, u * 3); ctx.fillStyle = '#5a2030'; ctx.fillRect(x, y + u * 2.5, bw, u * 2);
       ctx.fillStyle = fase2() ? '#ff5a4a' : '#e0384e'; ctx.fillRect(x, y + u * 2.5, bw * Math.max(0, jefe.hp) / jefe.max, u * 2);
     }
-    // salir
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(b.salir.x * dpr, b.salir.y * dpr + b.salir.r * dpr * 0.9, b.salir.r * dpr, 0, 7); ctx.fill();
-    pixelText(ctx, '✕', b.salir.x * dpr, (b.salir.y + b.salir.r * 1.35) * dpr, b.salir.r * dpr, {px: u / 3});
     if (tocando) { // controles táctiles
       for (const [bt, lbl] of [[b.ataque, ''], [b.rodar, '']]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
       if (w) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
@@ -648,7 +651,7 @@ export function iniciarCalabozo(dep) {
     if (t > 2000) for (const bt of [b1, b2]) { const sel = bt.id === 'otra', bob = sel ? Math.round(Math.sin(clock / 260) * u * 0.6) : 0; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bt.x + u, bt.y + u * 2, bt.w, bt.h); pixelBox(ctx, bt.x, bt.y + bob, bt.w, bt.h, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'}); pixelText(ctx, sel ? 'Otra vez' : 'Volver', bt.x + bt.w / 2, bt.y + bob + bt.h * 0.68, u * 5.5, {fill: '#2a1c28', stroke: null}); }
     botonesPanel = t > 2000 ? [b1, b2].map((bt) => ({...bt, x: bt.x / dpr, y: bt.y / dpr, w: bt.w / dpr, h: bt.h / dpr})) : [];
   }
-  function panelToque(x, y) { const bt = botonesPanel.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (!bt) return; Audio.play('click'); cerrar(); if (bt.id === 'otra') dep.otraVez?.(); }
+  function panelToque(x, y) { const bt = botonesPanel.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (!bt) return; Audio.play('click'); if (bt.id === 'otra') { cerrar(); dep.otraVez?.(); } else if (fin.gano) { fin.panel = false; fin.oculto = 1; } else cerrar(); }
 
   function dibujar() {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -656,7 +659,7 @@ export function iniciarCalabozo(dep) {
     if (!listo) { pixelText(ctx, '…', cv.width / 2, cv.height / 2, 40, {}); return; }
     const tx = (Math.random() - 0.5) * temblor * sc, ty = (Math.random() - 0.5) * temblor * sc;
     ctx.setTransform(sc, 0, 0, sc, ox + tx, oy + ty); ctx.imageSmoothingEnabled = false;
-    sala();
+    sala(); flechaSalida();
     dibujarMarcas();
     // objetos ordenados por profundidad
     const cosas = [];
@@ -671,10 +674,13 @@ export function iniciarCalabozo(dep) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     capaFx();
     hud();
+    // fundido: al entrar la sala aparece desde negro; al cruzar la puerta se apaga y vuelves al bosque
+    const fe = 1 - clock / 450, fs = paso.saliendo ? (clock - paso.saliendo) / 400 : 0, f = Math.max(fe, fs);
+    if (f > 0) { ctx.fillStyle = `rgba(7,5,12,${Math.min(1, f)})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+    if (fs >= 1.1) { cerrar(); return; }
   }
   raf = requestAnimationFrame(paso);
 
-  function salir() { if (fin?.panel) { cerrar(); return; } if (run && !fin && (ola > 1 || fase === 'jefe')) { terminar(false); fin.panel = true; return; } cerrar(); }
   function cerrar() {
     cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir);
     for (const a of Object.values(MUS)) a.pause(); Audio.callar(false);
@@ -683,12 +689,12 @@ export function iniciarCalabozo(dep) {
   return {
     msg(m) {
       if (m.t === 'calabozo') { run = m.id; inicio = clock; }
-      else if (m.t === 'calabozoPremio') { premio = m; if (fin) setTimeout(() => { if (fin) fin.panel = true; }, objeto || !m.jefe ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
-      else if (m.t === 'prize' && fin) { objeto = {tpl: m.it?.tpl, q: m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, t0: clock}; fin.panel = true; }
+      else if (m.t === 'calabozoPremio') { premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.jefe ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
+      else if (m.t === 'prize' && fin) { objeto = {tpl: m.it?.tpl, q: m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, t0: clock}; if (!fin.oculto) fin.panel = true; }
       else if (m.t === 'full' && fin) lleno = true;
     },
     cerrar,
     // solo para pruebas automáticas
-    prueba: {matar() { for (const e of objetivos()) dañar(e, 999, 0, 0); for (const s of spawnCola) if (!s.hecho) { s.hecho = 1; } }, estado: () => ({fase, ola, hp: yo.hp, jefe: jefe && {hp: jefe.hp, st: jefe.st}, ene: ene.filter((e) => !e.muerto).length, run, premio, objeto, panel: !!fin?.panel}), dios() { yo.dios = true; }},
+    prueba: {matar() { for (const e of objetivos()) dañar(e, 999, 0, 0); for (const s of spawnCola) if (!s.hecho) { s.hecho = 1; } }, estado: () => ({fase, ola, hp: yo.hp, jefe: jefe && {hp: jefe.hp, st: jefe.st}, ene: ene.filter((e) => !e.muerto).length, run, premio, objeto, panel: !!fin?.panel}), dios() { yo.dios = true; }, pos(x, y) { yo.x = x; yo.y = y; }},
   };
 }

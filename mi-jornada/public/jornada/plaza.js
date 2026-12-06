@@ -6,11 +6,11 @@ import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP,
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=13';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
-import {Audio} from './plaza-audio.js?v=12';
+import {Audio} from './plaza-audio.js?v=13';
 import {FAM} from './plaza-armas.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo} from './calabozo.js?v=4';
+import {iniciarCalabozo} from './calabozo.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -1140,7 +1140,7 @@ function menuItems() {
   if (S.sub === 'press') return [];
   return [
     {id: 'jugar', label: S.logged ? (S.mode === 'menu' && S.entered ? 'Volver' : 'Jugar') : 'Iniciar sesión'},
-    ...(S.logged ? [{id: 'calabozo', label: 'Calabozo'}, {id: 'coleccion', label: 'Colección'}] : []),
+    ...(S.logged ? [{id: 'coleccion', label: 'Colección'}] : []),
     {id: 'novedades', label: 'Novedades'},
     {id: 'opciones', label: 'Opciones'},
   ];

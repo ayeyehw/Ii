@@ -27,7 +27,7 @@ export const Audio = {
   // Volumen de la música: más alto en el menú, más bajo jugando.
   setLevel(v) { this.target = v; this.applyMusic(); },
   // Una zona con música propia (el calabozo) calla la de la plaza; nada la vuelve a subir hasta soltarla.
-  callar(v) { this.callado = v; this.applyMusic(); },
+  callar(v) { this.callado = v; if (v && this.music) { clearInterval(this.fadeT); this.music.volume = 0; this.music.pause(); } else this.applyMusic(); },
   applyMusic() {
     const m = this.music; if (!m) return;
     clearInterval(this.fadeT);
