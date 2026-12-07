@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL,today} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
-import {BAG_SIZE,rollItem,addItem} from '../lib/plaza-items.mjs';
+import {BAG_SIZE,rollItem,addItem,bagOf} from '../lib/plaza-items.mjs';
 const B=(r,o)=>[...(r.ledger.get(o)?.values()||[])];
 const tpls=(r,o)=>B(r,o).map(i=>i.tpl).sort();
 const U=(r,o,tpl)=>B(r,o).find(i=>i.tpl===tpl)?.uid;
@@ -561,4 +561,21 @@ test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario a
   F(r,'ana').coins=449;assert.match(self(handle(r,'c1',{t:'wish',n:10},11000),'wish').error,/Te faltan/);
  }finally{Math.random=real;}
  assert.equal(cleanProfile({pityL:12}).pityL,12);
+});
+test('calabozo: vencer al jefe da objeto sí o sí, también pasado el límite del día',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ (r.calDia||=new Map()).set('ana',{d:today(1000),n:99});
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},60000);
+ assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,0);
+ assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto aunque no queden monedas del día');
+});
+test('calabozo: con la mochila llena, el objeto del jefe se paga en monedas',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const f=r.profiles.get('ana');
+ const bag=bagOf(r,'ana');for(let i=0;i<200;i++)bag.set('x'+i,{uid:'x'+i,tpl:'diamante',n:999,lugar:'mochila',liga_a:'otro'});
+ const c0=f.coins;const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},60000);
+ const full=out.find((o)=>o.msg?.t==='full');assert.ok(full);assert.equal(full.msg.coins,30);
+ assert.equal(f.coins,c0+39+30);
 });

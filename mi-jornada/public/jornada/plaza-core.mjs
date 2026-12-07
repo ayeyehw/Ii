@@ -143,6 +143,14 @@ const gearMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapo
 const hist = (it, txt) => { it.hist = [...(it.hist || []), txt].slice(-HIST_MAX); };
 const conns = (room, owner) => [...room.players].filter(([, q]) => q.owner === owner);
 // Premio a alguien (por owner): si no cabe, se pierde y se avisa.
+// Objeto por vencer al jefe: uno que quepa en la mochila; si está llena del todo, se paga en monedas.
+const PAGO_SIN_ESPACIO = 30;
+function premioJefe(room, p, now) {
+  const caben = PRIZE_POOL.filter((k) => canAdd(room, p.owner, k));
+  if (caben.length) return award(room, p.owner, pick(caben), now);
+  const f = prof(room, p); f.coins += PAGO_SIN_ESPACIO;
+  return [{to: 'self', msg: {t: 'full', k: null, coins: PAGO_SIN_ESPACIO}}, meMsg(room, p)];
+}
 function award(room, owner, tplId, now) {
   const out = [], who = conns(room, owner), name = who[0]?.[1].name || '';
   if (!canAdd(room, owner, tplId)) { for (const [c] of who) out.push({to: 'conn', conn: c, msg: {t: 'full', k: tplId}}); return out; }
@@ -685,12 +693,12 @@ export function handle(room, connId, msg, now) {
       if (p.calabozo && msg.id === p.calabozo.id) p.calabozo = null; // una partida se cobra una sola vez
       if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
       const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;
-      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube}}, ...(xp ? [meMsg(room, p)] : [])]);
+      // vencer al jefe da un objeto sí o sí, aunque ya no queden monedas del día
+      const objeto = () => valida?.objeto ? premioJefe(room, p, now) : [];
+      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe}}, ...(xp ? [meMsg(room, p)] : []), ...objeto()]);
       dia.set(p.owner, {d: hoy, n: pagadas + 1});
       f.coins += r.coins;
-      const out = [{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube}}, meMsg(room, p)];
-      if (r.objeto) out.push(...award(room, p.owner, pick(PRIZE_POOL), now));
-      return done(out);
+      return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube}}, meMsg(room, p), ...objeto()]);
     }
     case 'cambiar': {
       if (slow(p, 'cambiar', 250, now) || !cambiarArmas(room, p.owner)) return done([]);

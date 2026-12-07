@@ -915,7 +915,7 @@ export function iniciarCalabozo(dep) {
       else { const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s3 = u * 0.9, bob = Math.sin(clock / 300) * u * 0.5; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * s3 / 2, -fr[3] * s3 / 2 + bob, fr[2] * s3, fr[3] * s3); } }
       ctx.restore();
       if (giro >= 1) pixelText(ctx, `${tpl?.name || objeto.tpl} · ${QNOM[objeto.q] || ''}`, ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: col, stroke: '#10141a', px: u / 3});
-    } else pixelText(ctx, lleno ? 'Mochila llena' : 'Sin objeto', ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: '#8f98b5', stroke: null});
+    } else pixelText(ctx, lleno || 'Sin objeto', ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: '#8f98b5', stroke: null});
     ctx.globalAlpha = 1;
     // botones: el grande vuelve a entrar, el chico sale
     const tb = ease((t - 1700) / 380), byF = by0 + bh0 + u * 9, by = H2 + u * 4 - (H2 + u * 4 - byF) * tb, bH = u * 13;
@@ -970,7 +970,7 @@ export function iniciarCalabozo(dep) {
       else if (m.t === 'calabozoNo') { fase = 'elegir'; maz = null; decir(`Nivel ${m.n}`, 1600); }
       else if (m.t === 'calabozoPremio') { premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.jefe ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
       else if (m.t === 'prize' && fin) { objeto = {tpl: m.it?.tpl, q: m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, t0: clock}; if (!fin.oculto) fin.panel = true; }
-      else if (m.t === 'full' && fin) lleno = true;
+      else if (m.t === 'full' && fin) { lleno = m.coins ? `Mochila llena: +${m.coins} monedas` : 'Mochila llena'; if (m.coins) Audio.play('moneda'); }
     },
     cerrar,
     // solo para pruebas automáticas
