@@ -71,6 +71,9 @@ export function cleanProfile(x, seedLook) {
     tranquilo: !!p.tranquilo,
     xp: Number.isInteger(p.xp) && p.xp > 0 ? Math.min(p.xp, 1e7) : 0,
     rosas: Number.isInteger(p.rosas) && p.rosas > 0 ? Math.min(p.rosas, 99999) : 0, // rosas recibidas
+    // la partida del calabozo en curso y las cobradas hoy: van en el perfil porque la sala se duerme mientras juegas
+    calRun: p.calRun && typeof p.calRun.id === 'string' && Number.isFinite(p.calRun.t0) ? {id: p.calRun.id.slice(0, 12), t0: p.calRun.t0, maz: mazmorraDe(p.calRun.maz)} : null,
+    calDia: p.calDia && typeof p.calDia.d === 'string' && Number.isInteger(p.calDia.n) ? {d: p.calDia.d, n: p.calDia.n} : null,
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -682,23 +685,21 @@ export function handle(room, connId, msg, now) {
       if (slow(p, 'calabozo', 2000, now)) return done([]);
       const maz = mazmorraDe(msg.maz), req = MAZMORRAS[maz].req;
       if (nivelDe(f.xp).nivel < req) return done([{to: 'self', msg: {t: 'calabozoNo', maz, n: req}}]);
-      const run = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
-      (room.calRuns ||= new Map()).set(p.owner, run);
-      return done([{to: 'self', msg: {t: 'calabozo', id: run.id, maz}}]);
+      const run = f.calRun = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
+      return done([{to: 'self', msg: {t: 'calabozo', id: run.id, maz}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'calabozoFin': {
-      const dia = (room.calDia ||= new Map()), hoy = today(now), d = dia.get(p.owner);
-      const runs = (room.calRuns ||= new Map()), run = runs.get(p.owner);
+      const hoy = today(now), d = f.calDia, run = f.calRun;
       const pagadas = d && d.d === hoy ? d.n : 0, r = pagoCalabozo(run, msg, now, pagadas);
       // la experiencia se paga siempre que la partida sea creíble, aunque ya no queden monedas del día
       const valida = r || pagoCalabozo(run, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe, valida.maz) : 0, antes = nivelDe(f.xp).nivel;
-      if (run && msg.id === run.id) runs.delete(p.owner); // una partida se cobra una sola vez
+      if (run && msg.id === run.id) f.calRun = null; // una partida se cobra una sola vez
       if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
       const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;
       // vencer al jefe da un objeto sí o sí, aunque ya no queden monedas del día
       const objeto = () => valida?.objeto ? premioJefe(room, p, now) : [];
-      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe}}, ...(xp ? [meMsg(room, p)] : []), ...objeto()]);
-      dia.set(p.owner, {d: hoy, n: pagadas + 1});
+      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe}}, meMsg(room, p), ...objeto()]);
+      f.calDia = {d: hoy, n: pagadas + 1};
       f.coins += r.coins;
       return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube}}, meMsg(room, p), ...objeto()]);
     }

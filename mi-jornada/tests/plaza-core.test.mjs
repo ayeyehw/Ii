@@ -506,7 +506,7 @@ test('calabozo: paga experiencia, también pasado el límite diario de monedas',
  const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
  assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.xp,160);assert.equal(r.profiles.get('ana').xp,160);
  assert.equal(out.find((o)=>o.msg?.t==='me').msg.nivel.nivel>1,true);
- r.calDia.set('ana',{d:today(400000),n:99});
+ r.profiles.get('ana').calDia={d:today(400000),n:99};
  const id2=handle(r,'c1',{t:'calabozo'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const pr=handle(r,'c1',{t:'calabozoFin',id:id2,olas:2,jefe:false},430000).find((o)=>o.msg?.t==='calabozoPremio').msg;
  assert.equal(pr.coins,0);assert.equal(pr.xp,40);assert.equal(r.profiles.get('ana').xp,200);
@@ -564,7 +564,7 @@ test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario a
 });
 test('calabozo: vencer al jefe da objeto sí o sí, también pasado el límite del día',()=>{
  const r=createRoom();enter(r,'c1','ana');
- (r.calDia||=new Map()).set('ana',{d:today(1000),n:99});
+ r.profiles.get('ana').calDia={d:today(1000),n:99};
  const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},60000);
  assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,0);
