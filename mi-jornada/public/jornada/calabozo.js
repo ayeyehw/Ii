@@ -1,8 +1,8 @@
 // Calabozo: zona de batalla bajo el castillo. 5 oleadas y el guardián de piedra.
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
-import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c4';
-import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c4';
+import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c5';
+import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c5';
 
 const W = 384, H = 224, T = 48; // mundo en pixeles; T = alto del muro de arriba
 const X0 = 26, X1 = 358, Y0 = 60, Y1 = 204; // donde se puede pisar (pies)
@@ -532,10 +532,11 @@ export function iniciarCalabozo(dep) {
     // marcas del jefe (avisos que pegan)
     for (const mk of marcas) {
       if (mk.sigue && !mk.fijo && clock >= mk.t0) { mk.fijo = 1; mk.x = clamp(yo.x + (yo.kx || 0) * 0.05, X0, X1); mk.y = yo.y; }
-      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) herirme(mk.dano, mk); if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
+      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) { if (mk.tipo === 'circulo' && clock - yo.rodarT < 380) flotar('¡Esquivado!', yo.x, yo.y - 26, '#bfe3ff'); else herirme(mk.dano, mk); } if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
     }
     marcas = marcas.filter((mk) => !mk.pego || clock - mk.pego < (mk.tipo === 'pilar' ? 450 : 250));
-    for (const o of ondas) { if (clock < o.t0) continue; const r = (clock - o.t0) / 1000 * o.vel, d = Math.hypot(yo.x - o.x, yo.y - o.y); if (!o.pego && Math.abs(d - r) < 6) { if (herirme(1, o)) o.pego = 1; } if (r > o.max) o.fin = 1; }
+    // anillos del golpe: si ruedas cuando te alcanzan (o justo antes), los cruzas sin daño
+    for (const o of ondas) { if (clock < o.t0) continue; const r = (clock - o.t0) / 1000 * o.vel, d = Math.hypot(yo.x - o.x, yo.y - o.y); if (!o.pego && Math.abs(d - r) < 8) { if (clock - yo.rodarT < 380) { o.pego = 1; flotar('¡Esquivado!', yo.x, yo.y - 26, '#bfe3ff'); } else if (herirme(1, o)) o.pego = 1; } if (r > o.max) o.fin = 1; }
     ondas = ondas.filter((o) => !o.fin);
     temblor *= 0.88;
   }

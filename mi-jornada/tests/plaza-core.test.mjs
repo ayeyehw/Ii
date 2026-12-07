@@ -495,7 +495,7 @@ test('calabozo: abrir, vencer al jefe y cobrar una sola vez (monedas + objeto)',
  const id=handle(r,'c1',{t:'calabozo',maz:'fortaleza'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
  const pr=out.find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr.coins,70);assert.ok(r.profiles.get('ana').coins>=c0+70);
+ assert.equal(pr.coins,74);assert.ok(r.profiles.get('ana').coins>=c0+74);
  assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto del gacha');
  const otra=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300100).find((o)=>o.msg?.t==='calabozoPremio').msg;
  assert.equal(otra.coins,0);
@@ -519,11 +519,11 @@ test('calabozo: cada mazmorra pide su nivel y paga lo suyo',()=>{
  const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},4000).find((o)=>o.msg?.t==='calabozo').msg;
  assert.equal(id.maz,'cripta');
  const pr=handle(r,'c1',{t:'calabozoFin',id:id.id,olas:5,jefe:true},300000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr.coins,35);assert.equal(pr.xp,160);
+ assert.equal(pr.coins,39);assert.equal(pr.xp,160);
  r.profiles.get('ana').xp=1e6;
  const id2=handle(r,'c1',{t:'calabozo',maz:'infierno'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const pr2=handle(r,'c1',{t:'calabozoFin',id:id2,olas:5,jefe:true},700000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr2.coins,91);assert.equal(pr2.xp,640);
+ assert.equal(pr2.coins,95);assert.equal(pr2.xp,640);
 });
 test('equipar pide nivel desde azul',()=>{
  const r=createRoom();enter(r,'c1','ana');

@@ -5,11 +5,11 @@ import {pagoCalabozo, CAL_OLAS, CAL_POR_DIA} from '../lib/plaza-calabozo.mjs';
 const run = {id: 'r1', t0: 0};
 test('vencer al jefe paga monedas y un objeto', () => {
   const r = pagoCalabozo(run, {id: 'r1', olas: CAL_OLAS, jefe: true}, 200000, 0);
-  assert.equal(r.coins, 6 * CAL_OLAS + 40); assert.equal(r.objeto, true);
+  assert.equal(r.coins, 6 * CAL_OLAS + 40 + 4); assert.equal(r.objeto, true);
 });
 test('morir en la oleada 3 paga solo las oleadas, sin objeto', () => {
   const r = pagoCalabozo(run, {id: 'r1', olas: 2, jefe: false}, 60000, 0);
-  assert.equal(r.coins, 12); assert.equal(r.objeto, false);
+  assert.equal(r.coins, 12 + 4); assert.equal(r.objeto, false);
 });
 test('una partida demasiado rápida o con otro id no paga', () => {
   assert.equal(pagoCalabozo(run, {id: 'r1', olas: CAL_OLAS, jefe: true}, 5000, 0), null);
@@ -18,7 +18,7 @@ test('una partida demasiado rápida o con otro id no paga', () => {
 });
 test('el jefe solo cuenta si se pasaron todas las oleadas', () => {
   const r = pagoCalabozo(run, {id: 'r1', olas: 1, jefe: true}, 200000, 0);
-  assert.equal(r.objeto, false); assert.equal(r.coins, 6);
+  assert.equal(r.objeto, false); assert.equal(r.coins, 6 + 4);
 });
 test('pasado el límite del día ya no paga', () => {
   assert.equal(pagoCalabozo(run, {id: 'r1', olas: CAL_OLAS, jefe: true}, 200000, CAL_POR_DIA), null);
@@ -33,9 +33,9 @@ test('tres mazmorras bloqueadas por nivel', () => {
 });
 test('la cripta paga la mitad, el infierno ×1,3', () => {
   const fin = {id: 'r1', olas: CAL_OLAS, jefe: true};
-  assert.equal(pagoCalabozo({...run, maz: 'cripta'}, fin, 200000, 0).coins, 35);
-  assert.equal(pagoCalabozo({...run, maz: 'fortaleza'}, fin, 200000, 0).coins, 70);
-  assert.equal(pagoCalabozo({...run, maz: 'infierno'}, fin, 200000, 0).coins, 91);
+  assert.equal(pagoCalabozo({...run, maz: 'cripta'}, fin, 200000, 0).coins, 39);
+  assert.equal(pagoCalabozo({...run, maz: 'fortaleza'}, fin, 200000, 0).coins, 74);
+  assert.equal(pagoCalabozo({...run, maz: 'infierno'}, fin, 200000, 0).coins, 95);
 });
 test('experiencia por mazmorra', () => {
   assert.equal(xpCalabozo(5, true, 'cripta'), 160);
@@ -49,4 +49,13 @@ test('monstruos por nivel: dentro del rango de la mazmorra', () => {
   assert.deepEqual(escalaMonstruo('fortaleza', 15), {nivel: 15, hp: 1.35, dano: 0});
   assert.deepEqual(escalaMonstruo('fortaleza', 30), {nivel: 30, hp: 1.73, dano: 1});
   assert.deepEqual(escalaMonstruo('infierno', 50), {nivel: 50, hp: 2.23, dano: 2});
+});
+
+test('la cripta rápida (40 s) igual paga monedas y objeto', () => {
+  const r = pagoCalabozo({id: 'c', t0: 0, maz: 'cripta'}, {id: 'c', olas: CAL_OLAS, jefe: true}, 40000, 0);
+  assert.equal(r.objeto, true); assert.equal(r.coins, 39);
+});
+test('cada intento deja moneditas, aunque mueras en la primera oleada', () => {
+  assert.equal(pagoCalabozo(run, {id: 'r1', olas: 0, jefe: false}, 20000, 0).coins, 4);
+  assert.equal(pagoCalabozo(run, {id: 'r1', olas: 0, jefe: false}, 3000, 0), null, 'salir altiro no cuenta');
 });

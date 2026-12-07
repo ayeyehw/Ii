@@ -1,6 +1,7 @@
 // Calabozo (zona de batalla): la partida corre en el teléfono; el servidor abre cada partida y la paga una sola vez.
-export const CAL_OLAS = 5, CAL_POR_DIA = 5, CAL_MONEDA_OLA = 6, CAL_MONEDA_JEFE = 40;
-const MIN_OLA = 8000, MIN_JEFE = 20000; // tiempos mínimos creíbles (ms)
+export const CAL_OLAS = 5, CAL_POR_DIA = 5, CAL_MONEDA_OLA = 6, CAL_MONEDA_JEFE = 40, CAL_MONEDA_INTENTO = 4;
+// Tiempos mínimos creíbles (ms). Una oleada no se puede limpiar en menos de ~3 s (aparecen de a uno y luego hay pausa).
+const MIN_OLA = 3000, MIN_JEFE = 6000, MIN_INTENTO = 15000;
 
 // Tres mazmorras bloqueadas por nivel. rango: nivel de los monstruos (el del jugador, dentro del rango).
 // La fortaleza es la de siempre: su dificultad no baja (al nivel 15 los monstruos ya tienen +35 % de vida).
@@ -23,7 +24,10 @@ export function pagoCalabozo(run, msg, now, pagadas) {
   if (!run || !msg || msg.id !== run.id || pagadas >= CAL_POR_DIA) return null;
   const olas = Math.max(0, Math.min(CAL_OLAS, Math.floor(Number(msg.olas) || 0)));
   const jefe = msg.jefe === true && olas === CAL_OLAS;
-  if (now - run.t0 < olas * MIN_OLA + (jefe ? MIN_JEFE : 0)) return null;
+  const dur = now - run.t0;
+  if (dur < olas * MIN_OLA + (jefe ? MIN_JEFE : 0)) return null;
+  if (!olas && dur < MIN_INTENTO) return null; // salir de inmediato no cuenta como intento
   const k = MAZMORRAS[run.maz]?.monedas ?? 1; // sin mazmorra: la de siempre
-  return {coins: Math.round((olas * CAL_MONEDA_OLA + (jefe ? CAL_MONEDA_JEFE : 0)) * k), objeto: jefe, olas, jefe, maz: run.maz};
+  // cada intento deja unas moneditas, ganes o pierdas
+  return {coins: Math.round((olas * CAL_MONEDA_OLA + (jefe ? CAL_MONEDA_JEFE : 0)) * k) + CAL_MONEDA_INTENTO, objeto: jefe, olas, jefe, maz: run.maz};
 }
