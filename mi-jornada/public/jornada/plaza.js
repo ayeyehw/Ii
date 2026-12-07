@@ -775,7 +775,8 @@ function resize() {
   dpr = d; cv.width = w; cv.height = h;
   if (scrollX || scrollY) scrollTo(0, 0);
   // sin franjas: la vista nunca es más grande que el mapa
-  zoom = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / MAP_W), Math.ceil(cv.height / MAP_H));
+  // cámara cerca: se ven unos 240×170 pixeles del mundo (antes 320×230), siempre con zoom entero
+  zoom = Math.max(1, Math.round(Math.min(cv.width / 240, cv.height / 170)), Math.ceil(cv.width / MAP_W), Math.ceil(cv.height / MAP_H));
   snapCamera = true;
 }
 const reajustar = () => { resize(); for (const ms of [120, 350, 800]) setTimeout(resize, ms); };
