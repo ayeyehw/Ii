@@ -678,19 +678,21 @@ export function handle(room, connId, msg, now) {
       }
       return done(golpear(room, p, g, now));
     }
-    case 'calabozo': { // abre una partida del calabozo (una a la vez por conexión)
+    case 'calabozo': { // abre una partida del calabozo (una a la vez por jugador; sobrevive a reconexiones)
       if (slow(p, 'calabozo', 2000, now)) return done([]);
       const maz = mazmorraDe(msg.maz), req = MAZMORRAS[maz].req;
       if (nivelDe(f.xp).nivel < req) return done([{to: 'self', msg: {t: 'calabozoNo', maz, n: req}}]);
-      p.calabozo = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
-      return done([{to: 'self', msg: {t: 'calabozo', id: p.calabozo.id, maz}}]);
+      const run = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
+      (room.calRuns ||= new Map()).set(p.owner, run);
+      return done([{to: 'self', msg: {t: 'calabozo', id: run.id, maz}}]);
     }
     case 'calabozoFin': {
       const dia = (room.calDia ||= new Map()), hoy = today(now), d = dia.get(p.owner);
-      const pagadas = d && d.d === hoy ? d.n : 0, r = pagoCalabozo(p.calabozo, msg, now, pagadas);
+      const runs = (room.calRuns ||= new Map()), run = runs.get(p.owner);
+      const pagadas = d && d.d === hoy ? d.n : 0, r = pagoCalabozo(run, msg, now, pagadas);
       // la experiencia se paga siempre que la partida sea creíble, aunque ya no queden monedas del día
-      const valida = r || pagoCalabozo(p.calabozo, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe, valida.maz) : 0, antes = nivelDe(f.xp).nivel;
-      if (p.calabozo && msg.id === p.calabozo.id) p.calabozo = null; // una partida se cobra una sola vez
+      const valida = r || pagoCalabozo(run, msg, now, 0), xp = valida ? xpCalabozo(valida.olas, valida.jefe, valida.maz) : 0, antes = nivelDe(f.xp).nivel;
+      if (run && msg.id === run.id) runs.delete(p.owner); // una partida se cobra una sola vez
       if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
       const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;
       // vencer al jefe da un objeto sí o sí, aunque ya no queden monedas del día

@@ -579,3 +579,11 @@ test('calabozo: con la mochila llena, el objeto del jefe se paga en monedas',()=
  const full=out.find((o)=>o.msg?.t==='full');assert.ok(full);assert.equal(full.msg.coins,30);
  assert.equal(f.coins,c0+39+30);
 });
+test('calabozo: si el teléfono se reconecta a mitad de partida, igual paga y da objeto',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ leave(r,'c1',5000);enter(r,'c2','ana');
+ const out=handle(r,'c2',{t:'calabozoFin',id,olas:5,jefe:true},60000);
+ assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,39);
+ assert.ok(out.some((o)=>o.msg?.t==='prize'));
+});
