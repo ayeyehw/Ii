@@ -7,7 +7,7 @@ const MIN_OLA = 8000, MIN_JEFE = 20000; // tiempos mínimos creíbles (ms)
 export const MAZMORRAS = {
   cripta: {nombre: 'Cripta', req: 1, rango: [1, 15], monedas: 0.5, xp: 1, jefeHp: 110},
   fortaleza: {nombre: 'Fortaleza', req: 15, rango: [15, 35], monedas: 1, xp: 2.5, jefeHp: 190},
-  infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 2, xp: 4, jefeHp: 300},
+  infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 1.3, xp: 4, jefeHp: 300},
 };
 export const mazmorraDe = (k) => (Object.hasOwn(MAZMORRAS, k) ? k : 'cripta');
 

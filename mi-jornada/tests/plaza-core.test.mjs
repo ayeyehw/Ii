@@ -523,7 +523,7 @@ test('calabozo: cada mazmorra pide su nivel y paga lo suyo',()=>{
  r.profiles.get('ana').xp=1e6;
  const id2=handle(r,'c1',{t:'calabozo',maz:'infierno'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const pr2=handle(r,'c1',{t:'calabozoFin',id:id2,olas:5,jefe:true},700000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr2.coins,140);assert.equal(pr2.xp,640);
+ assert.equal(pr2.coins,91);assert.equal(pr2.xp,640);
 });
 test('equipar pide nivel desde azul',()=>{
  const r=createRoom();enter(r,'c1','ana');
@@ -541,4 +541,24 @@ test('regalar una rosa: se gasta, cura al otro y le suma una rosa recibida (una 
  assert.ok(o.some(x=>x.msg.t==='roster'&&x.msg.list.find(l=>l.name==='beto').rosas===1));
  handle(r,'c1',{t:'use',uid:b.uid},4000);assert.equal(F(r,'beto').rosas,1,'la segunda del mismo día no suma');
  assert.equal(cleanProfile({rosas:7}).rosas,7);assert.equal(cleanProfile({rosas:-2}).rosas,0);
+});
+test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario asegurado a los 180 y anuncio a toda la plaza',async()=>{
+ const m=await import('../lib/plaza-core.mjs');
+ assert.equal(m.WISH_COST,50);assert.equal(m.WISH10_COST,450);assert.deepEqual(m.RARITY_ODDS,[0.744,0.2,0.05,0.006]);assert.equal(m.PITY_LEG,180);
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');Object.assign(P(r,'c1'),{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
+ const real=Math.random;Math.random=()=>0.99;// todo común... salvo lo asegurado
+ try{
+  F(r,'ana').coins=450;const w=self(handle(r,'c1',{t:'wish',n:10},2000),'wish');
+  assert.equal(w.lista.length,10);assert.ok(w.lista.some(x=>x.rarity>=1),'raro asegurado');assert.equal(F(r,'ana').coins,w.lista.reduce((a,x)=>a+x.refund,0));
+ }finally{Math.random=real;}
+ Math.random=()=>0.5;
+ try{
+  F(r,'ana').coins=1000;F(r,'ana').pityL=179;F(r,'ana').pity=0;
+  const o=handle(r,'c1',{t:'wish'},5000),w=self(o,'wish');
+  assert.equal(w.rarity,3);assert.equal(F(r,'ana').pityL,0);
+  const an=o.find(x=>x.to==='all'&&x.msg.t==='anuncio');assert.ok(an);assert.equal(an.msg.rarity,3);assert.equal(an.msg.name,'ana');
+  F(r,'ana').coins=40;assert.match(self(handle(r,'c1',{t:'wish'},8000),'wish').error,/Te faltan/);
+  F(r,'ana').coins=449;assert.match(self(handle(r,'c1',{t:'wish',n:10},11000),'wish').error,/Te faltan/);
+ }finally{Math.random=real;}
+ assert.equal(cleanProfile({pityL:12}).pityL,12);
 });

@@ -1,8 +1,8 @@
 // Calabozo: zona de batalla bajo el castillo. 5 oleadas y el guardián de piedra.
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
-import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c3';
-import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c3';
+import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c4';
+import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c4';
 
 const W = 384, H = 224, T = 48; // mundo en pixeles; T = alto del muro de arriba
 const X0 = 26, X1 = 358, Y0 = 60, Y1 = 204; // donde se puede pisar (pies)

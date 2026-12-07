@@ -13,7 +13,7 @@ import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
-export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 30, START_COINS = 60;
+export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 50, WISH10_COST = 450, START_COINS = 60;
 // Lluvia de bombas: 10 monedas a la fuente y llega el mago; el último que quede en la plaza gana.
 // Carrera de gallinas: 20 s de apuestas, luego corren 4 gallinas; quien acierta recibe el triple.
 export const RACE_BETS = 20000, RACE_PAY = 3, RACE_AMOUNTS = [5, 10, 25], RACE_N = 4, RACE_SEGS = 10, RACE_COOLDOWN = 15000;
@@ -24,9 +24,10 @@ export const EV_COST = 10, EV_INTRO = 4200, EV_MAX = 90000, EV_SOLO = 30000, EV_
 // Rareza de cada personaje (0 común, 1 raro, 2 épico, 3 legendario), en el orden del atlas.
 export const RARITY = Array.from({length: CHARACTER_COUNT}, (_, i) => (i === 0 ? 1 : i <= 23 ? 0 : i <= 44 ? 1 : i <= 49 ? 2 : 3));
 export const RARITY_NAMES = ['Común', 'Raro', 'Épico', 'Legendario'];
-export const RARITY_ODDS = [0.70, 0.22, 0.07, 0.01];
+export const RARITY_ODDS = [0.744, 0.2, 0.05, 0.006];
 export const STARTERS = [22, 23];
 const PITY = 40; // cada 40 deseos sin épico o legendario, el siguiente lo es
+export const PITY_LEG = 180; // y a los 180 sin legendario, sale uno seguro
 const SIT_RANGE = 44; // margen: la última posición puede llegar un poco tarde
 const MAX_TEXT = 80, MOVES_PER_SEC = 10, SAY_GAP = 1500, BAN_MS = 600000;
 const ITEMS_PER_MAP = 6, MAX_ITEMS_PER_MAP = 14, SPAWN_EVERY = 20000, PICK_RANGE = 26;
@@ -64,7 +65,7 @@ export function cleanProfile(x, seedLook) {
     migrated: !!p.migrated,
     coins: Number.isInteger(p.coins) && p.coins >= 0 ? Math.min(p.coins, 999999) : START_COINS,
     own, look: !x ? {c: own.includes(seed) ? seed : own[0]} : own.includes(look.c) ? look : {c: own[0]},
-    day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0,
+    day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0, pityL: Number.isInteger(p.pityL) && p.pityL > 0 ? p.pityL : 0,
     bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
     crown: typeof p.crown === 'string' ? p.crown : '',
     tranquilo: !!p.tranquilo,
@@ -124,7 +125,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity, nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -812,21 +813,33 @@ export function handle(room, connId, msg, now) {
       return done([...evStart(room, p, now), meMsg(room, p)]);
     }
     case 'wish': {
-      // La fuente de los deseos: 30 monedas por un personaje al azar.
+      // La fuente de los deseos: 50 monedas por un personaje al azar, o 10 deseos por 450 con un raro o mejor asegurado.
       if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'wish', 1200, now)) return done([]);
-      if (f.coins < WISH_COST) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
-      f.coins -= WISH_COST; f.rolls++; f.pity++;
-      let r = Math.random(), rarity = 0;
-      for (let i = 3; i >= 1; i--) { const sum = RARITY_ODDS.slice(i).reduce((a, b) => a + b, 0); if (r < sum) { rarity = i; break; } }
-      if (f.pity >= PITY && rarity < 2) rarity = 2;
-      if (rarity >= 2) f.pity = 0;
-      const pool = RARITY.map((x, i) => (x === rarity ? i : -1)).filter((i) => i >= 0), c = pick(pool);
-      const dup = f.own.includes(c), refund = dup ? [10, 15, 30, 60][rarity] : 0;
-      if (dup) f.coins += refund; else f.own.push(c);
-      // Secreto: a veces la fuente devuelve las monedas.
-      const lucky = Math.random() < 1 / 25;
+      const diez = msg.n === 10, costo = diez ? WISH10_COST : WISH_COST;
+      if (f.coins < costo) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
+      f.coins -= costo;
+      const tiro = (minimo = 0) => {
+        f.rolls++; f.pity++; f.pityL = (f.pityL || 0) + 1;
+        let r = Math.random(), rarity = 0;
+        for (let i = 3; i >= 1; i--) { const sum = RARITY_ODDS.slice(i).reduce((a, b) => a + b, 0); if (r < sum) { rarity = i; break; } }
+        rarity = Math.max(rarity, minimo);
+        if (f.pity >= PITY && rarity < 2) rarity = 2;
+        if (f.pityL >= PITY_LEG) rarity = 3;
+        if (rarity >= 2) f.pity = 0;
+        if (rarity === 3) f.pityL = 0;
+        const pool = RARITY.map((x, i) => (x === rarity ? i : -1)).filter((i) => i >= 0), c = pick(pool);
+        const dup = f.own.includes(c), refund = dup ? [5, 10, 25, 50][rarity] : 0;
+        if (dup) f.coins += refund; else f.own.push(c);
+        return {c, rarity, dup, refund};
+      };
+      const lista = [];
+      for (let i = 0; i < (diez ? 10 : 1); i++) lista.push(tiro(diez && i === 9 && !lista.some((x) => x.rarity >= 1) ? 1 : 0));
+      const mejor = lista.reduce((a, b) => (b.rarity > a.rarity ? b : a));
+      // Secreto: a veces la fuente devuelve la moneda (solo en el deseo suelto).
+      const lucky = !diez && Math.random() < 1 / 25;
       if (lucky) f.coins += WISH_COST;
-      return done([{to: 'self', msg: {t: 'wish', c, rarity, dup, refund, lucky}}, meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'fx', id: p.id, k: 'deseo', rarity}}]);
+      const anuncios = lista.filter((x) => x.rarity >= 2).map((x) => ({to: 'all', msg: {t: 'anuncio', id: p.id, name: p.name, c: x.c, rarity: x.rarity}}));
+      return done([{to: 'self', msg: {t: 'wish', ...mejor, lucky, ...(diez ? {lista} : {})}}, meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'fx', id: p.id, k: 'deseo', rarity: mejor.rarity}}, ...anuncios]);
     }
     case 'look': {
       const c = msg.c;

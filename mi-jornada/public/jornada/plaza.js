@@ -2,7 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=15';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=16';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=14';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -11,7 +11,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=2';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=26';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=27';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -99,7 +99,7 @@ function onMsg(m) {
       const gained = m.coins - S.coins;
       if (!firstMe && gained > 0 && me) { floatText('+' + gained, me.x, me.y - 30, '#6fc3ff'); Audio.play('moneda'); }
       firstMe = false;
-      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity});
+      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
       quickbar(); renderCombateHud();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
@@ -203,6 +203,7 @@ function onMsg(m) {
       } else if (m.empty && !m.by) toast('La piedra está vacía. La espada vuelve en un rato.');
       break;
     }
+    case 'anuncio': if (m.id !== S.me) { toast(`¡${m.name} sacó un compañero ${RARITY_NAMES[m.rarity].toLowerCase()} en la fuente!`, true); if (m.rarity === 3) Audio.play('brillo'); } break;
     case 'wish': if (m.error) { Audio.play('error'); toast(m.error); } else startGacha(m); break;
     case 'secret': {
       Audio.play('secreto'); const p = meP(); if (p) { addFx('estallido', p.x, p.y - 14, 900); pvFx('logro', p.x, p.y - 16); }
@@ -1233,34 +1234,95 @@ function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO
 function startFromPress() { Audio.unlock(); S.sub = 'main'; Audio.play('abrir'); if (S.logged) connect(); }
 
 // ---------- la fuente de los deseos (animación del gacha) ----------
+// La fuente: un tiro o diez. El legendario tiene su propia entrada (silueta, destello, lluvia de oro).
+const GACHA_PASO = 170; // ms entre cartas del tiro de 10
+function gachaRevela(g) { return g.rarity === 3 ? 3600 : 2100; }
+function silueta(c, color) {
+  const cv = charCanvas(c, {}), g = cv.getContext('2d');
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, cv.width, cv.height); return cv;
+}
 function startGacha(m) {
-  closeSheets(); S.gacha = {...m, start: now0(), done: false};
-  Audio.play('deseo'); setTimeout(() => Audio.play('tambor'), 500); setTimeout(() => Audio.play(['comun', 'raro', 'epico', 'legendario'][m.rarity]), 2100);
+  closeSheets(); S.gacha = {...m, start: now0(), done: false, oro: []};
+  const g = S.gacha, R = gachaRevela(g), T = (f, ms) => setTimeout(() => { if (S.gacha === g) f(); }, ms);
+  if (g.rarity === 3) { g.sil = silueta(g.c, '#0d0a14'); g.halo = silueta(g.c, '#f7c548'); }
+  Audio.play('deseo'); T(() => Audio.play('tambor'), 500);
+  if (g.rarity === 3) { T(() => Audio.play('tambor'), 1400); T(() => Audio.play('secreto'), 2100); T(() => Audio.play('alarma', {vol: 0.4}), 2900); }
+  if (g.lista) {
+    g.lista.forEach((x, i) => T(() => Audio.play(x.rarity >= 2 ? 'brillo' : 'moneda', {vol: x.rarity >= 2 ? 1 : 0.6}), R + i * GACHA_PASO));
+    T(() => Audio.play(['comun', 'raro', 'epico', 'legendario'][g.rarity]), R + g.lista.length * GACHA_PASO);
+  } else T(() => Audio.play(['comun', 'raro', 'epico', 'legendario'][g.rarity]), R);
+  if (g.rarity === 3) T(() => Audio.play('victoria'), R + 250);
 }
 function drawGacha(t) {
   const g = S.gacha, W = cv.width, H = cv.height, u = Math.max(2, Math.round(Math.min(W / 220, H / 130))), e = t - g.start, col = RCOL[g.rarity];
-  ctx.fillStyle = `rgba(14,10,20,${Math.min(0.88, e / 400)})`; ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, base = H * 0.95, fs = u * 1.2;
-  if (e < 2100) drawFrame(ctx, 'fuente' + (Math.floor(t / 100) % 8), cx - 24 * fs, base - 64 * fs, false, fs);
+  const leg = g.rarity === 3, R = gachaRevela(g);
+  ctx.fillStyle = `rgba(14,10,20,${Math.min(leg && e > 2100 && e < R ? 0.97 : 0.88, e / 400)})`; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (leg && e > 900 && e < R + 400) { const m = e < R ? u * 0.5 * Math.min(4, (e - 900) / 500) : u * 4 * (1 - (e - R) / 400); ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  const cx = W / 2, base = H * 0.95, fs = u * 1.2, cyc = H * 0.42, sc0 = Math.floor(H * 0.3 / 24), cy0 = cyc + u * 8 - 12 * sc0;
+  if (e < Math.min(2100, R)) drawFrame(ctx, 'fuente' + (Math.floor(t / 100) % 8), cx - 24 * fs, base - 64 * fs, false, fs);
   if (e < 900) { const k = e / 900; drawFrame(ctx, 'item_moneda', cx - 8 * u + (1 - k) * W * 0.3, base - 64 * fs - Math.sin(k * Math.PI) * H * 0.2 + (1 - k) * H * 0.2, false, u); }
   if (e > 900 && e < 2100) {
     const k = (e - 900) / 1200; ctx.globalAlpha = 0.3 + 0.5 * k; ctx.fillStyle = col;
-    const bw = u * 6 + k * u * 24; ctx.fillRect(cx - bw / 2, 0, bw, base - 50 * fs); ctx.globalAlpha = 1;
-    for (let i = 0; i < 6; i++) drawFrame(ctx, 'chispa' + Math.floor((e / 60 + i * 3) % 16), cx - 12 * u + Math.sin(i * 2 + e / 200) * u * 20, base - 70 * fs - i * u * 10, false, u);
+    const bw = u * 6 + k * u * (leg ? 40 : 24); ctx.fillRect(cx - bw / 2, 0, bw, base - 50 * fs);
+    if (leg) { ctx.globalAlpha = 0.6 * k; ctx.fillStyle = '#fff6d8'; ctx.fillRect(cx - bw / 6, 0, bw / 3, base - 50 * fs); }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < (leg ? 12 : 6); i++) drawFrame(ctx, 'chispa' + Math.floor((e / 60 + i * 3) % 16), cx - 12 * u + Math.sin(i * 2 + e / 200) * u * (leg ? 34 : 20), base - 70 * fs - (i % 6) * u * 10 - (i >= 6 ? u * 6 : 0), false, u);
   }
-  if (e >= 2100) {
-    const k = Math.min(1, (e - 2100) / 300), cyc = H * 0.42;
-    if (g.rarity >= 2) for (let i = 0; i < 12; i++) { ctx.save(); ctx.translate(cx, cyc + u * 8 - 12 * Math.floor(H * 0.3 / 24)); ctx.rotate(t / 1500 + i * Math.PI / 6); ctx.fillStyle = i % 2 ? (g.rarity === 3 ? 'rgba(247,197,72,.25)' : 'rgba(192,126,240,.22)') : 'rgba(255,255,255,.1)'; ctx.fillRect(0, -u * 4, Math.max(W, H), u * 8); ctx.restore(); }
-    ctx.globalAlpha = k * 0.9; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cyc + u * 8 - 12 * Math.floor(H * 0.3 / 24), Math.min(u * 30, H * 0.22) * k, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-    if (e - 2100 < 900) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = u * (20 + (e - 2100) / 20); drawFrame(ctx, 'chispa' + Math.min(15, Math.floor((e - 2100) / 56)), cx + Math.cos(a) * r - 12 * u, cyc - u * 14 + Math.sin(a) * r - 14 * u, false, u); }
-    const sc = Math.max(1, Math.round(Math.floor(H * 0.3 / 24) * (0.6 + 0.4 * k))), bounce = Math.abs(Math.sin(e / 300)) * u * 3;
-    drawChar(ctx, g.c, 0, Math.floor(t / 125) % 8, cx, cyc + u * 8 - bounce, false, sc);
-    pixelText(ctx, RARITY_NAMES[g.rarity], cx, cyc + u * 22, u * 10, {fill: col, px: u / 2});
-    pixelText(ctx, g.dup ? `Repetido: +${g.refund} monedas` : '¡Nuevo compañero!', cx, cyc + u * 32, u * 7, {px: u / 2});
-    if (g.lucky) pixelText(ctx, '¡La fuente te devolvió tu moneda!', cx, cyc + u * 40, u * 6, {fill: '#f7c548', px: u / 2});
-    if (e > 2600 && Math.floor(t / 500) % 2) pixelText(ctx, 'Toca para seguir', cx, H - u * 6, u * 6, {fill: '#d9bf8c', px: u / 2});
-    g.done = e > 2600;
+  // Legendario: la silueta aparece mientras el oro se junta en el centro.
+  if (leg && e >= 2100 && e < R) {
+    const k = (e - 2100) / (R - 2100), sc = Math.max(1, sc0), fy = cyc + u * 8;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + t / 900, r = Math.max(W, H) * (1 - ((e / 700 + i * 0.37) % 1)); ctx.fillStyle = i % 2 ? '#f7c548' : '#fff1c2'; ctx.fillRect(cx + Math.cos(a) * r - u, cy0 + Math.sin(a) * r - u, u * 2, u * 2); }
+    ctx.globalAlpha = Math.min(1, k * 2) * (0.5 + 0.5 * Math.abs(Math.sin(e / 160))); ctx.imageSmoothingEnabled = false;
+    const s = 24 * sc, x0 = Math.round(cx - s / 2), y0 = Math.round(fy - s);
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(g.halo, x0 + dx * u, y0 + dy * u, s, s);
+    ctx.globalAlpha = Math.min(1, k * 2); ctx.drawImage(g.sil, x0, y0, s, s); ctx.globalAlpha = 1;
+    if (k > 0.3) pixelText(ctx, '…', cx, fy + u * 14, u * 10, {fill: '#f7c548', px: u / 2});
+    if (k > 0.75) { ctx.globalAlpha = (k - 0.75) / 0.25; ctx.fillStyle = '#fff6d8'; ctx.fillRect(-W, -H, W * 3, H * 3); ctx.globalAlpha = 1; }
   }
+  if (e >= R) {
+    const k = Math.min(1, (e - R) / 300);
+    if (g.rarity >= 2) for (let i = 0; i < (leg ? 16 : 12); i++) { ctx.save(); ctx.translate(cx, cy0); ctx.rotate(t / (leg ? 1100 : 1500) + i * Math.PI / (leg ? 8 : 6)); ctx.fillStyle = i % 2 ? (leg ? 'rgba(247,197,72,.32)' : 'rgba(192,126,240,.22)') : 'rgba(255,255,255,.1)'; ctx.fillRect(0, -u * 4, Math.max(W, H), u * 8); ctx.restore(); }
+    if (leg) { // lluvia de oro
+      if (g.oro.length < 60 && Math.random() < 0.6) g.oro.push({x: Math.random() * W, y: -u * 8, v: (0.6 + Math.random()) * u * 0.25, f: Math.random() * 16 | 0, m: Math.random() < 0.3});
+      for (const o of g.oro) { o.y += o.v * 16; if (o.y > H) { o.y = -u * 8; o.x = Math.random() * W; } if (o.m) drawFrame(ctx, 'item_moneda', o.x, o.y, false, Math.max(1, u / 2)); else drawFrame(ctx, 'chispa' + ((o.f + Math.floor(t / 60)) % 16), o.x, o.y, false, Math.max(1, u / 2)); }
+    }
+    if (g.lista) drawGachaDiez(g, t, e - R, u, W, H, cx);
+    else {
+      ctx.globalAlpha = k * 0.9; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy0, Math.min(u * 30, H * 0.22) * k, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      if (e - R < 900) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = u * (20 + (e - R) / 20); drawFrame(ctx, 'chispa' + Math.min(15, Math.floor((e - R) / 56)), cx + Math.cos(a) * r - 12 * u, cyc - u * 14 + Math.sin(a) * r - 14 * u, false, u); }
+      const sc = Math.max(1, Math.round(sc0 * (0.6 + 0.4 * k))), bounce = Math.abs(Math.sin(e / 300)) * u * 3;
+      drawChar(ctx, g.c, 0, Math.floor(t / 125) % 8, cx, cyc + u * 8 - bounce, false, sc);
+      const tam = leg ? u * (12 + Math.abs(Math.sin(e / 250)) * 2) : u * 10;
+      pixelText(ctx, leg ? '¡' + RARITY_NAMES[3] + '!' : RARITY_NAMES[g.rarity], cx, cyc + u * 22, tam, {fill: col, px: u / 2});
+      pixelText(ctx, g.dup ? `Repetido: +${g.refund} monedas` : '¡Nuevo compañero!', cx, cyc + u * 32, u * 7, {px: u / 2});
+      if (g.lucky) pixelText(ctx, '¡La fuente te devolvió tu moneda!', cx, cyc + u * 40, u * 6, {fill: '#f7c548', px: u / 2});
+    }
+    if (leg && e - R < 600) { ctx.globalAlpha = 1 - (e - R) / 600; ctx.fillStyle = '#fff6d8'; ctx.fillRect(-W, -H, W * 3, H * 3); ctx.globalAlpha = 1; }
+    const fin = g.lista ? g.lista.length * GACHA_PASO + 500 : 500;
+    if (e - R > fin && Math.floor(t / 500) % 2) pixelText(ctx, 'Toca para seguir', cx, H - u * 6, u * 6, {fill: '#d9bf8c', px: u / 2});
+    g.done = e - R > fin;
+  }
+  ctx.restore();
+}
+// Tiro de 10: las cartas salen una a una; la mejor brilla.
+function drawGachaDiez(g, t, e, u, W, H, cx) {
+  const n = g.lista.length, cols = 5, filas = Math.ceil(n / cols), best = g.lista.findIndex((x) => x.c === g.c && x.rarity === g.rarity);
+  const cs = Math.floor(Math.min(W * 0.9 / cols, H * 0.5 / filas)), sc = Math.max(1, Math.floor((cs - u * 6) / 24)), gap = Math.max(2, u);
+  const x0 = cx - (cols * cs + (cols - 1) * gap) / 2, y0 = H * 0.27;
+  const nuevos = g.lista.filter((x) => !x.dup).length, vuelta = g.lista.reduce((a, x) => a + (x.refund || 0), 0);
+  pixelText(ctx, g.rarity >= 2 ? '¡' + RARITY_NAMES[g.rarity] + '!' : RARITY_NAMES[g.rarity], cx, y0 - u * 9, u * 9, {fill: RCOL[g.rarity], px: u / 2});
+  g.lista.forEach((x, i) => {
+    const te = e - i * GACHA_PASO; if (te < 0) return;
+    const k = Math.min(1, te / 160), x1 = x0 + (i % cols) * (cs + gap), y1 = y0 + Math.floor(i / cols) * (cs + gap), pop = (1 - k) * u * 4;
+    ctx.globalAlpha = 0.85 * k; ctx.fillStyle = '#1d2235'; ctx.fillRect(x1 - pop, y1 - pop, cs + pop * 2, cs + pop * 2);
+    ctx.fillStyle = RCOL[x.rarity]; ctx.globalAlpha = (x.rarity >= 2 ? 0.55 + 0.25 * Math.abs(Math.sin(t / 300 + i)) : 0.35) * k; ctx.fillRect(x1 + u, y1 + u, cs - u * 2, cs - u * 2); ctx.globalAlpha = 1;
+    if (i === best && x.rarity >= 2) { ctx.strokeStyle = RCOL[x.rarity]; ctx.lineWidth = u; ctx.strokeRect(x1 - u / 2, y1 - u / 2, cs + u, cs + u); }
+    if (k >= 1) drawChar(ctx, x.c, 0, x.rarity >= 2 ? Math.floor(t / 125) % 8 : 0, x1 + cs / 2, y1 + cs - u * 4, false, sc);
+    if (te < 300 && x.rarity >= 2) for (let j = 0; j < 4; j++) drawFrame(ctx, 'chispa' + Math.min(15, Math.floor(te / 20)), x1 + cs / 2 - 12 * u + Math.cos(j * 1.57) * cs * 0.4, y1 + cs / 2 - 14 * u + Math.sin(j * 1.57) * cs * 0.4, false, u);
+    if (k >= 1) pixelText(ctx, x.dup ? `+${x.refund}` : 'NUEVO', x1 + cs / 2, y1 + cs - u * 2, u * 5, {fill: x.dup ? '#d9bf8c' : '#f7c548', px: u / 2});
+  });
+  if (e > n * GACHA_PASO) pixelText(ctx, `${nuevos} nuevo${nuevos === 1 ? '' : 's'}${vuelta ? ` · +${vuelta} monedas` : ''}`, cx, y0 + filas * (cs + gap) + u * 6, u * 7, {px: u / 2});
 }
 
 // ---------- movimiento e interacción ----------
@@ -1732,13 +1794,16 @@ function renderCollection() {
   }
 }
 function renderWish() {
-  $('odds').replaceChildren(...RARITY_ODDS.map((o, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); li.style.background = RCOL[i]; a.textContent = RARITY_NAMES[i]; b.textContent = Math.round(o * 100) + ' %'; li.append(a, b); return li; }).reverse());
-  $('pity').textContent = `Épico o mejor asegurado en ${S.pity} deseo${S.pity === 1 ? '' : 's'} como máximo. Tienes ${S.coins} monedas.`;
-  const can = S.coins >= WISH_COST; $('wishBtn').disabled = !can; $('wishBtn').textContent = can ? `Lanzar moneda (${WISH_COST})` : `Te faltan ${WISH_COST - S.coins} monedas`;
+  $('odds').replaceChildren(...RARITY_ODDS.map((o, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); li.style.background = RCOL[i]; a.textContent = RARITY_NAMES[i]; b.textContent = (o < 0.01 ? (o * 100).toFixed(1).replace('.', ',') : Math.round(o * 100)) + ' %'; li.append(a, b); return li; }).reverse());
+  const pl = S.pityL ?? PITY_LEG;
+  $('pity').textContent = `Épico o mejor en ${S.pity} deseo${S.pity === 1 ? '' : 's'} como máximo · legendario en ${pl}. Tienes ${S.coins} monedas.`;
+  const can = S.coins >= WISH_COST; $('wishBtn').disabled = !can; $('wishBtn').textContent = can ? `1 deseo (${WISH_COST})` : `Te faltan ${WISH_COST - S.coins}`;
+  const can10 = S.coins >= WISH10_COST; $('wish10Btn').disabled = !can10; $('wish10Btn').textContent = can10 ? `10 deseos (${WISH10_COST})` : `10 deseos: faltan ${WISH10_COST - S.coins}`;
   const can2 = S.coins >= EV_COST && !S.ev; $('lluviaBtn').disabled = !can2; $('lluviaBtn').textContent = S.ev ? '¡Ya está lloviendo!' : can2 ? `Echar ${EV_COST} monedas…` : `Te faltan ${EV_COST - S.coins} monedas`;
 }
 $('lluviaBtn').onclick = () => { if (S.coins >= EV_COST && !S.ev) send({t: 'lluvia'}); };
 $('wishBtn').onclick = () => { if (S.coins >= WISH_COST) send({t: 'wish'}); };
+$('wish10Btn').onclick = () => { if (S.coins >= WISH10_COST) send({t: 'wish', n: 10}); };
 function renderOnline() {
   const ul = $('onlineList'); ul.replaceChildren();
   for (const r of S.roster) {
@@ -1802,9 +1867,9 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=15').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=16').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

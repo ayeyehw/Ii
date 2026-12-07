@@ -31,11 +31,11 @@ test('tres mazmorras bloqueadas por nivel', () => {
   assert.deepEqual([MAZMORRAS.cripta.req, MAZMORRAS.fortaleza.req, MAZMORRAS.infierno.req], [1, 15, 30]);
   assert.equal(mazmorraDe('nada'), 'cripta'); assert.equal(mazmorraDe('infierno'), 'infierno');
 });
-test('la cripta paga la mitad, el infierno el doble', () => {
+test('la cripta paga la mitad, el infierno ×1,3', () => {
   const fin = {id: 'r1', olas: CAL_OLAS, jefe: true};
   assert.equal(pagoCalabozo({...run, maz: 'cripta'}, fin, 200000, 0).coins, 35);
   assert.equal(pagoCalabozo({...run, maz: 'fortaleza'}, fin, 200000, 0).coins, 70);
-  assert.equal(pagoCalabozo({...run, maz: 'infierno'}, fin, 200000, 0).coins, 140);
+  assert.equal(pagoCalabozo({...run, maz: 'infierno'}, fin, 200000, 0).coins, 91);
 });
 test('experiencia por mazmorra', () => {
   assert.equal(xpCalabozo(5, true, 'cripta'), 160);

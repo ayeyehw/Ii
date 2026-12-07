@@ -4,8 +4,8 @@
 import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=14';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
-import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c3';
-import {reqNivel} from './plaza-nivel.mjs?v=c3';
+import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c4';
+import {reqNivel} from './plaza-nivel.mjs?v=c4';
 import {MUESTRAS} from './casa/mochila.js?v=2';
 
 const $ = (id) => document.getElementById(id);

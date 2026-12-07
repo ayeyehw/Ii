@@ -162,3 +162,4 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 @media (max-height:500px){.combate{gap:5px}.energia{width:30px;height:7px}}
 
 #onlineList .rosas{display:inline-flex;align-items:center;gap:2px;margin-left:6px;font-size:14px;color:#c2456a}#onlineList .rosas canvas{width:16px;height:16px;image-rendering:pixelated}
+.wish-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wish-row .px-btn{width:100%}

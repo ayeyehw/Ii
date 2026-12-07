@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=15">
+<link rel="stylesheet" href="./plaza.css?v=16">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -56,10 +56,10 @@
 <section class="sheet" id="fuente" hidden aria-label="Fuente de los deseos">
   <div class="px-panel sheet-box narrow">
     <header><h2>Fuente de los deseos</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
-    <p class="muted">Lanza <b>30 monedas</b> y la fuente te trae un compañero nuevo. Si te sale uno que ya tienes, te devuelve monedas.</p>
+    <p class="muted">Lanza <b>50 monedas</b> y la fuente te trae un compañero. Diez de una vez cuestan 450 y traen al menos uno raro. Si te sale uno que ya tienes, te devuelve monedas.</p>
     <ul class="odds" id="odds"></ul>
     <p class="muted" id="pity"></p>
-    <button class="px-btn primary wide" type="button" id="wishBtn">Lanzar moneda (30)</button>
+    <div class="wish-row"><button class="px-btn primary" type="button" id="wishBtn">1 deseo (50)</button><button class="px-btn primary" type="button" id="wish10Btn">10 deseos (450)</button></div>
     <hr class="sep">
     <p class="muted"><b>¿Y si echas 10 monedas?</b> Dicen que alguien vive dentro de la fuente… y que se enoja. Todos los que estén en la plaza juegan: el último que quede en pie gana 50 monedas y una corona por el día.</p>
     <button class="px-btn wide danger" type="button" id="lluviaBtn">Echar 10 monedas…</button>
@@ -126,7 +126,7 @@
 <div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
 <audio id="music" src="./plaza/menu.mp3" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
-<script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c3","./plaza-items.mjs":"./plaza-items.mjs?v=c3","./plaza-armas.mjs":"./plaza-armas.mjs?v=c3","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c3","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c3","./plaza-stats.mjs":"./plaza-stats.mjs?v=c3","./plaza-maps.mjs":"./plaza-maps.mjs?v=c3","./plaza-casas.mjs":"./plaza-casas.mjs?v=c3","./casa-core.mjs":"./casa-core.mjs?v=c3"}}</script>
-<script type="module" src="./plaza.js?v=63"></script>
+<script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c4","./plaza-items.mjs":"./plaza-items.mjs?v=c4","./plaza-armas.mjs":"./plaza-armas.mjs?v=c4","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c4","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c4","./plaza-stats.mjs":"./plaza-stats.mjs?v=c4","./plaza-maps.mjs":"./plaza-maps.mjs?v=c4","./plaza-casas.mjs":"./plaza-casas.mjs?v=c4","./casa-core.mjs":"./casa-core.mjs?v=c4"}}</script>
+<script type="module" src="./plaza.js?v=64"></script>
 </body>
 </html>
