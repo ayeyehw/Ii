@@ -11,13 +11,13 @@ const BANDO = {
   fortaleza: {pelea: 'zzoabbgg', elite: 'dG'},
   infierno: {pelea: 'iiibbgd', elite: 'dd'},
 };
-// Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, piedra o abismo;
-// la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
+// Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
+// (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
 export const TEMAS = {
-  cripta: ['piedra', 'abismo'],
+  cripta: ['piedra'],
   catedral: ['nave', 'vitrales', 'biblioteca', 'campanario', 'abismo'],
-  fortaleza: ['piedra', 'abismo'],
-  infierno: ['piedra', 'abismo'],
+  fortaleza: ['piedra'],
+  infierno: ['piedra'],
 };
 const ESPECIAL = {catedral: {entrada: 'nave', jefe: 'jefe', secreta: 'fuente'}, otra: {entrada: 'piedra', jefe: 'jefe', secreta: 'piedra'}};
 export const HOYO = {x: 192, y: 140, rx: 32, ry: 24}; // el abismo del medio (elipse)
@@ -81,7 +81,7 @@ function temas(r, m) {
   }
 }
 function monstruosDe(r, maz, tipo, dist) {
-  const b = BANDO[maz], n = Math.min(maz === 'cripta' ? 6 : 8, 3 + Math.floor(dist * 0.6) + (tipo === 'elite' ? 1 : 0)), out = [];
+  const b = BANDO[maz], n = Math.min(maz === 'cripta' || maz === 'catedral' ? 6 : 8, 3 + Math.floor(dist * 0.6) + (tipo === 'elite' ? 1 : 0)), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
   return out;

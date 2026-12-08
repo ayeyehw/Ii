@@ -1,9 +1,9 @@
 // Calabozo: zona de batalla bajo el castillo. 5 oleadas y el guardián de piedra.
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
-import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c8';
+import {CAL_OLAS, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c9';
 import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c6';
-import {generarMazmorra, puertas as puertasDe, HOYO} from './plaza-salas.mjs?v=c8';
+import {generarMazmorra, puertas as puertasDe, HOYO} from './plaza-salas.mjs?v=c9';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
   'pilar-sale', 'pilar-anda', 'pilar-salta', 'pilar-oculto', 'pilar-bala', 'ojo-quieto', 'ojo-pliega', 'ojo-herido', 'ojo-aro', 'ojo-punta',
@@ -837,7 +837,6 @@ export function iniciarCalabozo(dep) {
     ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, W, 16);
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(16, T, W - 32, 6); // sombra al pie del muro
     }
-    if (tm === 'abismo') hoyo(inf ? '#7a2a1a' : '#4a4f6b');
     // costados y abajo
     for (let y = 16; y < H - 16; y += 48) { tile(256, 112, 16, 48, 0, y); tile(256, 112, 16, 48, W - 16, y, true); }
     for (let x = 0; x < W; x += 48) tile(256, 144, 48, 16, x, H - 16);
@@ -1228,8 +1227,9 @@ export function iniciarCalabozo(dep) {
     if (jefe) cosas.push({y: jefe.y, d: cat ? dibujarKiki : dibujarJefe});
     if (cofre) cosas.push({y: cofre.y, d: () => { // cofre del tesoro (en pixeles, mismo contorno que el resto)
       const x = cofre.x - 10, y = cofre.y - 14, ab = cofre.abierto; sombra(cofre.x, cofre.y, 10);
-      ctx.fillStyle = '#1d2235'; ctx.fillRect(x - 1, y - 1, 22, 16); ctx.fillStyle = '#8a5a34'; ctx.fillRect(x, y + 5, 20, 9); ctx.fillStyle = '#f7c548'; ctx.fillRect(x, y + 8, 20, 2); ctx.fillRect(x + 9, y + 7, 2, 4);
-      ctx.fillStyle = ab ? '#3a2416' : '#a66c3e'; ctx.fillRect(x, ab ? y - 3 : y, 20, ab ? 3 : 5);
+      const azul = maz === 'catedral'; // en la catedral, con los azules de su hoja
+      ctx.fillStyle = azul ? '#0b0f2e' : '#1d2235'; ctx.fillRect(x - 1, y - 1, 22, 16); ctx.fillStyle = azul ? '#2a3a9e' : '#8a5a34'; ctx.fillRect(x, y + 5, 20, 9); ctx.fillStyle = azul ? '#5fd8ff' : '#f7c548'; ctx.fillRect(x, y + 8, 20, 2); ctx.fillRect(x + 9, y + 7, 2, 4);
+      ctx.fillStyle = ab ? (azul ? '#141c52' : '#3a2416') : azul ? '#3b56d8' : '#a66c3e'; ctx.fillRect(x, ab ? y - 3 : y, 20, ab ? 3 : 5);
       if (!ab && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff6d8'; ctx.fillRect(x + 3, y + 1, 2, 1); } }});
     cosas.push({y: yo.y, d: dibujarYo});
     cosas.sort((a, b) => a.y - b.y).forEach((c) => c.d());

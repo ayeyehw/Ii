@@ -72,7 +72,7 @@ test('temas: cada mazmorra usa solo los suyos; la entrada, el jefe y la secreta 
       if (s.tema === 'abismo') assert.ok(s.tipo === 'pelea' || s.tipo === 'elite', 'el hoyo solo en salas de pelea');
     }
   }
-  assert.deepEqual(TEMAS.cripta, ['piedra', 'abismo']); assert.deepEqual(TEMAS.fortaleza, ['piedra', 'abismo']); assert.deepEqual(TEMAS.infierno, ['piedra', 'abismo']);
+  assert.deepEqual(TEMAS.cripta, ['piedra']); assert.deepEqual(TEMAS.fortaleza, ['piedra']); assert.deepEqual(TEMAS.infierno, ['piedra']);
 });
 test('la catedral mezcla al menos 3 temas y dos salas vecinas casi nunca se repiten', () => {
   let iguales = 0, pares = 0;
@@ -86,6 +86,7 @@ test('la catedral mezcla al menos 3 temas y dos salas vecinas casi nunca se repi
 test('abismo: un hoyo al medio sin pilares ni jarrones adentro; campanario: 1 o 2 campanas', () => {
   let hoyos = 0;
   for (let seed = 1; seed < 300; seed++) for (const maz of MAZ) for (const s of generarMazmorra(seed, maz).salas) {
+    if (maz !== 'catedral') assert.ok(!s.hoyo, 'las mazmorras de siempre no tienen abismo: no está en su hoja');
     if (s.tema === 'abismo') { hoyos++; assert.equal(s.hoyo, true); for (const p of [...s.pilares, ...s.jarrones]) assert.ok(!enHoyo(p, 14), `${p}`); }
     else assert.ok(!s.hoyo);
     assert.ok(!s.bombas, 'ya no hay salas de bombas');

@@ -7,7 +7,7 @@ const MIN_OLA = 2000, MIN_JEFE = 5000, MIN_INTENTO = 15000;
 // La fortaleza es la de siempre: su dificultad no baja (al nivel 15 los monstruos ya tienen +35 % de vida).
 export const MAZMORRAS = {
   cripta: {nombre: 'Cripta', req: 1, rango: [1, 15], monedas: 0.5, xp: 1, jefeHp: 110},
-  catedral: {nombre: 'Catedral', req: 10, rango: [10, 30], monedas: 0.8, xp: 1.8, jefeHp: 160},
+  catedral: {nombre: 'Catedral', req: 1, rango: [1, 30], monedas: 0.6, xp: 1.3, jefeHp: 150},
   fortaleza: {nombre: 'Fortaleza', req: 15, rango: [15, 35], monedas: 1, xp: 2.5, jefeHp: 190},
   infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 1.3, xp: 4, jefeHp: 300},
 };
