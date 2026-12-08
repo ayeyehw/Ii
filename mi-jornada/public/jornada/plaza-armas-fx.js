@@ -5,14 +5,20 @@
 // colores por calidad: [centro, borde]
 const COLOR = [['#ffffff', '#a3a7c2'], ['#ffffff', '#d1d3e1'], ['#e6ffb0', '#3f943e'], ['#d8ecff', '#3f6fb0'], ['#f6dcff', '#7a4b9c'], ['#ffee83', '#e67839']];
 const ELEMENTO = {brasa: 'fuego', bosque: 'hojas', guardian: 'agua'};
-const TINTE = {fuego: ['#ffee83', '#de523e'], hojas: ['#c8f3df', '#3f943e'], agua: ['#c8f3ff', '#3f6fb0']};
-const PARTICULA = {fuego: ['#ffee83', '#f0b541', '#de523e'], hojas: ['#9dbd3b', '#3f943e', '#c8f3df'], agua: ['#c8f3ff', '#6fa2e0', '#3f6fb0']};
+const TINTE = {fuego: ['#ffee83', '#de523e'], hojas: ['#c8f3df', '#3f943e'], agua: ['#c8f3ff', '#3f6fb0'],
+  hielo: ['#effbff', '#5fb8e8'], luz: ['#fffbe0', '#f0c541'], sombra: ['#c9b6e8', '#3b2d5a'], arcano: ['#f3dcff', '#9b5fd6'], veneno: ['#e6ffb0', '#4fa63a'], rosa: ['#ffe3f1', '#e0679c']};
+const PARTICULA = {fuego: ['#ffee83', '#f0b541', '#de523e'], hojas: ['#9dbd3b', '#3f943e', '#c8f3df'], agua: ['#c8f3ff', '#6fa2e0', '#3f6fb0'],
+  hielo: ['#ffffff', '#bfe9ff', '#5fb8e8'], luz: ['#ffffff', '#fff3b0', '#f0c541'], sombra: ['#8a74b8', '#3b2d5a', '#1a1428'], arcano: ['#f3dcff', '#c08af0', '#7a4b9c'],
+  veneno: ['#e6ffb0', '#9dd34a', '#4fa63a'], rosa: ['#ffe3f1', '#ff9ccb', '#e0679c']};
 
-// Cuánto efecto lleva un arma según su calidad (0 gris … 5 naranja) y su set.
-export function estiloEfecto(q, set = null) {
-  const c = Math.max(0, Math.min(5, Number.isInteger(q) ? q : 0)), elemento = ELEMENTO[set] || null;
+// Cuánto efecto lleva un arma según su calidad (0 gris … 5 naranja), su set, su elemento (el) y su forja (fo, +0 a +10).
+// Forja +5: doble arco, chispas y brillo; +10: además el corte fantasma y más grueso.
+export function estiloEfecto(q, set = null, {el = null, fo = 0} = {}) {
+  const c = Math.max(0, Math.min(5, Number.isInteger(q) ? q : 0)), elemento = (TINTE[el] && el) || ELEMENTO[set] || null;
+  const f = fo >= 10 ? 2 : fo >= 5 ? 1 : 0;
   const [centro, borde] = elemento && c >= 1 ? TINTE[elemento] : COLOR[c];
-  return {q: c, arcos: c >= 3 ? 2 : 1, estela: c >= 1, chispas: c >= 2, brillo: c >= 3, temblor: c >= 5 ? 4 : c >= 4 ? 2 : 0, fantasma: c >= 5, grosor: c >= 4 ? 4 : c >= 2 ? 3 : 2, centro, borde, elemento};
+  return {q: c, arcos: c >= 3 || f ? 2 : 1, estela: c >= 1, chispas: c >= 2 || f > 0, brillo: c >= 3 || f > 0, temblor: (c >= 5 ? 4 : c >= 4 ? 2 : 0) + f, fantasma: c >= 5 || f >= 2,
+    grosor: (c >= 4 ? 4 : c >= 2 ? 3 : 2) + (f >= 2 ? 1 : 0), centro, borde, elemento, forja: f};
 }
 
 // ruido fijo por número: las chispas no titilan al azar en cada cuadro
@@ -23,7 +29,7 @@ function particulas(ctx, x, y, s, estilo, k, n, sem) {
   const cols = estilo.elemento ? PARTICULA[estilo.elemento] : [estilo.centro, estilo.borde];
   for (let i = 0; i < n; i++) {
     const r1 = hash(sem + i), r2 = hash(sem + i * 7.3), ang = r1 * Math.PI * 2, d = (2 + r2 * 8) * s * (0.4 + k);
-    const sube = estilo.elemento === 'fuego' ? -k * 10 * s : estilo.elemento === 'agua' ? k * 8 * s : estilo.elemento === 'hojas' ? Math.sin(k * 6 + i) * 3 * s : 0;
+    const el = estilo.elemento, sube = el === 'fuego' || el === 'luz' ? -k * 10 * s : el === 'agua' || el === 'hielo' || el === 'sombra' ? k * 8 * s : el === 'hojas' || el === 'veneno' || el === 'rosa' ? Math.sin(k * 6 + i) * 3 * s : 0;
     if (hash(sem + i * 3.1) < k * 0.7) continue; // se van apagando
     px(ctx, x + Math.cos(ang) * d, y + Math.sin(ang) * d + sube, s, cols[i % cols.length]);
   }
@@ -113,15 +119,16 @@ export function dibujarImpacto(ctx, {x, y, estilo, t, dur = 260, zoom: s = 2, ra
 
 // El arma en la mano, girada hacia donde apunta. img + fr = [x, y, w, h] del ícono (16 px).
 // carga 0–1 tensa el arco; prepara 0–1 hace brillar el arma antes de un golpe fuerte.
-export function dibujarArmaEnMano(ctx, {x, y, a, img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0}) {
+export function dibujarArmaEnMano(ctx, {x, y, a, img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0, forja = 0, t = 0}) {
   if (!img || !fr) return;
-  const [fx, fy, fw, fh] = fr, esc = s * 0.75;
+  const [fx, fy, fw, fh] = fr, esc = s * 0.75 * Math.min(1, 22 / Math.max(fw, fh)); // las armas de 32 px quedan un poco más grandes que las de 16
   ctx.save(); ctx.imageSmoothingEnabled = false;
   ctx.translate(Math.round(x), Math.round(y));
   // los íconos apuntan arriba a la derecha (-45°): se gira para que la punta mire hacia a; swing suma el vaivén del golpe
   ctx.rotate(a + Math.PI / 4 + swing);
   if (Math.cos(a) < 0) ctx.scale(1, 1);
   ctx.drawImage(img, fx, fy, fw, fh, -fw * esc * 0.3, -fh * esc * 0.7, fw * esc, fh * esc);
+  if (forja > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (forja >= 2 ? 0.45 : 0.25) + 0.15 * Math.sin(t / 180); ctx.drawImage(img, fx, fy, fw, fh, -fw * esc * 0.3, -fh * esc * 0.7, fw * esc, fh * esc); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (prepara > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(prepara * Math.PI * 6) ** 2; ctx.drawImage(img, fx, fy, fw, fh, -fw * esc * 0.3, -fh * esc * 0.7, fw * esc, fh * esc); }
   ctx.restore();
   if (carga > 0) { // la cuerda tensa: puntitos que se juntan hacia la mano

@@ -1,7 +1,7 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=14';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=15';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c6';
@@ -27,7 +27,7 @@ const USO = {curar: 'Recupera toda tu vida.', rapido: 'Corres más rápido un ra
 function view(it) {
   const t = TEMPLATES[it.tpl] || {name: it.tpl, cat: 'basura'};
   const uso = t.uso === 'lanzar' ? `Lánzala: ${t.dmg} de daño en área.` : USO[t.uso] || (t.id === 'huevo' ? 'Nace una gallina.' : t.id === 'diamante' ? `Cámbialo por ${t.precio} monedas.` : '');
-  return {...t, ...it, tplId: t.id, name: t.name + (it.suf ? ' ' + it.suf : ''), tipo: SUB[t.sub] || '', uso, lanza: t.uso === 'lanzar', usable: !!uso, liga: it.ligado ? 'ligado' : t.liga};
+  return {...t, ...it, tplId: t.id, name: t.name + (it.suf ? ' ' + it.suf : '') + (it.fo ? ' +' + it.fo : ''), tipo: SUB[t.sub] || '', uso, lanza: t.uso === 'lanzar', usable: !!uso, liga: it.ligado ? 'ligado' : t.liga};
 }
 let BAG = [], EQ = {};
 function sync() {
@@ -42,7 +42,7 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=3'), fetch('./plaza/objetos.json?v=3').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=4'), fetch('./plaza/objetos.json?v=4').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
   [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=1'), fetch('./casa/iconos.json?v=1').then((r) => r.json()).catch(() => ({}))]);
 }
@@ -68,10 +68,20 @@ function spr(name, x, y, {flipX = false, alpha = 1} = {}) {
 function icon(item, x, y, {alpha = 1, gray = false} = {}) { // 16x16 centrado en (x,y)
   ctx.globalAlpha = alpha;
   if (gray) ctx.filter = 'grayscale(1) brightness(.55) sepia(.6)';
-  if (item.icon && art.objMap[item.icon]) { const [sx, sy, w, h] = art.objMap[item.icon]; ctx.drawImage(art.obj, sx, sy, w, h, X(x - Math.floor(w / 2)), Y(y - Math.floor(h / 2)), w * U, h * U); }
+  if (item.icon && art.objMap[item.icon]) { // las armas de 32 px se dibujan a la mitad para caber en la casilla de 16
+    const [sx, sy, w, h] = art.objMap[item.icon], k = Math.max(w, h) > 20 ? 0.5 : 1;
+    ctx.drawImage(art.obj, sx, sy, w, h, Math.round(X(x) - w * U * k / 2), Math.round(Y(y) - h * U * k / 2), Math.round(w * U * k), Math.round(h * U * k));
+    if (item.fo) brilloForja(item.fo, X(x), Y(y));
+  }
   else if (item.atlas) { const f = frameCanvas(item.atlas, 1); ctx.drawImage(f, X(x - Math.floor(f.width / 2)), Y(y - Math.floor(f.height / 2)), f.width * U, f.height * U); }
   else if (item.cat === 'hogar') hogarIcon(item, x, y);
   ctx.filter = 'none'; ctx.globalAlpha = 1;
+}
+// +5: borde que brilla; +10: además, chispas que giran (forja maestra)
+function brilloForja(fo, cx, cy) {
+  const t = performance.now() / 1000, r = 7 * U;
+  if (fo >= 5) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.1 * Math.sin(t * 3); ctx.fillStyle = fo >= 10 ? '#ffb347' : '#8fd3ff'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.restore(); }
+  if (fo >= 10) for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; ctx.fillStyle = '#fff3b0'; ctx.fillRect(Math.round(cx + Math.cos(a) * r - U / 2), Math.round(cy + Math.sin(a) * r - U / 2), U, U); }
 }
 const muestras = new Map();
 function hogarIcon(item, x, y) {
@@ -151,7 +161,7 @@ function draw() {
   ctx.fillStyle = '#c9a874'; ctx.fillRect(X(BW - 22), Y(5), 10 * U, 10 * U); text('×', BW - 17, 13, {size: 9, color: INK, align: 'center', weight: 700});
   hit(BW - 24, 3, 14, 14, close);
   tipRect = null; if (sel) drawTip();
-  if (Object.values(EQ).some((i) => i.unico) || BAG.some((i) => i.unico)) requestAnimationFrame(draw);
+  if (Object.values(EQ).some((i) => i.unico || i.fo >= 5) || BAG.some((i) => i.unico || i.fo >= 5)) requestAnimationFrame(draw);
 }
 
 // ---- papelito de descripción ----

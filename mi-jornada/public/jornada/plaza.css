@@ -163,3 +163,14 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 
 #onlineList .rosas{display:inline-flex;align-items:center;gap:2px;margin-left:6px;font-size:14px;color:#c2456a}#onlineList .rosas canvas{width:16px;height:16px;image-rendering:pixelated}
 .wish-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wish-row .px-btn{width:100%}
+
+/* herrero: armería del día y forja */
+.her-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}.her-tabs .px-btn.sel{background:var(--gold)}
+.arma-lista{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.arma-fila{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;border:3px solid var(--ink);background:var(--paper2);padding:4px 6px}
+.arma-fila canvas{width:40px;height:40px;image-rendering:pixelated}
+.arma-fila div{display:flex;flex-direction:column;min-width:0}.arma-fila b{font-size:15px;line-height:1.1}.arma-fila small{color:#5a4a5a;font-size:12px}
+.arma-fila .px-btn{min-width:64px}
+.arma-fila.f5{box-shadow:0 0 0 2px #8fd3ff inset}.arma-fila.f10{box-shadow:0 0 0 2px #ffb347 inset;background:#fff4dc}
+.arma-fila.golpe{animation:golpe-forja .5s steps(4)}
+@keyframes golpe-forja{0%{transform:translateX(-3px);background:#fff}50%{transform:translateX(3px)}100%{transform:none}}

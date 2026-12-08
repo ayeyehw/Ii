@@ -192,8 +192,8 @@ export function iniciarCalabozo(dep) {
 
   // ---------- estado ----------
   const w = S.weapon && FAM[S.weapon.fam] ? S.weapon : null, fam = w ? w.fam : 'puño', F = FAM[fam], q = w?.q ?? 0;
-  const estilo = fx.estiloEfecto(q, w?.set || null), mult = 1 + q * 0.3;
-  const CB = combateMazmorra(S.stats || {}, setsDe(S.bag), fam, S.nivel?.nivel || 1), ESP = new Set(CB.especial), ESPERA = F.espera / CB.vel;
+  const estilo = fx.estiloEfecto(q, w?.set || null, {el: w?.el, fo: w?.fo || 0}), mult = 1 + q * 0.3, EL = estilo.elemento;
+  const CB = combateMazmorra(S.stats || {}, setsDe(S.bag), fam, S.nivel?.nivel || 1, w?.fo || 0), ESP = new Set(CB.especial), ESPERA = F.espera / CB.vel;
   const yo = {x: 192, y: 150, hp: CB.corazones, max: CB.corazones, arm: CB.armadura, cristal: 0, rompe: 0, escudo: false, hojas: null, a: -Math.PI / 2, flip: false, inv: 0, rodar: null, rodarT: -9999, golpeT: -9999, combo: 0, carga: null, energia: 100, muerto: 0};
   let bajas = 0, maz = MAZMORRAS[dep.maz] ? dep.maz : null, ESC = {nivel: 1, hp: 1, dano: 0}, eleSel = 0, eleCajas = [];
   const miNivel = () => S.nivel?.nivel || 1;
@@ -202,7 +202,7 @@ export function iniciarCalabozo(dep) {
   let inicio = 0, jefe = null, ola = 0, fase = 'abriendo', faseT = 0, rejas = 0, run = null, pausa = 0, temblor = 0, stopHasta = 0, cartel = null, premio = null, objeto = null, lleno = false, fin = null, clock = 0, spawnCola = [];
   for (const [x, y] of [[44, 74], [340, 74], [44, 196], [340, 196], [192, 92], [96, 150], [288, 150]]) jarrones.push({x, y, hp: 1, brillo: Math.random() * 5000});
   // mazmorra de salas: mapa armado con la semilla del servidor; cada sala es esta misma arena
-  let mapa = null, salaId = -1, cambio = null, puntos = [], cofre = null;
+  let mapa = null, salaId = -1, cambio = null, puntos = [], cofre = null, cofres = 0; // cofres: abiertos + salas secretas halladas (el servidor da botín por cada uno)
   const limpias = new Set(), visitadas = new Set(), jarrosDe = new Map(), abiertas = new Set(), golpesMuro = new Map();
   const DIR_PUERTA = {n: PUERTAS[0], o: PUERTAS[1], e: PUERTAS[2], s: PUERTAS[3]}, OPUESTA = {n: 's', s: 'n', e: 'o', o: 'e'};
   const salaAct = () => mapa?.salas[salaId];
@@ -230,7 +230,7 @@ export function iniciarCalabozo(dep) {
       return;
     }
     fase = 'libre'; rejas = 0;
-    if (sa.tipo === 'secreta' && !limpias.has(id)) { limpias.add(id); decir('¡Sala secreta!', 1600); son('estrella'); for (let i = 0; i < 3; i++) items.push({k: i ? 'corazon' : 'cristal', x: 172 + i * 20, y: 140, t0: clock}); }
+    if (sa.tipo === 'secreta' && !limpias.has(id)) { limpias.add(id); cofres++; decir('¡Sala secreta!', 1600); son('estrella'); for (let i = 0; i < 3; i++) items.push({k: i ? 'corazon' : 'cristal', x: 172 + i * 20, y: 140, t0: clock}); }
   }
   function limpiarSala() {
     limpias.add(salaId); fase = 'libre'; faseT = clock; son('reja'); yo.arm = Math.max(yo.arm, 0);
@@ -386,13 +386,27 @@ export function iniciarCalabozo(dep) {
     if (puedeCrit) { const g = golpeMazmorra(d, CB); d = g.dano; crit = g.crit; }
     if (crit) { vfx('crit', e.x, e.y - 10 * (e.esc || 1), 0.55); if (ESP.has('quema')) e.quema = {n: 3, sig: clock + 450, d: Math.max(0.3, d * 0.15)}; }
     if (e.jefe && e.st === 'aturdido') { d *= 2; vfx('crit', e.x, e.y - 16, 0.6); }
+    if (puedeCrit) d = elementoGolpe(e, d, a);
     d = Math.round(d * 10) / 10; e.hp -= d; e.hurt = clock;
-    if (!e.jefe) { e.kx = Math.cos(a) * empuje * 9; e.ky = Math.sin(a) * empuje * 9; }
+    if (!e.jefe) { const k = EL === 'agua' ? 14 : 9; e.kx = Math.cos(a) * empuje * k; e.ky = Math.sin(a) * empuje * k; }
     flotar(String(Math.round(d * 10) / 10).replace('.', ','), e.x, e.y - 22 * (e.esc || 1), crit ? '#ffd84a' : e.jefe && e.st === 'aturdido' ? '#f7c548' : '#fff8e6', crit);
     vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
-    if (estilo.elemento === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (estilo.elemento === 'agua') vfx('agua', e.x, e.y, 0.35); else if (estilo.elemento === 'hojas') vfx('hojas', e.x, e.y - 8, 0.45); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(maz === 'catedral' ? 'c-golpe' : e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
+    if (EL === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (EL === 'agua' || EL === 'hielo') vfx('agua', e.x, e.y, 0.35); else if (EL === 'hojas' || EL === 'veneno') vfx('hojas', e.x, e.y - 8, 0.45); else if (EL && puedeCrit) vfx('magia', e.x, e.y - 10, 0.35); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(maz === 'catedral' ? 'c-golpe' : e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
     if (e.jefe && maz === 'catedral' && e.hp > 0 && clock > (e.vozT || 0) && e.st === 'piensa') { e.vozT = clock + 5000; voz(9); }
     if (e.hp <= 0) morir(e);
+  }
+  // lo que hace el elemento del arma en cada golpe tuyo (y el martillo, que marea)
+  function elementoGolpe(e, d, a) {
+    const r = Math.random();
+    if (F.aturde && !e.jefe && r < 0.35) { e.aturde = clock + F.aturde; vfx('mareo', e.x, e.y - 22 * (e.esc || 1), 0.5, {sigue: e, loop: true, hasta: () => clock < e.aturde && !e.muerto}); }
+    if (EL === 'fuego' && r < 0.3) e.quema = {n: 3, sig: clock + 450, d: Math.max(0.3, d * 0.15)};
+    else if (EL === 'veneno' && r < 0.35) e.quema = {n: 4, sig: clock + 600, d: Math.max(0.2, d * 0.12), veneno: true};
+    else if (EL === 'hielo' && !e.jefe && r < 0.25) { e.aturde = Math.max(e.aturde || 0, clock + 650); vfx('agua', e.x, e.y - 6, 0.5); }
+    else if (EL === 'sombra' && r < 0.12 && yo.hp < yo.max) { yo.hp = Math.min(yo.max, yo.hp + 0.5); vfx('magia', yo.x, yo.y - 12, 0.4); flotar('+½', yo.x, yo.y - 24, '#c9b6e8'); }
+    else if (EL === 'rosa' && r < 0.1 && yo.hp < yo.max) { yo.hp = Math.min(yo.max, yo.hp + 0.5); vfx('magia', yo.x, yo.y - 12, 0.4); flotar('+½', yo.x, yo.y - 24, '#ff9ccb'); }
+    else if (EL === 'arcano' && r < 0.15) setTimeout(() => { if (!e.muerto) { vfx('magia', e.x, e.y - 10, 0.5); dañar(e, d * 0.5, a, 0, false); } }, 260);
+    if (EL === 'luz' && e.jefe) d *= 1.25;
+    return d;
   }
   function morir(e) {
     if (maz === 'catedral') { e.muerto = clock; if (!e.jefe) bajas++; morirCatedral(e); return; }
@@ -707,7 +721,7 @@ export function iniciarCalabozo(dep) {
       if (spawnCola.every((s) => s.hecho) && ene.every((e) => e.muerto)) { if (!pausa) pausa = clock; if (clock - pausa > 500) { pausa = 0; limpiarSala(); } }
     }
     if (fase === 'libre' && rejas > 0) rejas = Math.max(0, 1 - (clock - faseT) / 400);
-    if (cofre && !cofre.abierto && Math.hypot(yo.x - cofre.x, yo.y - cofre.y) < 16) { cofre.abierto = clock; limpias.add(salaId); son('estrella'); vfx('vasija', cofre.x, cofre.y - 6, 0.7); for (let i = 0; i < 4; i++) items.push({k: i < 2 ? 'corazon' : i < 3 ? 'medio' : 'cristal', x: cofre.x - 24 + i * 16, y: cofre.y + 14, t0: clock}); }
+    if (cofre && !cofre.abierto && Math.hypot(yo.x - cofre.x, yo.y - cofre.y) < 16) { cofre.abierto = clock; cofres++; limpias.add(salaId); son('estrella'); vfx('vasija', cofre.x, cofre.y - 6, 0.7); for (let i = 0; i < 4; i++) items.push({k: i < 2 ? 'corazon' : i < 3 ? 'medio' : 'cristal', x: cofre.x - 24 + i * 16, y: cofre.y + 14, t0: clock}); }
     if (fase === 'victoria' && !fin && clock - faseT > 1500 && !paso.reja) { paso.reja = 1; son('reja'); }
     if (fase === 'victoria') { rejas = Math.max(0, 1 - (clock - faseT - 1500) / 500); if (clock - faseT > 2600 && !fin) terminar(true); }
     if (fase === 'derrota' && clock - faseT > 2300 && !fin) terminar(false);
@@ -729,7 +743,7 @@ export function iniciarCalabozo(dep) {
     if (maz === 'catedral') efectosCatedral(dt);
     // enemigos
     for (const m of ene) if (!m.muerto) iaEnemigo(m, dt);
-    for (const m of objetivos()) if (m.quema && clock >= m.quema.sig && !m.muerto) { m.quema.n--; m.quema.sig = clock + 450; vfx('fuego', m.x, m.y - 8, 0.35, {desde: 350}); dañar(m, m.quema.d, 0, 0, false); if (m.quema && m.quema.n <= 0) m.quema = null; }
+    for (const m of objetivos()) if (m.quema && clock >= m.quema.sig && !m.muerto) { m.quema.n--; m.quema.sig = clock + 450; if (m.quema.veneno) vfx('hojas', m.x, m.y - 8, 0.35); else vfx('fuego', m.x, m.y - 8, 0.35, {desde: 350}); dañar(m, m.quema.d, 0, 0, false); if (m.quema && m.quema.n <= 0) m.quema = null; }
     if (yo.hojas && yo.rodar) for (const m of objetivos()) if (!yo.hojas.has(m) && Math.hypot(m.x - yo.x, m.y - yo.y) < m.r + 14) { yo.hojas.add(m); vfx('hojas', m.x, m.y - 8, 0.5); dañar(m, F.dano * 0.6, Math.atan2(m.y - yo.y, m.x - yo.x), 6); }
     for (let i = 0; i < ene.length; i++) for (let k = i + 1; k < ene.length; k++) { const a = ene[i], b = ene[k]; if (a.muerto || b.muerto) continue; const d = dist(a, b), mm = a.r + b.r; if (d < mm && d > 0) { const p = (mm - d) / 2, ux = (a.x - b.x) / d, uy = (a.y - b.y) / d; a.x += ux * p; a.y += uy * p; b.x -= ux * p; b.y -= uy * p; } }
     ene = ene.filter((e) => !e.muerto || clock - e.muerto < 700);
@@ -761,7 +775,7 @@ export function iniciarCalabozo(dep) {
   }
   function terminar(gano) {
     const pe = peleas().length || 1; fin = {gano, t0: clock, inicio, olas: gano ? CAL_OLAS : Math.min(CAL_OLAS - 1, Math.floor(CAL_OLAS * avance() / pe))};
-    if (run) send({t: 'calabozoFin', id: run, olas: fin.olas, jefe: gano}); else fin.panel = true;
+    if (run) send({t: 'calabozoFin', id: run, olas: fin.olas, jefe: gano, cofres}); else fin.panel = true;
     setTimeout(() => { if (fin && !fin.panel && !fin.oculto) fin.panel = true; }, 4000);
   }
 
@@ -1001,7 +1015,7 @@ export function iniciarCalabozo(dep) {
     if (yo.hp > 0 && w && !(yo.rodar && clock - yo.rodar.t0 < 250)) {
       const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon], [x, y] = P(yo.x + Math.cos(yo.a) * 5, yo.y - 9 + Math.sin(yo.a) * 4);
       const sw = clock - yo.golpeT < 180 ? Math.sin((clock - yo.golpeT) / 180 * Math.PI) * 1.2 * (yo.combo % 2 ? -1 : 1) : 0;
-      fx.dibujarArmaEnMano(ctx, {x, y, a: yo.a, img: G.obj, fr, carga: yo.carga ? Math.min(1, (clock - yo.carga.t0) / 900) : 0, prepara: yo.prepara && clock - yo.prepara < F.prepara ? (clock - yo.prepara) / F.prepara : 0, zoom: sc, swing: sw});
+      fx.dibujarArmaEnMano(ctx, {x, y, a: yo.a, img: G.obj, fr, carga: yo.carga ? Math.min(1, (clock - yo.carga.t0) / 900) : 0, prepara: yo.prepara && clock - yo.prepara < F.prepara ? (clock - yo.prepara) / F.prepara : 0, zoom: sc, swing: sw, forja: estilo.forja, t: clock});
     }
     for (const tx of textos) { const k = (clock - tx.t0) / 800; if (k >= 1) { tx.fin = 1; continue; } const [x, y] = P(tx.x, tx.y - k * 14); ctx.globalAlpha = 1 - Math.max(0, k - 0.6) / 0.4; pixelText(ctx, tx.txt, x, y, sc * (tx.grande ? 8 : 6), {fill: tx.col, px: sc / 2}); ctx.globalAlpha = 1; }
     textos = textos.filter((t) => !t.fin);
@@ -1172,6 +1186,7 @@ export function iniciarCalabozo(dep) {
       const k = nv.falta ? clamp(nv.xp / nv.falta, 0, 1) * clamp(ease((t - 900) / 900), 0, 1) : 1;
       ctx.fillStyle = '#4fa8ff'; ctx.fillRect(xb + u * 0.4, yb + u * 0.4, (bw - u * 0.8) * k, u * 1.8);
       if (premio?.xp) pixelText(ctx, `+${premio.xp} XP`, xb + bw + u * 6, yb + u * 2.4, u * 3.2, {fill: '#6fc3ff'});
+      if (premio?.cristales && t > 1800) pixelText(ctx, `+${premio.cristales} cristales`, xb + bw + u * 6, yb + u * 6.4, u * 2.8, {fill: '#bfe3ff'});
       if (premio?.sube) { if (!fin.subio) { fin.subio = 1; son('fanfarria'); } if (Math.floor(t / 300) % 2 || t > 3000) pixelText(ctx, `¡Nivel ${premio.sube}!`, xb + bw / 2, yb + u * 2.6, u * 3.6, {fill: '#ffd84a'}); } }
     // estrellas si ganaste: ganar, terminar con 3 corazones o más, y en menos de 3 minutos
     if (gano) { const logros = [true, yo.hp >= 3, dur < 180]; for (let i = 0; i < 3; i++) { const ti = t - 1000 - i * 220; if (ti < 0) continue; if (!fin['e' + i]) { fin['e' + i] = 1; if (logros[i]) son('estrella'); } estrella(cx + (i - 1) * u * 11, H2 * 0.235, Math.max(1, Math.round(u * 0.9) * ease(ti / 300)), logros[i], ti > 300); } }
@@ -1185,9 +1200,10 @@ export function iniciarCalabozo(dep) {
       if (giro >= 0.5) { const g = ctx.createRadialGradient(ox2, oy2, u, ox2, oy2, u * 12); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); ctx.fillStyle = g; ctx.fillRect(ox2 - u * 12, oy2 - u * 12, u * 24, u * 24); }
       ctx.save(); ctx.translate(ox2 + temb, oy2 + u); ctx.scale(Math.max(0.04, sx), 1);
       if (giro < 0.5) pixelText(ctx, '?', 0, u * 4, u * 12, {fill: '#f7c548', px: u / 2});
-      else { const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s3 = u * 0.9, bob = Math.sin(clock / 300) * u * 0.5; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * s3 / 2, -fr[3] * s3 / 2 + bob, fr[2] * s3, fr[3] * s3); } }
+      else { const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s3 = u * 0.9 * Math.min(1, 18 / Math.max(fr[2], fr[3])), bob = Math.sin(clock / 300) * u * 0.5; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * s3 / 2, -fr[3] * s3 / 2 + bob, fr[2] * s3, fr[3] * s3); } }
       ctx.restore();
       if (giro >= 1) pixelText(ctx, `${tpl?.name || objeto.tpl} · ${QNOM[objeto.q] || ''}`, ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: col, stroke: '#10141a', px: u / 3});
+      if (giro >= 1 && objeto.mas) pixelText(ctx, `y ${objeto.mas} arma${objeto.mas > 1 ? 's' : ''} más en la mochila`, ox2, by0 + bh0 + u * 8.5, u * 2.6, {fill: '#c8cbe0', stroke: null});
     } else pixelText(ctx, lleno || 'Sin objeto', ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: '#8f98b5', stroke: null});
     ctx.globalAlpha = 1;
     // botones: el grande vuelve a entrar, el chico sale
@@ -1256,7 +1272,7 @@ export function iniciarCalabozo(dep) {
       if (m.t === 'calabozo') { run = m.id; inicio = clock; mapa = generarMazmorra(m.seed ?? [...m.id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), maz); }
       else if (m.t === 'calabozoNo') { fase = 'elegir'; maz = null; decir(`Nivel ${m.n}`, 1600); }
       else if (m.t === 'calabozoPremio') { premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.jefe ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
-      else if (m.t === 'prize' && fin) { objeto = {tpl: m.it?.tpl, q: m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, t0: clock}; if (!fin.oculto) fin.panel = true; }
+      else if (m.t === 'prize' && fin) { const q2 = m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, mas = objeto ? (objeto.mas || 0) + 1 : 0; if (!objeto || q2 > objeto.q) objeto = {tpl: m.it?.tpl, q: q2, t0: clock}; objeto.mas = mas; if (!fin.oculto) fin.panel = true; }
       else if (m.t === 'full' && fin) { lleno = m.coins ? `Mochila llena: +${m.coins} monedas` : 'Mochila llena'; if (m.coins) Audio.play('moneda'); }
     },
     cerrar,

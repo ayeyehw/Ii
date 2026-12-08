@@ -75,6 +75,15 @@ body.en-menu .armeria{display:none}
   </div>
 </section>
 
+<section class="sheet" id="herrero" hidden aria-label="Herrero">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Herrero</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <div class="her-tabs"><button class="px-btn" type="button" data-tab="armeria">Armería</button><button class="px-btn" type="button" data-tab="forja">Forja</button></div>
+    <p class="muted tiny" id="herBolsa"></p>
+    <ul class="arma-lista" id="herLista"></ul>
+  </div>
+</section>
+
 <section class="sheet" id="carrera" hidden aria-label="Carrera de gallinas">
   <div class="px-panel sheet-box">
     <header><h2>Carrera de gallinas</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
@@ -136,13 +145,14 @@ body.en-menu .armeria{display:none}
 <script src="./casa/ui.js?v=4"></script>
 <script>window.PZ_ARMERIA = 1; document.body.classList.add("en-menu");</script>
 <script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c6","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c6","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6"}}</script>
-<script type="module" src="./plaza.js?v=76"></script>
+<script type="module" src="./plaza.js?v=77"></script>
 <script type="module" src="./armeria.js?v=2"></script>
 
 <div class="armeria" id="armeria">
   <button class="px-btn" id="armBtn" type="button" aria-expanded="false">Armas</button>
   <button class="px-btn" id="peleaBtn" type="button" aria-pressed="false">Bots tranquilos</button>
   <button class="px-btn" id="nivelBtn" type="button">Nv 15</button>
+  <button class="px-btn" id="plataBtn" type="button">+Monedas</button>
   <button class="px-btn" id="calBtn" type="button">Calabozo</button>
 </div>
 <section class="sheet" id="armas" hidden aria-label="Armería">
