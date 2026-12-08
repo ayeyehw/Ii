@@ -261,6 +261,9 @@ export function iniciarCalabozo(dep) {
     src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start();
   };
   const musica = (n) => { tema = n; };
+  // voz de Kiki: 10 frases cortas (arte temporal, ver LEEME de la catedral)
+  const VOZ = []; let vozAct = null;
+  const voz = (i) => { if (!Audio.sfxOn) return; if (!VOZ[i]) { VOZ[i] = new window.Audio(`./calabozo/temporal/catedral/voz-${i}.mp3?v=1`); } if (vozAct && !vozAct.ended) vozAct.pause(); vozAct = VOZ[i]; vozAct.currentTime = 0; vozAct.volume = 0.85; vozAct.play().catch(() => {}); };
   function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.38 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
   Audio.callar(true);
   // la mazmorra se elige al entrar ("Otra vez" repite la misma)
@@ -386,6 +389,7 @@ export function iniciarCalabozo(dep) {
     flotar(String(Math.round(d * 10) / 10).replace('.', ','), e.x, e.y - 22 * (e.esc || 1), crit ? '#ffd84a' : e.jefe && e.st === 'aturdido' ? '#f7c548' : '#fff8e6', crit);
     vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
     if (estilo.elemento === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (estilo.elemento === 'agua') vfx('agua', e.x, e.y, 0.35); else if (estilo.elemento === 'hojas') vfx('hojas', e.x, e.y - 8, 0.45); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(e.jefe || 'gPO'.includes(e.k) ? 'jgolpe' : 'carne', 0.8);
+    if (e.jefe && maz === 'catedral' && e.hp > 0 && clock > (e.vozT || 0) && e.st === 'piensa') { e.vozT = clock + 5000; voz(9); }
     if (e.hp <= 0) morir(e);
   }
   function morir(e) {
@@ -450,10 +454,10 @@ export function iniciarCalabozo(dep) {
   function nacerJefe() {
     const jh = Math.round(MAZMORRAS[maz].jefeHp * ESC.hp);
     jefe = {jefe: true, x: 192, y: 40, hp: jh, max: jh, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
-    if (maz === 'catedral') { jefe.r = 12; jefe.x = 192; jefe.y = 70; decir(JEFE_NOM[maz], 2200); Audio.play('hechizo'); musica('jefe'); return; }
+    if (maz === 'catedral') { jefe.r = 12; jefe.x = 192; jefe.y = 70; decir(JEFE_NOM[maz], 2200); voz(1); musica('jefe'); return; }
     decir(JEFE_NOM[maz], 2200); son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); musica('jefe'); temblor = 6;
   }
-  const fase2 = () => { const f2 = jefe.hp < jefe.max / 2; if (f2 && !jefe.f2 && maz === 'catedral') { jefe.f2 = 1; jefe.st = 'rie'; jefe.t = clock; balas = balas.filter((b) => b.mia); temblor = 5; Audio.play('hechizo'); } if (f2 && !jefe.f2) { jefe.f2 = 1; son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); vfx('furia', jefe.x, jefe.y, 0.9); const jj = jefe; vfx('berserk', jefe.x, jefe.y + 2, 0.75, {sigue: jj, loop: true, hasta: () => !jj.muerto}); temblor = 6; } return f2; };
+  const fase2 = () => { const f2 = jefe.hp < jefe.max / 2; if (f2 && !jefe.f2 && maz === 'catedral') { jefe.f2 = 1; jefe.st = 'rie'; jefe.t = clock; balas = balas.filter((b) => b.mia); temblor = 5; voz(2); } if (f2 && !jefe.f2) { jefe.f2 = 1; son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); vfx('furia', jefe.x, jefe.y, 0.9); const jj = jefe; vfx('berserk', jefe.x, jefe.y + 2, 0.75, {sigue: jj, loop: true, hasta: () => !jj.muerto}); temblor = 6; } return f2; };
   function iaJefe(dt) {
     if (maz === 'catedral') return iaKiki(dt);
     const j = jefe, p2 = fase2(), e = clock - j.t;
@@ -547,7 +551,7 @@ export function iniciarCalabozo(dep) {
   // ---------- catedral: pilar vivo, ojo alado y Kiki ----------
   const tiro = (x, y, aa, v, spr, o = {}) => balas.push({x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, spr, ...o});
   function morirCatedral(e) {
-    if (e.jefe) { musica(null); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); Audio.play('explosion_chica'); fase = 'victoria'; faseT = clock; return; }
+    if (e.jefe) { voz(10); musica(null); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); Audio.play('explosion_chica'); fase = 'victoria'; faseT = clock; return; }
     son(e.k === 'P' ? 'jroca' : 'jgolpe', 0.8); efc.push({k: 'estalla', x: e.x, y: e.y + (e.k === 'O' ? -2 : 6), t0: clock, dur: 420, esc: e.k === 'O' ? 1.1 : 1.3});
     const rr = Math.random(); if (e.k === 'O' && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
@@ -592,7 +596,7 @@ export function iniciarCalabozo(dep) {
     if (j.st === 'piensa') {
       const quiere = d < 90 ? -1 : d > 150 ? 1 : 0;
       j.x += (Math.cos(a) * 42 * quiere + Math.cos(a + Math.PI / 2) * 20 * Math.sin(clock / 800)) * dt; j.y += Math.sin(a) * 42 * quiere * dt; chocar(j, j.r);
-      if (e > (p2 ? 700 : 1100)) { const op = p2 ? ['varita', 'rayos', 'corte', 'bombota', 'carriles', 'bombas'] : ['varita', 'corte', 'bombas', 'carriles']; j.st = op[j.n++ % op.length]; j.t = clock; j.hecho = 0; j.dir = a; j.dur = p2 ? 380 : 500; }
+      if (e > (p2 ? 700 : 1100)) { const op = p2 ? ['varita', 'rayos', 'corte', 'bombota', 'carriles', 'bombas'] : ['varita', 'corte', 'bombas', 'carriles']; j.st = op[j.n++ % op.length]; j.t = clock; j.hecho = 0; j.dir = a; j.dur = p2 ? 380 : 500; if (Math.random() < 0.5) voz(3 + Math.floor(Math.random() * 6)); }
       return;
     }
     if (j.st === 'varita') {
