@@ -126,6 +126,8 @@ const GUARDIAN = [
 const SFX = {}, VAR = {}, ultimo = {};
 for (const n of ['estrella', 'conteo', 'fanfarria']) SFX[n] = `./calabozo/s-${n}.mp3?v=1`;
 for (const n of ['portal', 'ola', 'corte1', 'corte2', 'corte3', 'corte_fuerte', 'carne1', 'carne2', 'zgru1', 'zgru2', 'zgru3', 'ogru1', 'ogru2', 'ogolpe1', 'ogolpe2', 'omuere', 'agru1', 'aarco', 'aflecha1', 'aflecha2', 'amuere', 'bgru1', 'bgru2', 'bchillido', 'bembiste', 'bmuere', 'dgru1', 'dgru2', 'dcarga', 'dcorte', 'dmuere', 'zataque1', 'zataque2', 'zmuere1', 'zmuere2', 'dolor1', 'dolor2', 'rodar', 'reja', 'jrugido', 'jqueja1', 'jqueja2', 'jqueja3', 'jcarga', 'jchoque', 'jpisa', 'jroca', 'jpilar', 'jgolpe', 'jmuere', 'gescupe']) SFX[n] = `./calabozo/x-${n}.mp3?v=4`;
+// catedral y efectos grabados que reemplazan a los de chiptune
+for (const n of ['c-pdespierta', 'c-psalta', 'c-pdispara', 'c-pmuere', 'c-golpe1', 'c-golpe2', 'c-oaro', 'c-opunta', 'c-opica', 'c-omuere', 'c-varita', 'c-corte', 'c-bomba', 'c-aros', 'c-rayo', 'c-bombota', 'c-bombota-sale', 'c-campana', 'g-hechizo', 'g-explosion', 'g-crack', 'g-desvio', 'g-curar', 'g-alarma']) SFX[n] = `./calabozo/x-${n}.mp3?v=5`;
 for (const n of Object.keys(SFX)) { const m = n.match(/^(.*\D)\d$/); if (m) (VAR[m[1]] ??= []).push(n); }
 // efectos en pixel (PVFX Foundry, CC0): [ancho, alto, pivote x, pivote y, [[x, y, ms] por cuadro]]
 const PV = {"golpe":[64,64,32,32,[[0,0,80],[64,0,80],[128,0,80],[192,0,80],[256,0,80],[320,0,80],[384,0,80],[448,0,80]]],"sangre":[80,80,40,42,[[0,0,65],[80,0,65],[160,0,65],[240,0,65],[320,0,65],[400,0,65],[480,0,65],[560,0,65],[0,80,65],[80,80,65],[160,80,65],[240,80,65],[320,80,65],[400,80,65],[480,80,65]]],"muere":[48,48,24,28,[[0,0,70],[48,0,70],[96,0,70],[144,0,70],[192,0,70],[240,0,70],[288,0,70],[336,0,70],[0,48,70],[48,48,70],[96,48,70],[144,48,70],[192,48,70]]],"muereB":[96,96,48,48,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,96,70],[96,96,70],[192,96,70],[288,96,70],[384,96,70],[480,96,70],[576,96,70],[672,96,70]]],"muereD":[112,108,56,54,[[0,0,70],[112,0,70],[224,0,70],[336,0,70],[448,0,70],[560,0,70],[672,0,70],[784,0,70],[0,108,70],[112,108,70],[224,108,70],[336,108,70],[448,108,70],[560,108,70]]],"tumba":[64,64,32,52,[[0,0,70],[64,0,70],[128,0,70],[192,0,70],[256,0,70],[320,0,70],[384,0,70],[448,0,70],[0,64,70],[64,64,70],[128,64,70],[192,64,70],[256,64,70],[320,64,70],[384,64,70],[448,64,70],[0,128,70]]],"circulo":[96,80,48,60,[[0,0,75],[96,0,75],[192,0,75],[288,0,75],[384,0,75],[480,0,75],[576,0,75],[672,0,75],[0,80,75],[96,80,75],[192,80,75],[288,80,75],[384,80,75],[480,80,75],[576,80,75],[672,80,75],[0,160,75],[96,160,75],[192,160,75]]],"vasija":[64,56,30,44,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,56,60],[64,56,60],[128,56,60],[192,56,60],[256,56,60],[320,56,60],[384,56,60],[448,56,60],[0,112,60],[64,112,60]]],"rodar":[78,58,39,46,[[0,0,60],[78,0,60],[156,0,60],[234,0,60],[312,0,60],[390,0,60],[468,0,60],[546,0,60],[0,58,60],[78,58,60]]],"dolor":[48,40,17,21,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,40,60],[48,40,60],[96,40,60]]],"hacha":[128,104,66,50,[[0,0,80],[128,0,80],[256,0,80],[384,0,80],[512,0,80],[640,0,80],[768,0,80],[896,0,80],[0,104,80]]],"giro":[120,72,60,34,[[0,0,60],[120,0,60],[240,0,60],[360,0,60],[480,0,60],[600,0,60],[720,0,60],[840,0,60],[0,72,60],[120,72,60],[240,72,60],[360,72,60],[480,72,60],[600,72,60]]],"flecha":[64,32,50,17,[[0,0,60],[64,0,60],[128,0,60],[192,0,60],[256,0,60],[320,0,60],[384,0,60],[448,0,60],[0,32,60],[64,32,60],[128,32,60],[192,32,60],[256,32,60],[320,32,60],[384,32,60],[448,32,60],[0,64,60]]],"pisa":[128,64,64,44,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,64,70],[128,64,70],[256,64,70],[384,64,70],[512,64,70],[640,64,70],[768,64,70],[896,64,70],[0,128,70],[128,128,70],[256,128,70]]],"crater":[96,64,48,40,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,64,70],[96,64,70],[192,64,70],[288,64,70],[384,64,70],[480,64,70],[576,64,70],[672,64,70],[0,128,70]]],"rugido":[128,104,64,58,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,104,70],[128,104,70],[256,104,70],[384,104,70],[512,104,70],[640,104,70],[768,104,70]]],"corazon":[32,40,16,27,[[0,0,70],[32,0,70],[64,0,70],[96,0,70],[128,0,70],[160,0,70],[192,0,70],[224,0,70],[0,40,70],[32,40,70]]],"aviso":[48,48,24,28,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,48,60],[48,48,60],[96,48,60],[144,48,60]]],"sombra":[64,44,32,22,[[0,0,65],[64,0,65],[128,0,65],[192,0,65],[256,0,65],[320,0,65],[384,0,65],[448,0,65],[0,44,65],[64,44,65],[128,44,65],[192,44,65],[256,44,65],[320,44,65],[384,44,65],[448,44,65],[0,88,65],[64,88,65],[128,88,65]]],"pico":[128,64,62,54,[[0,0,70],[128,0,70],[256,0,70],[384,0,70],[512,0,70],[640,0,70],[768,0,70],[896,0,70],[0,64,70],[128,64,70],[256,64,70],[384,64,70],[512,64,70],[640,64,70],[768,64,70],[896,64,70],[0,128,70],[128,128,70],[256,128,70],[384,128,70],[512,128,70],[640,128,70]]],"mareo":[48,32,24,16,[[0,0,75],[48,0,75],[96,0,75],[144,0,75],[192,0,75],[240,0,75],[288,0,75],[336,0,75],[0,32,75],[48,32,75],[96,32,75],[144,32,75],[192,32,75],[240,32,75],[288,32,75],[336,32,75]]],"furia":[64,64,32,54,[[0,0,75],[64,0,75],[128,0,75],[192,0,75],[256,0,75],[320,0,75],[384,0,75],[448,0,75],[0,64,75],[64,64,75],[128,64,75],[192,64,75]]],"berserk":[56,64,28,61,[[0,0,70],[56,0,70],[112,0,70],[168,0,70],[224,0,70],[280,0,70],[336,0,70],[392,0,70],[0,64,70],[56,64,70],[112,64,70],[168,64,70],[224,64,70],[280,64,70],[336,64,70],[392,64,70]]],"polvoC":[68,32,24,28,[[0,0,60],[68,0,60],[136,0,60],[204,0,60],[272,0,60],[340,0,60],[408,0,60],[476,0,60],[0,32,60],[68,32,60],[136,32,60],[204,32,60],[272,32,60]]],"lanza":[72,32,12,16,[[0,0,60],[72,0,60],[144,0,60],[216,0,60],[288,0,60],[360,0,60],[432,0,60],[504,0,60],[0,32,60],[72,32,60]]],"fuego":[96,64,72,38,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,64,70],[96,64,70],[192,64,70],[288,64,70],[384,64,70],[480,64,70],[576,64,70]]],"agua":[112,80,56,66,[[0,0,70],[112,0,70],[224,0,70],[336,0,70],[448,0,70],[560,0,70],[672,0,70],[784,0,70],[0,80,70],[112,80,70],[224,80,70],[336,80,70],[448,80,70],[560,80,70],[672,80,70],[784,80,70],[0,160,70],[112,160,70],[224,160,70],[336,160,70],[448,160,70],[560,160,70]]],"hojas":[80,56,40,28,[[0,0,65],[80,0,65],[160,0,65],[240,0,65],[320,0,65],[400,0,65],[480,0,65],[560,0,65],[0,56,65],[80,56,65],[160,56,65],[240,56,65],[320,56,65],[400,56,65],[480,56,65],[560,56,65],[0,112,65],[80,112,65]]],"arcano":[72,72,36,38,[[0,0,65],[72,0,65],[144,0,65],[216,0,65],[288,0,65],[360,0,65],[432,0,65],[504,0,65],[0,72,65],[72,72,65],[144,72,65],[216,72,65],[288,72,65],[360,72,65],[432,72,65],[504,72,65],[0,144,65],[72,144,65],[144,144,65],[216,144,65]]],"magia":[48,48,24,24,[[0,0,60],[48,0,60],[96,0,60],[144,0,60],[192,0,60],[240,0,60],[288,0,60],[336,0,60],[0,48,60],[48,48,60],[96,48,60],[144,48,60],[192,48,60],[240,48,60]]],"aterriza":[88,46,44,40,[[0,0,70],[88,0,70],[176,0,70],[264,0,70],[352,0,70],[440,0,70],[528,0,70],[616,0,70],[0,46,70],[88,46,70],[176,46,70],[264,46,70]]],"crit":[96,80,48,40,[[0,0,70],[96,0,70],[192,0,70],[288,0,70],[384,0,70],[480,0,70],[576,0,70],[672,0,70],[0,80,70],[96,80,70],[192,80,70]]],"grieta":[84,56,42,34,[[0,0,70],[84,0,70],[168,0,70],[252,0,70],[336,0,70],[420,0,70],[504,0,70],[588,0,70],[0,56,70],[84,56,70],[168,56,70],[252,56,70],[336,56,70],[420,56,70],[504,56,70],[588,56,70]]]};
@@ -249,7 +251,7 @@ export function iniciarCalabozo(dep) {
 
   // música (oleadas / jefe) y sonidos propios del calabozo; respetan los interruptores de música y sonido
   const MUS = {};
-  for (const n of ['calabozo', 'jefe']) { const a = new window.Audio(`./calabozo/m-${n}2.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
+  for (const [n, url] of [['calabozo', 'm-calabozo2'], ['jefe', 'm-jefe2'], ['catedral', 'c-ambiente'], ['catedralJefe', 'c-ambiente-jefe']]) { const a = new window.Audio(`./calabozo/${url}.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
   if (!precargarCalabozo(Audio)) { const t = setInterval(() => { if (precargarCalabozo(Audio)) clearInterval(t); }, 500); setTimeout(() => clearInterval(t), 15000); }
   let voces = 0, tema = null;
   const son = (n, vol = 1) => {
@@ -260,7 +262,7 @@ export function iniciarCalabozo(dep) {
     const src = c.createBufferSource(), g = c.createGain(); src.buffer = b; g.gain.value = Math.min(1, vol);
     src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start();
   };
-  const musica = (n) => { tema = n; };
+  const musica = (n) => { tema = maz === 'catedral' && n ? (n === 'jefe' ? 'catedralJefe' : 'catedral') : n; };
   // voz de Kiki: 10 frases cortas (arte temporal, ver LEEME de la catedral)
   const VOZ = []; let vozAct = null;
   const voz = (i) => { if (!Audio.sfxOn) return; if (!VOZ[i]) { VOZ[i] = new window.Audio(`./calabozo/temporal/catedral/voz-${i}.mp3?v=1`); } if (vozAct && !vozAct.ended) vozAct.pause(); vozAct = VOZ[i]; vozAct.currentTime = 0; vozAct.volume = 0.85; vozAct.play().catch(() => {}); };
@@ -368,9 +370,9 @@ export function iniciarCalabozo(dep) {
       for (const j of jarrones) if (j.hp > 0 && Math.hypot(j.x - cx, j.y - 6 - cy) < F.alcance + 8 && (F.arco >= 360 || F.tipo === 'estocada' || angDif(Math.atan2(j.y - 6 - cy, j.x - cx), a) < 1.4)) romper(j);
       for (let i = 0; i < (salaAct()?.campanas || 0); i++) { const [px, py] = PILARES[i]; if (Math.hypot(px - cx, py - 12 - cy) < F.alcance + 12) tocarCampana(i); }
       // muro agrietado de una sala secreta: tres golpes y se abre
-      if (mapa && salaId >= 0) for (const [d, id] of secretaJunto()) { const p = DIR_PUERTA[d]; if (Math.hypot(p.x - yo.x, p.y - yo.y) < 40) { const k = Math.min(id, salaId) + '-' + Math.max(id, salaId), n2 = (golpesMuro.get(k) || 0) + 1; golpesMuro.set(k, n2); temblor = Math.max(temblor, 2); vfx('vasija', p.x, p.y, 0.4); if (n2 >= 3) { abiertas.add(k); son('crack'); decir('¡Un pasadizo!', 1200); } else Audio.play('crack', {vol: 0.5}); } }
+      if (mapa && salaId >= 0) for (const [d, id] of secretaJunto()) { const p = DIR_PUERTA[d]; if (Math.hypot(p.x - yo.x, p.y - yo.y) < 40) { const k = Math.min(id, salaId) + '-' + Math.max(id, salaId), n2 = (golpesMuro.get(k) || 0) + 1; golpesMuro.set(k, n2); temblor = Math.max(temblor, 2); vfx('vasija', p.x, p.y, 0.4); if (n2 >= 3) { abiertas.add(k); son('crack'); decir('¡Un pasadizo!', 1200); } else son('g-crack', 0.5); } }
       // la espada desvía piedras enemigas
-      if (F.desvia) for (const b of balas) if (!b.mia && Math.hypot(b.x - cx, b.y - cy) < F.alcance + 6) { b.mia = true; b.vx *= -1.3; b.vy *= -1.3; b.a += Math.PI; b.dano = base; Audio.play('desvio'); fxAdd('impacto', {x: b.x, y: b.y, dur: 220}); }
+      if (F.desvia) for (const b of balas) if (!b.mia && Math.hypot(b.x - cx, b.y - cy) < F.alcance + 6) { b.mia = true; b.vx *= -1.3; b.vy *= -1.3; b.a += Math.PI; b.dano = base; son('g-desvio'); fxAdd('impacto', {x: b.x, y: b.y, dur: 220}); }
       son(F.tipo === 'giro' || q >= 4 || yo.combo === 2 ? 'corte_fuerte' : 'corte', 0.7);
       if (n) acerto(F.tipo === 'giro' || yo.combo === 2 ? 80 : 50);
     };
@@ -388,7 +390,7 @@ export function iniciarCalabozo(dep) {
     if (!e.jefe) { e.kx = Math.cos(a) * empuje * 9; e.ky = Math.sin(a) * empuje * 9; }
     flotar(String(Math.round(d * 10) / 10).replace('.', ','), e.x, e.y - 22 * (e.esc || 1), crit ? '#ffd84a' : e.jefe && e.st === 'aturdido' ? '#f7c548' : '#fff8e6', crit);
     vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
-    if (estilo.elemento === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (estilo.elemento === 'agua') vfx('agua', e.x, e.y, 0.35); else if (estilo.elemento === 'hojas') vfx('hojas', e.x, e.y - 8, 0.45); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(e.jefe || 'gPO'.includes(e.k) ? 'jgolpe' : 'carne', 0.8);
+    if (estilo.elemento === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (estilo.elemento === 'agua') vfx('agua', e.x, e.y, 0.35); else if (estilo.elemento === 'hojas') vfx('hojas', e.x, e.y - 8, 0.45); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(maz === 'catedral' ? 'c-golpe' : e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
     if (e.jefe && maz === 'catedral' && e.hp > 0 && clock > (e.vozT || 0) && e.st === 'piensa') { e.vozT = clock + 5000; voz(9); }
     if (e.hp <= 0) morir(e);
   }
@@ -400,15 +402,15 @@ export function iniciarCalabozo(dep) {
     const rr = Math.random(); if ('Gdo'.includes(e.k) && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
   function romper(j) {
-    j.hp = 0; Audio.play('crack'); vfx('vasija', j.x, j.y, 0.6);
+    j.hp = 0; son('g-crack'); vfx('vasija', j.x, j.y, 0.6);
     const r = Math.random(); items.push(...(r < 0.04 ? [{k: 'cristal'}] : r < 0.24 ? [{k: 'corazon'}] : r < 0.34 ? [{k: 'medio'}] : []).map((o) => ({...o, x: j.x, y: j.y, t0: clock})));
   }
   function herirme(d, de, inv = 900) {
     if (yo.hp <= 0 || yo.dios || clock < yo.inv || (yo.rodar && clock - yo.rodar.t0 < 250)) return false;
     d += ESC.dano; // monstruos de nivel alto pegan más
-    if (yo.escudo) { yo.escudo = false; yo.inv = clock + 700; Audio.play('desvio'); vfx('agua', yo.x, yo.y, 0.4); flotar('¡Bloqueo!', yo.x, yo.y - 26, '#6fc3ff'); return true; }
-    if (yo.arm > 0) { yo.arm--; yo.inv = clock + inv; temblor = 3; Audio.play('desvio', {vol: 0.7}); vfx('golpe', yo.x, yo.y - 12, 0.5); flotar('−1', yo.x, yo.y - 26, '#ffd84a'); return true; }
-    if (yo.cristal > 0) { yo.cristal--; yo.rompe = clock; yo.inv = clock + inv; temblor = 3; Audio.play('crack'); vfx('agua', yo.x, yo.y - 6, 0.4); flotar('¡Crac!', yo.x, yo.y - 26, '#bfe3ff'); return true; } // el corazón de cristal se rompe entero
+    if (yo.escudo) { yo.escudo = false; yo.inv = clock + 700; son('g-desvio'); vfx('agua', yo.x, yo.y, 0.4); flotar('¡Bloqueo!', yo.x, yo.y - 26, '#6fc3ff'); return true; }
+    if (yo.arm > 0) { yo.arm--; yo.inv = clock + inv; temblor = 3; son('g-desvio', 0.7); vfx('golpe', yo.x, yo.y - 12, 0.5); flotar('−1', yo.x, yo.y - 26, '#ffd84a'); return true; }
+    if (yo.cristal > 0) { yo.cristal--; yo.rompe = clock; yo.inv = clock + inv; temblor = 3; son('g-crack'); vfx('agua', yo.x, yo.y - 6, 0.4); flotar('¡Crac!', yo.x, yo.y - 26, '#bfe3ff'); return true; } // el corazón de cristal se rompe entero
     yo.hp = Math.max(0, Math.round((yo.hp - d) * 4) / 4); yo.inv = clock + inv; temblor = 5; son('dolor', 0.8); vfx('dolor', yo.x, yo.y - 12, 0.7);
     if (de) { const a = Math.atan2(yo.y - de.y, yo.x - de.x); yo.kx = Math.cos(a) * 140; yo.ky = Math.sin(a) * 140; }
     if (yo.hp <= 0) { yo.muerto = clock; Audio.play('ko'); fase = 'derrota'; faseT = clock; musica(null); }
@@ -427,7 +429,7 @@ export function iniciarCalabozo(dep) {
     if (salaAct()?.hoyo) { const ax = HOYO.rx + r, ay = HOYO.ry + r, dx = (o.x - HOYO.x) / ax, dy = (o.y - HOYO.y) / ay, d = Math.hypot(dx, dy); if (d < 1) { const k = d > 0.01 ? d : 1, ux = d > 0.01 ? dx : 0, uy = d > 0.01 ? dy : 1; o.x = HOYO.x + ux / k * ax; o.y = HOYO.y + uy / k * ay; } }
   }
   function tocarCampana(i) { // la campana aturde a todos los monstruos de la sala
-    if (clock - campanaT < 5000) return; campanaT = clock; temblor = Math.max(temblor, 3); son('estrella'); flotar('¡Dong!', PILARES[i][0], PILARES[i][1] - 40, '#bfe3ff');
+    if (clock - campanaT < 5000) return; campanaT = clock; temblor = Math.max(temblor, 3); son('c-campana'); flotar('¡Dong!', PILARES[i][0], PILARES[i][1] - 40, '#bfe3ff');
     for (const e of ene) if (!e.muerto) { e.aturde = clock + 1800; vfx('mareo', e.x, e.y - 22 * (e.esc || 1), 0.6, {sigue: e, loop: true, hasta: () => clock < e.aturde && !e.muerto}); }
   }
 
@@ -467,7 +469,7 @@ export function iniciarCalabozo(dep) {
       if (e > (p2 ? 650 : 1100)) { const op = maz === 'infierno' ? ['embiste', 'anillo', 'pisa', 'escombros', 'anillo', 'pilares'] : ['embiste', 'pisa', 'escombros', 'pilares']; j.st = op[(j.n++ + Math.floor(Math.random() * 2)) % op.length]; j.t = clock; j.dir = Math.atan2(yo.y - j.y, yo.x - j.x); j.hecho = 0; vfx('aviso', j.x, j.y - 46, 0.8, {sigue: j});
         if (j.st === 'pisa') vfx('grieta', j.x, j.y, 0.95);
         if (j.st === 'pisa') marcas.push({tipo: 'circulo', x: j.x, y: j.y, r: 38, t0: clock, dur: p2 ? 520 : 680, dano: 2, jefe: true});
-        if (j.st === 'escombros') { const n = p2 ? 10 : 6; for (let i = 0; i < n; i++) { const r = i ? 14 + Math.random() * 60 : 0, a2 = Math.random() * 7; marcas.push({tipo: 'roca', x: clamp(yo.x + Math.cos(a2) * r, X0, X1), y: clamp(yo.y + Math.sin(a2) * r, Y0, Y1), r: 12, t0: clock + i * 90, dur: 900, dano: 1}); vfx('sombra', marcas.at(-1).x, marcas.at(-1).y, 0.45, {t0: clock + i * 90}); } Audio.play('alarma', {vol: 0.5}); }
+        if (j.st === 'escombros') { const n = p2 ? 10 : 6; for (let i = 0; i < n; i++) { const r = i ? 14 + Math.random() * 60 : 0, a2 = Math.random() * 7; marcas.push({tipo: 'roca', x: clamp(yo.x + Math.cos(a2) * r, X0, X1), y: clamp(yo.y + Math.sin(a2) * r, Y0, Y1), r: 12, t0: clock + i * 90, dur: 900, dano: 1}); vfx('sombra', marcas.at(-1).x, marcas.at(-1).y, 0.45, {t0: clock + i * 90}); } son('g-alarma', 0.5); }
         if (j.st === 'pilares') { const n = p2 ? 8 : 5; for (let i = 0; i < n; i++) marcas.push({tipo: 'pilar', sigue: true, x: 0, y: 0, r: 11, t0: clock + i * (p2 ? 140 : 190), dur: 600, dano: 1}); }
       }
       return;
@@ -484,7 +486,7 @@ export function iniciarCalabozo(dep) {
     }
     if (j.st === 'anillo') { // infierno: anillos de fuego; los pilares te cubren
       const aviso = p2 ? 520 : 700, n = p2 ? 2 : 1;
-      if (e >= aviso && (j.hecho || 0) < n && e >= aviso + (j.hecho || 0) * 420) { const k = 14, gir = (j.hecho || 0) * Math.PI / k; j.hecho = (j.hecho || 0) + 1; temblor = 4; Audio.play('hechizo'); vfx('rugido', j.x, j.y - 16, 0.6); for (let i = 0; i < k; i++) { const aa = i / k * Math.PI * 2 + gir; balas.push({x: j.x, y: j.y - 12, vx: Math.cos(aa) * 95, vy: Math.sin(aa) * 95, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, fuego: true}); } }
+      if (e >= aviso && (j.hecho || 0) < n && e >= aviso + (j.hecho || 0) * 420) { const k = 14, gir = (j.hecho || 0) * Math.PI / k; j.hecho = (j.hecho || 0) + 1; temblor = 4; son('g-hechizo'); vfx('rugido', j.x, j.y - 16, 0.6); for (let i = 0; i < k; i++) { const aa = i / k * Math.PI * 2 + gir; balas.push({x: j.x, y: j.y - 12, vx: Math.cos(aa) * 95, vy: Math.sin(aa) * 95, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, fuego: true}); } }
       if (e > aviso + n * 420 + 500) { j.st = 'piensa'; j.t = clock; }
       return;
     }
@@ -529,7 +531,7 @@ export function iniciarCalabozo(dep) {
       if (m.st2) m.apuntaA = a; // sigue apuntando hasta soltar
       if (m.st2 && clock - m.st2 > 700) {
         m.st2 = 0;
-        if (D.abanico) { for (let i = 0; i < D.abanico; i++) { const aa = m.apuntaA + (i - (D.abanico - 1) / 2) * 0.3, v = 118; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 3200, t0: clock, r: 4, fuego: true}); } Audio.play('hechizo', {vol: 0.7}); }
+        if (D.abanico) { for (let i = 0; i < D.abanico; i++) { const aa = m.apuntaA + (i - (D.abanico - 1) / 2) * 0.3, v = 118; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 3200, t0: clock, r: 4, fuego: true}); } son('g-hechizo', 0.7); }
         else { const v = 150; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true}); son('aflecha', 0.8); }
       }
     } else if (m.k === 'g') { // gárgola: guarda distancia y escupe piedras con aviso
@@ -551,18 +553,19 @@ export function iniciarCalabozo(dep) {
   // ---------- catedral: pilar vivo, ojo alado y Kiki ----------
   const tiro = (x, y, aa, v, spr, o = {}) => balas.push({x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, spr, ...o});
   function morirCatedral(e) {
-    if (e.jefe) { voz(10); musica(null); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); Audio.play('explosion_chica'); fase = 'victoria'; faseT = clock; return; }
-    son(e.k === 'P' ? 'jroca' : 'jgolpe', 0.8); efc.push({k: 'estalla', x: e.x, y: e.y + (e.k === 'O' ? -2 : 6), t0: clock, dur: 420, esc: e.k === 'O' ? 1.1 : 1.3});
+    if (e.jefe) { voz(10); musica(null); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); son('c-bombota'); fase = 'victoria'; faseT = clock; return; }
+    son(e.k === 'P' ? 'c-pmuere' : 'c-omuere', 0.8); efc.push({k: 'estalla', x: e.x, y: e.y + (e.k === 'O' ? -2 : 6), t0: clock, dur: 420, esc: e.k === 'O' ? 1.1 : 1.3});
     const rr = Math.random(); if (e.k === 'O' && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
   function iaPilar(m, dt, d, a) {
-    if (m.st === 'oculto') { if (d < 64 || clock - m.t > m.espera) { m.st = 'sale'; m.t = clock; son('jroca', 0.5); temblor = Math.max(temblor, 1.5); } return; }
+    if (m.st === 'oculto') { if (d < 64 || clock - m.t > m.espera) { m.st = 'sale'; m.t = clock; son('c-pdespierta', 0.7); temblor = Math.max(temblor, 1.5); } return; }
     if (m.st === 'sale') { if (clock - m.t > 440) { m.st = 'anda'; m.t = clock; } return; }
     const e = (clock - m.t) % 1000, aire = e < 420;
+    if (m.enAire && !aire) son('c-psalta', 0.35); m.enAire = aire;
     m.alto = aire ? Math.sin(e / 420 * Math.PI) * 10 : 0;
     if (aire && !m.carga) { m.x += Math.cos(a) * ENEM.P.vel * 2.6 * dt; m.y += Math.sin(a) * ENEM.P.vel * 2.6 * dt; }
     if (!m.carga && clock > m.tiro && d < 230 && !aire) { m.carga = clock; m.apuntaA = a; }
-    if (m.carga && clock - m.carga > 380) { m.carga = 0; m.tiro = clock + 2300 + Math.random() * 900; tiro(m.x, m.y - 22, Math.atan2(yo.y - 8 - (m.y - 22), yo.x - m.x), 95, 'pilar-bala'); son('gescupe', 0.5); }
+    if (m.carga && clock - m.carga > 380) { m.carga = 0; m.tiro = clock + 2300 + Math.random() * 900; tiro(m.x, m.y - 22, Math.atan2(yo.y - 8 - (m.y - 22), yo.x - m.x), 95, 'pilar-bala'); son('c-pdispara', 0.6); }
     if (d < m.r + 7 && m.alto < 3 && clock > (m.toque || 0)) { m.toque = clock + 700; herirme(1, m); }
     chocar(m, m.r);
   }
@@ -576,9 +579,9 @@ export function iniciarCalabozo(dep) {
     if (m.st === 'carga') {
       if (m.ataque !== 'aro') m.apuntaA = clock - m.t < 400 ? a : m.apuntaA;
       if (clock - m.t > (m.ataque === 'pica' ? 480 : 620)) {
-        if (m.ataque === 'aro') { const k = 10, g = Math.random(); for (let i = 0; i < k; i++) tiro(m.x, m.y - 14, (i + g) / k * Math.PI * 2, 68, 'ojo-aro'); Audio.play('hechizo', {vol: 0.45}); }
-        else if (m.ataque === 'punta') { for (const da of [-0.22, 0, 0.22]) tiro(m.x, m.y - 14, m.apuntaA + da, 135, 'ojo-punta', {gira: true, r: 3}); son('gescupe', 0.6); }
-        if (m.ataque === 'pica') { m.st = 'pica'; m.t = clock; m.pego = 0; son('bembiste', 0.7); return; }
+        if (m.ataque === 'aro') { const k = 10, g = Math.random(); for (let i = 0; i < k; i++) tiro(m.x, m.y - 14, (i + g) / k * Math.PI * 2, 68, 'ojo-aro'); son('c-oaro', 0.7); }
+        else if (m.ataque === 'punta') { for (const da of [-0.22, 0, 0.22]) tiro(m.x, m.y - 14, m.apuntaA + da, 135, 'ojo-punta', {gira: true, r: 3}); son('c-opunta', 0.7); }
+        if (m.ataque === 'pica') { m.st = 'pica'; m.t = clock; m.pego = 0; son('c-opica', 0.7); return; }
         m.st = 'anda'; m.t = clock; m.tiro = clock + 2100 + Math.random() * 900;
       }
       chocar(m, m.r); return;
@@ -601,13 +604,13 @@ export function iniciarCalabozo(dep) {
     }
     if (j.st === 'varita') {
       const n = p2 ? 2 : 1;
-      if (j.hecho < n && e >= 500 + j.hecho * 450) { j.hecho++; Audio.play('hechizo', {vol: 0.7}); for (let i = -2; i <= 2; i++) tiro(j.x, j.y - 24, a + i * 0.26, p2 ? 112 : 98, p2 ? 'corazon' : 'bala-gato', {r: 5}); }
+      if (j.hecho < n && e >= 500 + j.hecho * 450) { j.hecho++; son('c-varita', 0.8); for (let i = -2; i <= 2; i++) tiro(j.x, j.y - 24, a + i * 0.26, p2 ? 112 : 98, p2 ? 'corazon' : 'bala-gato', {r: 5}); }
       if (e > 500 + n * 450 + 400) listo(); return;
     }
     if (j.st === 'corte') {
       if (e < 450) { if (d > 30) { j.x += Math.cos(a) * 170 * dt; j.y += Math.sin(a) * 170 * dt; chocar(j, j.r); } j.dir = a; return; }
       if (!j.hecho) { j.hecho = 1; marcas.push({tipo: 'circulo', x: j.x + Math.cos(j.dir) * 22, y: j.y + Math.sin(j.dir) * 22, r: 30, t0: clock, dur: j.dur, dano: 1, jefe: true}); }
-      if (e >= 450 + j.dur && j.hecho === 1) { j.hecho = 2; son('corte_fuerte', 0.7); temblor = 3; }
+      if (e >= 450 + j.dur && j.hecho === 1) { j.hecho = 2; son('c-corte', 0.8); temblor = 3; }
       if (e > 450 + j.dur + 520) listo(); return;
     }
     if (j.st === 'bombas') {
@@ -616,7 +619,7 @@ export function iniciarCalabozo(dep) {
     }
     if (j.st === 'carriles') { // filas de aros desde un costado, con un hueco para pasar
       const n = p2 ? 4 : 3;
-      if (j.hecho < n && e >= 400 + j.hecho * 800) { const izq = (j.hecho + j.n) % 2 === 0, filas = Math.floor((Y1 - Y0) / 16) + 1, g = Math.floor(Math.random() * (filas - 2)); j.hecho++; Audio.play('hechizo', {vol: 0.5});
+      if (j.hecho < n && e >= 400 + j.hecho * 800) { const izq = (j.hecho + j.n) % 2 === 0, filas = Math.floor((Y1 - Y0) / 16) + 1, g = Math.floor(Math.random() * (filas - 2)); j.hecho++; son('c-aros', 0.7);
         for (let f = 0; f < filas; f++) if (f !== g && f !== g + 1) tiro(izq ? X0 - 6 : X1 + 6, Y0 - 4 + f * 16, izq ? 0 : Math.PI, 85, 'aro', {r: 5, vida: 5200}); }
       if (e > 400 + n * 800 + 600) listo(); return;
     }
@@ -625,7 +628,7 @@ export function iniciarCalabozo(dep) {
       if (e > 1900) listo(); return;
     }
     if (j.st === 'bombota') {
-      if (!j.hecho) { j.hecho = 1; efc.push({k: 'bombota', x: j.x, y: j.y + 6, t0: clock, dur: 4400, suelo: false}); Audio.play('hechizo'); }
+      if (!j.hecho) { j.hecho = 1; efc.push({k: 'bombota', x: j.x, y: j.y + 6, t0: clock, dur: 4400, suelo: false}); son('c-bombota-sale', 0.8); }
       if (e > 900) listo(); return;
     }
     listo();
@@ -634,7 +637,7 @@ export function iniciarCalabozo(dep) {
     for (const ef of efc) {
       if (ef.k !== 'bombota' || ef.fin) continue;
       const a = Math.atan2(yo.y - ef.y, yo.x - ef.x), age = clock - ef.t0; ef.x += Math.cos(a) * 44 * dt; ef.y += Math.sin(a) * 44 * dt;
-      if (dist(ef, yo) < 14 || age > 3900 || (jefe?.muerto)) { ef.fin = 1; if (jefe?.muerto) continue; efc.push({k: 'explosion', x: ef.x, y: ef.y + 10, t0: clock, dur: 900, esc: 1.4}); Audio.play('explosion_chica'); temblor = 6; if (dist(ef, yo) < 40) herirme(2, ef); }
+      if (dist(ef, yo) < 14 || age > 3900 || (jefe?.muerto)) { ef.fin = 1; if (jefe?.muerto) continue; efc.push({k: 'explosion', x: ef.x, y: ef.y + 10, t0: clock, dur: 900, esc: 1.4}); son('c-bombota'); temblor = 6; if (dist(ef, yo) < 40) herirme(2, ef); }
     }
     efc = efc.filter((ef) => !ef.fin && clock - ef.t0 < ef.dur);
   }
@@ -721,7 +724,7 @@ export function iniciarCalabozo(dep) {
       if (mouse && !tocando) { yo.a = mira(); }
       yo.flip = Math.cos(yo.a) < 0;
       yo.energia = Math.min(100, yo.energia + 20 * dt);
-      for (const it of items) if (!it.tomado && Math.hypot(it.x - yo.x, it.y - yo.y) < 12) { if (it.k === 'cristal' && yo.cristal >= 2) continue; it.tomado = 1; if (it.k === 'cristal') { yo.cristal = (yo.cristal || 0) + 1; Audio.play('curar'); vfx('agua', yo.x, yo.y - 8, 0.4); flotar('+1', yo.x, yo.y - 24, '#bfe3ff'); continue; } const cu = it.k === 'medio' ? 0.5 : 1; yo.hp = Math.min(yo.max, yo.hp + cu); Audio.play('curar'); vfx('magia', yo.x, yo.y - 12, 0.5); flotar(cu < 1 ? '+½' : '+1', yo.x, yo.y - 24, '#6fc3ff'); }
+      for (const it of items) if (!it.tomado && Math.hypot(it.x - yo.x, it.y - yo.y) < 12) { if (it.k === 'cristal' && yo.cristal >= 2) continue; it.tomado = 1; if (it.k === 'cristal') { yo.cristal = (yo.cristal || 0) + 1; son('g-curar'); vfx('agua', yo.x, yo.y - 8, 0.4); flotar('+1', yo.x, yo.y - 24, '#bfe3ff'); continue; } const cu = it.k === 'medio' ? 0.5 : 1; yo.hp = Math.min(yo.max, yo.hp + cu); son('g-curar'); vfx('magia', yo.x, yo.y - 12, 0.5); flotar(cu < 1 ? '+½' : '+1', yo.x, yo.y - 24, '#6fc3ff'); }
     }
     if (maz === 'catedral') efectosCatedral(dt);
     // enemigos
@@ -742,13 +745,13 @@ export function iniciarCalabozo(dep) {
         for (const j of jarrones) if (j.hp > 0 && Math.hypot(b.x - j.x, b.y - j.y + 6) < 8) { romper(j); fuera = true; }
         for (let i = 0; i < (salaAct()?.campanas || 0); i++) if (Math.hypot(b.x - PILARES[i][0], b.y - PILARES[i][1] + 12) < 12) { tocarCampana(i); fuera = true; } }
       else if (Math.hypot(b.x - yo.x, b.y - (yo.y - 8)) < 7 && herirme(b.dano, b)) fuera = true;
-      if (fuera) { b.fin = 1; if (b.spr) { efc.push({k: 'estalla', x: b.x, y: b.y + 6, t0: clock, dur: 320, esc: 0.5}); continue; } if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else if (b.fuego) vfx('fuego', b.x + 8, b.y, 0.3, {desde: 300}); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) { vfx('arcano', b.x, b.y, b.radio * 2.2 / 72); Audio.play('explosion_chica'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); } }
+      if (fuera) { b.fin = 1; if (b.spr) { efc.push({k: 'estalla', x: b.x, y: b.y + 6, t0: clock, dur: 320, esc: 0.5}); continue; } if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else if (b.fuego) vfx('fuego', b.x + 8, b.y, 0.3, {desde: 300}); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) { vfx('arcano', b.x, b.y, b.radio * 2.2 / 72); son('g-explosion'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); } }
     }
     balas = balas.filter((b) => !b.fin);
     // marcas del jefe (avisos que pegan)
     for (const mk of marcas) {
       if (mk.sigue && !mk.fijo && clock >= mk.t0) { mk.fijo = 1; mk.x = clamp(yo.x + (yo.kx || 0) * 0.05, X0, X1); mk.y = yo.y; }
-      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) { if (mk.tipo === 'circulo' && clock - yo.rodarT < 380) flotar('¡Esquivado!', yo.x, yo.y - 26, '#bfe3ff'); else herirme(mk.dano, mk); } if (mk.tipo === 'bomba') { efc.push({k: 'estalla', x: mk.x, y: mk.y + 8, t0: clock, dur: 400, esc: 1}); Audio.play('explosion_chica', {vol: 0.5}); temblor = Math.max(temblor, 2); } if (mk.tipo === 'rayo') { efc.push({k: 'rayo', x: mk.x, y: mk.y + 6, t0: clock, dur: 420, esc: 1}); Audio.play('hechizo', {vol: 0.6}); temblor = Math.max(temblor, 3); } if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo' && mk.tipo !== 'bomba' && mk.tipo !== 'rayo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
+      if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) { if (mk.tipo === 'circulo' && clock - yo.rodarT < 380) flotar('¡Esquivado!', yo.x, yo.y - 26, '#bfe3ff'); else herirme(mk.dano, mk); } if (mk.tipo === 'bomba') { efc.push({k: 'estalla', x: mk.x, y: mk.y + 8, t0: clock, dur: 400, esc: 1}); son('c-bomba', 0.6); temblor = Math.max(temblor, 2); } if (mk.tipo === 'rayo') { efc.push({k: 'rayo', x: mk.x, y: mk.y + 6, t0: clock, dur: 420, esc: 1}); son('c-rayo', 0.8); temblor = Math.max(temblor, 3); } if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo' && mk.tipo !== 'bomba' && mk.tipo !== 'rayo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
     }
     marcas = marcas.filter((mk) => !mk.pego || clock - mk.pego < (mk.tipo === 'pilar' ? 450 : 250));
     // anillos del golpe: si ruedas cuando te alcanzan (o justo antes), los cruzas sin daño
