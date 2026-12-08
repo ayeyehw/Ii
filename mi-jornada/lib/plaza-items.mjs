@@ -149,4 +149,4 @@ export function migrateLegacy(room, owner, kinds, {now = Date.now(), por = ''} =
 }
 
 // Lo que ve el navegador: nunca el owner (puede ser un correo), solo si está ligado.
-export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar});
+export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar, fo: it.fo || 0});

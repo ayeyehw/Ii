@@ -8,6 +8,8 @@ import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-ca
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
+import {botinCalabozo, armasDelDia, precioArma} from './plaza-botin.mjs';
+import {costoForja} from './plaza-forja.mjs';
 import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
@@ -64,6 +66,7 @@ export function cleanProfile(x, seedLook) {
     legacy: p.migrated ? [] : (Array.isArray(p.legacy) ? p.legacy : Array.isArray(p.inv) ? p.inv : []).filter((k) => LEGACY[k]).slice(0, 12),
     migrated: !!p.migrated,
     coins: Number.isInteger(p.coins) && p.coins >= 0 ? Math.min(p.coins, 999999) : START_COINS,
+    cristales: Number.isInteger(p.cristales) && p.cristales > 0 ? Math.min(p.cristales, 9999) : 0, // cristales de forja
     own, look: !x ? {c: own.includes(seed) ? seed : own[0]} : own.includes(look.c) ? look : {c: own[0]},
     day: typeof p.day === 'string' ? p.day : '', pity: Number.isInteger(p.pity) ? p.pity : 0, rolls: Number.isInteger(p.rolls) ? p.rolls : 0, pityL: Number.isInteger(p.pityL) && p.pityL > 0 ? p.pityL : 0,
     bench: p.bench && typeof p.bench.day === 'string' && Array.isArray(p.bench.set) ? {day: p.bench.day, set: p.bench.set.filter(Number.isInteger).slice(0, 8), done: !!p.bench.done} : {day: '', set: [], done: false},
@@ -128,14 +131,14 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, cristales: f.cristales || 0, own: [...f.own], look: f.look, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
 function refresh(room, p, now) {
   const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
   let w = null;
-  for (const it of bag.values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]) w = {k: it.tpl, fam: famDe(it.tpl), q: it.q ?? TEMPLATES[it.tpl].q, set: TEMPLATES[it.tpl].set || null};
+  for (const it of bag.values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]) w = {k: it.tpl, fam: famDe(it.tpl), q: it.q ?? TEMPLATES[it.tpl].q, set: TEMPLATES[it.tpl].set || null, el: TEMPLATES[it.tpl].el || null, fo: it.fo || 0};
   const old = p.weapon && typeof p.weapon === 'object' ? p.weapon : null;
   const changed = JSON.stringify(w) !== JSON.stringify(old) || c.maxHp !== maxOf(p);
   // p.hp no se toca: hpNow ya topa con la vida máxima nueva (reescribirla contaba dos veces la regeneración).
@@ -148,8 +151,9 @@ const conns = (room, owner) => [...room.players].filter(([, q]) => q.owner === o
 // Premio a alguien (por owner): si no cabe, se pierde y se avisa.
 // Objeto por vencer al jefe: uno que quepa en la mochila; si está llena del todo, se paga en monedas.
 const PAGO_SIN_ESPACIO = 30;
-function premioJefe(room, p, now) {
-  const caben = PRIZE_POOL.filter((k) => canAdd(room, p.owner, k));
+function premioJefe(room, p, now, tpl = null) {
+  if (tpl && canAdd(room, p.owner, tpl)) return award(room, p.owner, tpl, now);
+  const caben = tpl ? [] : PRIZE_POOL.filter((k) => canAdd(room, p.owner, k));
   if (caben.length) return award(room, p.owner, pick(caben), now);
   const f = prof(room, p); f.coins += PAGO_SIN_ESPACIO;
   return [{to: 'self', msg: {t: 'full', k: null, coins: PAGO_SIN_ESPACIO}}, meMsg(room, p)];
@@ -696,12 +700,40 @@ export function handle(room, connId, msg, now) {
       if (run && msg.id === run.id) f.calRun = null; // una partida se cobra una sola vez
       if (xp) f.xp = Math.min(1e7, (f.xp || 0) + xp);
       const sube = nivelDe(f.xp).nivel > antes ? nivelDe(f.xp).nivel : 0;
-      // vencer al jefe da un objeto sí o sí, aunque ya no queden monedas del día
-      const objeto = () => valida?.objeto ? premioJefe(room, p, now) : [];
-      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe}}, meMsg(room, p), ...objeto()]);
+      // el botín (arma del jefe, cofres, cristales) se da sí o sí, aunque ya no queden monedas del día
+      const bot = valida && run ? botinCalabozo(run, valida, msg.cofres) : {armas: [], cristales: 0};
+      f.cristales = Math.min(9999, (f.cristales || 0) + bot.cristales);
+      const objeto = () => bot.armas.flatMap((tpl) => premioJefe(room, p, now, tpl));
+      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe, cristales: bot.cristales}}, meMsg(room, p), ...objeto()]);
       f.calDia = {d: hoy, n: pagadas + 1};
       f.coins += r.coins;
-      return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube}}, meMsg(room, p), ...objeto()]);
+      return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube, cristales: bot.cristales}}, meMsg(room, p), ...objeto()]);
+    }
+    case 'forjar': { // el herrero sube un arma +1 (en la mochila o en la mano)
+      if (slow(p, 'forjar', 300, now)) return done([]);
+      const it = bagOf(room, p.owner).get(String(msg.uid || '')), t = it && TEMPLATES[it.tpl];
+      if (!t || t.slot !== 'arma' || t.unico) return done([]);
+      const c = costoForja(t.q, it.fo || 0), no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}]);
+      if (!c) return no('max', 'Ya está forjada al máximo.');
+      if (f.coins < c.monedas) return no('falta', 'Te faltan monedas.');
+      if ((f.cristales || 0) < c.cristales) return no('cristales', 'Te faltan cristales de forja.');
+      f.coins -= c.monedas; f.cristales = (f.cristales || 0) - c.cristales;
+      it.fo = (it.fo || 0) + 1; hist(it, `Forjada a +${it.fo}`); (room.dirty ||= new Set()).add(it.uid);
+      const out = [{to: 'self', msg: {t: 'forjado', it: pubInst(it)}}, meMsg(room, p)];
+      if (it.lugar === 'equipo:arma' && refresh(room, p, now)) out.push(gearMsg(p));
+      return done(out);
+    }
+    case 'armeria': return done([{to: 'self', msg: {t: 'armeria', day: today(now), armas: armasDelDia(today(now)).map((tpl) => ({tpl, precio: precioArma(tpl)}))}}]);
+    case 'comprarArma': {
+      if (slow(p, 'comprarArma', 400, now)) return done([]);
+      const tpl = String(msg.tpl || ''), no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}]);
+      if (!armasDelDia(today(now)).includes(tpl)) return no('no', 'Esa arma no está hoy en la armería.');
+      if (f.coins < precioArma(tpl)) return no('falta', 'Te faltan monedas.');
+      if (!canAdd(room, p.owner, tpl)) return full(tpl);
+      const it = rollItem(tpl, {now, por: p.name, serials: room.serials});
+      if (!it || !addItem(room, p.owner, it)) return done([]);
+      f.coins -= precioArma(tpl);
+      return done([{to: 'self', msg: {t: 'armaComprada', it: pubInst(it)}}, meMsg(room, p)]);
     }
     case 'cambiar': {
       if (slow(p, 'cambiar', 250, now) || !cambiarArmas(room, p.owner)) return done([]);

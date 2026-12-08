@@ -2,6 +2,8 @@
 // Calidades: 0 gris, 1 blanco, 2 verde, 3 azul, 4 morado, 5 naranja (legendario/único).
 // Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (vida), cri (prob. crítico), vel (velocidad), def (defensa), dcr (daño crítico).
 
+import {ARMAS} from './plaza-armas-lista.mjs';
+
 const T = {};
 const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
 const gear = (id, name, slot, q, icon, st, o = {}) => def(id, {name, cat: 'equipo', sub: o.sub || subOf(slot), slot, q, icon, st, ilvl: 5 + q * 5, precio: 4 + q * q * 6, liga: q >= 3 ? 'al_equipar' : 'libre', ...o});
@@ -55,6 +57,16 @@ gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cr
 gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'pp_baston_madera', {int: [1, 3]}, {sub: 'bastones', fam: 'baston'});
 gear('baston_musgo', 'Bastón de musgo', 'arma', 2, 'pp_baston_esmeralda', {int: [2, 4]}, {sub: 'bastones', fam: 'baston', set: 'bosque'});
 gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4, 6], fue: [1, 2], dcr: [8, 14]}, {sub: 'bastones', fam: 'baston', set: 'brasa'});
+// ── armas de las mazmorras (art/armas/armar.py): estadística de su familia según la calidad; el.: elemento del golpe ──
+const ARMA_ST = {espada: 'fue', hacha: 'fue', martillo: 'fue', lanza: 'fue', arco: 'agi', tirador: 'agi', baston: 'int'};
+const ARMA_SUB = {espada: 'espadas', hacha: 'hachas', martillo: 'martillos', lanza: 'lanzas', arco: 'arcos', tirador: 'tirador', baston: 'bastones'};
+for (const [id, name, fam, q, el] of ARMAS) {
+  const st = {[ARMA_ST[fam]]: [q, q * 2]};
+  if (q >= 3) st.cri = [1, q - 1];
+  if (q >= 5) st.dcr = [10, 20];
+  if (fam === 'martillo') st.agu = [1, q];
+  gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true});
+}
 // ── mano secundaria ──
 gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3], def: [2, 3]}, {sub: 'escudos'});
 gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2], def: [3, 5]}, {sub: 'escudos', set: 'guardian'});

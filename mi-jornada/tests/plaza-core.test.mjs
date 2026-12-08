@@ -587,3 +587,49 @@ test('calabozo: si el teléfono se reconecta a mitad de partida, igual paga y da
  assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,39);
  assert.ok(out.some((o)=>o.msg?.t==='prize'));
 });
+
+// ── Armas: jefe, cofres, forja y armería ──
+import {RANGO_Q,armasDelDia,precioArma,cofresDe} from '../lib/plaza-botin.mjs';
+import {costoForja} from '../lib/plaza-forja.mjs';
+test('calabozo: el jefe suelta un arma de la mejor calidad de su mazmorra y da cristales',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true,cofres:0},300000);
+ const pr=out.find((o)=>o.msg?.t==='prize').msg.it;
+ assert.equal(TEMPLATES[pr.tpl].slot,'arma');assert.equal(TEMPLATES[pr.tpl].q,RANGO_Q.cripta[1]);
+ assert.equal(F(r,'ana').cristales,3);assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.cristales,3);
+ assert.equal(out.find((o)=>o.msg?.t==='me').msg.cristales,3);
+ assert.equal(cleanProfile({cristales:7}).cristales,7);assert.equal(cleanProfile({cristales:-1}).cristales,0);
+});
+test('calabozo: los cofres no pueden ser más que los del mapa',()=>{
+ const r=createRoom();enter(r,'c1','ana');
+ const m=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg;
+ const tope=cofresDe({seed:m.seed,maz:'cripta'});
+ const out=handle(r,'c1',{t:'calabozoFin',id:m.id,olas:2,jefe:false,cofres:500},300000);
+ const armas=out.filter((o)=>o.msg?.t==='prize').length;
+ assert.equal(armas+F(r,'ana').cristales,tope);
+});
+test('forja: sube +1 cobrando monedas y cristales; sin plata no; el arma en la mano muestra su forja',()=>{
+ const r=createRoom();enter(r,'c1','ana');const f=F(r,'ana');
+ const it=give(r,'ana','hx044');handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},100);
+ f.coins=0;assert.equal(self(handle(r,'c1',{t:'forjar',uid:it.uid},1000),'aviso').k,'falta');
+ f.coins=10000;f.cristales=0;
+ for(let k=0;k<3;k++)assert.ok(self(handle(r,'c1',{t:'forjar',uid:it.uid},2000+k*1000),'forjado'));
+ assert.equal(self(handle(r,'c1',{t:'forjar',uid:it.uid},9000),'aviso').k,'cristales');
+ f.cristales=99;const c0=f.coins,cost=costoForja(TEMPLATES.hx044.q,3);
+ const out=handle(r,'c1',{t:'forjar',uid:it.uid},12000);
+ assert.equal(self(out,'forjado').it.fo,4);assert.equal(f.coins,c0-cost.monedas);assert.equal(f.cristales,99-cost.cristales);
+ assert.equal(P(r,'c1').weapon.fo,4);assert.ok(out.some((o)=>o.msg.t==='gear'));
+ it.fo=10;assert.equal(self(handle(r,'c1',{t:'forjar',uid:it.uid},15000),'aviso').k,'max');
+ const casco=give(r,'ana','casco_cuero');assert.equal(handle(r,'c1',{t:'forjar',uid:casco.uid},18000).length,0);
+});
+test('armería: lista del día y comprar un arma de la lista',()=>{
+ const r=createRoom();enter(r,'c1','ana');const f=F(r,'ana');
+ const lista=self(handle(r,'c1',{t:'armeria'},1000),'armeria');
+ assert.deepEqual(lista.armas.map((a)=>a.tpl),armasDelDia(today(1000)));
+ const tpl=lista.armas[0].tpl;f.coins=precioArma(tpl)-1;
+ assert.equal(self(handle(r,'c1',{t:'comprarArma',tpl},2000),'aviso').k,'falta');
+ f.coins=precioArma(tpl);const out=handle(r,'c1',{t:'comprarArma',tpl},3000);
+ assert.equal(self(out,'armaComprada').it.tpl,tpl);assert.equal(f.coins,0);
+ assert.equal(self(handle(r,'c1',{t:'comprarArma',tpl:'espada_piedra'},4000),'aviso').k,'no');
+});
