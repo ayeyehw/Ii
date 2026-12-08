@@ -1,0 +1,33 @@
+ARTE TEMPORAL DE LAS SALAS (prototipo, solo para uso privado)
+Estas piezas son de relleno mientras se encarga arte propio a un artista.
+Vienen de hojas de sprites de otros juegos y NO se pueden publicar ni vender.
+Al tener el arte nuevo, se reemplaza cada archivo por uno del mismo tamaño aproximado y mismo nombre.
+
+Archivo               Uso en el juego                                  Tamaño
+alfombra.png          piso de la capilla (se repite)                   28x20
+vitral.png            ventana del muro de la capilla                   22x36
+vitral-naranja.png    ventana del muro de la capilla                   18x33
+columna.png           pilar de capilla, biblioteca y campanario        ~22x52
+estante.png           muro de la biblioteca (se repite)                61x32
+piso-madera.png       piso de la biblioteca (se repite)                56x17
+campana.png           campana que aturde a los monstruos al golpearla  35x34
+hielo.png             piso de la sala helada (se repite)               30x30
+muro-hielo.png        muro de la sala helada (se repite)               48x48
+caramb.png            carámbanos bajo el muro helado                   46x18
+cristales.png         cristalitos en el piso helado                    12x9
+cristal.png           pilar de hielo                                   19x26
+cristal-b.png         pilar de hielo (otra forma)                      19x26
+seto.png              muro del bosque escarlata (se repite)            59x34
+arbol-estrella.png    pilar del bosque escarlata                       38x45
+arbusto.png           pilar del bosque escarlata                       42x40
+arbol-oscuro.png      pilar del bosque escarlata                       36x36
+tocon.png             tronco cortado en el piso escarlata              18x14
+hoyo.png              abismo al medio de la sala                       34x37 (se estira)
+pilar-blanco.png      pilar de la sala del abismo                      17x35
+bomba.png             bomba que explota al golpearla                   23x17
+explosion.png         explosión, 16 cuadros de 35x50 en tira           560x50
+fuente.png            fuente oscura de la sala secreta, 3 cuadros      105x83
+fuente-base.png       base de la fuente                                62x22
+grilla.png            piso animado de la sala del jefe, 10 cuadros     352x1600
+(roca-nieve, pino, sofa, nieve, piso-hielo, pilar-hueco, pilar-oscuro, campana-b, bomba-grande:
+ recortadas de sobra, todavía sin uso)

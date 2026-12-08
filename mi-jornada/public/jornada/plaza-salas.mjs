@@ -10,6 +10,14 @@ const BANDO = {
   fortaleza: {pelea: 'zzoabbgg', elite: 'dG'},
   infierno: {pelea: 'iiibbgd', elite: 'dd'},
 };
+// Temas de sala: cambian el piso, los muros y lo que hay adentro (hoyo, bombas, campanas, hielo).
+export const TEMAS = {
+  cripta: ['piedra', 'capilla', 'biblioteca', 'abismo', 'escarlata'],
+  fortaleza: ['piedra', 'biblioteca', 'campanario', 'helada', 'bombas', 'capilla'],
+  infierno: ['piedra', 'abismo', 'bombas', 'escarlata', 'campanario'],
+};
+export const HOYO = {x: 192, y: 140, rx: 32, ry: 24}; // el abismo del medio (elipse)
+const fueraHoyo = ([x, y], m) => ((x - HOYO.x) / (HOYO.rx + m)) ** 2 + ((y - HOYO.y) / (HOYO.ry + m)) ** 2 >= 1;
 const DIRS = [[0, -1, 'n'], [0, 1, 's'], [1, 0, 'e'], [-1, 0, 'o']];
 
 // Azar con semilla (mulberry32): el mismo número da siempre la misma secuencia.
@@ -53,6 +61,20 @@ function jarronesAzar(r, pilares) {
     if ([...out, ...pilares].every(([x, y]) => Math.hypot(x - p[0], y - p[1]) > 26)) out.push(p);
   }
   return out;
+}
+function temas(r, m) {
+  const especial = {entrada: 'piedra', jefe: 'jefe', secreta: 'fuente'}, lista = TEMAS[m.maz] || TEMAS.cripta;
+  let bolsa = [];
+  for (const s of m.salas) {
+    if (especial[s.tipo]) { s.tema = especial[s.tipo]; continue; }
+    const vale = (t) => (t !== 'abismo' && t !== 'bombas') || s.tipo === 'pelea' || s.tipo === 'elite';
+    const usados = new Set(vecinos(m, s).map((v) => v.tema));
+    if (!bolsa.length) bolsa = barajar(r, [...lista]);
+    let i = bolsa.findIndex((t) => vale(t) && !usados.has(t));
+    if (i < 0) i = bolsa.findIndex(vale);
+    if (i < 0) { s.tema = lista.find((t) => vale(t) && !usados.has(t)) || 'piedra'; continue; }
+    s.tema = bolsa.splice(i, 1)[0];
+  }
 }
 function monstruosDe(r, maz, tipo, dist) {
   const b = BANDO[maz], n = Math.min(maz === 'cripta' ? 6 : 8, 3 + Math.floor(dist * 0.6) + (tipo === 'elite' ? 1 : 0)), out = [];
@@ -99,9 +121,13 @@ export function generarMazmorra(seed, maz = 'cripta') {
       }
       if (huecos.length) { const h = uno(r, huecos); salas.push({id: salas.length, gx: h.gx, gy: h.gy, tipo: 'secreta', dist: h.dist}); }
     }
+    temas(r, m);
     for (const s of salas) {
       s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : s.tipo === 'entrada' ? [] : pilaresAzar(r);
-      s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares);
+      if (s.tema === 'abismo') { s.hoyo = true; s.pilares = s.pilares.filter((p) => fueraHoyo(p, 16)); }
+      s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares).filter((p) => !s.hoyo || fueraHoyo(p, 16));
+      if (s.tema === 'bombas') { s.bombas = jarronesAzar(r, s.pilares).slice(0, 4); while (s.bombas.length < 2) s.bombas.push([[84, 96], [300, 180], [84, 180], [300, 96]].find((p) => !s.bombas.some((b) => b[0] === p[0] && b[1] === p[1]))); s.jarrones = s.jarrones.filter((j) => s.bombas.every((b) => Math.hypot(b[0] - j[0], b[1] - j[1]) > 26)).slice(0, 2); }
+      if (s.tema === 'campanario') { if (!s.pilares.length) s.pilares = [[124, 118], [260, 176]]; s.campanas = Math.min(2, s.pilares.length); }
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' ? monstruosDe(r, maz, s.tipo, s.dist) : [];
     }
     return m;
