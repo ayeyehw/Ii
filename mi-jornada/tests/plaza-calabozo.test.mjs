@@ -27,8 +27,9 @@ test('pasado el límite del día ya no paga', () => {
 import {MAZMORRAS, mazmorraDe, escalaMonstruo} from '../lib/plaza-calabozo.mjs';
 import {xpCalabozo} from '../lib/plaza-nivel.mjs';
 test('tres mazmorras bloqueadas por nivel', () => {
-  assert.deepEqual(Object.keys(MAZMORRAS), ['cripta', 'fortaleza', 'infierno']);
-  assert.deepEqual([MAZMORRAS.cripta.req, MAZMORRAS.fortaleza.req, MAZMORRAS.infierno.req], [1, 15, 30]);
+  assert.deepEqual(Object.keys(MAZMORRAS), ['cripta', 'catedral', 'fortaleza', 'infierno']);
+  assert.deepEqual([MAZMORRAS.cripta.req, MAZMORRAS.catedral.req, MAZMORRAS.fortaleza.req, MAZMORRAS.infierno.req], [1, 10, 15, 30]);
+  assert.equal(mazmorraDe('catedral'), 'catedral');
   assert.equal(mazmorraDe('nada'), 'cripta'); assert.equal(mazmorraDe('infierno'), 'infierno');
 });
 test('la cripta paga la mitad, el infierno ×1,3', () => {
@@ -58,4 +59,9 @@ test('la cripta rápida (40 s) igual paga monedas y objeto', () => {
 test('cada intento deja moneditas, aunque mueras en la primera oleada', () => {
   assert.equal(pagoCalabozo(run, {id: 'r1', olas: 0, jefe: false}, 20000, 0).coins, 4);
   assert.equal(pagoCalabozo(run, {id: 'r1', olas: 0, jefe: false}, 3000, 0), null, 'salir altiro no cuenta');
+});
+
+test('la catedral: nivel 10 a 30, paga ×0,8', () => {
+  assert.deepEqual(escalaMonstruo('catedral', 5), {nivel: 10, hp: 1.23, dano: 0});
+  assert.equal(pagoCalabozo({id: 'c', t0: 0, maz: 'catedral'}, {id: 'c', olas: CAL_OLAS, jefe: true}, 200000, 0).coins, 60);
 });

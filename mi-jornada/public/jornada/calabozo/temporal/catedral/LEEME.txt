@@ -1,0 +1,44 @@
+ARTE TEMPORAL DE LA CATEDRAL (prototipo, solo para uso privado)
+Todo sale de una sola familia de hojas para que la mazmorra no mezcle estilos.
+Viene de hojas de sprites de otro juego y NO se puede publicar ni vender.
+Al tener arte propio, se reemplaza cada archivo por uno del mismo tamaño y nombre.
+
+Sala
+  arco.png            arco del muro de arriba (se repite)                 59x49
+  piso.png            adoquín del piso (se repite)                        158x12
+  zocalo.png          borde de abajo (se repite)                          158x18
+  columna.png         columna (pilar de la sala)                          19x42
+  vitral.png          vitral dentro de los arcos                          16x36
+  escalera.png        escalera al fondo de la sala de la jefa             158x56
+  estante.png         estantes de la biblioteca (se repite)               61x32
+  campana.png         campana del campanario (aturde al golpearla)        34x32
+  fuente.png          fuente de la sala secreta, 3 cuadros de 35x83       105x83
+  fuente-base.png     base de la fuente                                   59x20
+Pilar vivo
+  pilar-oculto.png    dormido como columna                                34x72
+  pilar-sale.png      despierta, 4 cuadros de 34x72                       136x72
+  pilar-anda.png      avanza, 4 cuadros de 34x48                          136x48
+  pilar-salta.png     en el aire                                          34x48
+  pilar-bala.png      su disparo                                          12x12
+Ojo alado
+  ojo-quieto.png      quieto                                              34x34
+  ojo-pliega.png      aletea / se pliega para la picada, 6 de 34x34      204x34
+  ojo-herido.png      golpeado                                            34x34
+  ojo-aro.png         aro (ataque en anillo)                              22x20
+  ojo-punta.png       punta (tres apuntadas)                              21x13
+Kiki, la ídola (jefa)
+  jefa-quieta.png     5 cuadros de 56x50                                  280x50
+  jefa-poseida.png    segunda fase, 5 de 56x50                            280x50
+  jefa-varita.png     dispara, 3 de 56x50                                 168x50
+  jefa-corte.png      corte con medialuna, 6 de 56x60                     336x60
+  jefa-bombas.png     lanza bombas, 11 de 56x72                           616x72
+  jefa-herida.png     golpeada / muere                                    56x50
+  jefa-rie.png        se ríe al cambiar de fase, 2 de 56x50               112x50
+  bala-gato.png       bala de la varita, 4 de 20x22                       80x22
+  corazon.png         bala de la varita en la 2a fase, 2 de 24x22         48x22
+  aro.png             filas de aros, 3 de 20x20                           60x20
+  bomba.png           bomba que cae, 5 de 18x18                           90x18
+  estalla.png         estallido chico, 8 de 26x28                         208x28
+  rayo.png            rayo de la 2a fase, 5 de 60x60                      300x60
+  bomba-grande.png    bomba que te persigue                               61x56
+  explosion.png       explosión grande, 16 de 42x59                       672x59

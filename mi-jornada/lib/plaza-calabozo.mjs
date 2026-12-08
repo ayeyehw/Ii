@@ -3,10 +3,11 @@ export const CAL_OLAS = 5, CAL_POR_DIA = 5, CAL_MONEDA_OLA = 6, CAL_MONEDA_JEFE 
 // Tiempos mínimos creíbles (ms). Una oleada no se puede limpiar en menos de ~3 s (aparecen de a uno y luego hay pausa).
 const MIN_OLA = 2000, MIN_JEFE = 5000, MIN_INTENTO = 15000;
 
-// Tres mazmorras bloqueadas por nivel. rango: nivel de los monstruos (el del jugador, dentro del rango).
+// Mazmorras bloqueadas por nivel. rango: nivel de los monstruos (el del jugador, dentro del rango).
 // La fortaleza es la de siempre: su dificultad no baja (al nivel 15 los monstruos ya tienen +35 % de vida).
 export const MAZMORRAS = {
   cripta: {nombre: 'Cripta', req: 1, rango: [1, 15], monedas: 0.5, xp: 1, jefeHp: 110},
+  catedral: {nombre: 'Catedral', req: 10, rango: [10, 30], monedas: 0.8, xp: 1.8, jefeHp: 160},
   fortaleza: {nombre: 'Fortaleza', req: 15, rango: [15, 35], monedas: 1, xp: 2.5, jefeHp: 190},
   infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 1.3, xp: 4, jefeHp: 300},
 };

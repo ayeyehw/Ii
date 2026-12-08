@@ -3,19 +3,23 @@
 // sin vueltas, con callejones donde van el jefe, el tesoro y los altares. Cada sala es una arena como la de siempre.
 
 export const GRILLA = 6;
-export const SALAS_POR = {cripta: 8, fortaleza: 10, infierno: 12};
+export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12};
 // Monstruos de cada mazmorra: los de pelea normal y los que solo salen en las élites.
 const BANDO = {
   cripta: {pelea: 'zzzzrr', elite: 'G'},
+  catedral: {pelea: 'PPPPO', elite: 'O'}, // pilar vivo y ojo alado
   fortaleza: {pelea: 'zzoabbgg', elite: 'dG'},
   infierno: {pelea: 'iiibbgd', elite: 'dd'},
 };
-// Temas de sala: cambian el piso, los muros y lo que hay adentro (hoyo, bombas, campanas, hielo).
+// Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, piedra o abismo;
+// la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
 export const TEMAS = {
-  cripta: ['piedra', 'capilla', 'biblioteca', 'abismo', 'escarlata'],
-  fortaleza: ['piedra', 'biblioteca', 'campanario', 'helada', 'bombas', 'capilla'],
-  infierno: ['piedra', 'abismo', 'bombas', 'escarlata', 'campanario'],
+  cripta: ['piedra', 'abismo'],
+  catedral: ['nave', 'vitrales', 'biblioteca', 'campanario', 'abismo'],
+  fortaleza: ['piedra', 'abismo'],
+  infierno: ['piedra', 'abismo'],
 };
+const ESPECIAL = {catedral: {entrada: 'nave', jefe: 'jefe', secreta: 'fuente'}, otra: {entrada: 'piedra', jefe: 'jefe', secreta: 'piedra'}};
 export const HOYO = {x: 192, y: 140, rx: 32, ry: 24}; // el abismo del medio (elipse)
 const fueraHoyo = ([x, y], m) => ((x - HOYO.x) / (HOYO.rx + m)) ** 2 + ((y - HOYO.y) / (HOYO.ry + m)) ** 2 >= 1;
 const DIRS = [[0, -1, 'n'], [0, 1, 's'], [1, 0, 'e'], [-1, 0, 'o']];
@@ -63,11 +67,11 @@ function jarronesAzar(r, pilares) {
   return out;
 }
 function temas(r, m) {
-  const especial = {entrada: 'piedra', jefe: 'jefe', secreta: 'fuente'}, lista = TEMAS[m.maz] || TEMAS.cripta;
+  const especial = ESPECIAL[m.maz] || ESPECIAL.otra, lista = TEMAS[m.maz] || TEMAS.cripta;
   let bolsa = [];
   for (const s of m.salas) {
     if (especial[s.tipo]) { s.tema = especial[s.tipo]; continue; }
-    const vale = (t) => (t !== 'abismo' && t !== 'bombas') || s.tipo === 'pelea' || s.tipo === 'elite';
+    const vale = (t) => t !== 'abismo' || s.tipo === 'pelea' || s.tipo === 'elite';
     const usados = new Set(vecinos(m, s).map((v) => v.tema));
     if (!bolsa.length) bolsa = barajar(r, [...lista]);
     let i = bolsa.findIndex((t) => vale(t) && !usados.has(t));
@@ -126,7 +130,7 @@ export function generarMazmorra(seed, maz = 'cripta') {
       s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : s.tipo === 'entrada' ? [] : pilaresAzar(r);
       if (s.tema === 'abismo') { s.hoyo = true; s.pilares = s.pilares.filter((p) => fueraHoyo(p, 16)); }
       s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares).filter((p) => !s.hoyo || fueraHoyo(p, 16));
-      if (s.tema === 'bombas') { s.bombas = jarronesAzar(r, s.pilares).slice(0, 4); while (s.bombas.length < 2) s.bombas.push([[84, 96], [300, 180], [84, 180], [300, 96]].find((p) => !s.bombas.some((b) => b[0] === p[0] && b[1] === p[1]))); s.jarrones = s.jarrones.filter((j) => s.bombas.every((b) => Math.hypot(b[0] - j[0], b[1] - j[1]) > 26)).slice(0, 2); }
+      if (maz === 'catedral') s.jarrones = []; // los jarrones son de la hoja de las mazmorras de siempre
       if (s.tema === 'campanario') { if (!s.pilares.length) s.pilares = [[124, 118], [260, 176]]; s.campanas = Math.min(2, s.pilares.length); }
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' ? monstruosDe(r, maz, s.tipo, s.dist) : [];
     }
