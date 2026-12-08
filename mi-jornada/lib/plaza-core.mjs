@@ -72,7 +72,7 @@ export function cleanProfile(x, seedLook) {
     xp: Number.isInteger(p.xp) && p.xp > 0 ? Math.min(p.xp, 1e7) : 0,
     rosas: Number.isInteger(p.rosas) && p.rosas > 0 ? Math.min(p.rosas, 99999) : 0, // rosas recibidas
     // la partida del calabozo en curso y las cobradas hoy: van en el perfil porque la sala se duerme mientras juegas
-    calRun: p.calRun && typeof p.calRun.id === 'string' && Number.isFinite(p.calRun.t0) ? {id: p.calRun.id.slice(0, 12), t0: p.calRun.t0, maz: mazmorraDe(p.calRun.maz)} : null,
+    calRun: p.calRun && typeof p.calRun.id === 'string' && Number.isFinite(p.calRun.t0) ? {id: p.calRun.id.slice(0, 12), t0: p.calRun.t0, maz: mazmorraDe(p.calRun.maz), seed: Number.isInteger(p.calRun.seed) ? p.calRun.seed : 0} : null,
     calDia: p.calDia && typeof p.calDia.d === 'string' && Number.isInteger(p.calDia.n) ? {d: p.calDia.d, n: p.calDia.n} : null,
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
@@ -685,8 +685,8 @@ export function handle(room, connId, msg, now) {
       if (slow(p, 'calabozo', 2000, now)) return done([]);
       const maz = mazmorraDe(msg.maz), req = MAZMORRAS[maz].req;
       if (nivelDe(f.xp).nivel < req) return done([{to: 'self', msg: {t: 'calabozoNo', maz, n: req}}]);
-      const run = f.calRun = {id: Math.random().toString(36).slice(2, 10), t0: now, maz};
-      return done([{to: 'self', msg: {t: 'calabozo', id: run.id, maz}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
+      const run = f.calRun = {id: Math.random().toString(36).slice(2, 10), t0: now, maz, seed: Math.floor(Math.random() * 2 ** 31)};
+      return done([{to: 'self', msg: {t: 'calabozo', id: run.id, maz, seed: run.seed}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'calabozoFin': {
       const hoy = today(now), d = f.calDia, run = f.calRun;

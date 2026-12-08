@@ -33,8 +33,8 @@ export function puertas(m, s) {
 }
 
 // Pilares: unos dibujos fijos y otros al azar, siempre lejos de las puertas (centro de cada muro).
-const DIBUJOS = [[], [[124, 118], [260, 118], [124, 176], [260, 176]], [[124, 147], [260, 147]], [[96, 110], [192, 147], [288, 180]],
-  [[192, 110], [192, 180]], [[124, 118], [260, 118], [124, 176], [260, 176], [64, 147], [320, 147]]];
+const DIBUJOS = [[], [[124, 118], [260, 118], [124, 176], [260, 176]], [[124, 147], [260, 147]], [[96, 110], [192, 160], [288, 180]],
+  [[150, 100], [234, 176]], [[124, 118], [260, 118], [124, 176], [260, 176], [64, 147], [320, 147]]];
 function pilaresAzar(r) {
   if (r() < 0.55) return DIBUJOS[entre(r, 0, DIBUJOS.length - 1)].map(([x, y]) => [Math.min(324, Math.max(60, x)), Math.min(180, Math.max(90, y))]);
   const out = [], n = entre(r, 2, 5);
@@ -100,7 +100,7 @@ export function generarMazmorra(seed, maz = 'cripta') {
       if (huecos.length) { const h = uno(r, huecos); salas.push({id: salas.length, gx: h.gx, gy: h.gy, tipo: 'secreta', dist: h.dist}); }
     }
     for (const s of salas) {
-      s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : pilaresAzar(r);
+      s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : s.tipo === 'entrada' ? [] : pilaresAzar(r);
       s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares);
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' ? monstruosDe(r, maz, s.tipo, s.dist) : [];
     }

@@ -1,7 +1,7 @@
 // Calabozo (zona de batalla): la partida corre en el teléfono; el servidor abre cada partida y la paga una sola vez.
 export const CAL_OLAS = 5, CAL_POR_DIA = 5, CAL_MONEDA_OLA = 6, CAL_MONEDA_JEFE = 40, CAL_MONEDA_INTENTO = 4;
 // Tiempos mínimos creíbles (ms). Una oleada no se puede limpiar en menos de ~3 s (aparecen de a uno y luego hay pausa).
-const MIN_OLA = 3000, MIN_JEFE = 6000, MIN_INTENTO = 15000;
+const MIN_OLA = 2000, MIN_JEFE = 5000, MIN_INTENTO = 15000;
 
 // Tres mazmorras bloqueadas por nivel. rango: nivel de los monstruos (el del jugador, dentro del rango).
 // La fortaleza es la de siempre: su dificultad no baja (al nivel 15 los monstruos ya tienen +35 % de vida).
