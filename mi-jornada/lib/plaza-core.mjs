@@ -516,9 +516,10 @@ function golpear(room, p, g, now) {
     if (o === p) continue;
     const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
     if (!toca) continue;
-    const dmg = danoPlaza(g.fam, g.st, {crit: !!cb.crit && Math.random() < cb.crit});
+    const crit = !!cb.crit && Math.random() < cb.crit, dmg = danoPlaza(g.fam, g.st, {crit});
     const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
     const r = damage(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
+    if (r.hit && crit) r.hit.crit = 1; // el cliente lo muestra como ¡CRIT!
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
   const w = g.w || {};
@@ -545,8 +546,8 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     carga = ms / llena;
   }
   const ang = angulo(a + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
-  const cb = combatOf(st), dano = danoPlaza(fam, st, {carga, crit: !!cb.crit && Math.random() < cb.crit});
-  const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano});
+  const cb = combatOf(st), crit = !!cb.crit && Math.random() < cb.crit, dano = danoPlaza(fam, st, {carga, crit});
+  const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
   room.balas.set(b.id, b);
   out.unshift({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio}});
   return out;
@@ -574,6 +575,7 @@ function balasStep(room, now) {
       }
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
       const r = damage(room, by, o, b.dano, now, [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje]);
+      if (r.hit && b.crit) r.hit.crit = 1;
       if (r.hit) hits.push(r.hit); mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
     }

@@ -90,18 +90,29 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .rotate canvas{width:96px;height:96px;animation:girar 1.6s ease-in-out infinite}
 @keyframes girar{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){.rotate{display:flex}}
-/* Celular horizontal: HUD compacto, que el juego ocupe la pantalla */
-@media (max-height:420px){
-.hud-tl,.hud-tr{gap:5px;top:calc(5px + env(safe-area-inset-top))}
-.hud-stats,.px-icon,#onlineBtn{height:32px}.px-icon{width:32px}.px-icon canvas{width:auto;height:20px}
-.hud-stats{padding:2px 7px;gap:7px}#hearts canvas{width:12px;height:12px}#hearts canvas.cor{width:16px;height:16px;margin:-2px -1px}.coins{font-size:14px}.coins canvas{width:15px;height:15px}
-.hud-bl{bottom:calc(6px + env(safe-area-inset-bottom))}.inv{gap:3px}
-.slot{width:34px;height:34px}.slot canvas{width:22px;height:22px}.slot.empty{display:none}.slot .eq{font-size:9px;right:2px;bottom:2px}
-.hud-br{gap:6px;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom))}
-.px-round.big{width:56px;height:56px}.px-round.big canvas{width:30px;height:30px}.px-round.big small{display:none}
-.px-round.small{width:38px;height:38px}.px-round.small canvas{width:auto;height:22px}
-.gestos{bottom:64px;grid-template-columns:repeat(3,38px);gap:4px}.gestos .px-btn{width:38px;height:38px}
+/* Celular horizontal: HUD grande para el dedo (medidas según el alto de la pantalla), el juego al medio */
+@media (max-height:500px){
+.hud-tl,.hud-tr{gap:6px;top:calc(6px + env(safe-area-inset-top))}
+.hud-tl{left:calc(8px + env(safe-area-inset-left))}.hud-tr{right:calc(8px + env(safe-area-inset-right))}
+.hud-stats,.px-icon,#onlineBtn{height:clamp(40px,10.5vh,50px)}.px-icon{width:clamp(40px,10.5vh,50px)}.px-icon canvas{width:auto;height:58%}
+.hud-stats{padding:2px 10px;gap:9px}#hearts canvas{width:clamp(17px,4.4vh,22px);height:clamp(17px,4.4vh,22px)}#hearts canvas.cor{width:clamp(22px,5.8vh,28px);height:clamp(22px,5.8vh,28px);margin:-3px -1px}
+.coins{font-size:clamp(17px,4.6vh,22px)}.coins canvas{width:clamp(19px,5vh,24px);height:clamp(19px,5vh,24px)}
+.hud-bl{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}.inv{gap:5px}
+.slot{width:clamp(44px,11.5vh,54px);height:clamp(44px,11.5vh,54px)}.slot canvas{width:62%;height:62%}.slot.empty{display:none}.slot .eq{font-size:11px;right:3px;bottom:3px}
+/* botones de pelea en arco alrededor del golpe: rodar al lado, cambiar arriba, gestos más afuera */
+.hud-br{display:grid;grid-template-columns:auto auto auto;grid-template-areas:". . cambio" "gesto combate act";align-items:end;gap:8px;right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+.hud-br #actBtn{grid-area:act}.hud-br .combate{grid-area:combate;display:contents}.hud-br #rodarBtn{grid-area:combate;margin-bottom:clamp(10px,3vh,18px)}.hud-br #cambiarBtn{grid-area:cambio;justify-self:center}
+.hud-br #gestoBtn{grid-area:gesto}
+.px-round.big{width:clamp(76px,21vh,100px);height:clamp(76px,21vh,100px)}.px-round.big canvas{width:52%;height:52%}.px-round.big small{font-size:12px}
+.px-round.small{width:clamp(50px,13.5vh,64px);height:clamp(50px,13.5vh,64px)}.px-round.small canvas{width:auto;height:55%}
+#rodarBtn{width:clamp(58px,15.5vh,72px);height:clamp(58px,15.5vh,72px)}
+.gestos{bottom:clamp(90px,24vh,120px);grid-template-columns:repeat(3,clamp(44px,11vh,52px));gap:5px}.gestos .px-btn{width:clamp(44px,11vh,52px);height:clamp(44px,11vh,52px)}
 .sheet-box h2{font-size:20px}}
+/* reloj de recarga del botón de rodar */
+#rodarBtn{position:relative;overflow:hidden}
+#rodarBtn::after{content:'';position:absolute;inset:0;pointer-events:none;background:conic-gradient(rgba(16,12,28,.55) calc((1 - var(--carga,1)) * 360deg),transparent 0)}
+#rodarBtn.listo{animation:rodarListo .25s steps(2)}
+@keyframes rodarListo{50%{transform:scale(1.1)}}
 .px-btn.danger{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #f08a8f}
 .px-btn:disabled{opacity:.55;cursor:default}
 .sep{border:0;border-top:3px dashed var(--shade);margin:14px 0 6px}
@@ -159,7 +170,7 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .energia.vacia{animation:sacude .3s steps(3)}
 @keyframes sacude{33%{transform:translateX(-2px)}66%{transform:translateX(2px)}}
 #tranqBtn.on{background:#9be7a0;box-shadow:inset -3px -3px 0 #3b7d4f,inset 3px 3px 0 #d6ffd0}
-@media (max-height:500px){.combate{gap:5px}.energia{width:30px;height:7px}}
+@media (max-height:500px){.combate{gap:5px}.energia{width:40px;height:9px}}
 
 #onlineList .rosas{display:inline-flex;align-items:center;gap:2px;margin-left:6px;font-size:14px;color:#c2456a}#onlineList .rosas canvas{width:16px;height:16px;image-rendering:pixelated}
 .wish-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wish-row .px-btn{width:100%}

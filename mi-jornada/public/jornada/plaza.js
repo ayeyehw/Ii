@@ -62,7 +62,7 @@ const S = {
   speedUntil: 0, shakeUntil: 0, shakeMag: 0, flash: null, gacha: null, stepAt: 0, stillSince: 0, searched: new Set(), konami: [],
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
-  mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
+  mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, racha: {n: 0, t: -1e9, pop: 0, max: 0}, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
 const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
@@ -167,6 +167,7 @@ function onMsg(m) {
     case 'ko': {
       const p = S.players.get(m.id); if (!p) return;
       p.ko = {start: t + m.delay - 1300, x0: m.x0, y0: m.y0, x: m.x, y: m.y};
+      if (m.by === S.me && m.id !== S.me) { S.stopUntil = Math.max(S.stopUntil, t + 160); S.stopT = t; shake(6, 350); S.flash = {start: t, dur: 220, color: '#fff3a0'}; floatText('¡K.O.!', m.x0, m.y0 - 34, '#fff3a0', true); sumarRacha(3, t); Audio.play('victoria', {vol: 0.5}); }
       setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : `${S.players.get(m.by)?.name || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
       break;
     }
@@ -187,7 +188,7 @@ function onMsg(m) {
       const me = meP(), d = me ? Math.hypot(me.x - m.x, me.y - m.y) : 999;
       if (d < 170) Audio.play('explosion', {vol: Math.max(0.2, 1 - d / 170)});
       if (d < 60) shake(5, 300);
-      applyHits(m.hits, t, '');
+      applyHits(m.hits, t, '', null);
       break;
     }
     case 'stampede': startStampede(m.seed); break;
@@ -332,14 +333,16 @@ function densify(x, y, pts, step) {
 }
 
 // ---------- combate y efectos ----------
-function applyHits(hits, t, by) {
+function applyHits(hits, t, by, por) {
   for (const h of hits) {
     const p = S.players.get(h.id); if (!p) continue;
     const lost = hpOf(p, t) - h.hp;
-    p.hp = h.hp; p.hitAt = t; p.hurtUntil = t + 380; p.sit = false;
+    p.hp = h.hp; p.hitAt = t; p.hurtUntil = t + 380; p.sit = false; p.blanco = t + 80;
     p.tx = h.x; p.ty = h.y;
-    if (lost > 0) floatText('-' + lost, p.x, p.y - 30, '#ff6b6b');
-    if (h.id === S.me) { p.x = h.x; p.y = h.y; S.path = null; S.sentX = h.x; S.sentY = h.y; shake(3, 250); Audio.play('dolor'); renderHearts(); }
+    if (lost > 0) floatText('-' + lost, p.x, p.y - 30, h.crit ? '#ffd84a' : '#ff6b6b', !!h.crit);
+    if (h.crit) { floatText('¡CRIT!', p.x, p.y - 44, '#ff9b2f'); if (por === S.me || h.id === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; shake(4, 220); } }
+    if (h.id === S.me) { p.x = h.x; p.y = h.y; S.path = null; S.sentX = h.x; S.sentY = h.y; shake(3, 250); Audio.play('dolor'); renderHearts(); if (lost > 0) perderRacha(); }
+    else if (por === S.me && lost > 0) sumarRacha(1, t);
   }
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
@@ -369,7 +372,7 @@ function onHit(m, t) {
   else if (fam === 'lanza') pvFx('lanza', p.x + Math.cos(a) * 6, p.y - 9 + Math.sin(a) * 6, {esc: 0.6, rot: a});
   for (const h of m.hits) golpePv(h.x, h.y, a, estilo, fuerte || m.q >= 5, fam === 'puño' ? 'dolor' : 'golpe');
   acerto(m.hits, m.id, t, fuerte ? 80 : 50, estilo);
-  applyHits(m.hits, t, fam === 'puño' ? (m.id === S.me ? 'mine' : '') : 'espada');
+  applyHits(m.hits, t, fam === 'puño' ? (m.id === S.me ? 'mine' : '') : 'espada', m.id);
   for (const c of S.chicks.values()) if (Math.hypot(c.x - (p.x + Math.cos(a) * 14), c.y - (p.y + Math.sin(a) * 10)) < 18) { c.hopAt = t; c.tx = c.x + Math.cos(a) * 30; c.ty = c.y + Math.sin(a) * 20; Audio.play('cloc', {vol: 0.5}); }
 }
 // Pausa del golpe (hit-stop) y temblor, solo si me toca a mí (pegar o recibir).
@@ -392,7 +395,7 @@ function onPum(m, t) {
   if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); Audio.play('explosion_chica', {vol: cerca(m.x, m.y)}); }
   else if (m.hits.length) { addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260); const a = b?.a ?? 0; if (b?.fam === 'arco') pvFx('flecha', m.x, m.y - 9, {esc: 0.55, flip: Math.cos(a) < 0}); else if (b?.fam === 'baston') pvFx('magia', m.x, m.y - 9, {esc: 0.6}); for (const h of m.hits) golpePv(h.x, h.y, a, estilo, false); }
   acerto(m.hits, b?.por, t, 45, estilo);
-  applyHits(m.hits, t, b?.por === S.me ? 'mine' : '');
+  applyHits(m.hits, t, b?.por === S.me ? 'mine' : '', b?.por);
 }
 // ---------- lluvia de bombas ----------
 function evSync(e, t) {
@@ -726,7 +729,7 @@ function onThrow(m, t) {
     addFx(m.k === 'bomba' ? 'explosion' : 'llamas', m.x, m.y, 700);
     Audio.play(m.k === 'bomba' ? 'explosion' : 'fuego');
     const me = meP(); if (me && Math.hypot(me.x - m.x, me.y - m.y) < 120) shake(m.k === 'bomba' ? 6 : 3, 350);
-    applyHits(m.hits, t2, '');
+    applyHits(m.hits, t2, '', m.id);
   }, m.flight);
 }
 function useFx(m) {
@@ -754,7 +757,39 @@ const pvFx = (n, x, y, o = {}) => {
   cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o});
   if (PV_SON[n]) { const me = meP(), d = me ? Math.hypot(me.x - x, me.y - y) : 0; if (d < 280) Audio.playFile('p-' + n, {vol: PV_SON[n] * Math.max(0.2, 1 - d / 280)}); }
 };
-function floatText(text, x, y, color) { const t = now0(); S.floats.push({text, x, y, color, start: t, until: t + 1100}); }
+function floatText(text, x, y, color, grande = false) { const t = now0(); S.floats.push({text, x, y, color, start: t, until: t + (grande ? 1300 : 1100), grande, vx: (Math.random() - 0.5) * 18}); }
+// Racha de golpes (como en el calabozo): cada golpe que das suma; se corta si pasan 3 s o si te pegan. Colores por escalón y arcoíris desde x20.
+const RACHA_TXT = [[25, '¡DIVINO!'], [20, '¡INHUMANO!'], [16, '¡DESATADO!'], [12, '¡LEYENDA!'], [8, '¡IMPARABLE!'], [5, '¡MASACRE!'], [3, '¡COMBO!']];
+const RACHA_COL = [[16, '#6fe0ff'], [12, '#c07ef0'], [8, '#ff5a4a'], [5, '#ffb347'], [0, '#fff3a0']], RACHA_MS = 3000;
+function colRacha(n, cx, ancho, t) {
+  if (n < 20) return RACHA_COL.find(([k]) => n >= k)[1];
+  const g = ctx.createLinearGradient(cx - ancho / 2, 0, cx + ancho / 2, 0);
+  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(t / 6 + i * 60) % 360},100%,68%)`);
+  return g;
+}
+function sumarRacha(n, t) {
+  const r = S.racha; r.n = t - r.t < RACHA_MS ? r.n + n : n; r.t = t; r.pop = t; r.max = Math.max(r.max, r.n);
+  if (r.n >= 2) Audio.play('moneda', {vol: 0.25, rate: 1 + Math.min(0.9, (r.n - 2) * 0.07)});
+  const hito = RACHA_TXT.find(([k]) => r.n >= k && r.n - n < k), me = meP();
+  if (hito && me) { r.pop = t - 1; shake(3, 200); if (r.n >= 12) Audio.play('victoria', {vol: 0.4}); }
+}
+function perderRacha() { const r = S.racha, me = meP(); if (r.n >= 3 && me) floatText('racha perdida', me.x, me.y - 40, '#8f98b5'); r.n = 0; }
+function drawRacha(t) { // a la izquierda, debajo de los corazones (no tapa globos de chat)
+  const r = S.racha; if (S.mode !== 'game' || r.n < 2 || t - r.t > RACHA_MS) return;
+  const u = Math.max(2, Math.round(cv.height / 150)), cx = u * 24, cy = u * 36, e = t - r.pop, pop = e < 180 ? 1 + (1 - e / 180) * 0.6 : 1, quedan = 1 - (t - r.t) / RACHA_MS, hito = RACHA_TXT.find(([k]) => r.n >= k);
+  ctx.fillStyle = 'rgba(16,20,26,.55)'; ctx.fillRect(cx - u * 16, cy - u * 11, u * 32, u * 21);
+  pixelText(ctx, 'x' + r.n, cx, cy, u * 12 * pop, {fill: colRacha(r.n, cx, u * 12, t), stroke: '#10141a', px: Math.max(1, u * 0.7)});
+  if (hito) pixelText(ctx, hito[1], cx, cy + u * 6, u * 4.6, {fill: colRacha(r.n, cx, u * 18, t), stroke: '#10141a', px: Math.max(1, u * 0.45)});
+  ctx.fillStyle = '#231f30'; ctx.fillRect(cx - u * 13, cy + u * 8, u * 26, u * 2); ctx.fillStyle = colRacha(r.n, cx, u * 26, t); ctx.fillRect(cx - u * 13 + u * 0.4, cy + u * 8.4, (u * 26 - u * 0.8) * quedan, u * 1.2);
+}
+// Silueta blanca de un personaje (destello al recibir un golpe); funciona también en iPhone, sin filtros.
+let blancoCv = null;
+function drawBlanco(c, row, col, x, y, flip, big) {
+  const s = 24 * big; if (!blancoCv || blancoCv.width < s) { blancoCv = document.createElement('canvas'); blancoCv.width = blancoCv.height = s; }
+  const g = blancoCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, blancoCv.width, blancoCv.height); g.imageSmoothingEnabled = false;
+  drawChar(g, c, row, col, s / 2, s, flip, big); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
+  ctx.drawImage(blancoCv, 0, 0, s, s, Math.round(x - s / 2), Math.round(y - s), s, s);
+}
 function shake(mag, ms) { S.shakeMag = mag; S.shakeUntil = now0() + ms; }
 
 // ---------- gallinas ----------
@@ -923,10 +958,11 @@ function render(t) {
   for (const f of S.floats) {
     const k = (t - f.start) / (f.until - f.start);
     ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    pixelText(ctx, f.text, SX(f.x), SY(f.y - k * 14), zoom * 7, {fill: f.color, px: zoom / 2});
+    const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.grande ? 0.8 : 0.45) : 1;
+    pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), zoom * (f.grande ? 9 : 7) * pop, {fill: f.color, stroke: '#10141a', px: zoom / 2});
     ctx.globalAlpha = 1;
   }
-  if (S.mode === 'game' && !S.gacha) drawJoy(t);
+  if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
   if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
@@ -1095,6 +1131,7 @@ function drawPlayer0(p, t) {
   }
   if (p.weapon && !(t < p.hurtUntil) && !p.sit) drawArmaMano(p, t, x, big, sw, flip);
   drawChar(ctx, c, row, col, x, p.y, flip, big);
+  if (t < (p.blanco || 0)) { ctx.globalAlpha = 0.85; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
 }
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
@@ -1938,6 +1975,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   { const [w, h] = medida(); if (w && h && (w !== cv.width || h !== cv.height)) resize(); }
   const parado = t < S.stopUntil;
+  { const k = Math.round(Math.max(0, Math.min(1, (t - (S.rodarUntil - 250)) / 1000)) * 20) / 20, b = $('rodarBtn'); if (b.dataset.k !== String(k)) { b.dataset.k = k; b.style.setProperty('--carga', k); b.classList.toggle('listo', k >= 1); } }
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
