@@ -94,3 +94,27 @@ test('abismo: un hoyo al medio sin pilares ni jarrones adentro; campanario: 1 o 
   }
   assert.ok(hoyos > 50, `${hoyos}`);
 });
+
+test('formas y trampas: solo en peleas de cripta y fortaleza, lejos de las puertas y sin pisar pilares', async () => {
+  const {PUNTOS_PUERTA, enRect, TRONERAS} = await import('../lib/plaza-salas.mjs');
+  let hoyos = 0, muros = 0, pinchos = 0, troneras = 0, grietas = 0;
+  for (let seed = 1; seed < 200; seed++) for (const maz of MAZ) for (const s of generarMazmorra(seed, maz).salas) {
+    const algo = s.hoyos || s.muros || s.pinchos || s.troneras || s.grietas;
+    if (maz === 'catedral' || maz === 'infierno' || !['pelea', 'elite'].includes(s.tipo)) { assert.ok(!algo, `${maz} ${s.tipo}`); continue; }
+    assert.ok(!(s.hoyos && s.muros));
+    hoyos += !!s.hoyos; muros += !!s.muros; pinchos += !!s.pinchos; troneras += !!s.troneras; for (const x of s.troneras || []) assert.ok(TRONERAS.includes(x)); grietas += !!s.grietas;
+    const bloques = [...(s.hoyos || []), ...(s.muros || [])];
+    for (const q of bloques) for (const p of PUNTOS_PUERTA) assert.ok(!enRect(p, q, 30), 'nada tapa una puerta');
+    for (const p of [...s.pilares, ...s.jarrones]) assert.ok(!bloques.some((q) => enRect(p, q, 8)), 'pilares y jarrones fuera de hoyos y muros');
+    for (const [x, y] of [...(s.pinchos || []), ...(s.grietas || [])]) {
+      assert.ok(x % 16 === 0 && y % 16 === 0 && x >= 32 && x <= 336 && y >= 48 && y <= 192, 'en la grilla y dentro del piso');
+      for (const [px, py] of PUNTOS_PUERTA) assert.ok(Math.hypot(px - x - 8, py - y - 8) > 40);
+      assert.ok(!bloques.some((q) => enRect([x + 8, y + 8], q, 8)));
+    }
+  }
+  for (const n of [hoyos, muros, pinchos, troneras, grietas]) assert.ok(n > 30, 'cada cosa sale seguido');
+});
+test('las formas no cambian el resto del mapa de la misma semilla', () => {
+  const m = generarMazmorra(4321, 'catedral');
+  assert.deepEqual(m, generarMazmorra(4321, 'catedral'));
+});

@@ -66,6 +66,46 @@ function jarronesAzar(r, pilares) {
   }
   return out;
 }
+// Forma de la sala y trampas (solo cripta y fortaleza, en peleas y élites). Van con su propio azar
+// para no mover nada de lo que ya sale con la semilla. Todo alineado a la grilla de 16 del tileset.
+// Hoyos: abismos fijos. Muros: muretes bajos que suben al cerrarse la sala y bajan al limpiarla.
+const FORMAS = {
+  hoyos: [
+    [[64, 64, 48, 32], [272, 64, 48, 32], [64, 160, 48, 32], [272, 160, 48, 32]],
+    [[96, 80, 32, 96], [256, 80, 32, 96]],
+    [[112, 64, 32, 32], [240, 64, 32, 32], [64, 112, 32, 48], [288, 112, 32, 48], [112, 176, 32, 16], [240, 176, 32, 16]],
+  ],
+  muros: [
+    [[64, 96, 96, 16], [224, 160, 96, 16]],
+    [[96, 96, 64, 16], [224, 96, 64, 16], [96, 160, 64, 16], [224, 160, 64, 16]],
+    [[128, 96, 128, 16], [128, 160, 128, 16]],
+    [[64, 80, 32, 16], [288, 80, 32, 16], [128, 128, 32, 16], [224, 128, 32, 16], [64, 176, 32, 16], [288, 176, 32, 16]],
+  ],
+};
+export const TRONERAS = [64, 112, 128, 256, 272]; // huecos del muro de arriba libres de antorchas, cascadas y la puerta
+export const PUNTOS_PUERTA = [[192, 52], [18, 132], [366, 132], [192, 210]];
+const lejosPuerta = (x, y, d) => PUNTOS_PUERTA.every(([px, py]) => Math.hypot(px - x, py - y) > d);
+export const enRect = ([x, y], [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
+function formaYTrampas(seed, s) {
+  const r = azar(((seed >>> 0) * 31 + s.id * 977 + 13) >>> 0), libre = (x, y, m = 10) => ![...(s.hoyos || []), ...(s.muros || [])].some((q) => enRect([x + 8, y + 8], q, m));
+  const f = r();
+  if (f < 0.3) s.hoyos = uno(r, FORMAS.hoyos).map((q) => [...q]); else if (f < 0.6) s.muros = uno(r, FORMAS.muros).map((q) => [...q]);
+  const lejos = (q) => (p) => !q.some((h) => enRect(p, h, 20));
+  if (s.hoyos) { s.pilares = s.pilares.filter(lejos(s.hoyos)); s.jarrones = s.jarrones.filter(lejos(s.hoyos)); }
+  if (s.muros) { s.pilares = s.pilares.filter(lejos(s.muros)); s.jarrones = s.jarrones.filter(lejos(s.muros)); }
+  const ocupado = (x, y) => !libre(x, y) || !lejosPuerta(x + 8, y + 8, 44) || [...s.pilares, ...s.jarrones].some(([px, py]) => Math.hypot(px - x - 8, py - y - 8) < 22);
+  const tira = (n, vertical) => { // una fila de baldosas libres en la grilla
+    for (let i = 0; i < 30; i++) {
+      const x = 32 + 16 * entre(r, 1, 19), y = 64 + 16 * entre(r, 0, 7), out = [];
+      for (let k = 0; k < n; k++) { const tx = vertical ? x : x + 16 * k, ty = vertical ? y + 16 * k : y; if (tx > 336 || ty > 176 || ocupado(tx, ty)) break; out.push([tx, ty]); }
+      if (out.length === n) return out;
+    }
+    return [];
+  };
+  if (r() < 0.4) { s.pinchos = []; for (let g = 0; g < entre(r, 1, 2); g++) s.pinchos.push(...tira(entre(r, 2, 4), r() < 0.5).map(([x, y]) => [x, y, g])); if (!s.pinchos.length) delete s.pinchos; }
+  if (r() < 0.35) s.troneras = barajar(r, [...TRONERAS]).slice(0, entre(r, 1, 2)).sort((a, b) => a - b); // flechas que salen del muro de arriba
+  if (r() < 0.3) { const g = tira(entre(r, 2, 3), r() < 0.5).filter(([x, y]) => !(s.pinchos || []).some(([a, b]) => a === x && b === y)); if (g.length) s.grietas = g; }
+}
 function temas(r, m) {
   const especial = ESPECIAL[m.maz] || ESPECIAL.otra, lista = TEMAS[m.maz] || TEMAS.cripta;
   let bolsa = [];
@@ -134,6 +174,7 @@ export function generarMazmorra(seed, maz = 'cripta') {
       if (s.tema === 'campanario') { if (!s.pilares.length) s.pilares = [[124, 118], [260, 176]]; s.campanas = Math.min(2, s.pilares.length); }
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' ? monstruosDe(r, maz, s.tipo, s.dist) : [];
     }
+    if (maz === 'cripta' || maz === 'fortaleza') for (const s of salas) if (s.tipo === 'pelea' || s.tipo === 'elite') formaYTrampas(seed, s);
     return m;
   }
 }
