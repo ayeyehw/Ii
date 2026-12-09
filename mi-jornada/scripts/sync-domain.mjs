@@ -8,7 +8,7 @@ copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
 copyFileSync('lib/plaza-catalog.mjs','public/jornada/plaza-catalog.mjs');
 copyFileSync('lib/plaza-items.mjs','public/jornada/plaza-items.mjs');
 copyFileSync('lib/plaza-armas.mjs','public/jornada/plaza-armas.mjs');
-for (const f of ['plaza-armas-lista.mjs', 'plaza-botin.mjs', 'plaza-forja.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f);
+for (const f of ['plaza-armas-lista.mjs', 'plaza-botin.mjs', 'plaza-forja.mjs', 'plaza-legendarias.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f);
 copyFileSync('lib/plaza-calabozo.mjs','public/jornada/plaza-calabozo.mjs');
 copyFileSync('lib/plaza-salas.mjs','public/jornada/plaza-salas.mjs');
 copyFileSync('lib/plaza-stats.mjs','public/jornada/plaza-stats.mjs');

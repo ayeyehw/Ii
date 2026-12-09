@@ -5,8 +5,10 @@ import {ARMAS} from './plaza-armas-lista.mjs';
 import {generarMazmorra} from './plaza-salas.mjs';
 import {CAL_OLAS} from './plaza-calabozo.mjs';
 
-// calidades que suelta cada mazmorra (el jefe, la más alta) y los elementos que salen más seguido
-export const RANGO_Q = {cripta: [1, 3], catedral: [2, 3], fortaleza: [2, 4], infierno: [3, 5]};
+// calidades que suelta cada mazmorra (el jefe, la más alta) y los elementos que salen más seguido.
+// Las legendarias van aparte: casi nunca, y sobre todo en el Infierno (PROB_LEG es la del jefe; un cofre, la quinta parte).
+export const RANGO_Q = {cripta: [1, 3], catedral: [2, 3], fortaleza: [2, 4], infierno: [3, 4]};
+export const PROB_LEG = {cripta: 0.01, catedral: 0.015, fortaleza: 0.05, infierno: 0.25};
 const ELEM = {cripta: [null, 'sombra', 'veneno'], catedral: ['arcano', 'rosa', 'luz', 'hielo', 'agua'], fortaleza: [null, 'hielo', 'luz', 'agua'], infierno: ['fuego', 'sombra']};
 export const PRECIO_ARMA = [0, 45, 95, 190, 380];
 
@@ -20,9 +22,13 @@ function elegir(maz, ids, rng) {
   for (let i = 0; i < ids.length; i++) if ((r -= w[i]) < 0) return ids[i];
   return ids[ids.length - 1];
 }
-export const armaJefe = (maz, rng = Math.random) => elegir(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng);
-// cofre: casi siempre una de calidad bajo la del jefe; una de cada diez, la del jefe
+export const LEGENDARIAS = ARMAS.filter((a) => a[3] === 5).map((a) => a[0]);
+export const armaLegendaria = (maz, rng = Math.random) => elegir(maz, LEGENDARIAS, rng);
+const leg = (maz) => PROB_LEG[maz] ?? PROB_LEG.cripta;
+export const armaJefe = (maz, rng = Math.random) => (rng() < leg(maz) ? armaLegendaria(maz, rng) : elegir(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng));
+// cofre: casi siempre una de calidad bajo la del jefe; una de cada diez, la del jefe; muy rara vez, una legendaria
 export function armaCofre(maz, rng = Math.random) {
+  if (rng() < leg(maz) / 5) return armaLegendaria(maz, rng);
   const hi = rango(maz)[1], top = rng() < 0.1;
   return elegir(maz, armasDe(maz).filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
 }

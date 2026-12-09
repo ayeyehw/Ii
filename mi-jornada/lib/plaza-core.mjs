@@ -164,6 +164,8 @@ function award(room, owner, tplId, now) {
   const it = rollItem(tplId, {now, por: name, serials: room.serials});
   if (!it || !addItem(room, owner, it)) return out;
   for (const [c, q] of who) out.push({to: 'conn', conn: c, msg: {t: 'prize', it: pubInst(it)}}, meMsg(room, q, 'conn'));
+  // una legendaria es noticia: toda la plaza se entera (nombre visible y arma; nunca el owner)
+  if (TEMPLATES[tplId].q >= 5 && TEMPLATES[tplId].slot === 'arma' && name) out.push({to: 'all', msg: {t: 'legendaria', name, tpl: tplId}});
   return out;
 }
 const hello = (room, p, now) => ({to: 'self', msg: {

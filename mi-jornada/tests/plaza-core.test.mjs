@@ -596,7 +596,7 @@ test('calabozo: el jefe suelta un arma de la mejor calidad de su mazmorra y da c
  const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
  const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true,cofres:0},300000);
  const pr=out.find((o)=>o.msg?.t==='prize').msg.it;
- assert.equal(TEMPLATES[pr.tpl].slot,'arma');assert.equal(TEMPLATES[pr.tpl].q,RANGO_Q.cripta[1]);
+ assert.equal(TEMPLATES[pr.tpl].slot,'arma');assert.ok([RANGO_Q.cripta[1],5].includes(TEMPLATES[pr.tpl].q));
  assert.equal(F(r,'ana').cristales,3);assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.cristales,3);
  assert.equal(out.find((o)=>o.msg?.t==='me').msg.cristales,3);
  assert.equal(cleanProfile({cristales:7}).cristales,7);assert.equal(cleanProfile({cristales:-1}).cristales,0);
@@ -632,4 +632,11 @@ test('armería: lista del día y comprar un arma de la lista',()=>{
  f.coins=precioArma(tpl);const out=handle(r,'c1',{t:'comprarArma',tpl},3000);
  assert.equal(self(out,'armaComprada').it.tpl,tpl);assert.equal(f.coins,0);
  assert.equal(self(handle(r,'c1',{t:'comprarArma',tpl:'espada_piedra'},4000),'aviso').k,'no');
+});
+test('una legendaria se anuncia a toda la plaza (solo el nombre, nunca el owner)',()=>{
+ const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
+ const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
+ const real=Math.random;Math.random=()=>0.001;let out;try{out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true,cofres:0},300000);}finally{Math.random=real;}
+ const a=out.find((o)=>o.msg?.t==='legendaria');assert.ok(a);assert.equal(a.to,'all');
+ assert.equal(TEMPLATES[a.msg.tpl].q,5);assert.equal(a.msg.name,P(r,'c1').name);assert.deepEqual(Object.keys(a.msg).sort(),['name','t','tpl']);
 });
