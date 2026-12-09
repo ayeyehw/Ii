@@ -38,7 +38,7 @@ const INF = {piso: [[7, 7], [48, 7], [89, 7]], grieta: [[130, 7], [171, 7], [212
   lava: [[6, 131, 58, 57], [130, 131, 58, 57]], pilar: [[10, 192, 21, 56], [40, 192, 20, 56]], cadena: [[71, 192, 5, 24], [87, 192, 5, 26], [111, 192, 5, 30], [136, 192, 5, 31]],
   huesos: [[164, 194, 28, 26], [194, 194, 28, 26], [226, 198, 27, 22]], brasero: [71, 102, 134, 165, 197], escombro: [[7, 111, 37, 14], [48, 113, 37, 12], [89, 109, 37, 16]]};
 const CHARCOS = [{x: 20, y: 52}, {x: 306, y: 52}], BRASEROS = [100, 146, 238, 284];
-const JEFE_NOM = {catedral: 'Kiki, la ídola', cripta: 'Guardián musgoso', fortaleza: 'Guardián de piedra', infierno: 'Guardián de brasa'};
+const JEFE_NOM = {catedral: 'Kiki, la ídola', cripta: 'El Rey Esqueleto', fortaleza: 'Guardián de piedra', infierno: 'Guardián de brasa'};
 const LUZ = {catedral: '#a4a8e0', cripta: '#6f8f86', fortaleza: '#7d72a8', infierno: '#a89290'};
 const ENEM = {
   z: {hp: 5, vel: 30, r: 6, dano: 1},
@@ -191,6 +191,7 @@ export function iniciarCalabozo(dep) {
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
     A.isa = {}; for (const [k, f] of [['pelea', 'door_01_normaldoor'], ['jefe', 'door_10_bossroomdoor'], ['tesoro', 'door_02_treasureroomdoor'], ['altar', 'door_07_holyroomdoor'], ['elite', 'door_03_ambushroomdoor'], ['secreta', 'door_08_holeinwall']]) cargar(`./calabozo/temporal/isaac/${f}.png?v=1`).then((i) => { A.isa[k] = i; });
     A.cat = {}; for (const n of CAT) cargar(`./calabozo/temporal/catedral/${n}.png?v=2`).then((i) => { A.cat[n] = i; });
+    cargar('./calabozo/jefe-cripta.png?v=1').then((i) => { A.jefeCri = i; }); // rey esqueleto (Foozle, CC0): 4 direcciones
     cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); cargar('./calabozo/jefe-infierno-muere.png?v=1').then((i) => { A.jefeMuere = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
     A.pv = {}; for (const n of Object.keys(PV)) cargar(`./calabozo/v-${n}.png?v=1`).then((i) => { A.pv[n] = i; });
     cargar('./calabozo/corazones.png?v=1').then((i) => { A.cor = i; }); // 0-4 azul lleno→vacío por cuartos, 5-9 con armadura, 10-19 rojos, 20-22 cristal, 23-25 para el suelo
@@ -1140,16 +1141,33 @@ export function iniciarCalabozo(dep) {
     if ((m.hurt && clock - m.hurt < 110) || (m.st2 && Math.floor(clock / 70) % 2)) ctx.filter = 'brightness(2)';
     ctx.drawImage(fr, Math.round(m.x - fr.width / 2), Math.round(m.y - 18 + flota)); ctx.restore();
   }
+  // Rey Esqueleto de la cripta: [ancho del cuadro, cuadros, fila de arriba]; cada animación trae 4 filas (derecha, izquierda, arriba, abajo)
+  const REY = {quieto: [48, 6, 0], camina: [48, 10, 192], hacha: [64, 10, 384], giro: [128, 4, 640], magia: [64, 12, 1152], muere: [48, 13, 1600]}, REY_K = 1.6;
+  function dibujarRey(j) {
+    const e = clock - j.t, p2 = fase2(), a = j.st === 'embiste' ? j.dir : j.st === 'entra' ? Math.PI / 2 : Math.atan2(yo.y - j.y, yo.x - j.x);
+    const d = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) * 0.8 ? (Math.cos(a) > 0 ? 0 : 1) : Math.sin(a) < 0 ? 2 : 3;
+    let n = 'quieto', f = Math.floor(clock / 140) % 6;
+    if (j.muerto) { n = 'muere'; f = Math.min(12, Math.floor((clock - j.muerto) / 110)); }
+    else if (j.st === 'entra' || j.st === 'piensa') { n = 'camina'; f = Math.floor(clock / 90) % 10; }
+    else if (j.st === 'embiste') { const av = p2 ? 520 : 780; if (e < av) { n = 'hacha'; f = Math.min(2, Math.floor(e / av * 3)); } else { n = 'giro'; f = Math.floor(clock / 70) % 4; } }
+    else if (j.st === 'pisa') { const av = p2 ? 520 : 680; n = 'hacha'; f = e < av ? Math.min(2, Math.floor(e / av * 3)) : Math.min(9, 3 + Math.floor((e - av) / 80)); }
+    else if (j.st === 'escombros' || j.st === 'pilares' || j.st === 'anillo') { n = 'magia'; f = Math.min(11, Math.floor(e / 90)); }
+    else if (j.st === 'aturdido') f = Math.floor(clock / 220) % 6;
+    const [fw, , y0] = REY[n], ax = fw === 128 ? 64 : fw === 64 ? 32 : 24, ay = fw === 128 ? 80 : fw === 64 ? 48 : 40;
+    ctx.drawImage(A.jefeCri, f * fw, y0 + d * fw, fw, fw, Math.round(j.x - ax * REY_K), Math.round(j.y + 2 - ay * REY_K), fw * REY_K, fw * REY_K);
+  }
   function dibujarJefe() {
+    const rey = maz === 'cripta' && A.jefeCri;
     const j = jefe, img = A.jefe, temb = j.st === 'aturdido' ? 0 : (j.st === 'embiste' && clock - j.t < 700) ? Math.sin(clock / 20) : 0;
-    let salto = 0; if (j.st === 'pisa' && !(maz === 'infierno' && A.jefeGolpe)) { const e = clock - j.t, av = fase2() ? 520 : 680; salto = e < av ? Math.sin(e / av * Math.PI) * 18 : 0; }
-    sombra(j.x, j.y, 22);
+    let salto = 0; if (j.st === 'pisa' && !(maz === 'infierno' && A.jefeGolpe) && !rey) { const e = clock - j.t, av = fase2() ? 520 : 680; salto = e < av ? Math.sin(e / av * Math.PI) * 18 : 0; }
+    if (!rey) sombra(j.x, j.y, 22); // el rey trae su sombra dibujada
     ctx.save();
-    const cae = maz === 'infierno' && A.jefeMuere && j.muerto; // cae, queda tirado y se apaga
+    const cae = ((maz === 'infierno' && A.jefeMuere) || rey) && j.muerto; // cae, queda tirado y se apaga
     if (j.muerto) { ctx.globalAlpha = cae ? Math.max(0, 1 - Math.max(0, clock - j.muerto - 1900) / 700) : Math.max(0, 1 - (clock - j.muerto) / 1400); }
     if (j.hurt && clock - j.hurt < 90) ctx.filter = 'brightness(2.2)';
     const dem = maz === 'infierno' && A.jefeInf, iw = img.width * 2, ih = dem ? 60 : img.height * 2, sx = j.x - iw / 2 + temb, sy = j.y - ih + 4 - salto;
-    if (dem) { // respira, se balancea al caminar, se agacha antes de atacar y levanta el fuego en el anillo
+    if (rey) dibujarRey(j);
+    else if (dem) { // respira, se balancea al caminar, se agacha antes de atacar y levanta el fuego en el anillo
       const a = j.st === 'embiste' ? j.dir : Math.atan2(yo.y - j.y, yo.x - j.x), d = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8, e = clock - j.t;
       let kx = 1, ky = 1 + 0.025 * Math.sin(clock / 350), bob = 0;
       if (j.st === 'piensa' && !j.entrando) bob = Math.abs(Math.sin(clock / 160)) * 2;
