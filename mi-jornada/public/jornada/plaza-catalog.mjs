@@ -3,6 +3,7 @@
 // Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (vida), cri (prob. crítico), vel (velocidad), def (defensa), dcr (daño crítico).
 
 import {ARMAS} from './plaza-armas-lista.mjs';
+import {PODERES, poderDe} from './plaza-legendarias.mjs';
 
 const T = {};
 const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
@@ -65,7 +66,8 @@ for (const [id, name, fam, q, el] of ARMAS) {
   if (q >= 3) st.cri = [1, q - 1];
   if (q >= 5) st.dcr = [10, 20];
   if (fam === 'martillo') st.agu = [1, q];
-  gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true});
+  const poder = q >= 5 ? poderDe(fam, el) : undefined;
+  gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true, ...(poder ? {poder, txt: PODERES[poder].nombre + ': ' + PODERES[poder].txt.toLowerCase()} : {})});
 }
 // ── mano secundaria ──
 gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3], def: [2, 3]}, {sub: 'escudos'});
