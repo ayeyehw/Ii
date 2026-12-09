@@ -11,5 +11,6 @@ Son solo para probar el juego. Hay que reemplazarlos por música propia antes de
 | m-jefe.mp3 | bgm_battle_boss | Pelea contra el jefe (menos la catedral) | Tema de jefe |
 | m-victoria.mp3 | bgm_result | Pantalla de premios al ganar | Tema de victoria |
 | m-derrota.mp3 | bgm_game_over | Al caer (suena una vez) | Tema corto de derrota |
+| m-tienda.mp3 | bgm_shop | Hoja del herrero (armería y forja) | Tema de tienda |
 
 La catedral mantiene su ambiente propio (calabozo/c-ambiente*.mp3).

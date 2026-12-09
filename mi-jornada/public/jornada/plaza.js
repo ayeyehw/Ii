@@ -7,7 +7,7 @@ import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP,
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=16';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
-import {Audio} from './plaza-audio.js?v=14';
+import {Audio} from './plaza-audio.js?v=15';
 import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=3';
@@ -1848,6 +1848,8 @@ function novedadesAlEntrar() {
   let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {}
   if (pendientes(visto).length) setTimeout(() => { if (S.mode === 'game') openSheet('novedades'); }, 700);
 }
+const M_PLAZA = './temporal/gt/m-plaza.mp3?v=1', M_TIENDA = './temporal/gt/m-tienda.mp3?v=1';
+new MutationObserver(() => Audio.tema($('herrero').hidden ? M_PLAZA : M_TIENDA)).observe($('herrero'), {attributes: true, attributeFilter: ['hidden']});
 function closeSheets() { for (const s of document.querySelectorAll('.sheet')) s.hidden = true; }
 for (const s of document.querySelectorAll('.sheet')) s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) { s.hidden = true; Audio.play('cerrar'); } });
 

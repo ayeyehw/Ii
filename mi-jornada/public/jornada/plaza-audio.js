@@ -40,6 +40,15 @@ export const Audio = {
       m.volume = Math.max(0, Math.min(1, m.volume + Math.sign(d) * 0.03));
     }, 40);
   },
+  // Cambia la canción de fondo (la tienda del herrero tiene la suya); cada canción vuelve a donde iba.
+  pos: {},
+  tema(src) {
+    const m = this.music; if (!m || m.getAttribute('src') === src) return;
+    this.pos[m.getAttribute('src')] = m.currentTime; m.volume = 0;
+    m.setAttribute('src', src); m.currentTime = this.pos[src] || 0;
+    if (!this.musicOn || this.callado) m.pause();
+    this.applyMusic();
+  },
   toggleMusic() { this.musicOn = !this.musicOn; write(KEY_M, this.musicOn); this.applyMusic(); return this.musicOn; },
   toggleSfx() { this.sfxOn = !this.sfxOn; write(KEY_S, this.sfxOn); return this.sfxOn; },
   // Sonidos largos en su propio archivo (el grito del mago).
