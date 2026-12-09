@@ -10,5 +10,6 @@ Hojas de puertas de The Binding of Isaac, usadas solo como prototipo. Antes de p
 | door_07_holyroomdoor.png | Altar |
 | door_03_ambushroomdoor.png | Élite |
 | door_08_holeinwall.png | Secreta |
+| door_01_mausoleumdoor.png | Pelea y otras, solo en la Cripta |
 
 Se dibujan en calabozo.js (salas de piedra; el infierno y la catedral tienen sus propias puertas).
