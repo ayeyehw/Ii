@@ -6,16 +6,16 @@ const cero = {fue: 0, agi: 0, int: 0, agu: 0, cri: 0, vel: 0, def: 0, dcr: 0};
 
 test('combateMazmorra sin equipo', () => {
   const c = combateMazmorra(cero, {}, 'espada');
-  assert.equal(c.corazones, 5); assert.equal(c.armadura, 0);
+  assert.equal(c.corazones, 3); assert.equal(c.armadura, 0);
   assert.equal(c.critProb, 0.05); assert.equal(c.critDano, 1.5);
   assert.equal(c.dano, 1); assert.equal(c.vel, 1); assert.deepEqual(c.especial, []);
 });
 
 test('combateMazmorra: vida, armadura y topes', () => {
   const c = combateMazmorra({...cero, agu: 8, def: 7}, {}, 'espada');
-  assert.equal(c.corazones, 7); assert.equal(c.armadura, 2);
+  assert.equal(c.corazones, 4); assert.equal(c.armadura, 2);
   const t = combateMazmorra({...cero, agu: 99, def: 99, cri: 99, dcr: 999, vel: 99}, {}, 'espada');
-  assert.equal(t.corazones, 10); assert.equal(t.armadura, 10);
+  assert.equal(t.corazones, 6); assert.equal(t.armadura, 3);
   assert.equal(t.critProb, 0.6); assert.equal(t.critDano, 3); assert.equal(t.vel, 1.3);
 });
 

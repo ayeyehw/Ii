@@ -38,7 +38,7 @@ test('todo conectado, sin salas encimadas, dentro de la grilla de 6×6', () => {
   }
 });
 test('las salas de pelea traen monstruos de su mazmorra; entrada, altar y tesoro vienen vacías', () => {
-  const PROPIOS = {cripta: 'zrG', catedral: 'PO', fortaleza: 'zoabgdG', infierno: 'dibg'};
+  const PROPIOS = {cripta: 'zrGkv', catedral: 'PO', fortaleza: 'zoabgdGkefv', infierno: 'dibgkefv'};
   for (let seed = 1; seed < 100; seed++) for (const maz of ['cripta', 'catedral', 'fortaleza', 'infierno']) {
     for (const s of generarMazmorra(seed, maz).salas) {
       if (['entrada', 'altar', 'tesoro', 'jefe'].includes(s.tipo)) assert.equal(s.monstruos.length, 0);

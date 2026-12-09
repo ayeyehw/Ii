@@ -6,17 +6,17 @@ const MIN_OLA = 2000, MIN_JEFE = 5000, MIN_INTENTO = 15000;
 // Mazmorras bloqueadas por nivel. rango: nivel de los monstruos (el del jugador, dentro del rango).
 // La fortaleza es la de siempre: su dificultad no baja (al nivel 15 los monstruos ya tienen +35 % de vida).
 export const MAZMORRAS = {
-  cripta: {nombre: 'Cripta', req: 1, rango: [1, 15], monedas: 0.5, xp: 1, jefeHp: 110},
-  catedral: {nombre: 'Catedral', req: 1, rango: [1, 30], monedas: 0.6, xp: 1.3, jefeHp: 150},
-  fortaleza: {nombre: 'Fortaleza', req: 15, rango: [15, 35], monedas: 1, xp: 2.5, jefeHp: 190},
-  infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 1.3, xp: 4, jefeHp: 300},
+  cripta: {nombre: 'Cripta', req: 1, rango: [1, 15], monedas: 0.5, xp: 1, jefeHp: 143},
+  catedral: {nombre: 'Catedral', req: 1, rango: [1, 30], monedas: 0.6, xp: 1.3, jefeHp: 195},
+  fortaleza: {nombre: 'Fortaleza', req: 15, rango: [15, 35], monedas: 1, xp: 2.5, jefeHp: 247},
+  infierno: {nombre: 'Infierno', req: 30, rango: [30, 50], monedas: 1.3, xp: 4, jefeHp: 390},
 };
 export const mazmorraDe = (k) => (Object.hasOwn(MAZMORRAS, k) ? k : 'cripta');
 
 // Monstruos según tu nivel: vida ×(1 + 2,5 % por nivel) y +1 de daño a nivel 25 y otro a nivel 40.
 export function escalaMonstruo(maz, nivel) {
   const [a, b] = MAZMORRAS[mazmorraDe(maz)].rango, n = Math.max(a, Math.min(b, nivel | 0 || 1));
-  return {nivel: n, hp: Math.round((1 + (n - 1) * 0.025) * 100) / 100, dano: n >= 40 ? 2 : n >= 25 ? 1 : 0};
+  return {nivel: n, hp: Math.round((1 + (n - 1) * 0.025) * 100) / 100, dano: n >= 40 ? 0.5 : 0};
 }
 
 // run: {id, t0, maz} abierto por el servidor; msg: {id, olas, jefe}; pagadas: partidas cobradas hoy.

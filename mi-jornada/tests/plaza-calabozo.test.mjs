@@ -48,8 +48,8 @@ test('monstruos por nivel: dentro del rango de la mazmorra', () => {
   assert.deepEqual(escalaMonstruo('cripta', 1), {nivel: 1, hp: 1, dano: 0});
   assert.deepEqual(escalaMonstruo('cripta', 40), {nivel: 15, hp: 1.35, dano: 0});
   assert.deepEqual(escalaMonstruo('fortaleza', 15), {nivel: 15, hp: 1.35, dano: 0});
-  assert.deepEqual(escalaMonstruo('fortaleza', 30), {nivel: 30, hp: 1.73, dano: 1});
-  assert.deepEqual(escalaMonstruo('infierno', 50), {nivel: 50, hp: 2.23, dano: 2});
+  assert.deepEqual(escalaMonstruo('fortaleza', 30), {nivel: 30, hp: 1.73, dano: 0});
+  assert.deepEqual(escalaMonstruo('infierno', 50), {nivel: 50, hp: 2.23, dano: 0.5});
 });
 
 test('la cripta rápida (40 s) igual paga monedas y objeto', () => {

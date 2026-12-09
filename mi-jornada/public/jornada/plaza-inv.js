@@ -4,7 +4,7 @@
 import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=16';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
-import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c6';
+import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
 import {reqNivel} from './plaza-nivel.mjs?v=c6';
 import {MUESTRAS} from './casa/mochila.js?v=2';
 

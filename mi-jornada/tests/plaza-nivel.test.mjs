@@ -35,6 +35,6 @@ test('xpCalabozo: por oleada y bonus del jefe', () => {
 
 test('el nivel suma daño y corazones en la mazmorra', () => {
   const c1 = combateMazmorra({}, {}, 'espada', 1), c50 = combateMazmorra({}, {}, 'espada', 50), c10 = combateMazmorra({}, {}, 'espada', 10);
-  assert.equal(c1.dano, 1); assert.equal(c1.corazones, 5);
-  assert.equal(c10.corazones, 6); assert.equal(c50.corazones, 10); assert.equal(c50.dano, 1.98);
+  assert.equal(c1.dano, 1); assert.equal(c1.corazones, 3);
+  assert.equal(c10.corazones, 3); assert.equal(c50.corazones, 6); assert.equal(c50.dano, 1.98);
 });
