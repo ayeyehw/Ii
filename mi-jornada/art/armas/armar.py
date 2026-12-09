@@ -120,13 +120,18 @@ def main():
     for i, ico in enumerate(icos):
         el, sat, ncol = color(ico)
         datos.append({'i': i, 'fam': familia(i), 'el': el, 'puntos': ncol + ico.width * ico.height / 60 + sat * 12})
+    # armas míticas (art/armas/gt): legendarias con familia, elemento y nombre propios
+    for f, fam, el, nom, w, h in json.load(open('art/armas/gt/lista.json')):
+        datos.append({'i': len(icos), 'fam': fam, 'el': el, 'q': 5, 'nombre': nom, 'propio': True}); icos.append(Image.open(f'art/armas/gt/{f}.png').convert('RGBA'))
     # calidad: dentro de cada familia, por lo elaborada que se ve (colores, tamaño, color vivo)
     CORTES = [(0.18, 1), (0.45, 2), (0.70, 3), (0.90, 4), (1.01, 5)]
     for f in NOMBRE:
-        fs = sorted((d for d in datos if d['fam'] == f), key=lambda d: d['puntos'])
+        fs = sorted((d for d in datos if d['fam'] == f and not d.get('propio')), key=lambda d: d['puntos'])
         for k, d in enumerate(fs): d['q'] = next(q for c, q in CORTES if k / max(1, len(fs) - 1) < c or c > 1)
-    usados = set()
-    for d in datos: d['nombre'] = nombre(d['fam'], d['el'], d['i'], usados); d['id'] = f"hx{d['i']:03d}"
+    usados = {d['nombre'] for d in datos if d.get('propio')}
+    for d in datos:
+        if not d.get('propio'): d['nombre'] = nombre(d['fam'], d['el'], d['i'], usados)
+        d['id'] = f"hx{d['i']:03d}"
 
     ATLAS = 'public/jornada/plaza/objetos'
     mapa = {k: v for k, v in json.load(open(ATLAS + '.json')).items() if not k.startswith('hx_')}
@@ -141,10 +146,10 @@ def main():
         out.alpha_composite(ico, (x, y)); mapa['hx_' + d['id'][2:]] = [x, y, ico.width, ico.height]
     out.save(ATLAS + '.png'); json.dump(mapa, open(ATLAS + '.json', 'w'), separators=(',', ':'))
 
-    filas = ',\n'.join(f"  [{json.dumps(d['id'])}, {json.dumps(d['nombre'], ensure_ascii=False)}, '{d['fam']}', {d['q']}, {json.dumps(d['el'])}]" for d in datos)
+    filas = ',\n'.join(f"  [{json.dumps(d['id'])}, {json.dumps(d['nombre'], ensure_ascii=False)}, '{d['fam']}', {d['q']}, {json.dumps(d['el'])}{', 1' if d.get('propio') else ''}]" for d in datos)
     open('lib/plaza-armas-lista.mjs', 'w').write(
         '// Generado por art/armas/armar.py: no editar a mano.\n'
-        '// [id, nombre, familia, calidad 1-5, elemento]. El ícono es hx_ + número en plaza/objetos.png.\n'
+        '// [id, nombre, familia, calidad 1-5, elemento, 1 si el nombre es propio]. El ícono es hx_ + número en plaza/objetos.png.\n'
         f'export const ARMAS = [\n{filas},\n];\n')
     if len(sys.argv) > 1:
         S = 3; col = 16; celda = 34 * S

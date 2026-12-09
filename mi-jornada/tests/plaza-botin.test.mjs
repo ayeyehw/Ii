@@ -81,3 +81,13 @@ test('las legendarias: todas con poder y texto, casi nunca en la cripta, una de 
   assert.ok(n < 120, 'en la cripta casi nunca: ' + n);
   for (const maz of Object.keys(RANGO_Q)) assert.ok(armasDe(maz).every((id) => TEMPLATES[id].q < 5), 'las normales nunca incluyen legendarias');
 });
+test('las armas míticas del kit son legendarias, guardan su nombre propio y tienen poder', () => {
+  const miticas = ARMAS.filter((a) => a[5]);
+  assert.ok(miticas.length >= 15);
+  for (const [id, nombre, fam, q] of miticas) {
+    const t = TEMPLATES[id];
+    assert.equal(q, 5, id); assert.equal(t.name, nombre, id); assert.ok(t.poder && PODERES[t.poder], id); assert.ok(FAM[fam], fam);
+  }
+  assert.ok(miticas.some((a) => a[1] === 'Furia Volcánica'));
+  assert.ok(LEGENDARIAS.includes(miticas[0][0]));
+});

@@ -1,5 +1,5 @@
 // Generado por art/armas/armar.py: no editar a mano.
-// [id, nombre, familia, calidad 1-5, elemento]. El ícono es hx_ + número en plaza/objetos.png.
+// [id, nombre, familia, calidad 1-5, elemento, 1 si el nombre es propio]. El ícono es hx_ + número en plaza/objetos.png.
 export const ARMAS = [
   ["hx000", "Hacha de Obsidiana", 'hacha', 1, "sombra"],
   ["hx001", "Segur de Obsidiana", 'hacha', 1, "sombra"],
@@ -367,4 +367,19 @@ export const ARMAS = [
   ["hx363", "Sable de la Forja Antiguo", 'espada', 4, "fuego"],
   ["hx364", "Filo de Cuarzo", 'espada', 2, "rosa"],
   ["hx365", "Filo del Herrero Antiguo", 'espada', 2, null],
+  ["hx366", "Katana del Río Quieto", 'espada', 5, null, 1],
+  ["hx367", "Furia Volcánica", 'espada', 5, "fuego", 1],
+  ["hx368", "Corazón Valiente", 'espada', 5, "fuego", 1],
+  ["hx369", "Mandoble Depredador", 'espada', 5, "rosa", 1],
+  ["hx370", "Libera, Hoja del Guardián", 'espada', 5, "agua", 1],
+  ["hx371", "Barón de Hielo", 'espada', 5, "hielo", 1],
+  ["hx372", "Lanza Astarté", 'lanza', 5, "hielo", 1],
+  ["hx373", "Guadaña del Equinoccio", 'hacha', 5, "sombra", 1],
+  ["hx374", "Cetro de la Media Luna", 'baston', 5, "luz", 1],
+  ["hx375", "Báculo de las Flores", 'baston', 5, "rosa", 1],
+  ["hx376", "Voz del Ángel", 'baston', 5, "rosa", 1],
+  ["hx377", "Fragmento de Paimón", 'tirador', 5, "fuego", 1],
+  ["hx378", "Delphines", 'tirador', 5, "arcano", 1],
+  ["hx379", "Libera, Arco del Alba", 'arco', 5, "luz", 1],
+  ["hx380", "Magnificat", 'arco', 5, "luz", 1],
 ];

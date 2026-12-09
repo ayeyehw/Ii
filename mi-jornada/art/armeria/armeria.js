@@ -5,7 +5,7 @@ const FAMS = [['espada', 'Espadas'], ['lanza', 'Lanzas'], ['hacha', 'Hachas'], [
 const QCOL = ['#a3a7c2', '#fff8e6', '#9be7a0', '#5fb0e6', '#c07ef0', '#f7c548'];
 const QNOM = ['Común', 'Normal', 'Buena', 'Rara', 'Épica', 'Legendaria'];
 const listo = () => new Promise((ok) => { const t = setInterval(() => { if (window.__pz?.S?.joined) { clearInterval(t); ok(window.__pz); } }, 200); });
-const [img, map] = await Promise.all([new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = './plaza/objetos.png?v=4'; }), fetch('./plaza/objetos.json?v=4').then((r) => r.json())]);
+const [img, map] = await Promise.all([new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = './plaza/objetos.png?v=5'; }), fetch('./plaza/objetos.json?v=5').then((r) => r.json())]);
 const pz = await listo();
 const armas = Object.values(TEMPLATES).filter((t) => t.fam && t.id !== 'espada_piedra');
 function icono(t) {

@@ -8,3 +8,11 @@ Antes de publicar el juego para más gente hay que reemplazarlas por arte propio
 - Las familias van por número de pieza (tabla `FAMILIA` en `armar.py`); todo lo que no está en la tabla es espada.
 
 Reemplazo pendiente: hx000 a hx365 (366 íconos).
+
+## Armas míticas (art/armas/gt)
+
+15 armas del kit para fans de Guardian Tales (carpeta "Exclusive Weapons Sprites", versiones Myth), achicadas a ≈34 px.
+Entran como legendarias (calidad 5) con nombre propio y poder; `lista.json` guarda archivo, familia, elemento y nombre.
+Son arte temporal: reemplazar por arte propio antes de publicar el juego para más gente.
+
+Reemplazo pendiente: hx366 a hx380 (15 íconos).

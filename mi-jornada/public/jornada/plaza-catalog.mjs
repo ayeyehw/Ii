@@ -62,12 +62,12 @@ gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4,
 const ARMA_ST = {espada: 'fue', hacha: 'fue', martillo: 'fue', lanza: 'fue', arco: 'agi', tirador: 'agi', baston: 'int'};
 const ARMA_SUB = {espada: 'espadas', hacha: 'hachas', martillo: 'martillos', lanza: 'lanzas', arco: 'arcos', tirador: 'tirador', baston: 'bastones'};
 const nLeg = {};
-for (let [id, name, fam, q, el] of ARMAS) {
+for (let [id, name, fam, q, el, propio] of ARMAS) {
   const st = {[ARMA_ST[fam]]: [q, q * 2]};
   if (q >= 3) st.cri = [1, q - 1];
   if (q >= 5) st.dcr = [10, 20];
   if (fam === 'martillo') st.agu = [1, q];
-  const poder = q >= 5 ? poderDe(fam, el) : undefined; if (poder) { nLeg[poder] = (nLeg[poder] || 0) + 1; name = nombreLegendario(name, poder, nLeg[poder] - 1); }
+  const poder = q >= 5 ? poderDe(fam, el) : undefined; if (poder && !propio) { nLeg[poder] = (nLeg[poder] || 0) + 1; name = nombreLegendario(name, poder, nLeg[poder] - 1); }
   gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true, ...(poder ? {poder, txt: PODERES[poder].nombre + ': ' + PODERES[poder].txt.toLowerCase()} : {})});
 }
 // ── mano secundaria ──
