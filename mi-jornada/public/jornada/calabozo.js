@@ -183,7 +183,7 @@ export function iniciarCalabozo(dep) {
     A.spr = {}; for (const n of Object.keys(SPR)) if (n !== 'brujo') cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; if (n === 'soldado' && i) A.spr.brujo = brasa(i); });
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
-    A.cat = {}; for (const n of CAT) cargar(`./calabozo/temporal/catedral/${n}.png?v=1`).then((i) => { A.cat[n] = i; });
+    A.cat = {}; for (const n of CAT) cargar(`./calabozo/temporal/catedral/${n}.png?v=2`).then((i) => { A.cat[n] = i; });
     cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); cargar('./calabozo/jefe-infierno-muere.png?v=1').then((i) => { A.jefeMuere = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
     A.pv = {}; for (const n of Object.keys(PV)) cargar(`./calabozo/v-${n}.png?v=1`).then((i) => { A.pv[n] = i; });
     cargar('./calabozo/corazones.png?v=1').then((i) => { A.cor = i; }); // 0-4 azul lleno→vacío por cuartos, 5-9 con armadura, 10-19 rojos, 20-22 cristal, 23-25 para el suelo

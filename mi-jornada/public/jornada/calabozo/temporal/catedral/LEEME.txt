@@ -7,7 +7,7 @@ Sala
   arco.png            arco del muro de arriba (se repite)                 59x49
   piso.png            adoquín del piso (se repite)                        158x12
   zocalo.png          borde de abajo (se repite)                          158x18
-  columna.png         columna (pilar de la sala)                          19x42
+  columna.png         YA ES PROPIA (dibujada para el juego)               19x42
   vitral.png          vitral dentro de los arcos                          16x36
   escalera.png        escalera al fondo de la sala de la jefa             158x56
   estante.png         estantes de la biblioteca (se repite)               61x32
