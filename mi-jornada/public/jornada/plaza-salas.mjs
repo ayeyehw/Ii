@@ -121,7 +121,8 @@ function temas(r, m) {
   }
 }
 function monstruosDe(r, maz, tipo, dist) {
-  const b = BANDO[maz], n = Math.min(maz === 'cripta' || maz === 'catedral' ? 6 : 8, 3 + Math.floor(dist * 0.6) + (tipo === 'elite' ? 1 : 0)), out = [];
+  // hordas: muchos monstruos por sala; el cliente los suelta de a poco con un tope de vivos a la vez
+  const tope = maz === 'catedral' ? 10 : maz === 'cripta' ? 14 : 18, b = BANDO[maz], n = Math.min(tope, 7 + Math.floor(dist * 1.4) + (tipo === 'elite' ? 2 : 0)), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
   return out;

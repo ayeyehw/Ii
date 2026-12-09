@@ -4,7 +4,7 @@
 import {CAL_OLAS, CAL_MONEDA_OLA, CAL_MONEDA_JEFE, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c11';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=2';
 import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c7';
-import {generarMazmorra, puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c11';
+import {generarMazmorra, puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c12';
 import {PODERES} from './plaza-legendarias.mjs';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
@@ -752,7 +752,7 @@ export function iniciarCalabozo(dep) {
   // ---------- oleadas y jefe ----------
   function empezarOla() {
     ola++; yo.arm = CB.armadura; yo.escudo = ESP.has('escudo'); son('ola', 0.8);
-    spawnCola = salaAct().monstruos.map((k, i) => ({k, at: clock + 500 + i * 450}));
+    spawnCola = salaAct().monstruos.map((k, i) => ({k, at: clock + 500 + i * 280}));
   }
   function nacer(k) {
     if (k === 'P') { // aparece quieto como una columna más, lejos de ti
@@ -1041,7 +1041,8 @@ export function iniciarCalabozo(dep) {
     if (cambio) { const k = (clock - cambio.t0) / 260; if (k >= 1 && !cambio.hecho) { cambio.hecho = true; entrarSala(cambio.id, cambio.por); } if (k >= 2) cambio = null; else return; }
     if (fase === 'cerrando') { rejas = Math.min(1, (clock - faseT) / 400); if (rejas >= 1) { if (salaAct().tipo === 'jefe') { fase = 'jefe'; nacerJefe(); } else { fase = 'olas'; empezarOla(); } } }
     if (fase === 'olas') {
-      for (const s of spawnCola) if (!s.hecho && clock >= s.at) { s.hecho = 1; nacer(s.k); }
+      let vivos = ene.filter((e) => !e.muerto).length; const topeVivos = maz === 'catedral' ? 6 : 9; // horda: entran de a poco, nunca más de 9 a la vez
+      for (const s of spawnCola) if (!s.hecho && clock >= s.at && vivos < topeVivos) { s.hecho = 1; nacer(s.k); vivos++; }
       if (spawnCola.every((s) => s.hecho) && ene.every((e) => e.muerto)) { if (!pausa) pausa = clock; if (clock - pausa > 500) { pausa = 0; limpiarSala(); } }
     }
     if (fase === 'libre' && rejas > 0) rejas = Math.max(0, 1 - (clock - faseT) / 400);
