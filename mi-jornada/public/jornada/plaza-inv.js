@@ -165,7 +165,7 @@ function draw() {
 }
 
 // ---- papelito de descripción ----
-function tipLines(i, cmp) {
+function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni el detalle del set (pantallas bajas)
   const L = [];
   const add = (t, o = {}) => L.push({t, ...o});
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
@@ -180,13 +180,13 @@ function tipLines(i, cmp) {
   if (i.set && SETS[i.set]) {
     const S2 = SETS[i.set], have = Object.values(EQ).filter((e) => e.set === i.set).length, total = Object.values(TEMPLATES).filter((t) => t.set === i.set).length;
     add(`${S2.name} (${have}/${total})`, {color: TEAL, gap: 3});
-    for (const [n, b] of Object.entries(S2.bonus)) add(`(${n}) ` + Object.entries(b).map(([k, v]) => `+${v} ${STAT_N[k]}`).join(', '), {color: have >= +n ? GOOD : INK2, wrap: true});
-    if (S2.especialTxt) add('(6) ' + S2.especialTxt, {color: have >= 6 ? GOOD : INK2, wrap: true});
+    if (!corto) for (const [n, b] of Object.entries(S2.bonus)) add(`(${n}) ` + Object.entries(b).map(([k, v]) => `+${v} ${STAT_N[k]}`).join(', '), {color: have >= +n ? GOOD : INK2, wrap: true});
+    if (S2.especialTxt && !corto) add('(6) ' + S2.especialTxt, {color: have >= 6 ? GOOD : INK2, wrap: true});
   }
-  if (i.txt) add('“' + i.txt + '”', {color: '#9a6a3a', wrap: true, gap: 3});
-  if (i.serie) add(`#${i.serie}${i.unico ? ' de 1' : ''}${i.por ? ' · lo encontró ' + i.por : ''}`, {color: INK2, size: 7, gap: 3});
-  for (const h of i.hist || []) add(h, {color: INK2, size: 7, wrap: true});
-  add(i.precio ? `Se vende por ${i.precio}` : 'No se puede vender', {color: INK2, size: 7, gap: 3});
+  if (i.txt && !corto) add('“' + i.txt + '”', {color: '#9a6a3a', wrap: true, gap: 3});
+  if (i.serie && !corto) add(`#${i.serie}${i.unico ? ' de 1' : ''}${i.por ? ' · lo encontró ' + i.por : ''}`, {color: INK2, size: 7, gap: 3});
+  if (!corto) for (const h of i.hist || []) add(h, {color: INK2, size: 7, wrap: true});
+  add(i.unico || !i.precio ? 'No se puede desmontar' : `Desmontar da ${i.precio} moneda${i.precio === 1 ? '' : 's'}`, {color: INK2, size: 7, gap: 3});
   return L;
 }
 function wrapLines(lines, maxW) {
@@ -212,17 +212,26 @@ function drawTip() {
   if (!selRect) return;
   const worn = Object.values(EQ).some((e) => e.uid === sel.uid), eqKey = sel.slot === 'anillo' ? (EQ.anillo1 ? 'anillo2' : 'anillo1') : sel.slot === 'arma' && EQ.arma && !EQ.arma2 ? 'arma2' : sel.slot;
   const cmp = !worn && sel.cat === 'equipo' ? EQ[eqKey] : null;
-  const W = 118, lines = wrapLines(tipLines(sel, cmp), W - 14);
-  let h = 8; for (const l of lines) h += (l.gap || 0) + (l.size || 8) + 2;
+  const W = 118, alto = (ls) => { let a = 8; for (const l of ls) a += (l.gap || 0) + (l.size || 8) + 2; return a; };
+  let lines = wrapLines(tipLines(sel, cmp), W - 14);
   const acts = [];
   if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
   else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
   else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
-  if (sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
+  // Desmontar: lo deshaces por monedas. Lo bueno (raro o mejor), lo puesto en otra casilla o un montón entero piden un segundo toque.
+  if (!worn && !sel.unico && sel.precio > 0) {
+    const pide = (key, label, fn) => acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; fn(); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); // mismo ancho: el segundo toque cae en el mismo lugar
+    const uno = () => act({t: 'desmontar', uid: sel.uid});
+    if ((sel.q || 1) >= 3) pide(sel.uid, `Desmontar +${sel.precio}`, uno); else acts.push([`Desmontar +${sel.precio}`, uno]);
+    if (sel.n > 1) pide(sel.uid + ':todo', `Todo +${sel.precio * sel.n}`, () => act({t: 'desmontar', uid: sel.uid, todo: true}));
+  }
+  if (!worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
-  for (const [label, fn, main] of acts) { const bw = Math.ceil(ctx.measureText(label).width / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
-  h += 6 + (row + 1) * 18 + 4;
+  for (const [label, fn, main, otro] of acts) { const bw = Math.ceil(Math.max(ctx.measureText(label).width, otro ? ctx.measureText(otro).width : 0) / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
+  const botones = 6 + (row + 1) * 18 + 4, cabe = cv().height / U - 4;
+  if (alto(lines) + botones > cabe) lines = wrapLines(tipLines(sel, cmp, true), W - 14); // que los botones siempre se vean
+  const h = alto(lines) + botones;
   // al lado de la casilla elegida
   const r = selRect; let x = r.x + 24, y = r.y - 6;
   const minX = (-OX) / U + 2, maxX = (cv().width - OX) / U - W - 2, minY = (-OY) / U + 2, maxY = (cv().height - OY) / U - h - 2;
@@ -239,12 +248,14 @@ function drawTip() {
   tipRect = {x, y, w: W, h};
 }
 let selRect = null;
+let confirma = null; // qué botón espera el segundo toque
 function pick(item, key = null) {
+  confirma = null;
   if (!item || sel?.uid === item.uid) { sel = null; draw(); return; }
   sel = item; selKey = key; draw();
 }
 // El servidor decide; el cuaderno se redibuja cuando llega el 'me' con la mochila nueva.
-function act(msg) { CTX.send(msg); sel = null; draw(); }
+function act(msg) { CTX.send(msg); sel = null; confirma = null; draw(); }
 function equip(item, key) { act({t: 'equip', uid: item.uid, slot: key}); }
 function unequip(item) { if (BAG.length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
 function note(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.className = 'toast show'; clearTimeout(note.t); note.t = setTimeout(() => (t.className = 'toast'), 1800); }

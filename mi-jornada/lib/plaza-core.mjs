@@ -17,6 +17,7 @@ import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nu
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 50, WISH10_COST = 450, START_COINS = 60;
+export const DESMONTAR_DIA = 300; // monedas por día que se pueden sacar desmontando objetos
 // Lluvia de bombas: 10 monedas a la fuente y llega el mago; el último que quede en la plaza gana.
 // Carrera de gallinas: 20 s de apuestas, luego corren 4 gallinas; quien acierta recibe el triple.
 export const RACE_BETS = 20000, RACE_PAY = 3, RACE_AMOUNTS = [5, 10, 25], RACE_N = 4, RACE_SEGS = 10, RACE_COOLDOWN = 15000;
@@ -81,6 +82,7 @@ export function cleanProfile(x, seedLook) {
     // encargos de los vecinos (del día) y monedas que ya soltó el mundo hoy para esta persona (tope diario)
     mis: p.mis && typeof p.mis.d === 'string' && Array.isArray(p.mis.l) ? {d: p.mis.d, l: p.mis.l.filter((e) => e && typeof e.k === 'string' && Number.isInteger(e.n) && Number.isInteger(e.h)).slice(0, 3).map((e) => ({v: String(e.v), k: e.k, n: e.n, h: e.h, cob: !!e.cob}))} : null,
     mundo: p.mundo && typeof p.mundo.d === 'string' && Number.isInteger(p.mundo.c) ? {d: p.mundo.d, c: p.mundo.c} : null,
+    desm: p.desm && typeof p.desm.d === 'string' && Number.isInteger(p.desm.c) ? {d: p.desm.d, c: p.desm.c} : null, // monedas sacadas hoy desmontando
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
   };
 }
@@ -213,7 +215,7 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
+const EN_CASA = new Set(['tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar']);
 const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -787,8 +789,10 @@ export function handle(room, connId, msg, now) {
       return done([{to: 'map', map: p.map, msg: {t: 'gone', id: it.id, by: p.id}}, meMsg(room, p)]);
     }
     case 'drop': {
-      const it = mine(msg.uid);
-      if (!it || it.liga_a || itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return done([]);
+      const it = mine(msg.uid), aviso = (txt) => done([{to: 'self', msg: {t: 'aviso', k: 'soltar', txt}}]);
+      if (!it) return done([]);
+      if (it.liga_a) return aviso('Está ligado a ti: no se puede soltar, pero sí desmontar.');
+      if (itemsIn(room, p.map).length >= MAX_ITEMS_PER_MAP) return aviso('Aquí ya hay muchas cosas en el suelo. Prueba en otro lado o desmóntalo.');
       if (it.lugar !== 'mochila') { it.lugar = 'mochila'; room.dirty.add(it.uid); }
       const one = takeOne(room, p.owner, it.uid), solo = TEMPLATES[one.tpl].stack === 1;
       if (solo) hist(one, `soltado por ${p.name}`);
@@ -797,6 +801,17 @@ export function handle(room, connId, msg, now) {
       const ch = refresh(room, p, now), out = [sp, meMsg(room, p)];
       if (ch) out.push(gearMsg(p));
       return done(out);
+    }
+    case 'desmontar': { // lo deshaces y te dan su precio de venta en monedas (todo: el montón entero)
+      const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl];
+      if (!it || !tp || it.lugar !== 'mochila' || tp.unico || !(tp.precio > 0) || slow(p, 'desmontar', 200, now)) return done([]);
+      const hoy = today(now); if (!f.desm || f.desm.d !== hoy) f.desm = {d: hoy, c: 0};
+      const puede = Math.floor((DESMONTAR_DIA - f.desm.c) / tp.precio);
+      if (puede < 1) return done([{to: 'self', msg: {t: 'aviso', k: 'desmontar', txt: 'Por hoy ya desmontaste mucho. Mañana puedes seguir.'}}]);
+      const n = Math.min(msg.todo ? it.n || 1 : 1, puede), monedas = n * tp.precio;
+      for (let i = 0; i < n; i++) takeOne(room, p.owner, it.uid);
+      f.coins += monedas; f.desm.c += monedas;
+      return done([{to: 'self', msg: {t: 'desmontado', tpl: it.tpl, n, monedas}}, meMsg(room, p)]);
     }
     case 'equip': case 'unequip': {
       const it = mine(msg.uid);
