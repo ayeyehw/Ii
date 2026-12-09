@@ -416,7 +416,7 @@ test('balas: la flecha avanza con tic y daña al llegar',()=>{
  const pum=msgOf(handle(r,'c2',{t:'tic'},2000),'pum');assert.ok(pum);assert.equal(pum.hits[0].id,b.id);assert.ok(b.hp<MAX_HP);assert.equal(r.balas.size,0);
 });
 test('balas: no daña a su dueño ni a nadie de otro mapa',()=>{
- const {r,a,b}=tiro('honda');const otro=Object.keys(MAPS).find(m=>m!=='plaza');b.map=otro;
+ const {r,a,b}=tiro('honda');const otro=Object.keys(MAPS).find(m=>m!=='plaza'&&m!=='bosque');b.map=otro;
  handle(r,'c1',{t:'hit',a:0},1000);for(let t=1100;t<3000;t+=100)handle(r,'c2',{t:'tic'},t);
  assert.equal(b.hp,MAX_HP);assert.equal(a.hp,MAX_HP);assert.equal(r.balas.size,0);
 });

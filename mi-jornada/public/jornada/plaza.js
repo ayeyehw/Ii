@@ -15,7 +15,8 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=59';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
-import {SOMBRAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
+import {JEFE} from './plaza-jefe.mjs';
+import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +95,7 @@ function onMsg(m) {
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
-      S.mercAqui = !!m.merc; crearAnimales(m.map);
+      S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t);
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -144,6 +145,11 @@ function onMsg(m) {
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
+    case 'jefe': if (S.map === JEFE.map) setJefe(m.j, t); break;
+    case 'jefePega': onJefePega(m, t); break;
+    case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; Audio.play('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
+    case 'jefeCae': onJefeCae(m, t); break;
+    case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
     case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
     case 'encargos': { const antes = S.encargos; S.encargos = m.l; if (!$('encargos').hidden) renderEncargos(); if (antes.length && m.l.some((e, i) => antes[i] && e.h > antes[i].h && e.h < e.n)) { const e = m.l.find((x, i) => antes[i] && x.h > antes[i].h); if (e && e.k !== 'golpes' && e.k !== 'monedas') toast(`${e.txt}: ${e.h} / ${e.n}`); } break; }
@@ -190,7 +196,7 @@ function onMsg(m) {
       const p = S.players.get(m.id); if (!p) return;
       p.ko = {start: t + m.delay - 1300, x0: m.x0, y0: m.y0, x: m.x, y: m.y};
       if (m.by === S.me && m.id !== S.me) { S.stopUntil = Math.max(S.stopUntil, t + 160); S.stopT = t; shake(6, 350); S.flash = {start: t, dur: 220, color: '#fff3a0'}; floatText('¡K.O.!', m.x0, m.y0 - 34, '#fff3a0', true); sumarRacha(3, t); Audio.play('victoria', {vol: 0.5}); }
-      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : `${S.players.get(m.by)?.name || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
+      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : m.by === 'jefe' ? 'El Pollo de Hule te aplastó. Vuelves en un momento…' : `${S.players.get(m.by)?.name || SOMBRAS[S.sombras.get(m.by)?.k]?.nombre || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
       break;
     }
     case 'chick': addChick(m.c, true); break;
@@ -374,6 +380,7 @@ function blancoDe(img) {
 function addSombra(m, t, nueva) { S.sombras.set(m.id, {...m, tx: m.x, ty: m.y, nace: nueva ? t : t - 1000, flip: false, hurtUntil: 0, blanco: 0, atkAt: -1e9}); }
 function addCosa(c, t, nueva) { S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
 function drawSombra(m, t) {
+  if (SOMBRAS[m.k]?.arte === 'calavera') return drawCalavera(m, t);
   const d = SOMBRAS[m.k] || SOMBRAS.sombra, e = d.escala, nace = Math.min(1, (t - m.nace) / 500), ataca = t - m.atkAt < 260;
   const row = t < m.hurtUntil ? 3 : ataca || m.moving ? 1 : 0, col = row === 3 ? 0 : ataca ? 2 : m.moving ? Math.floor(t / 110) % 4 : Math.floor(t / 160) % 8;
   ctx.fillStyle = 'rgba(34,20,52,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8 * e * (0.4 + nace * 0.6), 2.5 * e, 0, 0, 7); ctx.fill(); // charco
@@ -389,6 +396,7 @@ function drawSombra(m, t) {
   if (m.hp < m.max) { const w = Math.round(14 * e), bx = Math.round(x - w / 2), by = Math.round(m.y - s - 4); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, w, 2); ctx.fillStyle = '#c48bff'; ctx.fillRect(bx, by, Math.round(w * m.hp / m.max), 2); }
 }
 function drawCosa(c, t) {
+  if (COSAS[c.k]?.caca) return drawCaca(c, t);
   const P = propsCalabozo(), A = arteMundo(), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
   const img = c.k === 'caja' ? P.caja : c.k === 'barril' ? P.barril : c.k === 'cofre' ? A.cofre : null;
   if (c.k === 'cofre') { // brillo dorado que late
@@ -408,6 +416,102 @@ function drawCosa(c, t) {
     for (let i = 0; i < 3; i++) { const k = ((t / 600 + i / 3) % 1); if (k > 0.6) continue; const a = i * 2.1 + Math.floor(t / 1800 + i) * 1.3; ctx.fillStyle = '#fff3a0'; const px = Math.round(c.x + Math.cos(a) * 11), py = Math.round(c.y - 7 + Math.sin(a) * 6); ctx.fillRect(px, py - 1, 1, 3); ctx.fillRect(px - 1, py, 3, 1); }
     if (c.hp < c.max) { const w = 18, bx = Math.round(c.x - w / 2), by = Math.round(c.y - 18); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, w, 2); ctx.fillStyle = '#f7c548'; ctx.fillRect(bx, by, Math.round(w * c.hp / c.max), 2); }
   }
+}
+// ---------- el Pollo de Hule: jefe semanal del claro del bosque ----------
+// Arte temporal de prototipo (plaza/temporal/LEEME.md): pollo en 8 direcciones, calaveras y cacas.
+const POLLO = new Image(); POLLO.src = './plaza/temporal/pollo.png?v=1';
+const CALAVERA = new Image(); CALAVERA.src = './plaza/temporal/calavera.png?v=1';
+const CACAS = new Image(); CACAS.src = './plaza/temporal/cacas.png?v=1';
+const listo = (img) => img.complete && img.naturalWidth > 0;
+function setJefe(j, t) {
+  if (!j) { S.jefe = null; return; }
+  const o = S.jefe, atk = j.ataque ? {...j.ataque, t0: t + j.ataque.en - j.ataque.dur, at: t + j.ataque.en} : null;
+  S.jefe = {...j, tx: j.x, ty: j.y, x: o ? o.x : j.x, y: o ? o.y : j.y, atk, blanco: o?.blanco || 0, hurtUntil: o?.hurtUntil || 0, landT: o?.landT || -1e9, gritoT: o?.gritoT || -1e9, vuelveAt: Date.now() + (j.vuelve || 0)};
+  if (atk && (!o?.atk || o.atk.at !== atk.at) && atk.k === 'grito') Audio.play('alarma', {vol: 0.5 * cerca(j.x, j.y)});
+}
+// Cuadro del pollo según hacia dónde mira: 0 abajo, 2 derecha, 4 arriba, 6 izquierda (y las diagonales entre medio).
+const cuadroPollo = (a) => ((Math.round((Math.PI / 2 - a) / (Math.PI / 4)) % 8) + 8) % 8;
+function onJefePega(m, t) {
+  const j = S.jefe; if (!j) return;
+  applyHits(m.hits, t, '', 'jefe');
+  if (m.k === 'salto') { j.x = j.tx = m.x; j.y = j.ty = m.y; j.landT = t; trozos(m.x, m.y - 2, ['#8a6a4a', '#b49070', '#5a4a3a'], 16, 1.2); }
+  else j.gritoT = t;
+  j.atk = null;
+  const vol = cerca(m.x, m.y); shake(m.k === 'salto' ? 7 : 4, 300 * vol + 60);
+  Audio.play(m.k === 'salto' ? 'explosion' : 'cloc', {vol: 0.7 * vol, rate: m.k === 'salto' ? 0.8 : 0.45});
+}
+function onJefeCae(m, t) {
+  toast(m.top?.length ? `¡Cayó el Pollo de Hule! Le pegó más fuerte ${m.top[0].name}. Vuelve el lunes.` : '¡Cayó el Pollo de Hule! Vuelve el lunes.', true);
+  if (S.map !== JEFE.map) return;
+  S.flash = {start: t, dur: 320, color: '#fff3a0'}; shake(8, 500); trozos(m.x, m.y - 30, ['#f6d23a', '#fff2a0', '#d8342c', '#f08a2c'], 40, 1.5);
+  floatText('¡K.O.!', m.x, m.y - 70, '#fff3a0', true); Audio.play('legendario');
+}
+// Aviso en el suelo: el círculo del salto se llena hasta que cae; el grito es un anillo alrededor del pollo.
+function drawJefeSuelo(t) {
+  const j = S.jefe, a = j.atk;
+  if (j.muerto || !a) return;
+  const k = Math.max(0, Math.min(1, (t - a.t0) / a.dur)), late = 0.55 + 0.45 * Math.sin(t / (k > 0.7 ? 40 : 90));
+  const cx = a.k === 'salto' ? a.x : j.x, cy = a.k === 'salto' ? a.y : j.y;
+  ctx.fillStyle = `rgba(224,70,79,${0.12 + 0.1 * late})`; ctx.beginPath(); ctx.ellipse(cx, cy, a.r, a.r * 0.55, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(224,70,79,${0.25 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(cx, cy, a.r * k, a.r * 0.55 * k, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e0464f';
+  for (let i = 0; i < 32; i++) { if (i % 2) continue; const an = i / 32 * Math.PI * 2 + t / 700; ctx.fillRect(Math.round(cx + Math.cos(an) * a.r), Math.round(cy + Math.sin(an) * a.r * 0.55), 1, 1); }
+}
+function drawJefe(t) {
+  const j = S.jefe; if (!listo(POLLO)) return;
+  if (j.muerto) { // desinflado: un charco de hule con la cresta encima
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(JEFE.x, JEFE.y, 22, 6, 0, 0, 7); ctx.fill();
+    ctx.drawImage(POLLO, 0, 0, 64, 64, JEFE.x - 32, JEFE.y - 12, 64, 14);
+    return;
+  }
+  const a = j.atk; let x = j.x, y = j.y, alto = 0, sx = 1, sy = 1 + Math.sin(t / 300) * 0.04, dir = cuadroPollo(j.a);
+  if (a && a.k === 'salto') {
+    const k = Math.max(0, Math.min(1, (t - a.t0) / a.dur));
+    if (k < 0.3) { const q = k / 0.3; sx = 1 + 0.2 * q; sy = 1 - 0.25 * q; } // se agacha
+    else { const q = (k - 0.3) / 0.7; x = j.x + (a.x - j.x) * q; y = j.y + (a.y - j.y) * q; alto = Math.sin(q * Math.PI) * 70; sx = 0.85; sy = 1.2; } // vuela con las patas colgando
+  } else if (a && a.k === 'grito') { const k = (t - a.t0) / a.dur; x += Math.sin(t / 18) * (k > 0.5 ? 1.5 : 0.5); sx = 0.92; sy = 1 + 0.18 * Math.min(1, k); dir = 0; }
+  const tl = t - j.landT; if (tl < 320) { const q = tl / 320; sx = 1 + 0.35 * (1 - q) * Math.cos(q * 9); sy = 1 - 0.3 * (1 - q) * Math.cos(q * 9); }
+  if (t < j.hurtUntil) { sx *= 1.06; sy *= 0.94; x += Math.sin(t / 15); }
+  const sombra = Math.max(0.35, 1 - alto / 90);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 16 * sombra, 5 * sombra, 0, 0, 7); ctx.fill();
+  const w = Math.round(64 * sx), h = Math.round(64 * sy), dx = Math.round(x - w / 2), dy = Math.round(y - alto - 62 * sy);
+  if (j.furia) { ctx.fillStyle = `rgba(224,70,79,${0.18 + 0.1 * Math.sin(t / 120)})`; ctx.beginPath(); ctx.ellipse(x, y - 30 - alto, 22, 32, 0, 0, 7); ctx.fill(); }
+  ctx.drawImage(POLLO, dir * 64, 0, 64, 64, dx, dy, w, h);
+  if (t < j.blanco) { ctx.globalAlpha = 0.85; ctx.drawImage(blancoDe(POLLO), dir * 64, 0, 64, 64, dx, dy, w, h); ctx.globalAlpha = 1; }
+  const tg = t - j.gritoT; if (tg < 500) { // onda del grito
+    const q = tg / 500; ctx.strokeStyle = `rgba(255,248,230,${1 - q})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(j.x, j.y - 10, JEFE.grito.r * q, JEFE.grito.r * 0.55 * q, 0, 0, 7); ctx.stroke();
+  }
+}
+// Calavera que invoca el pollo: cuerpo que camina (3 direcciones) y la cabeza encima.
+function drawCalavera(m, t) {
+  if (!listo(CALAVERA)) return;
+  const e = 0.6, nace = Math.min(1, (t - m.nace) / 400), row = m.vert > 0 ? 2 : m.vert < 0 ? 4 : 0, f = m.moving ? Math.floor(t / 80) % 10 : 0;
+  const head = m.vert > 0 ? 0 : m.vert < 0 ? 2 : 1, flip = row === 0 && m.flip, x = m.x + (t < m.hurtUntil ? Math.sin(t / 20) : 0);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 6, 2, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(Math.round(x), Math.round(m.y)); if (flip) ctx.scale(-1, 1); ctx.globalAlpha = nace;
+  const bx = (f % 8) * 32, by = 16 + (row + Math.floor(f / 8)) * 32, S2 = Math.round(32 * e);
+  ctx.drawImage(CALAVERA, bx, by, 32, 32, -S2 / 2, -Math.round(29 * e), S2, S2);
+  const bob = m.moving ? Math.abs(Math.sin(t / 80)) : 0;
+  ctx.drawImage(CALAVERA, head * 32, 0, 32, 32, -S2 / 2, -Math.round(37 * e) - bob, S2, S2);
+  if (t < m.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CALAVERA), head * 32, 0, 32, 32, -S2 / 2, -Math.round(37 * e) - bob, S2, S2); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  if (m.hp < m.max) { const w = 12, bx2 = Math.round(m.x - w / 2), by2 = Math.round(m.y - 30); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx2 - 1, by2 - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx2, by2, w, 2); ctx.fillStyle = '#f2ece4'; ctx.fillRect(bx2, by2, Math.round(w * m.hp / m.max), 2); }
+}
+// Caca que suelta el pollo al aterrizar: se va rompiendo por etapas (la dorada suelta más monedas).
+function drawCaca(c, t) {
+  if (!listo(CACAS)) return;
+  const row = c.k === 'cacaOro' ? 3 : 0, col = Math.min(4, Math.floor((1 - c.hp / c.max) * 5)), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
+  const s = Math.round(24 * (0.6 + pop * 0.4)), x = Math.round(c.x - s / 2) + sh, y = Math.round(c.y - s * 0.9);
+  if (c.k === 'cacaOro') { const k = 0.5 + Math.sin(t / 260) * 0.5; ctx.fillStyle = `rgba(247,197,72,${0.15 + k * 0.15})`; ctx.beginPath(); ctx.ellipse(c.x, c.y - 2, 12 + k * 2, 4, 0, 0, 7); ctx.fill(); }
+  ctx.drawImage(CACAS, col * 32, row * 32, 32, 32, x, y, s, s);
+  if (t < c.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CACAS), col * 32, row * 32, 32, 32, x, y, s, s); ctx.globalAlpha = 1; }
+}
+// Barra del jefe arriba de la pantalla (solo en el bosque).
+function jefeBanner(t, box) {
+  const j = S.jefe; if (!j || S.map !== JEFE.map) return;
+  if (j.muerto) { const ms = Math.max(0, j.vuelveAt - Date.now()), d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24; box(['EL POLLO DE HULE', `Desinflado · vuelve en ${d ? d + ' d ' : ''}${h} h`]); return; }
+  const top = j.top?.[0], sub = `${j.hp} / ${j.max}${j.furia ? ' · ¡FURIA!' : ''}${top ? ' · más daño: ' + top.name : ''}`;
+  box([j.furia ? '¡EL POLLO DE HULE!' : 'EL POLLO DE HULE', sub], false, j.hp / j.max);
 }
 // Trozos que vuelan al romper algo o deshacer una sombra (con gravedad, en el mundo).
 function trozos(x, y, cols, n, fuerza = 1) {
@@ -569,9 +673,9 @@ function renderMercader() {
 function onCae(m, t) {
   S.sombras.delete(m.id); S.cosas.delete(m.id);
   const sombra = !!SOMBRAS[m.k], mio = m.by === S.me, vol = cerca(m.x, m.y);
-  const cols = sombra ? ['#22142f', '#4a3468', '#8a6ac0', '#c48bff'] : m.k === 'jarron' ? ['#c8743a', '#8a4a2a', '#f0a868'] : m.k === 'cofre' ? ['#f7c548', '#fff3a0', '#b47a46', '#e0a868'] : ['#b47a46', '#8a5a34', '#e0a868', '#5a3a22'];
+  const cols = m.k === 'calavera' ? ['#f2ece4', '#c9bfb3', '#6b5a5a', '#2a1c28'] : m.k === 'cacaOro' ? ['#f7c548', '#fff3a0', '#c99a2e'] : m.k === 'caca' ? ['#7a4a2a', '#5a3420', '#a0683c'] : sombra ? ['#22142f', '#4a3468', '#8a6ac0', '#c48bff'] : m.k === 'jarron' ? ['#c8743a', '#8a4a2a', '#f0a868'] : m.k === 'cofre' ? ['#f7c548', '#fff3a0', '#b47a46', '#e0a868'] : ['#b47a46', '#8a5a34', '#e0a868', '#5a3a22'];
   trozos(m.x, m.y - (sombra ? 10 : 7), cols, sombra ? (m.k === 'grande' ? 26 : 14) : m.k === 'cofre' ? 30 : 10, m.k === 'cofre' || m.k === 'grande' ? 1.3 : 1);
-  if (sombra) { pvFx('explota', m.x, m.y - 10, {esc: m.k === 'grande' ? 0.7 : 0.45}); Audio.play('explosion_chica', {vol: 0.5 * vol, rate: 1.3}); }
+  if (sombra && m.k !== 'calavera') { pvFx('explota', m.x, m.y - 10, {esc: m.k === 'grande' ? 0.7 : 0.45}); Audio.play('explosion_chica', {vol: 0.5 * vol, rate: 1.3}); }
   else Audio.play('crack', {vol: vol, rate: m.k === 'jarron' ? 1.3 : 0.9});
   if (!mio) return;
   sumarRacha(sombra ? 2 : 1, t);
@@ -581,6 +685,14 @@ function onCae(m, t) {
 // ---------- combate y efectos ----------
 function applyHits(hits, t, by, por) {
   for (const h of hits) {
+    if (h.jefe) { // el Pollo de Hule
+      const j = S.jefe; if (!j) continue;
+      const lost = j.hp - h.hp; j.hp = h.hp; j.blanco = t + 80; j.hurtUntil = t + 220;
+      if (lost > 0) floatText('-' + lost, j.x + (Math.random() * 16 - 8), j.y - 50, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
+      if (h.crit) floatText('¡CRIT!', j.x, j.y - 64, '#ff9b2f');
+      if (por === S.me && lost > 0) { sumarRacha(1, t); if (Math.random() < 0.3) Audio.play('cloc', {vol: 0.5, rate: 1.6 + Math.random() * 0.4}); }
+      continue;
+    }
     if (h.mundo) { // sombra o cosa del mundo
       const o = S.sombras.get(h.id) || S.cosas.get(h.id); if (!o) continue;
       const lost = o.hp - h.hp; o.hp = h.hp; o.blanco = t + 80; o.hurtUntil = t + 260;
@@ -729,13 +841,19 @@ function drawShout(t, SX, SY) {
 }
 function drawEvBanner(t) {
   const s = Math.max(2, Math.round(dpr * 1.5)), cx = cv.width / 2; let top = 8 * dpr; // arriba al centro, entre los botones; se apilan
-  const box = (lines, gold) => {
-    const fs = [14 * dpr, 11 * dpr]; ctx.font = `700 ${fs[0]}px ${FONT}`;
-    const w = Math.max(...lines.map((l, i) => { ctx.font = `700 ${fs[Math.min(i, 1)]}px ${FONT}`; return ctx.measureText(l).width; })) + 20 * dpr, h = 8 * dpr + fs[0] * 1.1 + (lines.length - 1) * fs[1] * 1.3;
+  const box = (lines, gold, barra = null) => {
+    const fs = [14 * dpr, 11 * dpr], bh = barra === null ? 0 : 8 * dpr; ctx.font = `700 ${fs[0]}px ${FONT}`;
+    const w = Math.max(barra === null ? 0 : 180 * dpr, ...lines.map((l, i) => { ctx.font = `700 ${fs[Math.min(i, 1)]}px ${FONT}`; return ctx.measureText(l).width; })) + 20 * dpr, h = 8 * dpr + fs[0] * 1.1 + (lines.length - 1) * fs[1] * 1.3 + bh;
     pixelBox(ctx, cx - w / 2, top, w, h, s, gold ? {fill: '#5a3a10', line: '#2a1c28', shade: '#3d2408'} : {fill: '#2a1c28', line: '#f7c548', shade: null});
-    lines.forEach((l, i) => pixelText(ctx, l, cx, top + 4 * dpr + fs[0] + (i ? i * fs[1] * 1.3 : 0), fs[Math.min(i, 1)], {fill: i ? '#fff8e6' : '#f7c548', px: dpr, weight: 700}));
+    lines.forEach((l, i) => pixelText(ctx, l, cx, top + 4 * dpr + fs[0] + (i ? i * fs[1] * 1.3 + bh : 0), fs[Math.min(i, 1)], {fill: i ? '#fff8e6' : '#f7c548', px: dpr, weight: 700}));
+    if (barra !== null) { // barra de vida (pixeles enteros)
+      const bw = Math.round(w - 24 * dpr), bx = Math.round(cx - bw / 2), by = Math.round(top + 6 * dpr + fs[0] * 1.1), u = Math.max(1, Math.round(dpr));
+      ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, bw, 4 * u); ctx.fillStyle = barra <= 0.5 ? '#e0464f' : '#f6d23a'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, barra)), 4 * u);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, barra)), u);
+    }
     top += h + 4 * dpr;
   };
+  jefeBanner(t, box);
   if (S.ev) {
     if (S.ev.phase === 'intro') { if (!S.mago) box(['¡LLUVIA DE BOMBAS!', `La invocó ${S.ev.name}`]); }
     else {
@@ -1150,6 +1268,7 @@ function render(t) {
   }
   if (S.map === 'plaza') drawDrops(t, true);
   if (S.map === 'huerto') drawEggs(t, true);
+  if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
@@ -1161,6 +1280,7 @@ function render(t) {
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   for (const m of S.sombras.values()) list.push({y: m.y, sm: m});
   for (const c of S.cosas.values()) list.push({y: c.y, cs: c});
+  if (S.jefe && S.map === JEFE.map) list.push({y: S.jefe.y, jefe: 1});
   for (const a of S.animales) list.push({y: a.y, an: a});
   if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
   list.sort((a, b) => a.y - b.y);
@@ -1171,6 +1291,7 @@ function render(t) {
     else if (o.c) drawChick(o.c, t);
     else if (o.sm) drawSombra(o.sm, t);
     else if (o.cs) drawCosa(o.cs, t);
+    else if (o.jefe) drawJefe(t);
     else if (o.an) drawAnimal(o.an, t);
     else if (o.ve) drawVecino(o.ve, t);
     else if (o.merc) drawMercader(t);
@@ -1717,9 +1838,10 @@ function step(dt, t) {
   for (const m of S.sombras.values()) { // las sombras se deslizan hacia la última posición que mandó el servidor
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
     if (d > 60) { m.x = m.tx; m.y = m.ty; }
-    m.moving = d > 0.6; if (m.moving) { const s = Math.min(d, Math.max(30, d * 8) * dt); m.x += dx / d * s; m.y += dy / d * s; if (Math.abs(dx) > 0.4) m.flip = dx < 0; }
+    m.moving = d > 0.6; if (m.moving) { const s = Math.min(d, Math.max(30, d * 8) * dt); m.x += dx / d * s; m.y += dy / d * s; if (Math.abs(dx) > 0.4) m.flip = dx < 0; m.vert = Math.abs(dy) > Math.abs(dx) * 1.2 ? Math.sign(dy) : 0; }
   }
-  if (S.sombras.size && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
+  if (S.jefe) { const j = S.jefe, dx = j.tx - j.x, dy = j.ty - j.y, d = Math.hypot(dx, dy); if (d > 80) { j.x = j.tx; j.y = j.ty; } else if (d > 0.3) { const s = Math.min(d, Math.max(20, d * 6) * dt); j.x += dx / d * s; j.y += dy / d * s; } }
+  if ((S.sombras.size || (S.jefe && !S.jefe.muerto)) && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
   stepAnimales(dt, t);
   if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now()); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
   for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final

@@ -10,6 +10,7 @@ export const SOMBRAS = {
   sombrita: {hp: 3, vel: 40, dano: 1, espera: 1000, look: 21, escala: 0.8, xp: 4, monedas: [2, 3], nombre: 'Sombrita'},
   sombra: {hp: 6, vel: 30, dano: 1, espera: 1200, look: 39, escala: 1, xp: 8, monedas: [3, 5], nombre: 'Sombra'},
   grande: {hp: 14, vel: 22, dano: 2, espera: 1600, look: 46, escala: 1.4, xp: 20, monedas: [8, 12], nombre: 'Sombra grande'},
+  calavera: {hp: 3, vel: 34, dano: 1, espera: 1100, look: 21, escala: 1, xp: 5, monedas: [1, 2], nombre: 'Calavera', arte: 'calavera'}, // la invoca el Pollo de Hule
 };
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
 export const MONEDAS_MUNDO_DIA = 250; // tope diario de monedas que sueltan sombras, cosas y cofres (por quien las rompe)
@@ -64,7 +65,10 @@ export const COSAS = {
   jarron: {hp: 1, monedas: [1, 2], objeto: 0.06},
   caja: {hp: 2, monedas: [2, 3], objeto: 0.1},
   barril: {hp: 3, monedas: [2, 4], objeto: 0.12},
-  cofre: {hp: 12, monedas: [15, 22], objeto: 1, premio: 0.35}, // el cofre dorado: aparece cada tanto y todos lo ven
+  cofre: {hp: 12, monedas: [15, 22], objeto: 1, premio: 0.35, aparte: 1}, // el cofre dorado: aparece cada tanto y todos lo ven
+  // las que suelta el Pollo de Hule al aterrizar (aparte: no cuentan para reponer jarrones y cajas)
+  caca: {hp: 3, monedas: [1, 2], objeto: 0, aparte: 1, caca: 1},
+  cacaOro: {hp: 4, monedas: [6, 10], objeto: 0, aparte: 1, caca: 1},
 };
 export const COSAS_POR_MAPA = {plaza: 2, bosque: 4, huerto: 4, mercadillo: 3}, COSA_CADA = 25000, COFRE_CADA = 240000;
 export const tipoCosa = (r = Math.random()) => (r < 0.5 ? 'jarron' : r < 0.8 ? 'caja' : 'barril');

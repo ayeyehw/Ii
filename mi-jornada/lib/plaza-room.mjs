@@ -132,7 +132,9 @@ export class PlazaRoom {
     R.casasSucias.clear();
     R.dirty.clear(); R.gone.clear();
     const writes = [];
-    if (items || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) writes.push(this.ctx.storage.put('world', exportWorld(R)));
+    // la vida del Pollo de Hule cambia con cada golpe: se guarda a lo más cada 5 s (o al tiro si pasó algo del mundo)
+    const jefe = R.jefeSucio && Date.now() - (this.jefeT || 0) > 5000;
+    if (items || jefe || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) { writes.push(this.ctx.storage.put('world', exportWorld(R))); R.jefeSucio = false; this.jefeT = Date.now(); }
     for (const owner of owners) writes.push(this.ctx.storage.put('pl:' + owner, R.profiles.get(owner)));
     await Promise.all(writes);
   }

@@ -13,6 +13,7 @@ import {costoForja} from './plaza-forja.mjs';
 import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
+import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe} from './plaza-jefe.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -91,13 +92,13 @@ export function createRoom() {
   return {golpes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
-    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null};
+    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefeSucio: false};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
-export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword']);
+export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe)};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -119,6 +120,7 @@ export function importWorld(room, w) {
   room.chicks.clear(); for (const c of Array.isArray(w.chicks) ? w.chicks : []) if (ok(c) && Number.isFinite(c.born)) room.chicks.set(c.id, c);
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
+  room.jefe = importJefe(w.jefe);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
@@ -181,6 +183,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now),
+  jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
 }});
 const evPub = (room, now) => {
   const e = room.ev; if (!e) return null;
@@ -249,7 +252,7 @@ function reponerCosas(room, map, now) {
   const out = [];
   if (!COSAS_POR_MAPA[map] || now < (room.mundoNext.get('c:' + map) ?? -Infinity)) return out;
   room.mundoNext.set('c:' + map, now + COSA_CADA);
-  let falta = COSAS_POR_MAPA[map] - cosasIn(room, map).filter((c) => c.k !== 'cofre').length;
+  let falta = COSAS_POR_MAPA[map] - cosasIn(room, map).filter((c) => !COSAS[c.k]?.aparte).length;
   while (falta-- > 0) { const c = nuevaCosa(room, map, tipoCosa()); if (!c) break; out.push({to: 'map', map, msg: {t: 'cosa', c: pubCosa(c)}}); }
   return out;
 }
@@ -280,6 +283,7 @@ function mundoStep(room, now) {
       if (c) out.push({to: 'map', map, msg: {t: 'cosa', c: pubCosa(c)}}, {to: 'all', msg: {t: 'cofre', map, nombre: MAPS[map].name}});
     }
   }
+  if (hay.has(JEFE.map)) out.push(...jefeStep(room, now, dt));
   const mov = new Map();
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
@@ -292,6 +296,76 @@ function mundoStep(room, now) {
     if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); }
   }
   for (const [map, l] of mov) out.push({to: 'map', map, msg: {t: 'sombras', l}});
+  return out;
+}
+// ---------- el jefe semanal: el Pollo de Hule ----------
+function jefeAhora(room, now) {
+  const j = jefeDeSemana(room.jefe, now);
+  if (j !== room.jefe) { room.jefe = j; room.jefeSucio = true; }
+  return j;
+}
+const jefeVivo = (room, map, now) => { if (map !== JEFE.map) return null; const j = jefeAhora(room, now); return j.muerto || j.hp <= 0 ? null : j; };
+const jefeMsg = (room, now, extra = {}) => ({to: 'map', map: JEFE.map, msg: {t: 'jefe', j: pubJefe(room.jefe, now), ...extra}});
+function jefeStep(room, now, dt) {
+  const j = jefeAhora(room, now), out = [];
+  if (j.muerto) return out;
+  const x0 = j.x, y0 = j.y, ataco = j.ataque;
+  const blancos = inMap(room, JEFE.map).filter((q) => !tranqOn(q, now) && now >= (q.prot || 0));
+  const ev = pasoJefe(j, blancos, now, dt);
+  for (const e of ev) {
+    if (e.k === 'pega') {
+      const hits = [], mas = [], at = e.ataque, cx = at.k === 'salto' ? at.x : j.x, cy = at.k === 'salto' ? at.y : j.y;
+      for (const q of e.a) {
+        const d = Math.hypot(q.x - cx, q.y - cy) || 1, emp = at.k === 'grito' ? 22 : 14;
+        const r = damage(room, {id: 'jefe'}, q, at.dano, now, [(q.x - cx) / d * emp, (q.y - cy) / d * emp]);
+        if (r.hit) hits.push(r.hit); mas.push(...r.out);
+      }
+      out.push({to: 'map', map: JEFE.map, msg: {t: 'jefePega', k: at.k, x: Math.round(cx), y: Math.round(cy), r: at.r, hits}}, ...mas);
+    } else if (e.k === 'invoca') {
+      let n = Math.min(e.n, JEFE.calaverasMax - sombrasIn(room, JEFE.map).filter((m) => m.k === 'calavera').length);
+      for (let i = 0; i < 8 && n > 0; i++) {
+        const a = Math.random() * Math.PI * 2, x = Math.round(j.x + Math.cos(a) * 30), y = Math.round(j.y + Math.sin(a) * 20);
+        if (!walkable(JEFE.map, x, y)) continue;
+        const m = nuevaSombra(newId(), JEFE.map, 'calavera', x, y, now); room.sombras.set(m.id, m); n--;
+        out.push({to: 'map', map: JEFE.map, msg: {t: 'sombra', m: pubSombra(m)}});
+      }
+      out.push({to: 'map', map: JEFE.map, msg: {t: 'jefeGrita', k: 'invoca'}});
+    } else if (e.k === 'caca') {
+      if (cosasIn(room, JEFE.map).filter((c) => COSAS[c.k]?.caca).length >= JEFE.cacasMax || !walkable(JEFE.map, e.x, e.y)) continue;
+      const k = Math.random() < 0.2 ? 'cacaOro' : 'caca', c = {id: newId(), map: JEFE.map, k, x: e.x, y: e.y, hp: COSAS[k].hp, max: COSAS[k].hp};
+      room.cosas.set(c.id, c); out.push({to: 'map', map: JEFE.map, msg: {t: 'cosa', c: pubCosa(c)}});
+    }
+  }
+  if (ev.length || j.ataque !== ataco || Math.abs(j.x - x0) + Math.abs(j.y - y0) > 0.3) { out.unshift(jefeMsg(room, now)); room.jefeSucio = true; }
+  return out;
+}
+// Un golpe al pollo. Cuenta lo que aporta cada quien; si cae, todos cobran según lo que aportaron.
+function golpeJefe(room, p, dmg, now) {
+  const j = room.jefe, out = [];
+  if (!j || j.muerto) return {hit: null, out};
+  const d = pegarJefe(j, p.owner, p.name, dmg); room.jefeSucio = true;
+  if (!d) return {hit: null, out};
+  const hit = {id: 'jefe', hp: j.hp, x: Math.round(j.x), y: Math.round(j.y), mundo: 1, jefe: 1};
+  if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
+  if (j.hp > 0) return {hit, out};
+  j.muerto = now; j.ataque = null; j.pend = j.pend || {};
+  out.push({to: 'all', msg: {t: 'jefeCae', por: p.name || '', top: topJefe(j, 3), x: Math.round(j.x), y: Math.round(j.y)}}, jefeMsg(room, now));
+  for (const pr of premiosJefe(j)) {
+    j.pend[pr.owner] = {monedas: pr.monedas, xp: pr.xp, objeto: pr.objeto, puesto: pr.puesto, d: pr.d};
+    const q = [...room.players.values()].find((x) => x.owner === pr.owner && !isCasa(x.map));
+    if (q) out.push(...cobrarJefe(room, q, now));
+  }
+  return {hit, out};
+}
+// Cobra lo que dejó el pollo (al caer si estabas, o la próxima vez que entres a la plaza).
+function cobrarJefe(room, p, now) {
+  const j = room.jefe, pr = j?.pend?.[p.owner], f = prof(room, p);
+  if (!pr || !f) return [];
+  delete j.pend[p.owner]; room.jefeSucio = true;
+  f.coins += pr.monedas;
+  const out = [aEl(room, p, {t: 'jefePremio', monedas: pr.monedas, xp: pr.xp, puesto: pr.puesto, d: pr.d}), ...darXp(room, p, pr.xp, now)];
+  if (pr.objeto) out.push(...premioJefe(room, p, now).map((o) => (o.to === 'self' ? {...o, to: 'conn', conn: connOf(room, p)} : o)));
+  out.push(meMsg(room, p, 'conn'));
   return out;
 }
 // Lo que se puede golpear en el mundo (sombras y cosas) en un mapa.
@@ -407,6 +481,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
     else if (prevMap !== p.map) out.push({to: 'map', map: prevMap, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, roster(room));
   }
   if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
+  if (!casa) out.push(...cobrarJefe(room, p, now));
   for (const c of regalados) out.push({to: 'self', msg: {t: 'wish', c, rarity: RARITY[c], dup: false, refund: 0, lucky: false}}); // su revelación, como en la fuente
   return {replaced, out};
 }
@@ -659,6 +734,15 @@ function golpear(room, p, g, now) {
     if (r.hit && crit) r.hit.crit = 1;
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
+  const j = jefeVivo(room, p.map, now);
+  if (j) {
+    const o = puntoJefe(j, g.x, g.y), toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
+    if (toca) {
+      const crit = !!cb.crit && Math.random() < cb.crit, r = golpeJefe(room, p, danoPlaza(g.fam, g.st, {crit}), now);
+      if (r.hit && crit) r.hit.crit = 1;
+      if (r.hit) hits.push(r.hit); out.push(...r.out);
+    }
+  }
   const w = g.w || {};
   return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out];
 }
@@ -700,7 +784,8 @@ function balasStep(room, now) {
     const by = [...room.players.values()].find((q) => q.id === b.por && q.map === b.map) || {id: b.por};
     let fin = cur.fin, impacto = null, desviada = false;
     const hits = [], mas = [];
-    const cerca = [...inMap(room, b.map), ...blancosMundo(room, b.map)].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
+    const jb = jefeVivo(room, b.map, now), jp = jb ? {id: 'jefe', jefe: 1, ...puntoJefe(jb, ini.x, ini.y)} : null;
+    const cerca = [...inMap(room, b.map), ...blancosMundo(room, b.map), ...(jp ? [jp] : [])].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
       .sort((o1, o2) => Math.hypot(o1.x - ini.x, o1.y - ini.y) - Math.hypot(o2.x - ini.x, o2.y - ini.y));
     for (const o of cerca) {
       const viene = Math.atan2(-b.dy, -b.dx);
@@ -711,7 +796,7 @@ function balasStep(room, now) {
         desviada = true; break;
       }
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
-      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], r = o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
+      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], r = o.jefe ? golpeJefe(room, by, b.dano, now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
       if (r.hit && b.crit) r.hit.crit = 1;
       if (r.hit) hits.push(r.hit); mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
@@ -720,11 +805,12 @@ function balasStep(room, now) {
     b.last = {x: cur.x, y: cur.y};
     if (!fin) continue;
     const pt = impacto || cur;
-    if (b.radio) for (const o of [...inMap(room, b.map), ...blancosMundo(room, b.map)]) {
+    const jr = b.radio && jefeVivo(room, b.map, now);
+    if (b.radio) for (const o of [...inMap(room, b.map), ...blancosMundo(room, b.map), ...(jr ? [{id: 'jefe', jefe: 1, ...puntoJefe(jr, pt.x, pt.y)}] : [])]) {
       const d = Math.hypot(o.x - pt.x, o.y - pt.y);
       if (o.id === b.por || d > b.radio) continue;
       const empuja = d > 1 ? [(o.x - pt.x) / d * FAM[b.fam].empuje, (o.y - pt.y) / d * FAM[b.fam].empuje] : [0, 0];
-      const r = o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
+      const r = o.jefe ? golpeJefe(room, by, b.dano, now) : o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
       if (r.hit) hits.push(r.hit); mas.push(...r.out);
     }
     room.balas.delete(b.id);
