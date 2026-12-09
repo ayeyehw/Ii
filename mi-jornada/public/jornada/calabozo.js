@@ -183,6 +183,7 @@ export function iniciarCalabozo(dep) {
     A.spr = {}; for (const n of Object.keys(SPR)) if (n !== 'brujo') cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; if (n === 'soldado' && i) A.spr.brujo = brasa(i); });
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
+    A.isa = {}; for (const [k, f] of [['pelea', 'door_01_normaldoor'], ['jefe', 'door_10_bossroomdoor'], ['tesoro', 'door_02_treasureroomdoor'], ['altar', 'door_07_holyroomdoor'], ['elite', 'door_03_ambushroomdoor'], ['secreta', 'door_08_holeinwall']]) cargar(`./calabozo/temporal/isaac/${f}.png?v=1`).then((i) => { A.isa[k] = i; });
     A.cat = {}; for (const n of CAT) cargar(`./calabozo/temporal/catedral/${n}.png?v=2`).then((i) => { A.cat[n] = i; });
     cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); cargar('./calabozo/jefe-infierno-muere.png?v=1').then((i) => { A.jefeMuere = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
     A.pv = {}; for (const n of Object.keys(PV)) cargar(`./calabozo/v-${n}.png?v=1`).then((i) => { A.pv[n] = i; });
@@ -918,6 +919,14 @@ export function iniciarCalabozo(dep) {
     // puertas y rejas (solo donde hay sala vecina); el muro de una sala secreta se ve agrietado
     const vis = mapa && salaId >= 0 ? Object.keys(salidas()).map((d) => DIR_PUERTA[d]) : PUERTAS;
     if (mapa && salaId >= 0) for (const [d] of secretaJunto()) { const p = DIR_PUERTA[d], h = p.dy !== 0, cx2 = p.x, cy2 = h ? (p.dy > 0 ? 38 : H - 8) : p.y; ctx.strokeStyle = '#07050c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx2 - 6, cy2 - 5); ctx.lineTo(cx2 - 1, cy2); ctx.lineTo(cx2 - 4, cy2 + 5); ctx.moveTo(cx2 - 1, cy2); ctx.lineTo(cx2 + 6, cy2 - 2); ctx.lineTo(cx2 + 4, cy2 + 6); ctx.stroke(); }
+    if (!inf && mapa && salaId >= 0 && A.isa?.pelea) { // en cada unión, la puerta dice qué sala hay detrás (arte temporal, ver calabozo/temporal/isaac/LEEME.md)
+      const ROT = {n: 0, e: Math.PI / 2, s: Math.PI, o: -Math.PI / 2}, PUNTO = {n: [192, T], s: [192, H - 16], o: [16, 132], e: [W - 16, 132]};
+      for (const [d, id] of Object.entries(salidas())) { const im = A.isa[mapa.salas[id].tipo] || A.isa.pelea, [px2, py2] = PUNTO[d];
+        ctx.save(); ctx.translate(px2, py2); ctx.rotate(ROT[d]);
+        ctx.drawImage(im, 64, 0, 64, 48, -32, -42, 64, 48);
+        if (rejas > 0.5) { ctx.drawImage(im, 0, 48, 64, 48, -32, -42, 64, 48); ctx.drawImage(im, 64, 48, 64, 48, -32, -42, 64, 48); }
+        ctx.drawImage(im, 0, 0, 64, 48, -32, -42, 64, 48); ctx.restore(); }
+    } else
     for (const p of vis) {
       if (inf && p.dy > 0) { pieza(rejas > 0.5 ? INF.rejaC : INF.rejaA, p.x - 28, -3); continue; }
       const h = p.dy !== 0, bx = h ? p.x - 16 : p.x - 8, by = h ? (p.dy > 0 ? 28 : H - 16) : p.y - 16;
