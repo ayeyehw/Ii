@@ -14,6 +14,7 @@ import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe} from './plaza-jefe.mjs';
+import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -184,6 +185,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
+  esp: {n: p.esp || 0, max: espMax(p)},
 }});
 const evPub = (room, now) => {
   const e = room.ev; if (!e) return null;
@@ -532,7 +534,7 @@ function damage(room, by, target, dmg, now, push, delay = 0) {
       refresh(room, target); target.hp = maxOf(target);
       room.sword.emptyUntil = 0; room.sword.pulls = 0; room.sword.last = 0;
       out.push({to: 'all', msg: swordMsg(room, now, {back: target.id, name: target.name})}, meMsg(room, target, 'conn'));
-      if (hadIt) out.push(gearMsg(target));
+      if (hadIt) out.push(gearMsg(target), espMsg(room, target));
     }
     if (by !== target && by.owner && prof(room, by)) { prof(room, by).coins += 3; out.push(meMsg(room, by)); }
     out.push(...evOut(room, target));
@@ -744,7 +746,38 @@ function golpear(room, p, g, now) {
     }
   }
   const w = g.w || {};
-  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out];
+  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out, ...cargarEsp(room, p, hits)];
+}
+// ---------- la habilidad especial del arma ----------
+// Cada golpe que acierta (a otra persona, una sombra, una cosa o el pollo) suma uno; llena, se puede soltar.
+const espMax = (p) => cargaMax(p.weapon?.q ?? 0);
+// Al cambiar de arma cambia cuánto hay que cargar (lo ya cargado se queda, hasta el nuevo tope).
+const espMsg = (room, p) => { const max = espMax(p); p.esp = Math.min(p.esp || 0, max); return aEl(room, p, {t: 'esp', n: p.esp, max}); };
+function cargarEsp(room, p, hits) {
+  if (!p.owner || !hits.some((h) => h.id !== p.id)) return [];
+  const max = espMax(p), antes = p.esp || 0; p.esp = Math.min(max, antes + 1);
+  return p.esp === antes ? [] : [aEl(room, p, {t: 'esp', n: p.esp, max})];
+}
+function especial(room, p, a, now) {
+  const fam = p.weapon?.fam && FAM[p.weapon.fam] ? p.weapon.fam : 'puño', e = especialDe(fam), w = p.weapon || {}, out = [], hits = [];
+  p.esp = 0; p.sit = false;
+  if (e.avanza) for (let i = 0; i < e.avanza; i += 2) { const nx = p.x + Math.cos(a) * 2, ny = p.y + Math.sin(a) * 2; if (!walkable(p.map, nx, ny)) break; p.x = Math.round(nx * 10) / 10; p.y = Math.round(ny * 10) / 10; }
+  p.x = Math.round(p.x); p.y = Math.round(p.y);
+  const z = zonaEspecial(fam, p.x, p.y, a), dano = danoEspecial(fam);
+  if (z.forma === 'balas') {
+    for (const ang of abanicoEspecial(fam, a)) {
+      const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w.q ?? 0, set: w.set || null, carga: 1, now, dano}); b.esp = 1;
+      room.balas.set(b.id, b);
+      out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1}});
+    }
+  } else {
+    const emp = (o) => { const d = Math.hypot(o.x - z.cx, o.y - z.cy) || 1; return [(o.x - z.cx) / d * (e.empuje || 10), (o.y - z.cy) / d * (e.empuje || 10)]; };
+    for (const o of inMap(room, p.map)) if (o !== p && tocaZona(z, o.x, o.y)) { const r = damage(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+    for (const o of blancosMundo(room, p.map)) if (tocaZona(z, o.x, o.y)) { const r = golpeMundo(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+    const j = jefeVivo(room, p.map, now);
+    if (j) { const pt = puntoJefe(j, z.cx, z.cy); if (tocaZona(z, pt.x, pt.y)) { const r = golpeJefe(room, p, dano, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } }
+  }
+  return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam, a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out, {to: 'self', msg: {t: 'esp', n: 0, max: espMax(p)}}];
 }
 // Energía de los bastones: se recupera sola, sin timer (como la vida).
 const energiaMax = (room, p) => combatOf(statsOf(room, p.owner)).energia;
@@ -798,7 +831,7 @@ function balasStep(room, now) {
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
       const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], r = o.jefe ? golpeJefe(room, by, b.dano, now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
       if (r.hit && b.crit) r.hit.crit = 1;
-      if (r.hit) hits.push(r.hit); mas.push(...r.out); b.tocados.push(o.id);
+      if (r.hit) { hits.push(r.hit); if (!b.esp && by.owner) mas.push(...cargarEsp(room, by, [r.hit])); } mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
     }
     if (desviada) continue;
@@ -885,7 +918,7 @@ export function handle(room, connId, msg, now) {
       const sp = spawnItem(room, p.map, one.tpl, p.x, p.y + 2);
       if (solo) { one.lugar = 'suelo'; room.items.get(sp.msg.it.id).inst = one; }
       const ch = refresh(room, p, now), out = [sp, meMsg(room, p)];
-      if (ch) out.push(gearMsg(p));
+      if (ch) out.push(gearMsg(p), espMsg(room, p));
       return done(out);
     }
     case 'desmontar': { // lo deshaces y te dan su precio de venta en monedas (todo: el montón entero)
@@ -906,7 +939,7 @@ export function handle(room, connId, msg, now) {
       if (msg.t === 'unequip' ? !it.lugar.startsWith('equipo:') : !equip(room, p.owner, it.uid, String(msg.slot || ''))) return done([]);
       if (msg.t === 'unequip' && !unequip(room, p.owner, it.uid)) return full(it.tpl);
       const ch = refresh(room, p, now), out = [meMsg(room, p)];
-      if (ch) out.push(gearMsg(p));
+      if (ch) out.push(gearMsg(p), espMsg(room, p));
       return done(out);
     }
     case 'hit': {
@@ -961,7 +994,7 @@ export function handle(room, connId, msg, now) {
       f.coins -= c.monedas; f.cristales = (f.cristales || 0) - c.cristales;
       it.fo = (it.fo || 0) + 1; hist(it, `Forjada a +${it.fo}`); (room.dirty ||= new Set()).add(it.uid);
       const out = [{to: 'self', msg: {t: 'forjado', it: pubInst(it)}}, meMsg(room, p)];
-      if (it.lugar === 'equipo:arma' && refresh(room, p, now)) out.push(gearMsg(p));
+      if (it.lugar === 'equipo:arma' && refresh(room, p, now)) out.push(gearMsg(p), espMsg(room, p));
       return done(out);
     }
     case 'armeria': return done([{to: 'self', msg: {t: 'armeria', day: today(now), armas: armasDelDia(today(now)).map((tpl) => ({tpl, precio: precioArma(tpl)}))}}]);
@@ -979,9 +1012,14 @@ export function handle(room, connId, msg, now) {
     case 'cambiar': {
       if (slow(p, 'cambiar', 250, now) || !cambiarArmas(room, p.owner)) return done([]);
       refresh(room, p, now);
-      return done([meMsg(room, p), gearMsg(p)]);
+      return done([meMsg(room, p), gearMsg(p), espMsg(room, p)]);
     }
-    case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []); // latido: hace avanzar golpes preparados y balas
+    case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []);
+    case 'especial': {
+      const a = angulo(msg.a);
+      if (a === null || isCasa(p.map) || (p.esp || 0) < espMax(p) || slow(p, 'especial', 400, now)) return done([]);
+      return done(especial(room, p, a, now));
+    } // latido: hace avanzar golpes preparados y balas
     case 'rodar': {
       if (slow(p, 'rodar', rodarEspera(statsOf(room, p.owner)), now)) return done([]);
       const a = angulo(msg.a) ?? 0;
@@ -1019,7 +1057,7 @@ export function handle(room, connId, msg, now) {
       if (tp.cat === 'equipo') {
         if (it.lugar.startsWith('equipo:')) { if (!unequip(room, p.owner, it.uid)) return full(it.tpl); } else if (!equip(room, p.owner, it.uid, tp.slot)) return done([]);
         const ch = refresh(room, p, now), out = [meMsg(room, p)];
-        if (ch) out.push(gearMsg(p));
+        if (ch) out.push(gearMsg(p), espMsg(room, p));
         return done(out);
       }
       if (it.lugar !== 'mochila' || (casa && it.tpl === 'huevo')) return done([]); // en casa no nacen gallinas

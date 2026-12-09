@@ -100,9 +100,9 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .hud-bl{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}.inv{gap:5px}
 .slot{width:clamp(44px,11.5vh,54px);height:clamp(44px,11.5vh,54px)}.slot canvas{width:62%;height:62%}.slot.empty{display:none}.slot .eq{font-size:11px;right:3px;bottom:3px}
 /* botones de pelea en arco alrededor del golpe: rodar al lado, cambiar arriba, gestos más afuera */
-.hud-br{display:grid;grid-template-columns:auto auto auto;grid-template-areas:". . cambio" "gesto combate act";align-items:end;gap:8px;right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
+.hud-br{display:grid;grid-template-columns:auto auto auto;grid-template-areas:". esp cambio" "gesto combate act";align-items:end;gap:8px;right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom))}
 .hud-br #actBtn{grid-area:act}.hud-br .combate{grid-area:combate;display:contents}.hud-br #rodarBtn{grid-area:combate;margin-bottom:clamp(10px,3vh,18px)}.hud-br #cambiarBtn{grid-area:cambio;justify-self:center}
-.hud-br #gestoBtn{grid-area:gesto}
+.hud-br #gestoBtn{grid-area:gesto}.hud-br #espBtn{grid-area:esp;justify-self:center}
 .px-round.big{width:clamp(76px,21vh,100px);height:clamp(76px,21vh,100px)}.px-round.big canvas{width:52%;height:52%}.px-round.big small{font-size:12px}
 .px-round.small{width:clamp(50px,13.5vh,64px);height:clamp(50px,13.5vh,64px)}.px-round.small canvas{width:auto;height:55%}
 #rodarBtn{width:clamp(58px,15.5vh,72px);height:clamp(58px,15.5vh,72px)}
@@ -209,3 +209,9 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .enc-saludo{margin:0 0 6px;padding:6px 10px;background:#fff8e6;box-shadow:inset 0 0 0 2px #2a1c28;font-size:13px;line-height:1.35}
 .enc-saludo b{color:#3b67c0}
 .enc.habla{box-shadow:inset 0 0 0 2px #3b67c0}
+
+/* habilidad especial: se llena pegando; llena, brilla dorada */
+#espBtn{position:relative;overflow:hidden}
+#espBtn::after{content:'';position:absolute;inset:0;pointer-events:none;background:conic-gradient(rgba(16,12,28,.6) calc((1 - var(--carga,0)) * 360deg),transparent 0)}
+#espBtn.lleno{background:#f7c548;animation:espLleno .9s steps(2) infinite}
+@keyframes espLleno{50%{transform:scale(1.08)}}

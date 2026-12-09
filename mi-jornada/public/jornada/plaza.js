@@ -16,6 +16,7 @@ import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=59';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
+import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
@@ -67,7 +68,7 @@ const S = {
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
   mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, racha: {n: 0, t: -1e9, pop: 0, max: 0}, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
-  sombras: new Map(), cosas: new Map(), encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
+  sombras: new Map(), cosas: new Map(), ondas: [], esp: null, jefe: null, encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
 const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
@@ -95,7 +96,7 @@ function onMsg(m) {
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
-      S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t);
+      S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp);
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -147,6 +148,8 @@ function onMsg(m) {
     case 'cae': onCae(m, t); break;
     case 'jefe': if (S.map === JEFE.map) setJefe(m.j, t); break;
     case 'jefePega': onJefePega(m, t); break;
+    case 'esp': setEsp(m); break;
+    case 'especial': onEspecial(m, t); break;
     case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; Audio.play('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
     case 'jefeCae': onJefeCae(m, t); break;
     case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
@@ -1269,6 +1272,7 @@ function render(t) {
   if (S.map === 'plaza') drawDrops(t, true);
   if (S.map === 'huerto') drawEggs(t, true);
   if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
+  drawOndas(t);
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
@@ -1983,6 +1987,41 @@ function aimAngle() {
 }
 const famMia = () => (FAM[S.weapon?.fam] ? S.weapon.fam : 'puño');
 const cargaMs = (t) => (S.carga ? Math.max(0, t - S.carga.t0) : 0);
+// ---------- habilidad especial del arma ----------
+function setEsp(m) {
+  const antes = S.esp; S.esp = {n: m.n, max: m.max};
+  const b = $('espBtn'); if (!b) return;
+  const k = Math.max(0, Math.min(1, m.n / m.max)), lleno = m.n >= m.max;
+  b.style.setProperty('--carga', k); b.classList.toggle('lleno', lleno);
+  if (lleno && antes && antes.n < antes.max) { Audio.play('brillo'); const me = meP(); if (me) floatText('¡Especial lista!', me.x, me.y - 40, '#fff3a0'); }
+}
+function especialYa() {
+  const me = meP(); if (!me || S.mode !== 'game' || !S.esp || S.esp.n < S.esp.max || (me.ko && now0() >= me.ko.start)) return;
+  const a = aimAngle(); me.swingAt = now0(); me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a;
+  flushMove(now0(), true); send({t: 'especial', a: Math.round(a * 1000) / 1000});
+}
+function onEspecial(m, t) {
+  const p = S.players.get(m.id), e = ESPECIALES[m.fam] || ESPECIALES['puño'], vol = cerca(m.x, m.y), mio = m.id === S.me;
+  if (p) { p.x = p.tx = m.x; p.y = p.ty = m.y; p.swingAt = t; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.sit = false; if (mio) { S.sentX = m.x; S.sentY = m.y; S.path = null; } }
+  floatText('¡' + e.nombre + '!', m.x, m.y - 34, '#fff3a0', true);
+  const r = e.r || e.alcance || e.largo || 30, col = ['#fff3a0', '#f7c548', '#ffffff'];
+  if (e.forma === 'circulo' || e.forma === 'meteoro') { S.ondas.push({x: m.cx, y: m.cy, r, t0: t, dur: 420}); trozos(m.cx, m.cy - 4, m.fam === 'martillo' ? ['#8a6a4a', '#b49070', '#5a4a3a'] : col, m.fam === 'martillo' ? 22 : 14, 1.2); }
+  if (m.fam === 'hacha' || m.fam === 'espada') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
+  if (m.fam === 'baston') pvFx('explota', m.cx, m.cy - 6, {esc: 0.8});
+  if (m.fam === 'lanza') { pvFx('lanza', m.x + Math.cos(m.a) * 10, m.y - 9 + Math.sin(m.a) * 10, {esc: 1, rot: m.a}); addFx('polvo', m.x - Math.cos(m.a) * 10, m.y, 380); }
+  if (m.fam === 'puño') { addFx('puño', m.x, m.y - 10, 320, {a: m.a}); S.ondas.push({x: m.x + Math.cos(m.a) * 14, y: m.y + Math.sin(m.a) * 10, r: 26, t0: t, dur: 300}); }
+  Audio.play(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' || m.fam === 'espada' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
+  if (mio || m.hits.some((h) => h.id === S.me)) { shake(m.fam === 'martillo' || m.fam === 'baston' ? 7 : 4, 300); S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; }
+  for (const h of m.hits) golpePv(h.x, h.y, m.a, estiloEfecto(4, null, {}), true, 'golpe');
+  applyHits(m.hits, t, 'espada', m.id);
+}
+function drawOndas(t) {
+  S.ondas = S.ondas.filter((o) => t - o.t0 < o.dur);
+  for (const o of S.ondas) {
+    const q = (t - o.t0) / o.dur; ctx.strokeStyle = `rgba(255,243,160,${1 - q})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * (0.3 + 0.7 * q), o.r * 0.55 * (0.3 + 0.7 * q), 0, 0, 7); ctx.stroke();
+  }
+}
 function attack(a = aimAngle(), extra = {}) {
   const me = meP(); if (!me || S.mode !== 'game' || (me.ko && now0() >= me.ko.start)) return;
   const t = now0(); me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a;
@@ -2159,6 +2198,7 @@ addEventListener('keydown', (e) => {
   if (k === ' ' || k === 'j' || k === 'e') { actionKey(); e.preventDefault(); }
   if (k === 'f') pressAttack();
   if (k === 'shift') rodar();
+  if (k === 'q') especialYa();
   if (k === 'q') cambiarArma();
   if (k === 'enter') { openChat(); e.preventDefault(); }
   if (/^[1-6]$/.test(k)) slotTap(+k - 1);
@@ -2362,6 +2402,7 @@ const actUp = (e) => {
 };
 $('actBtn').addEventListener('pointerup', actUp); $('actBtn').addEventListener('pointercancel', actUp);
 $('rodarBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); rodar(); });
+$('espBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); especialYa(); });
 $('cambiarBtn').onclick = cambiarArma;
 function openChat() { $('chat').hidden = false; $('chatText').focus(); }
 $('chatBtn').onclick = () => { if ($('chat').hidden) openChat(); else $('chat').hidden = true; };
