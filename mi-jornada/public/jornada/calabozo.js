@@ -260,7 +260,7 @@ export function iniciarCalabozo(dep) {
   }
 
   const fxAdd = (k, o) => fxs.push({k, t0: clock, ...o});
-  const brillo = (n, x, y, esc = 1, o = {}) => { if (brillos.length < 90) brillos.push({n, x, y, esc, t0: clock + (o.tras || 0), ms: o.ms || 40, crece: o.crece || 0, rot: o.rot || 0, flip: !!o.flip, sigue: o.sigue, dx: o.sigue ? x - o.sigue.x : 0, dy: o.sigue ? y - o.sigue.y : 0}); };
+  const brillo = (n, x, y, esc = 1, o = {}) => { if (brillos.length < 90) brillos.push({n, x, y, esc, t0: clock + (o.tras || 0), ms: o.ms || 40, crece: o.crece || 0, rot: o.rot || 0, flip: !!o.flip, largo: o.largo || 0, sigue: o.sigue, dx: o.sigue ? x - o.sigue.x : 0, dy: o.sigue ? y - o.sigue.y : 0}); };
   const BR_EL = {fuego: ['chispaR', 0.8], hielo: ['hielo', 0.75], agua: ['nubeA', 0.5], sombra: ['morada', 0.45], luz: ['flashR', 0.8], arcano: ['chispaA', 0.8], rosa: ['lunaRosa', 0.6]};
   const vfx = (n, x, y, esc = 1, o = {}) => { const f = {k: 'pv', n, x, y, esc, t0: clock - (o.desde || 0), dur: PV[n][4].reduce((a, c) => a + c[2], 0), ...o}; if (o.sigue) { f.dx = x - o.sigue.x; f.dy = y - o.sigue.y; } if (o.loop) f.dur = 1e9; fxs.push(f); return f; };
   const flotar = (txt, x, y, col = '#fff8e6', grande = false) => textos.push({txt, x, y, col, t0: clock, grande});
@@ -373,7 +373,7 @@ export function iniciarCalabozo(dep) {
       vel *= 1.6; const aa = a + (F.dispersion ? (Math.random() - 0.5) * F.dispersion * 2 : 0);
       const dano = fam === 'arco' && carga >= F.carga[1] ? F.danoCarga * mult : base;
       balas.push({x: cx + Math.cos(aa) * 8, y: cy + Math.sin(aa) * 8, vx: Math.cos(aa) * vel, vy: Math.sin(aa) * vel, a: aa, dano, mia: true, fam, vida: F.alcance * 1.4 / vel * 1000, t0: clock, radio: F.radio || 0, r: 4});
-      Audio.play(fam === 'arco' ? 'flecha' : fam === 'baston' ? 'hechizo' : 'disparo'); yo.fogT = clock; yo.fogA = aa; temblor = Math.max(temblor, 1); if (q >= 5) brillo('arcoiris', cx + Math.cos(aa) * 12, cy + Math.sin(aa) * 12, 0.32, {rot: aa, ms: 16}); else if (fam === 'baston') brillo(BR_EL[EL]?.[0] === 'chispaR' ? 'chispaR' : 'chispaA', cx + Math.cos(aa) * 14, cy + Math.sin(aa) * 14, 0.35, {ms: 14});
+      Audio.play(fam === 'arco' ? 'flecha' : fam === 'baston' ? 'hechizo' : 'disparo'); yo.fogT = clock; yo.fogA = aa; temblor = Math.max(temblor, 1); if (q >= 5) brillo('arcoiris', cx + Math.cos(aa) * 10, cy + Math.sin(aa) * 10, 0.4, {rot: aa, ms: 18, largo: Math.min(220, F.alcance * 1.4 || 180)}); else if (fam === 'baston') brillo(BR_EL[EL]?.[0] === 'chispaR' ? 'chispaR' : 'chispaA', cx + Math.cos(aa) * 14, cy + Math.sin(aa) * 14, 0.35, {ms: 14});
       poder(a, cx, cy, base);
       return;
     }
@@ -1499,7 +1499,9 @@ export function iniciarCalabozo(dep) {
     luz();
     if (brillos.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = false;
       brillos = brillos.filter((b) => { if (clock < b.t0) return true; const [fw, fh, ax, ay, n] = TH[b.n], im = A.th?.[b.n], f = Math.floor((clock - b.t0) / b.ms); if (f >= n) return false; if (!im) return true;
-        const e = b.esc * (1 + b.crece * f / n), x = b.sigue ? b.sigue.x + b.dx : b.x, y = b.sigue ? b.sigue.y + b.dy : b.y; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (b.rot) ctx.rotate(b.rot); ctx.scale(e * (b.flip ? -1 : 1), e); ctx.drawImage(im, f * fw, 0, fw, fh, -ax, -ay, fw, fh); ctx.restore(); return true; });
+        const e = b.esc * (1 + b.crece * f / n), x = b.sigue ? b.sigue.x + b.dx : b.x, y = b.sigue ? b.sigue.y + b.dy : b.y; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (b.rot) ctx.rotate(b.rot); ctx.scale(e * (b.flip ? -1 : 1), e);
+        if (b.largo) { const cw = fw - 8, k = 1 - f / n; ctx.drawImage(im, f * fw, 0, cw, fh, -ax, -ay, cw, fh); ctx.drawImage(im, f * fw + cw - 4, 0, 4, fh, -ax + cw, -ay, b.largo / e, fh); ctx.globalAlpha = k; ctx.drawImage(im, f * fw + cw - 4, 0, 4, fh, -ax + cw, -ay + fh * 0.25, b.largo / e, fh * 0.5); ctx.globalAlpha = 1; } // rayo largo: la cola se estira
+        else ctx.drawImage(im, f * fw, 0, fw, fh, -ax, -ay, fw, fh); ctx.restore(); return true; });
       ctx.restore(); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     capaFx();
