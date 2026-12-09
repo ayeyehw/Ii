@@ -24,11 +24,12 @@ const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 export const MAPS = {
   plaza: {
     name: 'Plaza', grass: 'claro',
-    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70]],
+    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60]],
     spawn: [240, 224],
     exits: [
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
       {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
+      {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
     ],
     objects: [
       ['fuente', 240, 182],
@@ -83,6 +84,29 @@ export const MAPS = {
       ['macetaRosa', 380, 110], ['macetaRosa', 410, 214], ['flores', 60, 120], ['floresRosa', 360, 280], ['pasto', 420, 250], ['flores', 70, 260],
     ],
     itemSpots: [[60, 150], [70, 210], [360, 100], [400, 250], [200, 290], [250, 290], [340, 200], [210, 230], [160, 210], [430, 110]],
+  },
+  mercadillo: {
+    // Al sur de la plaza: donde viven los vecinos, el carrito de Panchito y los animalitos.
+    name: 'Mercadillo', grass: 'claro',
+    sand: [[214, 0, 52, 90], [70, 80, 340, 186]],
+    spawn: [240, 40],
+    exits: [{x: 214, y: 0, w: 52, h: 22, to: 'plaza', tx: 240, ty: 296, label: 'Plaza'}],
+    objects: [
+      ['arbol', 20, 44], ['rosaAncho', 60, 44], ['arbolClaro', 104, 44], ['arbolAncho', 150, 44], ['rosa', 190, 44],
+      ['rosa', 290, 44], ['arbolAncho', 330, 44], ['arbolClaro', 376, 44], ['rosaAncho', 420, 44], ['arbol', 462, 44],
+      ...border(['arbolAncho', 'rosa', 'arbolClaro', 'rosaAncho', 'arbol', 'arbolClaroAncho'], 318, [22, 62, 104, 150, 196, 242, 288, 334, 376, 418, 460]),
+      ...column(['arbolAlto', 'rosaAlto'], 14, [92, 136, 180, 224, 268]),
+      ...column(['rosaAlto', 'arbolAlto'], 466, [92, 136, 180, 224, 268]),
+      ['farol', 200, 98], ['farol', 280, 98],
+      // el puesto de flores de la Tía Rosa
+      ['macetaRosa', 348, 136], ['macetaRosa', 396, 136], ['maceta', 396, 160],
+      ['floresRosa', 340, 112], ['flores', 400, 112], ['floresRosa', 430, 150],
+      // la banca de Don Ramón y el farol de Nieves
+      ['banca', 146, 172], ['farol', 124, 236],
+      ['banca', 330, 254], ['macetaRosa', 84, 96],
+      ['flores', 50, 120], ['pasto', 440, 250], ['floresRosa', 60, 280], ['pasto', 120, 296], ['flores', 420, 296],
+    ],
+    itemSpots: [[100, 116], [380, 96], [96, 240], [400, 236], [240, 252], [170, 120], [310, 120], [300, 200]],
   },
 };
 export const MAP_IDS = Object.keys(MAPS);

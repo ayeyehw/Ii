@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=18">
+<link rel="stylesheet" href="./plaza.css?v=20">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -18,7 +18,7 @@
 <div class="hud" id="hud">
   <div class="hud-tl">
     <button class="px-btn px-icon" id="menuBtn" type="button" aria-label="Menú" data-icon="menu"></button>
-    <div class="px-panel hud-stats"><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span></div>
+    <div class="px-panel hud-stats"><span class="nivel" id="nivelBox" aria-label="Nivel"><b id="nvN">1</b></span><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span><span class="xp" aria-hidden="true"><i id="xpBar"></i></span></div>
   </div>
   <div class="hud-tr">
     <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
@@ -67,6 +67,21 @@
   </div>
 </section>
 
+<section class="sheet" id="encargos" hidden aria-label="Encargos">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Encargos <small>de hoy</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="enc-saludo" id="encSaludo" hidden></p>
+    <p class="muted tiny" id="encResumen"></p>
+    <ul class="arma-lista" id="encLista"></ul>
+  </div>
+</section>
+<section class="sheet" id="mercader" hidden aria-label="Comerciante">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Panchito <small>comerciante</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted tiny"><span id="mercBolsa"></span> · <span id="mercHasta"></span></p>
+    <ul class="arma-lista" id="mercLista"></ul>
+  </div>
+</section>
 <section class="sheet" id="herrero" hidden aria-label="Herrero">
   <div class="px-panel sheet-box narrow">
     <header><h2>Herrero</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
@@ -136,6 +151,6 @@
 <audio id="music" src="./temporal/gt/m-plaza.mp3?v=1" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
 <script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c6","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c6","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6"}}</script>
-<script type="module" src="./plaza.js?v=98"></script>
+<script type="module" src="./plaza.js?v=100"></script>
 </body>
 </html>

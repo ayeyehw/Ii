@@ -190,3 +190,22 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 @keyframes toastLeg{from{background-position:0 0}to{background-position:200% 0}}
 .arma-fila small.poder{display:block;color:#e6a83a;font-weight:700}
 .arma-fila.leg{box-shadow:inset 0 0 0 2px #e6a83a,0 0 10px rgba(255,190,60,.35)}
+/* nivel y experiencia en el HUD */
+.hud-stats{position:relative}
+.nivel{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 4px;background:var(--gold);border:3px solid var(--ink);box-shadow:inset -2px -2px 0 #c98f2a,inset 2px 2px 0 #fff3a0;font-size:16px;line-height:1}
+.nivel.sube{animation:nivelSube .7s steps(6)}
+@keyframes nivelSube{0%{transform:scale(1)}30%{transform:scale(1.5)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.xp{position:absolute;left:3px;right:3px;bottom:2px;height:4px;background:#2a1c28}
+.xp i{display:block;height:100%;width:0;background:#a77bff;box-shadow:inset 0 -1px 0 #6a44c0;transition:width .3s steps(6)}
+@media (max-height:500px){.nivel{min-width:clamp(24px,6.4vh,30px);height:clamp(24px,6.4vh,30px);font-size:clamp(14px,3.8vh,17px)}.xp{height:3px;bottom:1px}}
+/* encargos */
+.enc .enc-barra{display:block;height:8px;margin:3px 0 1px;background:#2a1c28;padding:1px}
+.enc .enc-barra i{display:block;height:100%;background:#63d46b;box-shadow:inset 0 -2px 0 #3b7d4f}
+.enc .enc-cuenta{font-size:11px}
+.enc canvas{width:40px;height:40px}
+.enc.listo{background:#fff4dc;box-shadow:inset 0 0 0 2px #e6a83a}
+.enc.listo .enc-barra i{background:var(--gold);box-shadow:inset 0 -2px 0 #c98f2a}
+.enc.cobrado{opacity:.6}
+.enc-saludo{margin:0 0 6px;padding:6px 10px;background:#fff8e6;box-shadow:inset 0 0 0 2px #2a1c28;font-size:13px;line-height:1.35}
+.enc-saludo b{color:#3b67c0}
+.enc.habla{box-shadow:inset 0 0 0 2px #3b67c0}

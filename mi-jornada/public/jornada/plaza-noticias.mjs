@@ -2,6 +2,16 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.4', fecha: '9 de diciembre', titulo: '¡Abre el Mercadillo!',
+    resumen: 'Baja por el camino de la plaza: hay vecinos, un comerciante y animalitos.',
+    notas: [
+      ['nuevo', 'El *Mercadillo*, al sur de la plaza.'],
+      ['nuevo', '*Encargos* de los vecinos y ofertas de *Panchito*.'],
+      ['nuevo', '*Sombras*, cofres y cosas para romper en el bosque y el huerto.'],
+      ['nuevo', 'Ganas *experiencia* y subes de nivel.'],
+    ],
+  },
+  {
     v: '1.3', fecha: '5 de diciembre', titulo: '¡Ya tienes casa!',
     resumen: 'Tu propio rincón en La Plaza. Decóralo a tu gusto e invita a tus compañeros.',
     notas: [

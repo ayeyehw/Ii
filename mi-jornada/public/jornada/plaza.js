@@ -2,9 +2,9 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=2';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=21';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=16';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=3';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=22';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=17';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -14,6 +14,9 @@ import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala,
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=59';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
+import {propsCalabozo} from './calabozo-pixel.js?v=2';
+import {SOMBRAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
+import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -63,6 +66,7 @@ const S = {
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
   mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, racha: {n: 0, t: -1e9, pop: 0, max: 0}, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
+  sombras: new Map(), cosas: new Map(), encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
 const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
@@ -89,6 +93,8 @@ function onMsg(m) {
       for (const p of m.players) addPlayer(p);
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
+      S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
+      S.mercAqui = !!m.merc; crearAnimales(m.map);
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -98,10 +104,15 @@ function onMsg(m) {
     }
     case 'me': {
       const gained = m.coins - S.coins;
-      if (!firstMe && gained > 0 && me) { floatText('+' + gained, me.x, me.y - 30, '#6fc3ff'); Audio.play('moneda'); }
+      if (!firstMe && gained > 0 && me) { // monedas seguidas: un solo número que crece y un tintineo que sube de tono
+        const cf = S.coinFloat, junto = cf && t - cf.start < 450 && S.floats.includes(cf);
+        if (junto) { cf.n += gained; cf.text = '+' + cf.n; cf.start = t; cf.until = t + 1100; cf.x = me.x; cf.y = me.y - 30; } else { S.coinFloat = floatText('+' + gained, me.x, me.y - 30, '#6fc3ff'); S.coinFloat.n = gained; }
+        S.coinCombo = t - S.coinCombo.t < 600 ? {n: S.coinCombo.n + 1, t} : {n: 0, t};
+        Audio.play('moneda', {rate: 1 + Math.min(0.7, S.coinCombo.n * 0.07)});
+      }
       firstMe = false;
       Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
-      quickbar(); renderCombateHud();
+      quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       invMod?.redraw();
@@ -128,7 +139,18 @@ function onMsg(m) {
       break;
     }
     case 'roster': S.roster = m.list; $('onlineCount').textContent = m.list.length; if (!$('online').hidden) renderOnline(); break;
-    case 'spawn': S.items.set(m.it.id, m.it); break;
+    case 'spawn': S.items.set(m.it.id, {...m.it, t0: m.it.de ? t + Math.random() * 120 : undefined, alto: Math.random() * 10}); break;
+    case 'sombra': addSombra(m.m, t, true); Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6}); break;
+    case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
+    case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
+    case 'cae': onCae(m, t); break;
+    case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
+    case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
+    case 'encargos': { const antes = S.encargos; S.encargos = m.l; if (!$('encargos').hidden) renderEncargos(); if (antes.length && m.l.some((e, i) => antes[i] && e.h > antes[i].h && e.h < e.n)) { const e = m.l.find((x, i) => antes[i] && x.h > antes[i].h); if (e && e.k !== 'golpes' && e.k !== 'monedas') toast(`${e.txt}: ${e.h} / ${e.n}`); } break; }
+    case 'encargoListo': { const v = VECINOS.find((x) => x.id === m.v); toast(`¡Encargo listo! Ve al Mercadillo donde ${v?.nombre || 'el vecino'} a cobrar.`, true); Audio.play('p-logro'); break; }
+    case 'encargoPago': { const me2 = meP(), v = VECINOS.find((x) => x.id === m.v); Audio.play('victoria'); S.flash = {start: t, dur: 220, color: '#fff3a0'}; shake(4, 260); if (me2) { floatText('¡Gracias!', me2.x, me2.y - 46, '#fff3a0', true); trozos(me2.x, me2.y - 20, ['#f7c548', '#fff3a0', '#e6a83a'], 24, 1.2); } if (v) toast(`${v.nombre} te pagó ${m.monedas} monedas.`, true); break; }
+    case 'cofre': toast(`¡Apareció un cofre dorado en el ${m.nombre}!`, true); Audio.play('secreto'); break;
+    case 'mercader': if (m.solo && $('mercader').hidden) break; S.mercOf = {...m, at: t}; if (!m.fuera) S.mercAqui = true; if (!$('mercader').hidden) renderMercader(); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
       if (it && m.by === S.me) { Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger'); if (it.k !== 'moneda') floatText(itemName(it.k), it.x, it.y - 18, '#fff8e6'); }
@@ -332,9 +354,241 @@ function densify(x, y, pts, step) {
   return out;
 }
 
+
+// ---------- el mundo: sombras, cosas que se rompen, monedas que saltan, vecinos, comerciante y animalitos ----------
+const JARRON = new Image(); JARRON.src = './calabozo/jarron.png?v=1';
+const SOMBRA_TINTE = 'rgba(34,20,52,.9)';
+const siluetas = new Map(); // silueta oscura de cada personaje y cuadro (se arma una vez)
+function siluetaSombra(c, row, col, flip) {
+  const k = c + ':' + row + ':' + col + ':' + (flip ? 1 : 0); let s = siluetas.get(k);
+  if (!s) { s = document.createElement('canvas'); s.width = s.height = 24; const g = s.getContext('2d'); g.imageSmoothingEnabled = false; drawChar(g, c, row, col, 12, 24, flip, 1); g.globalCompositeOperation = 'source-atop'; g.fillStyle = SOMBRA_TINTE; g.fillRect(0, 0, 24, 24); siluetas.set(k, s); }
+  return s;
+}
+const blancos = new WeakMap(); // silueta blanca de un dibujo (destello al recibir un golpe)
+function blancoDe(img) {
+  let b = blancos.get(img);
+  if (!b) { b = document.createElement('canvas'); b.width = img.width; b.height = img.height; const g = b.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, b.width, b.height); blancos.set(img, b); }
+  return b;
+}
+function addSombra(m, t, nueva) { S.sombras.set(m.id, {...m, tx: m.x, ty: m.y, nace: nueva ? t : t - 1000, flip: false, hurtUntil: 0, blanco: 0, atkAt: -1e9}); }
+function addCosa(c, t, nueva) { S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
+function drawSombra(m, t) {
+  const d = SOMBRAS[m.k] || SOMBRAS.sombra, e = d.escala, nace = Math.min(1, (t - m.nace) / 500), ataca = t - m.atkAt < 260;
+  const row = t < m.hurtUntil ? 3 : ataca || m.moving ? 1 : 0, col = row === 3 ? 0 : ataca ? 2 : m.moving ? Math.floor(t / 110) % 4 : Math.floor(t / 160) % 8;
+  ctx.fillStyle = 'rgba(34,20,52,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8 * e * (0.4 + nace * 0.6), 2.5 * e, 0, 0, 7); ctx.fill(); // charco
+  const img = siluetaSombra(d.look, row, col, m.flip), s = 24 * e, h = Math.max(1, Math.round(24 * nace)), x = m.x + (t < m.hurtUntil ? Math.sin(t / 20) : 0);
+  ctx.drawImage(img, 0, 0, 24, h, Math.round(x - s / 2), Math.round(m.y - s), Math.round(s), Math.round(h * e)); // sale del suelo
+  if (t < m.blanco) { ctx.globalAlpha = 0.85; ctx.drawImage(blancoDe(img), Math.round(x - s / 2), Math.round(m.y - s), Math.round(s), Math.round(s)); ctx.globalAlpha = 1; }
+  if (nace < 1) return;
+  const parpadea = Math.floor((t + m.x * 37) / 90) % 40 === 0, ey = Math.round(m.y - 13 * e), ox = Math.round(2 * e) + (m.flip ? -1 : 0);
+  if (!parpadea) { ctx.fillStyle = ataca ? '#ffffff' : '#ff5a7a'; ctx.fillRect(Math.round(x) - ox - 1, ey, Math.max(1, Math.round(e)), Math.max(1, Math.round(e))); ctx.fillRect(Math.round(x) + ox, ey, Math.max(1, Math.round(e)), Math.max(1, Math.round(e))); }
+  ctx.fillStyle = 'rgba(138,106,192,.7)'; // humito que sube
+  for (let i = 0; i < 3; i++) { const k = ((t / 22 + i * 13 + m.x) % 18) / 18; ctx.globalAlpha = 0.7 * (1 - k); ctx.fillRect(Math.round(x + Math.sin(t / 300 + i * 2.1) * 5 * e), Math.round(m.y - 8 * e - k * 14 * e), 1, 1); }
+  ctx.globalAlpha = 1;
+  if (m.hp < m.max) { const w = Math.round(14 * e), bx = Math.round(x - w / 2), by = Math.round(m.y - s - 4); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, w, 2); ctx.fillStyle = '#c48bff'; ctx.fillRect(bx, by, Math.round(w * m.hp / m.max), 2); }
+}
+function drawCosa(c, t) {
+  const P = propsCalabozo(), A = arteMundo(), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
+  const img = c.k === 'caja' ? P.caja : c.k === 'barril' ? P.barril : c.k === 'cofre' ? A.cofre : null;
+  if (c.k === 'cofre') { // brillo dorado que late
+    const k = 0.5 + Math.sin(t / 260) * 0.5; ctx.fillStyle = `rgba(247,197,72,${0.18 + k * 0.18})`; ctx.beginPath(); ctx.ellipse(c.x, c.y - 2, 15 + k * 3, 5 + k, 0, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(c.x - 6, c.y - 1, 12, 2);
+  if (!img) {
+    if (!JARRON.complete || !JARRON.naturalWidth) return;
+    const f = (t + c.brillo) % 5000 < 800 ? Math.floor(((t + c.brillo) % 5000) / 50) : 0, hh = Math.round(16 * pop);
+    ctx.drawImage(JARRON, f * 16, 16 - hh, 16, hh, c.x - 8 + sh, c.y - 15 + (16 - hh), 16, hh);
+  } else {
+    const w = Math.round(img.width * (0.6 + pop * 0.4)), h = Math.round(img.height * pop), x = Math.round(c.x - w / 2) + sh, y = Math.round(c.y - h + 1);
+    ctx.drawImage(img, x, y, w, h);
+    if (t < c.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(img), x, y, w, h); ctx.globalAlpha = 1; }
+  }
+  if (c.k === 'cofre') { // destellos alrededor
+    for (let i = 0; i < 3; i++) { const k = ((t / 600 + i / 3) % 1); if (k > 0.6) continue; const a = i * 2.1 + Math.floor(t / 1800 + i) * 1.3; ctx.fillStyle = '#fff3a0'; const px = Math.round(c.x + Math.cos(a) * 11), py = Math.round(c.y - 7 + Math.sin(a) * 6); ctx.fillRect(px, py - 1, 1, 3); ctx.fillRect(px - 1, py, 3, 1); }
+    if (c.hp < c.max) { const w = 18, bx = Math.round(c.x - w / 2), by = Math.round(c.y - 18); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, w, 2); ctx.fillStyle = '#f7c548'; ctx.fillRect(bx, by, Math.round(w * c.hp / c.max), 2); }
+  }
+}
+// Trozos que vuelan al romper algo o deshacer una sombra (con gravedad, en el mundo).
+function trozos(x, y, cols, n, fuerza = 1) {
+  const t = now0();
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6; S.trozos.push({x, y, vx: Math.cos(a) * (30 + Math.random() * 50) * fuerza, vy: Math.sin(a) * (50 + Math.random() * 60) * fuerza, col: cols[i % cols.length], t0: t, suelo: y + 4 + Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1}); }
+}
+function drawTrozos(t, dt) {
+  S.trozos = S.trozos.filter((p) => t - p.t0 < 900);
+  for (const p of S.trozos) {
+    if (p.y < p.suelo || p.vy < 0) { p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } else { p.vx *= 0.8; p.y = p.suelo; }
+    ctx.globalAlpha = Math.min(1, (900 - (t - p.t0)) / 300); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+  }
+  ctx.globalAlpha = 1;
+}
+// Monedas: saltan desde donde cayó la sombra o la cosa, rebotan y, si estás cerca, vuelan hacia ti.
+function posItem(it, t, me) {
+  let x = it.x, y = it.y, alto = 0;
+  if (it.de && it.t0 !== undefined) { const k = Math.min(1, (t - it.t0) / 480); x = it.de[0] + (it.x - it.de[0]) * k; y = it.de[1] + (it.y - it.de[1]) * k; alto = Math.sin(k * Math.PI) * (16 + (it.alto || 0)) + (k >= 1 ? Math.abs(Math.sin(Math.min(1, (t - it.t0 - 480) / 220) * Math.PI)) * 3 : 0); }
+  if (it.tira && me) { const k = Math.min(1, (t - it.tira) / 170); x += (me.x - x) * k; y += (me.y - 8 - y) * k; }
+  return [x, y, alto];
+}
+function drawItem(it, t) {
+  const me = meP(), [x, y, alto] = posItem(it, t, me), b = it.de ? 0 : Math.round(Math.sin(t / 260 + it.x) * 1.5);
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 1, 8, 2);
+  if (it.de && it.k !== 'moneda' && (it.q ?? 1) >= 2) { const k = 0.5 + Math.sin(t / 200) * 0.5; ctx.fillStyle = (QCOLOR[it.q] || '#fff') + '55'; ctx.beginPath(); ctx.ellipse(x, y - 2, 8 + k * 2, 3, 0, 0, 7); ctx.fill(); } // brillo de rareza
+  drawFrame(ctx, 'item_' + it.k, Math.round(x - 8), Math.round(y - 18 + b - alto));
+}
+// Barra de experiencia y nivel en la pantalla; la fiesta de subir de nivel.
+function renderNivel() {
+  const n = S.nivel; if (!n) return;
+  $('nvN').textContent = n.nivel; $('xpBar').style.width = (n.falta ? Math.round(n.xp / n.falta * 100) : 100) + '%';
+}
+function fiestaNivel(n, t) {
+  S.nivelFx = {n, t0: t}; S.flash = {start: t, dur: 300, color: '#fff3a0'}; shake(5, 400);
+  Audio.play('victoria'); setTimeout(() => Audio.play('legendario', {vol: 0.6}), 250);
+  const cols = ['#f7c548', '#e0464f', '#63d46b', '#5fb0e6', '#c48bff', '#fff8e6'];
+  for (let i = 0; i < 90; i++) S.confeti.push({x: Math.random(), y: -0.05 - Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: 0.25 + Math.random() * 0.35, col: cols[i % cols.length], g: Math.random() * 6, t0: t});
+  $('nivelBox')?.classList.remove('sube'); void $('nivelBox')?.offsetWidth; $('nivelBox')?.classList.add('sube');
+}
+function drawFiesta(t, dt) {
+  const u = Math.max(2, Math.round(cv.height / 150));
+  S.confeti = S.confeti.filter((c) => t - c.t0 < 3200 && c.y < 1.1);
+  for (const c of S.confeti) { c.x += c.vx * dt; c.y += c.vy * dt; c.g += dt * 8; ctx.fillStyle = c.col; ctx.fillRect(Math.round(c.x * cv.width), Math.round(c.y * cv.height), u, Math.max(1, Math.round(u * Math.abs(Math.cos(c.g))))); }
+  const f = S.nivelFx; if (!f) return;
+  const e = t - f.t0; if (e > 2600) { S.nivelFx = null; return; }
+  const pop = e < 220 ? 0.4 + (e / 220) * 0.8 : e < 340 ? 1.2 - ((e - 220) / 120) * 0.2 : 1, a = e > 2200 ? (2600 - e) / 400 : 1, cx = cv.width / 2, cy = cv.height * 0.36;
+  ctx.globalAlpha = a;
+  pixelText(ctx, '¡NIVEL ' + f.n + '!', cx, cy, u * 14 * pop, {fill: colRacha(25, cx, u * 30, t), stroke: '#10141a', px: Math.max(1, u * 0.8)});
+  pixelText(ctx, 'Subiste de nivel', cx, cy + u * 9, u * 5, {fill: '#fff8e6', stroke: '#10141a', px: Math.max(1, u * 0.5)});
+  ctx.globalAlpha = 1;
+}
+// Vecinos: personajes fijos de la plaza que dan encargos. "!" dorado si tienes algo para cobrarle.
+const encargoDe = (v) => S.encargos.find((e) => e.v === v);
+function drawVecino(v, t) {
+  const me = meP(), mira = me && Math.hypot(me.x - v.x, me.y - v.y) < 70 ? me.x < v.x : Math.floor(t / 4000 + v.x) % 2 === 0;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(v.x, v.y - 1, 6, 2, 0, 0, 7); ctx.fill();
+  drawChar(ctx, v.look, 0, Math.floor(t / 180) % 8, v.x, v.y, mira);
+}
+function drawMercader(t) {
+  dibujarCarrito(ctx, MERCADER.x, MERCADER.y - 8, t);
+  if (!S.mercAqui) return; // el carrito queda; Panchito anda de viaje
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(MERCADER.x + 22, MERCADER.y - 1, 6, 2, 0, 0, 7); ctx.fill();
+  drawChar(ctx, MERCADER.look, 0, Math.floor(t / 180) % 8, MERCADER.x + 22, MERCADER.y, true);
+}
+function drawNpcTags(t, SX, SY) {
+  if (S.map !== BARRIO || S.mode !== 'game') return;
+  const fs = Math.max(11 * dpr, zoom * 6), u = Math.max(2, Math.round(zoom * 0.9));
+  const tag = (nombre, x, y, marca) => {
+    pixelText(ctx, nombre, SX(x), SY(y - 25) - zoom, fs, {fill: '#bfe3ff', px: Math.max(1, zoom / 2.5)});
+    if (!marca) return;
+    const b = Math.round(Math.abs(Math.sin(t / 220)) * 3) * u, bx = SX(x) - 2.5 * u, by = SY(y - 25) - fs - zoom * 3 - 9 * u - b;
+    pixelBox(ctx, bx - u, by - u, 7 * u, 10 * u, u);
+    ctx.fillStyle = marca === 'listo' ? '#e6a83a' : '#5a4a5a'; ctx.fillRect(bx + 2 * u, by + u, u * 1, u * 5); ctx.fillRect(bx + 2 * u, by + 7 * u, u, u);
+  };
+  for (const v of VECINOS) { const e = encargoDe(v.id); tag(v.nombre, v.x, v.y, e && !e.cob ? (e.h >= e.n ? 'listo' : 'pide') : null); }
+  if (S.mercAqui) tag(MERCADER.nombre, MERCADER.x + 22, MERCADER.y, null);
+}
+// Animalitos de la plaza (solo en tu pantalla): el gato se acerca si te quedas quieto, el perro te sigue un rato,
+// los pajaritos saltan y se espantan si corres cerca. Al acariciarlos sale un corazón.
+function crearAnimales(map) {
+  const lista = {mercadillo: [['gato', 310, 236], ['perro', 196, 150], ['gatoGris', 92, 214], ['pajaro', 420, 100], ['pajaro', 432, 106], ['pajaro', 60, 250]], plaza: [['pajaro', 200, 110], ['pajaro', 214, 116], ['pajaro', 300, 270]], huerto: [['gatoGris', 300, 220], ['pajaro', 150, 200], ['pajaro', 162, 206]], bosque: [['pajaro', 250, 230], ['pajaro', 264, 236]]}[map] || [];
+  S.animales = lista.map(([k, x, y], i) => ({id: 'a' + i, k, x, y, tx: x, ty: y, hx: x, hy: y, flip: false, moving: false, next: 0, vuela: 0, salta: 0, amor: 0}));
+}
+function stepAnimales(dt, t) {
+  const me = meP();
+  for (const a of S.animales) {
+    const dme = me ? Math.hypot(me.x - a.x, me.y - a.y) : 999, quieto = me && t - S.stillSince > 1500;
+    if (a.k === 'pajaro') {
+      if (a.vuela) { if (t - a.vuela > 6000) { a.vuela = 0; a.x = a.hx; a.y = a.hy; a.alto = 40; } else { a.x += (a.flip ? -1 : 1) * 70 * dt; a.alto = (a.alto || 0) + 50 * dt; } continue; }
+      if (a.alto > 0) { a.alto = Math.max(0, a.alto - 40 * dt); continue; }
+      if (me && dme < 36 && me.moving) { a.vuela = t; a.flip = me.x > a.x; Audio.play('silbido', {vol: 0.25, rate: 1.8}); continue; }
+      if (t > a.next) { a.next = t + 700 + Math.random() * 1800; a.salta = t; const nx = a.x + (Math.random() - 0.5) * 16, ny = a.y + (Math.random() - 0.5) * 8; if (walkable(S.map, nx, ny) && Math.hypot(nx - a.hx, ny - a.hy) < 40) { a.flip = nx < a.x; a.tx = nx; a.ty = ny; } }
+      if (t - a.salta < 220) { a.x += (a.tx - a.x) * Math.min(1, dt * 10); a.y += (a.ty - a.y) * Math.min(1, dt * 10); }
+      continue;
+    }
+    const gato = a.k !== 'perro', vel = gato ? 22 : 40;
+    if (me && dme < (gato ? 60 : 80) && (gato ? quieto : true) && dme > 16) { a.tx = me.x + (a.x < me.x ? -14 : 14); a.ty = me.y + 2; }
+    else if (t > a.next) { a.next = t + 2500 + Math.random() * 4000; const nx = a.hx + (Math.random() - 0.5) * 80, ny = a.hy + (Math.random() - 0.5) * 50; if (walkable(S.map, nx, ny)) { a.tx = nx; a.ty = ny; } }
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+    a.moving = d > 1.5;
+    if (a.moving) { const s = Math.min(d, vel * dt), nx = a.x + dx / d * s, ny = a.y + dy / d * s; if (walkable(S.map, nx, ny)) { a.x = nx; a.y = ny; } else { a.tx = a.x; a.ty = a.y; } if (Math.abs(dx) > 0.5) a.flip = dx < 0; }
+  }
+}
+function drawAnimal(a, t) {
+  const fr = arteMundo().animales[a.k]; if (!fr) return;
+  const pajaro = a.k === 'pajaro', alto = a.alto || 0, hop = pajaro && t - a.salta < 220 ? Math.round(Math.sin((t - a.salta) / 220 * Math.PI) * 3) : 0;
+  const img = fr[pajaro ? (a.vuela || alto > 0 ? Math.floor(t / 90) % 2 : 0) : a.moving ? Math.floor(t / 160) % 2 : 0];
+  if (!a.vuela) { ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(Math.round(a.x - img.width / 2 + 1), Math.round(a.y - 1), img.width - 2, 2); }
+  const bob = !pajaro && !a.moving ? (Math.floor(t / 600) % 2) : 0;
+  ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y - img.height - hop - alto + bob)); if (a.flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, -Math.floor(img.width / 2), 0); ctx.restore();
+  if (t - a.amor < 900) { const k = (t - a.amor) / 900; ctx.globalAlpha = 1 - k; drawIcon(ctx, 'amor', Math.round(a.x - 4), Math.round(a.y - img.height - 12 - k * 10), 1); ctx.globalAlpha = 1; }
+}
+function acariciar(a) {
+  const t = now0(); a.amor = t; a.next = t + 3000; a.tx = a.x; a.ty = a.y;
+  if (a.k === 'pajaro') { a.vuela = t; Audio.play('silbido', {vol: 0.3, rate: 1.8}); return; }
+  Audio.play('brillo', {vol: 0.5, rate: a.k === 'perro' ? 0.8 : 1.3}); addFx('chispas', a.x, a.y - 8, 500);
+}
+// Hojas: encargos de los vecinos y el puesto de Panchito.
+function renderEncargos() {
+  const box = $('encLista'); if (!box) return; box.replaceChildren();
+  const me = meP();
+  for (const v of VECINOS) {
+    const e = encargoDe(v.id); if (!e) continue;
+    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small'), barra = document.createElement('span'), lleno = document.createElement('i');
+    li.className = 'arma-fila enc' + (e.cob ? ' cobrado' : e.h >= e.n ? ' listo' : '') + (S.saludo?.v === v.id ? ' habla' : '');
+    n.textContent = v.nombre; d.textContent = e.txt; barra.className = 'enc-barra'; lleno.style.width = Math.round(Math.min(1, e.h / e.n) * 100) + '%'; barra.append(lleno);
+    const cuenta = document.createElement('small'); cuenta.className = 'enc-cuenta'; cuenta.textContent = e.cob ? 'Cobrado' : `${e.h} / ${e.n}`;
+    txt.append(n, d, barra, cuenta);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary';
+    const cerca = me && S.map === BARRIO && Math.hypot(me.x - v.x, me.y - v.y) < 56;
+    b.textContent = e.cob ? 'Hecho' : `+${PREMIO_ENCARGO.monedas}`; b.disabled = e.cob || e.h < e.n || !cerca;
+    if (!e.cob && e.h >= e.n && !cerca) b.title = `Ve donde ${v.nombre} para cobrar`;
+    b.onclick = () => { Audio.play('click'); flushMove(now0(), true); send({t: 'encargo', v: v.id}); };
+    li.append(charCanvas(v.look, {size: 48}), txt, b); box.append(li);
+  }
+  const listos = S.encargos.filter((e) => !e.cob && e.h >= e.n).length, hechos = S.encargos.filter((e) => e.cob).length;
+  const sal = $('encSaludo'), quien = S.saludo && VECINOS.find((x) => x.id === S.saludo.v);
+  sal.hidden = !quien; if (quien) { const b = document.createElement('b'); b.textContent = quien.nombre + ': '; sal.replaceChildren(b, S.saludo.txt); }
+  $('encResumen').textContent = hechos === 3 ? '¡Terminaste los encargos de hoy! Mañana hay nuevos.' : listos ? 'Tienes premios para cobrar: ve donde el vecino.' : 'Cada vecino te pide algo distinto. Cambian cada día.';
+}
+function renderMercader() {
+  const box = $('mercLista'); if (!box) return; box.replaceChildren();
+  const m = S.mercOf;
+  $('mercBolsa').textContent = `${S.coins ?? 0} monedas`;
+  if (!m || m.fuera) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = m?.fuera ? `Panchito anda de viaje. Vuelve en ${Math.ceil(m.vuelve / 60000)} min.` : '…'; box.append(p); return; }
+  $('mercHasta').textContent = `Se va en ${Math.max(1, Math.ceil((m.hasta - (now0() - m.at)) / 60000))} min.`;
+  m.ofertas.forEach((o, i) => {
+    const t = TEMPLATES[o.tpl]; if (!t) return;
+    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small'), b = document.createElement('button');
+    li.className = 'arma-fila' + (t.q >= 4 ? ' leg' : ''); n.textContent = t.name; n.style.color = QCOLOR[t.q ?? 1]; d.textContent = o.quedan ? `Quedan ${o.quedan}` : 'Agotado'; txt.append(n, d);
+    b.type = 'button'; b.className = 'px-btn primary'; b.textContent = o.precio; b.disabled = !o.quedan || (S.coins ?? 0) < o.precio;
+    b.onclick = () => { Audio.play('click'); flushMove(now0(), true); send({t: 'comprarMerc', i}); };
+    li.append(t.icon ? iconoObj(t.icon) : frameCanvas(t.atlas || 'item_' + o.tpl, 2), txt, b); box.append(li);
+  });
+}
+
+// Cae una sombra o se rompe algo: trozos, pausa breve si fuiste tú, y la racha sube.
+function onCae(m, t) {
+  S.sombras.delete(m.id); S.cosas.delete(m.id);
+  const sombra = !!SOMBRAS[m.k], mio = m.by === S.me, vol = cerca(m.x, m.y);
+  const cols = sombra ? ['#22142f', '#4a3468', '#8a6ac0', '#c48bff'] : m.k === 'jarron' ? ['#c8743a', '#8a4a2a', '#f0a868'] : m.k === 'cofre' ? ['#f7c548', '#fff3a0', '#b47a46', '#e0a868'] : ['#b47a46', '#8a5a34', '#e0a868', '#5a3a22'];
+  trozos(m.x, m.y - (sombra ? 10 : 7), cols, sombra ? (m.k === 'grande' ? 26 : 14) : m.k === 'cofre' ? 30 : 10, m.k === 'cofre' || m.k === 'grande' ? 1.3 : 1);
+  if (sombra) { pvFx('explota', m.x, m.y - 10, {esc: m.k === 'grande' ? 0.7 : 0.45}); Audio.play('explosion_chica', {vol: 0.5 * vol, rate: 1.3}); }
+  else Audio.play('crack', {vol: vol, rate: m.k === 'jarron' ? 1.3 : 0.9});
+  if (!mio) return;
+  sumarRacha(sombra ? 2 : 1, t);
+  if (sombra) { S.stopUntil = Math.max(S.stopUntil, t + (m.k === 'grande' ? 160 : 70)); S.stopT = t; shake(m.k === 'grande' ? 6 : 3, 220); if (m.k === 'grande') { floatText('¡K.O.!', m.x, m.y - 36, '#fff3a0', true); Audio.play('victoria', {vol: 0.5}); } }
+  if (m.k === 'cofre') { S.flash = {start: t, dur: 260, color: '#fff3a0'}; shake(6, 320); floatText('¡Cofre!', m.x, m.y - 30, '#f7c548', true); Audio.play('legendario'); }
+}
 // ---------- combate y efectos ----------
 function applyHits(hits, t, by, por) {
   for (const h of hits) {
+    if (h.mundo) { // sombra o cosa del mundo
+      const o = S.sombras.get(h.id) || S.cosas.get(h.id); if (!o) continue;
+      const lost = o.hp - h.hp; o.hp = h.hp; o.blanco = t + 80; o.hurtUntil = t + 260;
+      if (S.sombras.has(h.id)) { o.tx = h.x; o.ty = h.y; }
+      if (lost > 0) floatText('-' + lost, o.x, o.y - 26, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
+      if (h.crit) floatText('¡CRIT!', o.x, o.y - 40, '#ff9b2f');
+      if (por === S.me && lost > 0 && S.sombras.has(h.id)) sumarRacha(1, t);
+      continue;
+    }
     const p = S.players.get(h.id); if (!p) continue;
     const lost = hpOf(p, t) - h.hp;
     p.hp = h.hp; p.hitAt = t; p.hurtUntil = t + 380; p.sit = false; p.blanco = t + 80;
@@ -757,7 +1011,7 @@ const pvFx = (n, x, y, o = {}) => {
   cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o});
   if (PV_SON[n]) { const me = meP(), d = me ? Math.hypot(me.x - x, me.y - y) : 0; if (d < 280) Audio.playFile('p-' + n, {vol: PV_SON[n] * Math.max(0.2, 1 - d / 280)}); }
 };
-function floatText(text, x, y, color, grande = false) { const t = now0(); S.floats.push({text, x, y, color, start: t, until: t + (grande ? 1300 : 1100), grande, vx: (Math.random() - 0.5) * 18}); }
+function floatText(text, x, y, color, grande = false) { const t = now0(), f = {text, x, y, color, start: t, until: t + (grande ? 1300 : 1100), grande, vx: (Math.random() - 0.5) * 18}; S.floats.push(f); return f; }
 // Racha de golpes (como en el calabozo): cada golpe que das suma; se corta si pasan 3 s o si te pegan. Colores por escalón y arcoíris desde x20.
 const RACHA_TXT = [[25, '¡DIVINO!'], [20, '¡INHUMANO!'], [16, '¡DESATADO!'], [12, '¡LEYENDA!'], [8, '¡IMPARABLE!'], [5, '¡MASACRE!'], [3, '¡COMBO!']];
 const RACHA_COL = [[16, '#6fe0ff'], [12, '#c07ef0'], [8, '#ff5a4a'], [5, '#ffb347'], [0, '#fff3a0']], RACHA_MS = 3000;
@@ -851,6 +1105,7 @@ function interactables(map) {
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
+  if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
   return list;
 }
@@ -858,6 +1113,7 @@ const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m)
 function nearInteract(p) {
   let best = null, bd = 24;
   for (const it of INTER[S.map]) { const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < bd) { bd = d; best = it; } }
+  if (!best) for (const a of S.animales) { if (a.vuela) continue; const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < 20 && d < bd) { bd = d; best = {kind: 'mascota', a, x: a.x, y: a.y, label: 'Acariciar', icon: 'amor'}; } }
   return best;
 }
 
@@ -874,6 +1130,11 @@ function render(t) {
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
     ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t / 250);
+    if (e.w > e.h) { // salida de arriba o de abajo: flechas que suben o bajan
+      const up = e.y < MAP_H / 2, x = Math.round(e.x + e.w / 2 - 3.5);
+      for (let i = 0; i < 2; i++) { const off = i * 6 + ((t / 120) % 4), y = Math.round(up ? e.y + e.h + 12 - off : e.y - 6 + off); ctx.save(); ctx.translate(up ? x : x + 7, y); ctx.rotate(up ? -Math.PI / 2 : Math.PI / 2); drawIcon(ctx, 'flecha', 0, 0, 1); ctx.restore(); }
+      ctx.globalAlpha = 1; continue;
+    }
     for (let i = 0; i < 2; i++) {
       const off = i * 6 + ((t / 120) % 4), x = left ? e.x + 12 - off : e.x + e.w - 17 + off;
       ctx.save(); if (left) { ctx.translate(x + 5, 0); ctx.scale(-1, 1); drawIcon(ctx, 'flecha', 0, cy, 1); } else drawIcon(ctx, 'flecha', x, cy, 1); ctx.restore();
@@ -897,17 +1158,23 @@ function render(t) {
   // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
   for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
   for (const c of S.chicks.values()) list.push({y: c.y, c});
+  for (const m of S.sombras.values()) list.push({y: m.y, sm: m});
+  for (const c of S.cosas.values()) list.push({y: c.y, cs: c});
+  for (const a of S.animales) list.push({y: a.y, an: a});
+  if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
   list.sort((a, b) => a.y - b.y);
   for (const o of list) {
     if (o.portal) drawPortal(t);
     else if (o.herrero) drawHerrero(t);
     else if (o.p) drawPlayer(o.p, t);
     else if (o.c) drawChick(o.c, t);
-    else if (o.it) {
-      const b = Math.round(Math.sin(t / 260 + o.it.x) * 1.5);
-      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(o.it.x - 4, o.it.y - 1, 8, 2);
-      drawFrame(ctx, 'item_' + o.it.k, o.it.x - 8, o.it.y - 18 + b);
-    } else drawObject(o, t);
+    else if (o.sm) drawSombra(o.sm, t);
+    else if (o.cs) drawCosa(o.cs, t);
+    else if (o.an) drawAnimal(o.an, t);
+    else if (o.ve) drawVecino(o.ve, t);
+    else if (o.merc) drawMercader(t);
+    else if (o.it) drawItem(o.it, t);
+    else drawObject(o, t);
   }
   // gallinas en estampida
   if (S.stampede) {
@@ -935,6 +1202,7 @@ function render(t) {
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) drawFx(f, t);
+  drawTrozos(t, Math.min(0.05, (t - (S.trozosT || t)) / 1000)); S.trozosT = t;
   drawSky(t);
   // mira para lanzar
   if (S.aim !== null && meP()) {
@@ -952,6 +1220,7 @@ function render(t) {
   const SX = (x) => ox + x * zoom, SY = (y) => oy + y * zoom;
   drawCombate(t, SX, SY);
   drawTags(t, SX, SY);
+  drawNpcTags(t, SX, SY);
   drawShout(t, SX, SY);
   if (S.mode === 'game') { drawEvBanner(t); drawRace(t); }
   S.floats = S.floats.filter((f) => t < f.until);
@@ -963,6 +1232,7 @@ function render(t) {
     ctx.globalAlpha = 1;
   }
   if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
+  drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
   if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
@@ -1443,6 +1713,14 @@ function step(dt, t) {
     if (Math.abs(dx) > 0.5) p.flip = dx < 0;
   }
   if (!S.joined) stepMenuNPC(t);
+  for (const m of S.sombras.values()) { // las sombras se deslizan hacia la última posición que mandó el servidor
+    const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+    if (d > 60) { m.x = m.tx; m.y = m.ty; }
+    m.moving = d > 0.6; if (m.moving) { const s = Math.min(d, Math.max(30, d * 8) * dt); m.x += dx / d * s; m.y += dy / d * s; if (Math.abs(dx) > 0.4) m.flip = dx < 0; }
+  }
+  if (S.sombras.size && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
+  stepAnimales(dt, t);
+  if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now()); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
   for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final
   if (S.balas.size && S.joined && t - (S.ticAt || 0) > 100) { S.ticAt = t; send({t: 'tic'}); } // latido: hace avanzar las balas
   if (S.golpesFx.length) S.golpesFx = S.golpesFx.filter((g) => t - g.t0 < g.dur);
@@ -1484,9 +1762,9 @@ function step(dt, t) {
     if (t - S.stepAt > (t < S.speedUntil ? 170 : 260)) { S.stepAt = t; Audio.play(Math.random() < 0.5 ? 'paso' : 'paso2', {vol: 0.5}); }
   }
   for (const it of S.items.values()) {
-    const d = Math.hypot(it.x - me.x, it.y - me.y);
-    if ((d < 10 || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.bagUsed < BAG_SIZE)) {
-      it.asked = true; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; }, 1500);
+    const d = Math.hypot(it.x - me.x, it.y - me.y), iman = it.k === 'moneda' && d < 40 && (!it.de || t - it.t0 > 520); // las monedas vuelan solas hacia ti
+    if ((d < 10 || iman || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.bagUsed < BAG_SIZE)) {
+      it.asked = true; if (iman) it.tira = t; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; it.tira = 0; }, 1500);
     }
   }
   for (const s of SECRETS) if (s.map === S.map && !S.searched.has(s.id) && Math.hypot(s.x - me.x, s.y - me.y) <= s.r && t - S.stillSince > 1500) { S.searched.add(s.id); flushMove(t, true); send({t: 'search'}); }
@@ -1566,6 +1844,9 @@ function interact(it) {
   else if (it.kind === 'wish') openSheet('fuente');
   else if (it.kind === 'herrero') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para ver al herrero.'); else openSheet('herrero'); }
   else if (it.kind === 'race') openSheet('carrera');
+  else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
+  else if (it.kind === 'merc') openSheet('mercader');
+  else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
   else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else abrirCalabozo(); }
@@ -1817,12 +2098,14 @@ $('itemDrop').onclick = () => { const i = S.sel; closePop(); if (S.inv[i]) { sen
 function endAim() { S.aim = null; S.aimHold = null; $('aim').hidden = true; renderHud(); }
 $('aimCancel').onclick = endAim;
 
-function openSheet(id) {
+function openSheet(id, op = {}) {
   closeSheets(); Audio.play('abrir');
   if (id === 'coleccion') renderCollection();
   if (id === 'fuente') renderWish();
   if (id === 'herrero') { S.herTab ||= 'armeria'; send({t: 'armeria'}); renderHerrero(); }
   if (id === 'carrera') renderRace();
+  if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
+  if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
   if (id === 'huevos') renderEggSheet();
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();
