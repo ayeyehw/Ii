@@ -174,3 +174,8 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .arma-fila.f5{box-shadow:0 0 0 2px #8fd3ff inset}.arma-fila.f10{box-shadow:0 0 0 2px #ffb347 inset;background:#fff4dc}
 .arma-fila.golpe{animation:golpe-forja .5s steps(4)}
 @keyframes golpe-forja{0%{transform:translateX(-3px);background:#fff}50%{transform:translateX(3px)}100%{transform:none}}
+
+.toast.leg{background:linear-gradient(90deg,#5a3a10,#8a5a14,#5a3a10);background-size:200% 100%;animation:toastLeg 1.2s linear infinite;border-color:#ffd84a;color:#fff3c0;text-shadow:0 0 6px #ffb347}
+@keyframes toastLeg{from{background-position:0 0}to{background-position:200% 0}}
+.arma-fila small.poder{display:block;color:#e6a83a;font-weight:700}
+.arma-fila.leg{box-shadow:inset 0 0 0 2px #e6a83a,0 0 10px rgba(255,190,60,.35)}

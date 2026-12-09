@@ -9,8 +9,25 @@ export const PODERES = {
 };
 
 // el elemento manda primero (hielo y sombra); si no, la familia
+// qué poder lleva cada legendaria, según su elemento y su familia
 export function poderDe(fam, el) {
-  if (el === 'hielo') return 'nova';
-  if (el === 'sombra') return 'almas';
-  return fam === 'martillo' || fam === 'hacha' ? 'grieta' : fam === 'baston' || fam === 'tirador' || fam === 'arco' ? 'rayos' : 'tajo';
+  if (el === 'sombra' || el === 'veneno' || el === 'rosa') return 'almas';
+  if (el === 'hielo' && fam !== 'espada') return 'nova';
+  if (el === 'fuego' || fam === 'martillo' || fam === 'hacha') return 'grieta';
+  if (el === 'luz' || el === 'agua' || fam === 'baston' || fam === 'tirador' || fam === 'arco') return 'rayos';
+  return 'tajo';
+}
+
+// Las legendarias no se llaman como las demás: conservan su forma (Hoja, Bardiche, Vara…) y llevan un nombre de leyenda según su poder.
+const EPITETOS = {
+  tajo: ['del Alba', 'Cortavientos', 'de la Aurora Blanca', 'del Último Ocaso', 'Rompecielos', 'de los Mil Tajos', 'del Horizonte', 'Partenubes', 'del Filo Eterno', 'de la Luna Quebrada', 'del Viento Cortado', 'de la Estrella Caída'],
+  grieta: ['del Volcán Dormido', 'Rompetierras', 'del Abismo Ardiente', 'de la Falla Roja', 'Quiebramontes', 'del Corazón de Magma', 'de la Tierra Rota', 'Hiendeabismos', 'del Titán Caído', 'de las Brasas Antiguas', 'del Fuego Hondo', 'de la Montaña Rota'],
+  rayos: ['de la Tormenta', 'del Trueno Eterno', 'Llamarrayos', 'del Cielo Partido', 'de la Tempestad', 'del Relámpago Azul', 'de los Siete Truenos', 'del Ojo de la Tormenta', 'de la Centella', 'del Rayo Errante'],
+  nova: ['del Invierno Eterno', 'de la Escarcha Antigua', 'del Glaciar Sin Fin', 'Congelaalmas', 'de la Nevada Silenciosa', 'del Hielo Eterno', 'de la Reina del Hielo', 'del Norte Helado', 'de la Tundra', 'del Aliento Blanco', 'del Lago Dormido', 'de la Noche Blanca'],
+  almas: ['de las Almas Perdidas', 'del Último Suspiro', 'Segadora', 'de la Sombra Hambrienta', 'del Réquiem', 'de los Mil Ecos'],
+};
+// i: cuántas legendarias con ese poder van antes (así ningún nombre se repite)
+export function nombreLegendario(nombre, poder, i) {
+  const forma = nombre.split(' ')[0], lista = EPITETOS[poder] || EPITETOS.tajo;
+  return `${forma} ${lista[i % lista.length]}`;
 }

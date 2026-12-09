@@ -3,7 +3,7 @@
 // Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (vida), cri (prob. crítico), vel (velocidad), def (defensa), dcr (daño crítico).
 
 import {ARMAS} from './plaza-armas-lista.mjs';
-import {PODERES, poderDe} from './plaza-legendarias.mjs';
+import {PODERES, poderDe, nombreLegendario} from './plaza-legendarias.mjs';
 
 const T = {};
 const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
@@ -61,12 +61,13 @@ gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4,
 // ── armas de las mazmorras (art/armas/armar.py): estadística de su familia según la calidad; el.: elemento del golpe ──
 const ARMA_ST = {espada: 'fue', hacha: 'fue', martillo: 'fue', lanza: 'fue', arco: 'agi', tirador: 'agi', baston: 'int'};
 const ARMA_SUB = {espada: 'espadas', hacha: 'hachas', martillo: 'martillos', lanza: 'lanzas', arco: 'arcos', tirador: 'tirador', baston: 'bastones'};
-for (const [id, name, fam, q, el] of ARMAS) {
+const nLeg = {};
+for (let [id, name, fam, q, el] of ARMAS) {
   const st = {[ARMA_ST[fam]]: [q, q * 2]};
   if (q >= 3) st.cri = [1, q - 1];
   if (q >= 5) st.dcr = [10, 20];
   if (fam === 'martillo') st.agu = [1, q];
-  const poder = q >= 5 ? poderDe(fam, el) : undefined;
+  const poder = q >= 5 ? poderDe(fam, el) : undefined; if (poder) { nLeg[poder] = (nLeg[poder] || 0) + 1; name = nombreLegendario(name, poder, nLeg[poder] - 1); }
   gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true, ...(poder ? {poder, txt: PODERES[poder].nombre + ': ' + PODERES[poder].txt.toLowerCase()} : {})});
 }
 // ── mano secundaria ──

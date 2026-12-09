@@ -12,7 +12,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=3';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=38';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=40';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -216,6 +216,7 @@ function onMsg(m) {
     case 'aviso': if (m.txt) toast(m.txt); Audio.play('error'); break;
     case 'armeria': S.armeria = m; if (!$('herrero').hidden) renderHerrero(); break;
     case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true); Audio.play('moneda'); break;
+    case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true); $('toast').classList.add('leg'); Audio.play('legendario'); break; }
     case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5); Audio.play(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
     case 'nivelReq': toast(`Necesitas nivel ${m.n}.`); Audio.play('error'); break;
     case 'kicked': netState('bad'); toast('Un administrador te sacó de la plaza por un rato.'); break;
@@ -1012,7 +1013,9 @@ const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: '
 function filaArma(tpl, nombre, sub, boton) {
   const t = TEMPLATES[tpl], li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
   li.className = 'arma-fila' + (t?.q >= 5 ? ' leg' : ''); n.textContent = nombre; n.style.color = QCOLOR[t?.q ?? 0]; d.textContent = sub;
-  txt.append(n, d); li.append(iconoObj(t?.icon), txt, boton); return li;
+  txt.append(n, d);
+  if (t?.poder && t.txt) { const p = document.createElement('small'); p.className = 'poder'; p.textContent = t.txt.split(':')[0]; p.title = t.txt; txt.append(p); }
+  li.append(iconoObj(t?.icon), txt, boton); return li;
 }
 function renderHerrero() {
   const box = $('herLista'); if (!box) return; box.replaceChildren();

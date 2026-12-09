@@ -67,6 +67,12 @@ test('las legendarias: todas con poder y texto, casi nunca en la cripta, una de 
   assert.ok(LEGENDARIAS.length >= 30);
   for (const id of LEGENDARIAS) { const t = TEMPLATES[id]; assert.equal(t.q, 5); assert.ok(PODERES[t.poder], id); assert.ok(t.txt); }
   for (const [id] of ARMAS) if (TEMPLATES[id].q < 5) assert.equal(TEMPLATES[id].poder, undefined);
+  // los cinco poderes existen y ninguno queda casi vacío
+  const cuenta = {}; for (const id of LEGENDARIAS) cuenta[TEMPLATES[id].poder] = (cuenta[TEMPLATES[id].poder] || 0) + 1;
+  for (const k of Object.keys(PODERES)) assert.ok((cuenta[k] || 0) >= 3, `${k}: ${cuenta[k] || 0}`);
+  // nombres de leyenda: únicos y que no suenan a arma común
+  const nombres = LEGENDARIAS.map((id) => TEMPLATES[id].name); assert.equal(new Set(nombres).size, nombres.length);
+  for (const n of nombres) assert.doesNotMatch(n, /de (Bronce|Hierro|Plata|Cristal)$/, n);
   assert.ok(PROB_LEG.cripta <= 0.01 && PROB_LEG.infierno >= 0.2);
   assert.equal(TEMPLATES[armaJefe('infierno', seq(0.1, 0.5))].q, 5);
   assert.equal(TEMPLATES[armaJefe('cripta', seq(0.1, 0.5))].q, 3);
