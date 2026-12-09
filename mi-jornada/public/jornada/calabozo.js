@@ -256,7 +256,8 @@ export function iniciarCalabozo(dep) {
 
   // música (oleadas / jefe) y sonidos propios del calabozo; respetan los interruptores de música y sonido
   const MUS = {};
-  for (const [n, url] of [['calabozo', 'm-calabozo2'], ['jefe', 'm-jefe2'], ['catedral', 'c-ambiente'], ['catedralJefe', 'c-ambiente-jefe']]) { const a = new window.Audio(`./calabozo/${url}.mp3?v=1`); a.loop = true; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
+  // batalla, jefe, infierno, victoria y derrota: música temporal (ver temporal/gt/LEEME.md)
+  for (const [n, url, loop = true] of [['calabozo', 'temporal/gt/m-batalla'], ['jefe', 'temporal/gt/m-jefe'], ['infierno', 'temporal/gt/m-infierno'], ['victoria', 'temporal/gt/m-victoria'], ['derrota', 'temporal/gt/m-derrota', false], ['catedral', 'calabozo/c-ambiente'], ['catedralJefe', 'calabozo/c-ambiente-jefe']]) { const a = new window.Audio(`./${url}.mp3?v=1`); a.loop = loop; a.volume = 0; a.preload = 'auto'; MUS[n] = a; }
   if (!precargarCalabozo(Audio)) { const t = setInterval(() => { if (precargarCalabozo(Audio)) clearInterval(t); }, 500); setTimeout(() => clearInterval(t), 15000); }
   let voces = 0, tema = null;
   const son = (n, vol = 1) => {
@@ -267,11 +268,15 @@ export function iniciarCalabozo(dep) {
     const src = c.createBufferSource(), g = c.createGain(); src.buffer = b; g.gain.value = Math.min(1, vol);
     src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start();
   };
-  const musica = (n) => { tema = maz === 'catedral' && n ? (n === 'jefe' ? 'catedralJefe' : 'catedral') : n; };
+  const musica = (n) => {
+    const t = maz === 'catedral' && (n === 'calabozo' || n === 'jefe') ? (n === 'jefe' ? 'catedralJefe' : 'catedral') : n === 'calabozo' && maz === 'infierno' ? 'infierno' : n;
+    if (t !== tema && MUS[t]) { MUS[t].currentTime = 0; MUS[t].volume = t === 'victoria' || t === 'derrota' ? 0.38 : MUS[t].volume; }
+    tema = t;
+  };
   // voz de Kiki: 10 frases cortas (arte temporal, ver LEEME de la catedral)
   const VOZ = []; let vozAct = null;
   const voz = (i) => { if (!Audio.sfxOn) return; if (!VOZ[i]) { VOZ[i] = new window.Audio(`./calabozo/temporal/catedral/voz-${i}.mp3?v=1`); } if (vozAct && !vozAct.ended) vozAct.pause(); vozAct = VOZ[i]; vozAct.currentTime = 0; vozAct.volume = 0.85; vozAct.play().catch(() => {}); };
-  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.38 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
+  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const meta = Audio.musicOn && n === tema ? 0.38 : 0; a.volume = clamp(a.volume + Math.sign(meta - a.volume) * dt * 0.8, 0, 1); if (meta > 0 && a.paused && !a.ended) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
   Audio.callar(true);
   // la mazmorra se elige al entrar ("Otra vez" repite la misma)
   function elegirMaz(k) {
@@ -455,7 +460,7 @@ export function iniciarCalabozo(dep) {
     if (maz === 'catedral') { e.muerto = clock; if (!e.jefe) bajas++; morirCatedral(e); return; }
     e.muerto = clock; if (!e.jefe) bajas++; son(e.jefe ? 'jmuere' : e.k === 'g' ? 'jroca' : ENEM[e.k]?.muere || 'zmuere', e.jefe ? 1 : 0.9);
     if (e.jefe) { vfx('crater', e.x, e.y, 1); vfx('vasija', e.x, e.y - 6, 1.3); vfx('aterriza', e.x, e.y, 1.1); } else vfx(e.k === 'b' ? 'muereB' : e.k === 'd' ? 'muereD' : 'gG'.includes(e.k) ? 'vasija' : 'muere', e.x, e.y - (e.k === 'g' ? 0 : 8), e.k === 'b' ? 0.4 : e.k === 'd' ? 0.5 : 0.6);
-    if (e.jefe) { temblor = 8; fase = 'victoria'; faseT = clock; musica(null); return; }
+    if (e.jefe) { temblor = 8; fase = 'victoria'; faseT = clock; musica('victoria'); return; }
     const rr = Math.random(); if ('Gdo'.includes(e.k) && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
   function romper(j) {
@@ -470,7 +475,7 @@ export function iniciarCalabozo(dep) {
     if (yo.cristal > 0) { yo.cristal--; yo.rompe = clock; yo.inv = clock + inv; temblor = 3; son('g-crack'); vfx('agua', yo.x, yo.y - 6, 0.4); flotar('¡Crac!', yo.x, yo.y - 26, '#bfe3ff'); return true; } // el corazón de cristal se rompe entero
     yo.hp = Math.max(0, Math.round((yo.hp - d) * 4) / 4); yo.inv = clock + inv; temblor = 5; son('dolor', 0.8); vfx('dolor', yo.x, yo.y - 12, 0.7);
     if (de) { const a = Math.atan2(yo.y - de.y, yo.x - de.x); yo.kx = Math.cos(a) * 140; yo.ky = Math.sin(a) * 140; }
-    if (yo.hp <= 0) { yo.muerto = clock; Audio.play('ko'); fase = 'derrota'; faseT = clock; musica(null); }
+    if (yo.hp <= 0) { yo.muerto = clock; Audio.play('ko'); fase = 'derrota'; faseT = clock; musica('derrota'); }
     return true;
   }
   function mover() {
@@ -610,7 +615,7 @@ export function iniciarCalabozo(dep) {
   // ---------- catedral: pilar vivo, ojo alado y Kiki ----------
   const tiro = (x, y, aa, v, spr, o = {}) => balas.push({x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, spr, ...o});
   function morirCatedral(e) {
-    if (e.jefe) { voz(10); musica(null); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); son('c-bombota'); fase = 'victoria'; faseT = clock; return; }
+    if (e.jefe) { voz(10); musica('victoria'); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); son('c-bombota'); fase = 'victoria'; faseT = clock; return; }
     son(e.k === 'P' ? 'c-pmuere' : 'c-omuere', 0.8); efc.push({k: 'estalla', x: e.x, y: e.y + (e.k === 'O' ? -2 : 6), t0: clock, dur: 420, esc: e.k === 'O' ? 1.1 : 1.3});
     const rr = Math.random(); if (e.k === 'O' && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
