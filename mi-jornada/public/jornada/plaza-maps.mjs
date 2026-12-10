@@ -57,7 +57,7 @@ export const MAPS = {
       ...column(['arbolAlto', 'arbolAlto'], 12, [104, 128, 214, 246, 280]),
       ...column(['arbolGrande', 'arbolGrande2'], 470, [130, 190, 250]),
       ['arbolAncho', 70, 236], ['arbol', 120, 268], ['rosaAlto', 150, 228], ['arbolAncho', 90, 116],
-      ['arbol', 420, 230], ['arbolAlto', 410, 150], ['rosa', 440, 290],
+      ['letrero', 236, 132], ['arbol', 420, 230], ['arbolAlto', 410, 150], ['rosa', 440, 290],
       ['roca', 250, 120], ['rocaChica', 340, 236], ['rocaChica', 180, 280],
       ['espada', 438, 110],
       ['hongo', 60, 280], ['hongoRojo', 200, 214], ['hongo', 380, 270], ['hongoRojo', 160, 96], ['hongo', 300, 280], ['pasto', 240, 270], ['pasto', 120, 200],

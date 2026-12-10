@@ -18,6 +18,7 @@ import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
 import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
+import {TABLON_JEFE} from './plaza-jefe.mjs';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
@@ -98,6 +99,7 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
+      if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en el bosque.'), 1200); } }
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -152,7 +154,8 @@ function onMsg(m) {
     case 'esp': setEsp(m); break;
     case 'especial': onEspecial(m, t); break;
     case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; Audio.play('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
-    case 'jefeCae': onJefeCae(m, t); break;
+    case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
+    case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
     case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
     case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
@@ -425,8 +428,9 @@ function drawCosa(c, t) {
 // ---------- el Pollo de Hule: jefe semanal del claro del bosque ----------
 // Arte temporal de prototipo (plaza/temporal/LEEME.md): pollo en 8 direcciones, calaveras y cacas.
 const POLLO = new Image(); POLLO.src = './plaza/temporal/pollo.png?v=1';
-const CALAVERA = new Image(); CALAVERA.src = './plaza/temporal/calavera.png?v=1';
-const CACAS = new Image(); CACAS.src = './plaza/temporal/cacas.png?v=1';
+// calavera16 y cacas16: las mismas hojas a la mitad, para que el píxel sea del mismo tamaño que el de los personajes
+const CALAVERA = new Image(); CALAVERA.src = './plaza/temporal/calavera16.png?v=1';
+const CACAS = new Image(); CACAS.src = './plaza/temporal/cacas16.png?v=1';
 const listo = (img) => img.complete && img.naturalWidth > 0;
 function setJefe(j, t) {
   if (!j) { S.jefe = null; return; }
@@ -450,6 +454,40 @@ function onJefeCae(m, t) {
   if (S.map !== JEFE.map) return;
   S.flash = {start: t, dur: 320, color: '#fff3a0'}; shake(8, 500); trozos(m.x, m.y - 30, ['#f6d23a', '#fff2a0', '#d8342c', '#f08a2c'], 40, 1.5);
   floatText('¡K.O.!', m.x, m.y - 70, '#fff3a0', true); Audio.play('legendario');
+}
+// Nido del pollo: un anillo de ramitas en el claro (queda vacío, con el pollo desinflado, cuando cae).
+function drawNido() {
+  const {x, y} = JEFE, cols = ['#6b4a2e', '#8a6a3e', '#b49058', '#4a3220'];
+  ctx.fillStyle = 'rgba(40,24,16,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 22, 7, 0, 0, 7); ctx.fill();
+  for (let capa = 0; capa < 3; capa++) for (let i = 0; i < 64; i++) { // tres vueltas de ramitas, la de afuera más clara
+    const a = (i + capa * 0.5) / 64 * Math.PI * 2, r = 21 + capa * 2 + ((i * 7 + capa) % 3), px = Math.round(x + Math.cos(a) * r), py = Math.round(y + 1 + Math.sin(a) * r * 0.36 - capa);
+    ctx.fillStyle = cols[capa === 2 ? 2 + (i % 2) * -1 : (i * 3 + capa) % 4]; ctx.fillRect(px, py, (i % 3) + 2, 1);
+  }
+}
+// En la plaza, junto al camino al bosque: globito con la cabeza del pollo mientras anda suelto.
+function drawAvisoJefe(t) {
+  if (!S.jefeVivo || !listo(POLLO) || S.mode !== 'game') return;
+  const b = Math.sin(t / 260) > 0 ? 1 : 0, x = 436, y = 104 - b, w = 26, h = 28;
+  ctx.fillStyle = '#2a1c28'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillRect(x + w - 8, y + h, 6, 2); ctx.fillRect(x + w - 5, y + h + 2, 3, 2);
+  ctx.fillStyle = '#fff8e6'; ctx.fillRect(x, y, w, h); ctx.fillRect(x + w - 7, y + h - 1, 4, 2); ctx.fillRect(x + w - 4, y + h + 1, 1, 1);
+  ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x, y + h - 2, w, 2);
+  ctx.drawImage(POLLO, 20, 0, 20, 25, x + 3, y + 1, 20, 25);
+  if (Math.floor(t / 400) % 2) return; // flechita hacia el bosque
+  ctx.fillStyle = '#e0464f'; const ax = 458, ay = 150;
+  ctx.fillRect(ax, ay - 1, 5, 3); ctx.fillRect(ax + 5, ay - 3, 1, 7); ctx.fillRect(ax + 6, ay - 2, 1, 5); ctx.fillRect(ax + 7, ay - 1, 1, 3); ctx.fillRect(ax + 8, ay, 1, 1);
+}
+function renderSemana() {
+  const m = S.semana, box = $('semPodio'), ahora = $('semAhora'); box.replaceChildren(); ahora.replaceChildren();
+  const fila = (lista, el, grande) => lista.forEach((d, i) => {
+    const li = document.createElement('li'), n = document.createElement('b'), c = document.createElement('small'), pu = document.createElement('span');
+    li.className = 'sem-puesto p' + (i + 1); pu.className = 'sem-n'; pu.textContent = i + 1; n.textContent = d.name; c.textContent = `${d.d} de daño`;
+    if (grande) li.append(charCanvas(d.look?.c ?? 0, {size: 48}));
+    li.append(pu, n, c); el.append(li);
+  });
+  const pas = m?.pasado?.top || [];
+  $('semVacio').hidden = !!pas.length; $('semVacio').textContent = m ? 'La semana pasada nadie le pegó.' : '…';
+  fila(pas, box, true);
+  const ah = m?.ahora || []; $('semAhoraTit').hidden = !ah.length; fila(ah, ahora, false);
 }
 // Aviso en el suelo: el círculo del salto se llena hasta que cae; el grito es un anillo alrededor del pollo.
 function drawJefeSuelo(t) {
@@ -490,26 +528,26 @@ function drawJefe(t) {
 // Calavera que invoca el pollo: cuerpo que camina (3 direcciones) y la cabeza encima.
 function drawCalavera(m, t) {
   if (!listo(CALAVERA)) return;
-  const e = 0.6, nace = Math.min(1, (t - m.nace) / 400), row = m.vert > 0 ? 2 : m.vert < 0 ? 4 : 0, f = m.moving ? Math.floor(t / 80) % 10 : 0;
+  const nace = Math.min(1, (t - m.nace) / 400), row = m.vert > 0 ? 2 : m.vert < 0 ? 4 : 0, f = m.moving ? Math.floor(t / 80) % 10 : 0;
   const head = m.vert > 0 ? 0 : m.vert < 0 ? 2 : 1, flip = row === 0 && m.flip, x = m.x + (t < m.hurtUntil ? Math.sin(t / 20) : 0);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 6, 2, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(Math.round(x), Math.round(m.y)); if (flip) ctx.scale(-1, 1); ctx.globalAlpha = nace;
-  const bx = (f % 8) * 32, by = 16 + (row + Math.floor(f / 8)) * 32, S2 = Math.round(32 * e);
-  ctx.drawImage(CALAVERA, bx, by, 32, 32, -S2 / 2, -Math.round(29 * e), S2, S2);
-  const bob = m.moving ? Math.abs(Math.sin(t / 80)) : 0;
-  ctx.drawImage(CALAVERA, head * 32, 0, 32, 32, -S2 / 2, -Math.round(37 * e) - bob, S2, S2);
-  if (t < m.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CALAVERA), head * 32, 0, 32, 32, -S2 / 2, -Math.round(37 * e) - bob, S2, S2); }
+  const bx = (f % 8) * 16, by = 8 + (row + Math.floor(f / 8)) * 16;
+  ctx.drawImage(CALAVERA, bx, by, 16, 16, -8, -15, 16, 16);
+  const bob = m.moving && Math.sin(t / 80) > 0 ? 1 : 0;
+  ctx.drawImage(CALAVERA, head * 16, 0, 16, 16, -8, -19 - bob, 16, 16);
+  if (t < m.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CALAVERA), head * 16, 0, 16, 16, -8, -19 - bob, 16, 16); }
   ctx.restore(); ctx.globalAlpha = 1;
-  if (m.hp < m.max) { const w = 12, bx2 = Math.round(m.x - w / 2), by2 = Math.round(m.y - 30); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx2 - 1, by2 - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx2, by2, w, 2); ctx.fillStyle = '#f2ece4'; ctx.fillRect(bx2, by2, Math.round(w * m.hp / m.max), 2); }
+  if (m.hp < m.max) { const w = 12, bx2 = Math.round(m.x - w / 2), by2 = Math.round(m.y - 25); ctx.fillStyle = '#2a1c28'; ctx.fillRect(bx2 - 1, by2 - 1, w + 2, 4); ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx2, by2, w, 2); ctx.fillStyle = '#f2ece4'; ctx.fillRect(bx2, by2, Math.round(w * m.hp / m.max), 2); }
 }
 // Caca que suelta el pollo al aterrizar: se va rompiendo por etapas (la dorada suelta más monedas).
 function drawCaca(c, t) {
   if (!listo(CACAS)) return;
   const row = c.k === 'cacaOro' ? 3 : 0, col = Math.min(4, Math.floor((1 - c.hp / c.max) * 5)), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
-  const s = Math.round(24 * (0.6 + pop * 0.4)), x = Math.round(c.x - s / 2) + sh, y = Math.round(c.y - s * 0.9);
+  const x = Math.round(c.x - 8) + sh, y = Math.round(c.y - 14 - (1 - pop) * (1 - pop) * 10); // cae desde arriba, sin estirar el dibujo
   if (c.k === 'cacaOro') { const k = 0.5 + Math.sin(t / 260) * 0.5; ctx.fillStyle = `rgba(247,197,72,${0.15 + k * 0.15})`; ctx.beginPath(); ctx.ellipse(c.x, c.y - 2, 12 + k * 2, 4, 0, 0, 7); ctx.fill(); }
-  ctx.drawImage(CACAS, col * 32, row * 32, 32, 32, x, y, s, s);
-  if (t < c.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CACAS), col * 32, row * 32, 32, 32, x, y, s, s); ctx.globalAlpha = 1; }
+  ctx.drawImage(CACAS, col * 16, row * 16, 16, 16, x, y, 16, 16);
+  if (t < c.blanco) { ctx.globalAlpha = 0.8; ctx.drawImage(blancoDe(CACAS), col * 16, row * 16, 16, 16, x, y, 16, 16); ctx.globalAlpha = 1; }
 }
 // Barra del jefe arriba de la pantalla (solo en el bosque).
 function jefeBanner(t, box) {
@@ -1277,6 +1315,7 @@ function interactables(map) {
     if (k === 'banca') list.push({kind: 'sit', o: i, x, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x - 16, y - 22, 32, 22]});
     if (k === 'tablon') list.push({kind: 'race', x, y: y + 8, label: 'Apostar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
+    else if (k === 'letrero' && map === TABLON_JEFE.map && x === TABLON_JEFE.x && y === TABLON_JEFE.y) list.push({kind: 'semana', x, y: y + 8, label: 'Ver', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === OBRA.map && x === OBRA.x && y === OBRA.y) list.push({kind: 'obra', x, y: y + 8, label: 'Mejorar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
@@ -1328,6 +1367,7 @@ function render(t) {
   }
   if (S.map === 'plaza') drawDrops(t, true);
   if (S.map === 'huerto') drawEggs(t, true);
+  if (S.map === JEFE.map) drawNido();
   if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
   drawOndas(t);
   // todo lo que tiene profundidad, ordenado por los pies
@@ -1405,6 +1445,7 @@ function render(t) {
   drawCombate(t, SX, SY);
   drawTags(t, SX, SY);
   drawNpcTags(t, SX, SY);
+  if (S.map === 'plaza') { ctx.setTransform(zoom, 0, 0, zoom, ox, oy); drawAvisoJefe(t); ctx.setTransform(1, 0, 0, 1, 0, 0); } // encima de la luz de la noche, para que se lea
   drawShout(t, SX, SY);
   if (S.mode === 'game') { drawEvBanner(t); drawRace(t); }
   S.floats = S.floats.filter((f) => t < f.until);
@@ -2032,6 +2073,7 @@ function interact(it) {
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
   else if (it.kind === 'merc') openSheet('mercader');
   else if (it.kind === 'obra') openSheet('pueblo');
+  else if (it.kind === 'semana') openSheet('semana');
   else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
@@ -2052,12 +2094,23 @@ function setEsp(m) {
   const b = $('espBtn'); if (!b) return;
   const k = Math.max(0, Math.min(1, m.n / m.max)), lleno = m.n >= m.max;
   b.style.setProperty('--carga', k); b.classList.toggle('lleno', lleno);
+  if (lleno) pistaEsp(); else ocultarPistaEsp();
   if (lleno && antes && antes.n < antes.max) { Audio.play('brillo'); const me = meP(); if (me) floatText('¡Especial lista!', me.x, me.y - 40, '#fff3a0'); }
 }
+// La primera vez que se llena la estrella: globito al lado del botón para que se descubra.
+const ESP_VISTO = 'pz-esp-visto';
+function pistaEsp() {
+  try { if (localStorage.getItem(ESP_VISTO)) return; } catch { return; }
+  const b = $('espBtn'), tip = $('espTip'); if (!b || !tip || b.offsetParent === null) return;
+  tip.textContent = matchMedia('(pointer:coarse)').matches ? 'Toca la estrella' : 'Pulsa Q';
+  const r = b.getBoundingClientRect(); tip.hidden = false;
+  tip.style.left = Math.round(r.left - tip.offsetWidth - 10) + 'px'; tip.style.top = Math.round(r.top + r.height / 2 - tip.offsetHeight / 2) + 'px';
+}
+function ocultarPistaEsp(visto) { const tip = $('espTip'); if (tip) tip.hidden = true; if (visto) try { localStorage.setItem(ESP_VISTO, '1'); } catch {} }
 function especialYa() {
   const me = meP(); if (!me || S.mode !== 'game' || !S.esp || S.esp.n < S.esp.max || (me.ko && now0() >= me.ko.start)) return;
   const a = aimAngle(); me.swingAt = now0(); me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a;
-  flushMove(now0(), true); send({t: 'especial', a: Math.round(a * 1000) / 1000});
+  flushMove(now0(), true); send({t: 'especial', a: Math.round(a * 1000) / 1000}); ocultarPistaEsp(true);
 }
 function onEspecial(m, t) {
   const p = S.players.get(m.id), e = ESPECIALES[m.fam] || ESPECIALES['puño'], vol = cerca(m.x, m.y), mio = m.id === S.me;
@@ -2329,6 +2382,7 @@ function openSheet(id, op = {}) {
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
   if (id === 'pueblo') { send({t: 'pueblo'}); renderPueblo(); }
+  if (id === 'semana') { send({t: 'jefeSemana'}); renderSemana(); }
   if (id === 'huevos') renderEggSheet();
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();

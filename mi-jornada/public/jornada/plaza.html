@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=22">
+<link rel="stylesheet" href="./plaza.css?v=23">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -94,6 +94,15 @@
     <ol class="pb-top" id="pbTop"></ol>
   </div>
 </section>
+<section class="sheet" id="semana" hidden aria-label="Tablón del nido">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Tablón del nido <small>semana pasada</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <ol class="sem-podio" id="semPodio"></ol>
+    <p class="muted tiny" id="semVacio" hidden></p>
+    <h3 class="pb-tit" id="semAhoraTit" hidden>Esta semana</h3>
+    <ol class="pb-top sem-ahora" id="semAhora"></ol>
+  </div>
+</section>
 <section class="sheet" id="herrero" hidden aria-label="Herrero">
   <div class="px-panel sheet-box narrow">
     <header><h2>Herrero</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
@@ -163,6 +172,7 @@
 <audio id="music" src="./temporal/gt/m-plaza.mp3?v=1" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
 <script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c6","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c6","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6"}}</script>
-<script type="module" src="./plaza.js?v=104"></script>
+<script type="module" src="./plaza.js?v=105"></script>
+<div class="esp-tip" id="espTip" hidden></div>
 </body>
 </html>

@@ -234,3 +234,19 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .pb-top{list-style:none;margin:0;padding:0;font-size:13px}
 .pb-top li{display:flex;justify-content:space-between;padding:2px 4px}
 .pb-top li:nth-child(odd){background:#fff8e6}
+/* tablón del nido: podio de la semana pasada */
+.sem-podio{list-style:none;margin:4px 0 6px;padding:0;display:flex;justify-content:center;align-items:flex-end;gap:8px}
+.sem-puesto{display:flex;flex-direction:column;align-items:center;gap:2px;width:92px;padding:6px 4px 0;background:#fff8e6;box-shadow:inset 0 0 0 2px #2a1c28;text-align:center}
+.sem-puesto canvas{width:48px;height:48px}
+.sem-puesto b{font-size:13px;line-height:1.1;word-break:break-word}
+.sem-puesto small{font-size:11px;padding-bottom:4px}
+.sem-puesto .sem-n{display:block;width:100%;font-weight:700;font-size:14px;color:#fff8e6;background:#5a4a5a}
+.sem-podio .p1{order:2;padding-bottom:18px}.sem-podio .p1 .sem-n{background:#e6a83a}
+.sem-podio .p2{order:1;padding-bottom:8px}.sem-podio .p2 .sem-n{background:#9aa3b5}
+.sem-podio .p3{order:3}.sem-podio .p3 .sem-n{background:#b47a46}
+.sem-ahora .sem-puesto{flex-direction:row;width:auto;justify-content:space-between;padding:2px 4px;background:none;box-shadow:none}
+.sem-ahora .sem-n{display:none}
+/* primera vez de la estrella */
+.esp-tip{position:fixed;z-index:40;padding:6px 10px;background:#fff8e6;color:#2a1c28;font-weight:700;font-size:13px;box-shadow:0 0 0 2px #2a1c28,0 3px 0 2px #2a1c28;pointer-events:none;animation:espTip .8s steps(2) infinite}
+.esp-tip::after{content:'';position:absolute;right:-8px;top:50%;margin-top:-4px;border:4px solid transparent;border-left:6px solid #2a1c28}
+@keyframes espTip{50%{transform:translateX(-3px)}}

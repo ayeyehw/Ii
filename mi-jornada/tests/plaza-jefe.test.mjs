@@ -106,3 +106,27 @@ test('jefe en la sala: en una pelea larga invoca calaveras y suelta cacas (con t
   assert.ok(cacas.length >= 1 && cacas.length <= JEFE.cacasMax, 'cacas: ' + cacas.length);
   assert.ok(cacas.every((c) => walkable('bosque', c.x, c.y)));
 });
+test('jefe: al empezar la semana queda el podio de la pasada (con personaje) y se guarda', async () => {
+  const {TABLON_JEFE, topJefe} = await import('../lib/plaza-jefe.mjs');
+  const {MAPS, findPath} = await import('../lib/plaza-maps.mjs');
+  const r = createRoom(); join(r, 'c1', {...who('ana'), look: {c: 7}}, DIA); join(r, 'c2', who('beto'), DIA);
+  alLado(r, 'c1'); handle(r, 'c1', {t: 'move', x: P(r, 'c1').x, y: P(r, 'c1').y}, DIA);
+  const j = jefeDeSemana(null, DIA); r.jefe = j; pegarJefe(j, 'ana', 'Ana', 300, {c: 7}); pegarJefe(j, 'beto', 'Beto', 100);
+  assert.deepEqual(topJefe(j, 2), [{name: 'Ana', d: 300, look: {c: 7}}, {name: 'Beto', d: 100}]);
+  let out = handle(r, 'c2', {t: 'jefeSemana'}, DIA + 10);
+  assert.equal(msgs(out, 'jefeSemana')[0].pasado, null); assert.equal(msgs(out, 'jefeSemana')[0].ahora[0].name, 'Ana');
+  const LUNES = Date.UTC(2026, 11, 14, 5);
+  out = handle(r, 'c2', {t: 'jefeSemana'}, LUNES);
+  const m = msgs(out, 'jefeSemana')[0];
+  assert.equal(m.pasado.top[0].name, 'Ana'); assert.deepEqual(m.pasado.top[0].look, {c: 7}); assert.deepEqual(m.ahora, []); assert.equal(m.vivo, true);
+  const r2 = createRoom(); importWorld(r2, JSON.parse(JSON.stringify(exportWorld(r))));
+  assert.equal(r2.jefePasado.top[1].name, 'Beto');
+  // el tablón está en el bosque y se llega a él
+  assert.ok(MAPS.bosque.objects.some(([k, x, y]) => k === 'letrero' && x === TABLON_JEFE.x && y === TABLON_JEFE.y));
+  assert.ok(walkable('bosque', TABLON_JEFE.x, TABLON_JEFE.y + 10) && findPath('bosque', ...MAPS.bosque.spawn, TABLON_JEFE.x, TABLON_JEFE.y + 10)?.length);
+});
+test('jefe: el saludo dice en cualquier mapa si el pollo anda suelto', () => {
+  const r = createRoom(); const {out} = join(r, 'c1', who('ana'), DIA);
+  const h = out.find((o) => o.msg.t === 'hello').msg; assert.equal(h.jefeVivo, true);
+  r.jefe.muerto = DIA; const h2 = join(r, 'c2', who('beto'), DIA).out.find((o) => o.msg.t === 'hello').msg; assert.equal(h2.jefeVivo, false);
+});

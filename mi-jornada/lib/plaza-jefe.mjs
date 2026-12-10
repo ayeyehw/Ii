@@ -13,12 +13,14 @@ export const JEFE = {
   calaveras: 2, calaverasMax: 4, cacasMax: 5,
   minimo: 10,                         // daño mínimo para cobrar premio
 };
+// Tablón junto al nido con los tres que más le pegaron la semana pasada.
+export const TABLON_JEFE = {map: 'bosque', x: 236, y: 132};
 const SEMANA = 7 * 86400000, CORRE = 4 * 86400000 + 4 * 3600000; // el 5 de enero de 1970 fue lunes; el día cambia a las 4 a. m.
 export const semanaDe = (now) => Math.floor((now - CORRE) / SEMANA);
 export const vuelveEn = (now) => (semanaDe(now) + 1) * SEMANA + CORRE - now;
 
 export function nuevoJefe(sem) {
-  return {sem, hp: JEFE.hp, max: JEFE.hp, x: JEFE.x, y: JEFE.y, a: Math.PI / 2, dano: {}, nombres: {}, muerto: 0, ataque: null, sig: 0, despierto: false};
+  return {sem, hp: JEFE.hp, max: JEFE.hp, x: JEFE.x, y: JEFE.y, a: Math.PI / 2, dano: {}, nombres: {}, looks: {}, muerto: 0, ataque: null, sig: 0, despierto: false};
 }
 // El jefe de esta semana (si cambió la semana, nace uno nuevo).
 export function jefeDeSemana(j, now) { const s = semanaDe(now); return j && j.sem === s ? j : nuevoJefe(s); }
@@ -30,7 +32,15 @@ export function pubJefe(j, now) {
     ataque: j.ataque ? {k: j.ataque.k, x: Math.round(j.ataque.x), y: Math.round(j.ataque.y), r: j.ataque.r, en: Math.max(0, j.ataque.at - now), dur: j.ataque.dur} : null,
     top: topJefe(j, 3)};
 }
-export const topJefe = (j, n = 3) => Object.entries(j.dano).sort((a, b) => b[1] - a[1]).slice(0, n).map(([o, d]) => ({name: j.nombres[o] || '', d}));
+export const topJefe = (j, n = 3) => Object.entries(j.dano).sort((a, b) => b[1] - a[1]).slice(0, n).map(([o, d]) => ({name: j.nombres[o] || '', d, ...(j.looks?.[o] ? {look: j.looks[o]} : {})}));
+// Lo que queda de un jefe cuando empieza la semana nueva: solo el podio (nada si nadie le pegó).
+export const pasadoDe = (j) => (j && Object.keys(j.dano).length ? {sem: j.sem, cayo: !!j.muerto, top: topJefe(j, 3)} : null);
+const lookOk = (l) => l && typeof l === 'object' && Number.isInteger(l.c) ? {c: l.c, ...(Number.isInteger(l.h) ? {h: l.h} : {})} : null;
+export function importPasado(w) {
+  if (!w || typeof w !== 'object' || !Number.isInteger(w.sem) || !Array.isArray(w.top)) return null;
+  const top = w.top.slice(0, 3).filter((t) => t && typeof t.name === 'string' && Number.isFinite(t.d)).map((t) => ({name: t.name.slice(0, 24), d: t.d, ...(lookOk(t.look) ? {look: lookOk(t.look)} : {})}));
+  return top.length ? {sem: w.sem, cayo: !!w.cayo, top} : null;
+}
 
 // El punto del cuerpo más cercano a quien golpea o dispara (el pollo es grande: no hace falta pegarle en los pies).
 export function puntoJefe(j, fx, fy) {
@@ -40,10 +50,10 @@ export function puntoJefe(j, fx, fy) {
 }
 
 // Un golpe al jefe: cuenta el aporte de quien pega. Devuelve el daño hecho (0 si ya estaba caído).
-export function pegarJefe(j, owner, name, dmg) {
+export function pegarJefe(j, owner, name, dmg, look) {
   if (j.muerto || j.hp <= 0 || !(dmg > 0)) return 0;
   const d = Math.min(j.hp, dmg); j.hp -= d;
-  if (owner) { j.dano[owner] = (j.dano[owner] || 0) + d; if (name) j.nombres[owner] = name; }
+  if (owner) { j.dano[owner] = (j.dano[owner] || 0) + d; if (name) j.nombres[owner] = name; if (lookOk(look)) (j.looks ||= {})[owner] = lookOk(look); }
   return d;
 }
 
@@ -99,7 +109,7 @@ export function pasoJefe(j, jugadores, now, dt, rnd = Math.random) {
 }
 
 // Para guardar y volver a cargar (el mundo se guarda cuando la sala se duerme).
-export function exportJefe(j) { return j ? {sem: j.sem, hp: j.hp, max: j.max, x: j.x, y: j.y, dano: j.dano, nombres: j.nombres, muerto: j.muerto, pend: j.pend || {}} : null; }
+export function exportJefe(j) { return j ? {sem: j.sem, hp: j.hp, max: j.max, x: j.x, y: j.y, dano: j.dano, nombres: j.nombres, looks: j.looks || {}, muerto: j.muerto, pend: j.pend || {}} : null; }
 export function importJefe(w) {
   if (!w || typeof w !== 'object' || !Number.isInteger(w.sem) || !Number.isFinite(w.hp)) return null;
   const j = nuevoJefe(w.sem);
@@ -107,6 +117,7 @@ export function importJefe(w) {
   if (Number.isFinite(w.x) && Number.isFinite(w.y) && walkable(JEFE.map, w.x, w.y)) { j.x = w.x; j.y = w.y; }
   const num = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => typeof k === 'string' && Number.isFinite(v) && v > 0));
   j.dano = num(w.dano); j.nombres = Object.fromEntries(Object.entries(w.nombres && typeof w.nombres === 'object' ? w.nombres : {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.slice(0, 24)]));
+  for (const [o, l] of Object.entries(w.looks && typeof w.looks === 'object' ? w.looks : {})) if (lookOk(l) && j.dano[o]) j.looks[o] = lookOk(l);
   j.muerto = Number.isFinite(w.muerto) ? w.muerto : 0;
   j.pend = {};
   for (const [o, p] of Object.entries(w.pend && typeof w.pend === 'object' ? w.pend : {})) if (p && Number.isFinite(p.monedas) && Number.isFinite(p.xp)) j.pend[o] = {monedas: p.monedas, xp: p.xp, objeto: !!p.objeto, puesto: p.puesto | 0, d: p.d | 0};
