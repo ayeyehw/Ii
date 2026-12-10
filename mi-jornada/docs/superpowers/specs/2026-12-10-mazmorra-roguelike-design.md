@@ -114,8 +114,12 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
   la de esa etapa** (las de etapas anteriores sí, las mejores no). Así hay una decisión de riesgo y no hace falta llegar
   al Infierno para ganar algo.
 - **Guardar:** al derrotar a un jefe de etapa la partida queda guardada en el servidor (etapa, armas, bendiciones, vida
-  y monedas acumuladas). Si cierras la app, al volver a entrar retomas al inicio de la etapa siguiente. Solo hay una
-  partida guardada por jugador. Empezar una nueva borra la anterior, con un aviso de confirmación.
+  y monedas acumuladas). Solo hay una partida guardada por jugador. Empezar una nueva borra la anterior, con un aviso de
+  confirmación.
+- **Salir a mitad de etapa (decidido por el usuario):** si cierras la app, se corta la conexión o sales del calabozo a
+  mitad de una etapa, al volver retomas **al inicio de esa misma etapa**, con las armas, bendiciones y vida que tenías al
+  empezarla. Se pierde solo el avance de los pisos a medias. Cerrar la app antes de morir no salva nada: te devuelve al
+  comienzo de la etapa.
 
 ## 5. Servidor
 - `calabozo` (abrir): ya no recibe `maz` ni revisa el nivel. Crea o retoma `f.calRun = {id, t0, seedBase, etapa, piso,
