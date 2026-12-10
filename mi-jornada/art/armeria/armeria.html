@@ -4,10 +4,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="./plaza.css?v=17">
+<link rel="stylesheet" href="./plaza.css?v=24">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 <style>
-.armeria{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5}
+.armeria{position:absolute;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5}
 body.en-menu .armeria{display:none}
 .armeria .px-btn{height:44px;white-space:nowrap}
 #peleaBtn[aria-pressed=true]{background:var(--red);color:#fff;box-shadow:inset -3px -3px 0 #9c2a3a,inset 3px 3px 0 #ff8a8f}
@@ -19,14 +19,14 @@ body.en-menu .armeria{display:none}
 .arm-it canvas{width:32px;height:32px;image-rendering:pixelated;flex:none}
 .arm-it.on{background:var(--gold)}
 .arm-it i{display:block;font-style:normal;font-size:11px;font-weight:400}
-@media (max-height:500px){.armeria .px-btn{height:32px;padding:2px 8px;font-size:14px}.armeria{top:calc(5px + env(safe-area-inset-top))}}
+@media (max-height:500px){.armeria .px-btn{height:32px;padding:2px 8px;font-size:14px}.armeria{top:calc(50px + env(safe-area-inset-top))}}
 </style>
 <canvas id="world" aria-label="La Plaza"></canvas>
 
 <div class="hud" id="hud">
   <div class="hud-tl">
     <button class="px-btn px-icon" id="menuBtn" type="button" aria-label="Menú" data-icon="menu"></button>
-    <div class="px-panel hud-stats"><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span></div>
+    <div class="px-panel hud-stats"><span class="nivel" id="nivelBox" aria-label="Nivel"><b id="nvN">1</b></span><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span><span class="xp" aria-hidden="true"><i id="xpBar"></i></span></div>
   </div>
   <div class="hud-tr">
     <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
@@ -36,7 +36,7 @@ body.en-menu .armeria{display:none}
   <div class="hud-br">
     <div class="gestos" id="gestos" hidden></div>
     <button class="px-btn px-round small" id="gestoBtn" type="button" aria-label="Gestos" data-icon="gesto"></button>
-    <div class="combate"><button class="px-btn px-round small" id="cambiarBtn" type="button" aria-label="Cambiar de arma" data-icon="cambiar" hidden></button><button class="px-btn px-round small" id="rodarBtn" type="button" aria-label="Rodar" data-icon="rodar"></button></div>
+    <div class="combate"><button class="px-btn px-round small" id="cambiarBtn" type="button" aria-label="Cambiar de arma" data-icon="cambiar" hidden></button><button class="px-btn px-round small" id="rodarBtn" type="button" aria-label="Rodar" data-icon="rodar"></button><button class="px-btn px-round small" id="espBtn" type="button" aria-label="Habilidad especial del arma" data-icon="estrellita"></button></div>
     <button class="px-btn px-round big" id="actBtn" type="button" aria-label="Acción"><canvas id="actIcon" width="48" height="48"></canvas><small id="actLabel">Golpe</small></button>
   </div>
   <form class="chatbar" id="chat" autocomplete="off" hidden>
@@ -75,6 +75,51 @@ body.en-menu .armeria{display:none}
   </div>
 </section>
 
+<section class="sheet" id="encargos" hidden aria-label="Encargos">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Encargos <small>de hoy</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="enc-saludo" id="encSaludo" hidden></p>
+    <p class="muted tiny" id="encResumen"></p>
+    <ul class="arma-lista" id="encLista"></ul>
+  </div>
+</section>
+<section class="sheet" id="mercader" hidden aria-label="Comerciante">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Panchito <small>comerciante</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted tiny"><span id="mercBolsa"></span> · <span id="mercHasta"></span></p>
+    <ul class="arma-lista" id="mercLista"></ul>
+  </div>
+</section>
+<section class="sheet" id="pueblo" hidden aria-label="Obra del Mercadillo">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Obra del Mercadillo <small>entre todos</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="muted tiny" id="pbBolsa"></p>
+    <div class="pb-meta"><span class="enc-barra"><i id="pbBarra"></i></span><small id="pbCuenta"></small></div>
+    <ul class="pb-mejoras" id="pbMejoras"></ul>
+    <div class="pb-dones" id="pbDones"></div>
+    <p class="muted tiny" id="pbNota"></p>
+    <h3 class="pb-tit" id="pbTopTit" hidden>Los que más han dado</h3>
+    <ol class="pb-top" id="pbTop"></ol>
+  </div>
+</section>
+<section class="sheet" id="semana" hidden aria-label="Tablón del nido">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Tablón del nido <small>semana pasada</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <ol class="sem-podio" id="semPodio"></ol>
+    <p class="muted tiny" id="semVacio" hidden></p>
+    <h3 class="pb-tit" id="semAhoraTit" hidden>Esta semana</h3>
+    <ol class="pb-top sem-ahora" id="semAhora"></ol>
+  </div>
+</section>
+<section class="sheet" id="records" hidden aria-label="Récords del calabozo">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Récords <small>esta semana</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <div class="rec-tabs" id="recTabs"></div>
+    <ol class="rec-lista" id="recLista"></ol>
+    <p class="muted tiny" id="recVacio" hidden></p>
+    <p class="muted tiny" id="recFin"></p>
+  </div>
+</section>
 <section class="sheet" id="herrero" hidden aria-label="Herrero">
   <div class="px-panel sheet-box narrow">
     <header><h2>Herrero</h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
@@ -145,7 +190,8 @@ body.en-menu .armeria{display:none}
 <script src="./casa/ui.js?v=4"></script>
 <script>window.PZ_ARMERIA = 1; document.body.classList.add("en-menu");</script>
 <script type="importmap">{"imports":{"./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c6","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c6","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6"}}</script>
-<script type="module" src="./plaza.js?v=91"></script>
+<script type="module" src="./plaza.js?v=110"></script>
+<div class="esp-tip" id="espTip" hidden></div>
 <script type="module" src="./armeria.js?v=2"></script>
 
 <div class="armeria" id="armeria">
