@@ -109,7 +109,7 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
   el tope diario de hoy.
 - **Ganar (derrotar al jefe del Infierno):** en el resumen final eliges **1 de las armas que llevas** y pasa a tu mochila
   de la plaza. Recibes además monedas, XP y cristales, y quedas en el cartel de récords.
-- **Retirarse al terminar una etapa** *(propuesta mía, para confirmar con el usuario)*: después de derrotar al jefe de
+- **Retirarse al terminar una etapa** *(decidido por el usuario: sí)*: después de derrotar al jefe de
   una etapa sale la pregunta "Seguir bajando / Volver a la plaza". Si vuelves, te llevas **1 arma de calidad como máximo
   la de esa etapa** (las de etapas anteriores sí, las mejores no). Así hay una decisión de riesgo y no hace falta llegar
   al Infierno para ganar algo.
@@ -134,9 +134,15 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
   - monedas y XP por piso limpiado, reemplazando las olas (`CAL_OLAS`);
   - cristales por jefe de etapa;
   - el arma elegida, validada como se explicó.
-  Se mantiene el tope de 5 partidas pagadas al día, `CAL_POR_DIA`. *Propuesta mía.*
+  Se mantiene el tope de 5 pagos al día, `CAL_POR_DIA`. *Propuesta mía.*
+- **Cuándo se paga** *(propuesta mía)*: al vencer a cada jefe de etapa se pagan monedas, XP y cristales de esa etapa, y
+  eso ya no se pierde aunque mueras después. Al morir se pagan los pisos limpiados de la etapa en curso. Cada uno de
+  esos pagos cuenta como 1 de los 5 del día; pasado el tope se sigue pagando XP, igual que hoy. El arma se entrega solo al
+  retirarse o al ganar.
 - **Récords semanales:** el cartel muestra el **piso más hondo** y, entre quienes ganaron, **el tiempo más corto**.
-  Reemplaza el récord por mazmorra.
+  Reemplaza el récord por mazmorra. *Propuesta mía:* el tiempo es la suma del tiempo jugado en cada tramo, medido por el
+  servidor (desde que abre hasta que cierra cada tramo), no los días que pasaron entre etapas. La partida cuenta para la
+  semana en que se termina.
 - Se eliminan `MAZMORRAS.req`, `escalaMonstruo` y la pantalla "elegir mazmorra". `xpCalabozo` y `pagoCalabozo` se
   reescriben por piso.
 
