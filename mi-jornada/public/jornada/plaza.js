@@ -2105,11 +2105,19 @@ function interact(it) {
   else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else abrirCalabozo(); }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
-// Hacia dónde apunta: en PC el mouse; si no, hacia donde mira el personaje (S.mira). Nunca se apunta solo a otro jugador.
+// Hacia dónde apunta: en PC el mouse; si no, al enemigo más cercano a tu alcance (sombras y el Pollo de Hule, como en
+// el calabozo) y si no hay ninguno, hacia donde mira el personaje (S.mira). Nunca se apunta solo a otro jugador.
 function aimAngle() {
   const me = meP(); if (!me) return S.mira;
   if (S.mouseAim && S.pointer) { const [wx, wy] = toWorld(S.pointer[0], S.pointer[1]); if (Math.hypot(wx - me.x, wy - me.y + 9) > 4) return Math.atan2(wy - me.y + 9, wx - me.x); }
-  return S.mira;
+  const e = enemigoCerca(me); return e ? Math.atan2(e.y - 8 - (me.y - 9), e.x - me.x) : S.mira;
+}
+function enemigoCerca(me) {
+  const f = FAM[famMia()] || {}, lejos = f.tipo === 'disparo' || f.tipo === 'hechizo', max = (lejos ? 150 : (f.alcance || 20) + 40);
+  let best = null, bd = max;
+  for (const o of S.sombras.values()) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d < bd) { bd = d; best = o; } }
+  const j = S.jefe; if (j && !j.muerto && S.map === JEFE.map) { const d = Math.hypot(j.x - me.x, j.y - me.y) - 16; if (d < bd) { bd = d; best = j; } }
+  return best;
 }
 const famMia = () => (FAM[S.weapon?.fam] ? S.weapon.fam : 'puño');
 const cargaMs = (t) => (S.carga ? Math.max(0, t - S.carga.t0) : 0);
@@ -2538,7 +2546,7 @@ $('actBtn').addEventListener('pointermove', (e) => {
 const actUp = (e) => {
   const pr = S.actPress; if (!pr || pr.id !== e.pointerId) return; S.actPress = null;
   if (e.type === 'pointercancel') { S.carga = null; return; }
-  const a = pr.a ?? S.mira; if (S.carga) releaseAttack(a); else attack(a);
+  const a = pr.a ?? aimAngle(); if (S.carga) releaseAttack(a); else attack(a); // tocar sin arrastrar: autoapunta
 };
 $('actBtn').addEventListener('pointerup', actUp); $('actBtn').addEventListener('pointercancel', actUp);
 $('rodarBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); rodar(); });
