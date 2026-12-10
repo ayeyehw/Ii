@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.7', fecha: '10 de diciembre', titulo: 'Legendarias de verdad',
+    resumen: 'Las armas legendarias ya no son solo bonitas: su poder también vale en la plaza.',
+    notas: [
+      ['nuevo', 'Cada legendaria suelta *su poder* en la plaza: tajo, grieta, tormenta, invierno o almas.'],
+      ['nuevo', 'El *Cetro de la Media Luna* lanza el arcoíris cada cinco disparos, y las *Libera* su rayo de luz.'],
+      ['nuevo', 'El Pollo de Hule se mudó a su *nido*, al fondo del bosque.'],
+    ],
+  },
+  {
     v: '1.6', fecha: '10 de diciembre', titulo: 'Bendiciones y récords',
     resumen: 'Cada partida del calabozo es distinta, y ahora hay tiempos que batir.',
     notas: [

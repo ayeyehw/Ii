@@ -2,7 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=4';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=5';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=22';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
@@ -23,6 +23,7 @@ import {CARTEL_RECORDS} from './plaza-records.mjs';
 import {MAZMORRAS} from './plaza-calabozo.mjs?v=c12';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
+import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -155,6 +156,7 @@ function onMsg(m) {
     case 'jefePega': onJefePega(m, t); break;
     case 'esp': setEsp(m); break;
     case 'especial': onEspecial(m, t); break;
+    case 'poder': onPoder(m, t); break;
     case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; Audio.play('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
     case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
     case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
@@ -1450,6 +1452,7 @@ function render(t) {
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) drawFx(f, t);
+  dibujarBrillos(ctx, t);
   drawTrozos(t, Math.min(0.05, (t - (S.trozosT || t)) / 1000)); S.trozosT = t;
   drawSky(t);
   // mira para lanzar
@@ -2160,6 +2163,41 @@ function onEspecial(m, t) {
   for (const h of m.hits) golpePv(h.x, h.y, m.a, estiloEfecto(4, null, {}), true, 'golpe');
   applyHits(m.hits, t, 'espada', m.id);
 }
+// Poderes de las legendarias: el servidor ya decidió a quién le pegó; aquí se ve y se oye.
+const PODER_GRITO = {nova: 'Invierno Eterno', luz: 'Rayo del Alba', arcoiris: 'Arcoíris'};
+function onPoder(m, t) {
+  cargarPoderFx(); precargarCalabozo(Audio);
+  const p = S.players.get(m.id), w = p?.weapon || {}, el = TEMPLATES[w.k]?.el, vol = cerca(m.x, m.y), mio = m.id === S.me;
+  const a = m.a || 0, ca = Math.cos(a), sa = Math.sin(a), x0 = m.x + ca * 10, y0 = m.y - 9 + sa * 10, son = (n, v = 1) => Audio.playFile('cal:' + n, {vol: v * vol});
+  if (PODER_GRITO[m.k]) floatText('¡' + PODER_GRITO[m.k] + '!', m.x, m.y - 34, m.k === 'arcoiris' ? '#ffd0f0' : '#bfe6ff', true);
+  if (m.k === 'tajo') { // media luna que cruza
+    const luna = el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul';
+    brillo(luna, x0, y0, 0.8, {rot: a, ms: 25, va: [ca * 150, sa * 150]}, t); son('corte_fuerte', 0.5);
+  } else if (m.k === 'grieta') { // el suelo se abre y avanza
+    for (let d = 14; d <= 120; d += 18) brillo('brasa', m.x + ca * d, m.y + sa * d * 0.8, 0.55, {ms: 30, tras: d * 1.6}, t);
+    son('jpilar', 0.45); if (mio) shake(3, 220);
+  } else if (m.k === 'rayos') { // un rayo sobre cada uno
+    m.to.forEach(([x, y], i) => { brillo('pilar', x, y + 2, 0.7, {ms: 30, tras: i * 90}, t); setTimeout(() => { pvFx('rayo', x, y - 10, {esc: 0.45}); son('c-rayo', 0.35); }, i * 90); });
+  } else if (m.k === 'nova') { // hielo alrededor
+    S.ondas.push({x: m.x, y: m.y, r: 56, t0: t, dur: 520}); brillo('onda', m.x, m.y - 6, 0.8, {crece: 1.6, ms: 14}, t);
+    for (let i = 0; i < 6; i++) brillo('cristales', m.x + Math.cos(i * 1.05) * 40, m.y + Math.sin(i * 1.05) * 26, 0.9, {ms: 70, tras: i * 40}, t);
+    son('g-hechizo', 0.7); if (mio) shake(4, 260);
+  } else if (m.k === 'almas') { // el alma vuela al siguiente
+    const [tx, ty] = m.to[0] || [m.x, m.y];
+    brillo('humoAzul', m.x, m.y - 8, 0.5, {ms: 30}, t); brillo('llamaAzul', m.x, m.y - 4, 0.7, {ms: 40, va: [tx - m.x, ty - m.y]}, t); brillo('nubeA', tx, ty - 10, 0.6, {ms: 24, tras: 300}, t);
+    son('g-curar', 0.5);
+    if (m.cura) { const q = S.players.get(m.cura.id); if (q) { q.hp = m.cura.hp; floatText('+1', q.x, q.y - 30, '#9be7a0'); if (m.cura.id === S.me) renderHearts(); } }
+  } else if (m.k === 'luz' || m.k === 'arcoiris') { // el golpe de película: la luz sale en línea
+    if (m.k === 'arcoiris') brillo('arcoiris', x0, y0, 0.75, {rot: a, ms: 26, largo: 320}, t);
+    else { const luz = w.k === 'hx379' ? ['estrellaAzul', 'sol'] : ['lunaAzul', 'columnaAzul']; for (let d = 0; d < 240; d += 22) { brillo(luz[0], x0 + ca * d, y0 + sa * d, 0.7, {ms: 22, rot: luz[0] === 'lunaAzul' ? a : 0, tras: d * 0.9}, t); if (d % 66 === 0) brillo(luz[1], x0 + ca * d, y0 + sa * d + 8, 0.7, {ms: 26, tras: d * 0.9 + 40}, t); } }
+    brillo('onda', x0, y0, 0.6, {crece: 1.8, ms: 14}, t); brillo('nubeA', x0, y0, 0.8, {ms: 22}, t);
+    son('p-impacto'); son('corte_fuerte', 0.6); if (mio) { shake(7, 360); S.flash = {start: t, dur: 200, color: m.k === 'arcoiris' ? '#ffe6fa' : '#e6f4ff'}; }
+  }
+  const estilo = estiloEfecto(5, null, w);
+  for (const h of m.hits) { golpePv(h.x, h.y, a, estilo, true, 'golpe'); if (m.k === 'luz' || m.k === 'arcoiris') brillo('estrellaAzul', h.x, h.y - 12, 0.8, {ms: 20}, t); }
+  acerto(m.hits, m.id, t, 70, estilo);
+  applyHits(m.hits, t, 'espada', m.id);
+}
 function drawOndas(t) {
   S.ondas = S.ondas.filter((o) => t - o.t0 < o.dur);
   for (const o of S.ondas) {
@@ -2574,7 +2612,7 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
+if (DEMO) window.__pz = {S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=23').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {

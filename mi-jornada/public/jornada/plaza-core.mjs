@@ -16,6 +16,7 @@ import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarRecord, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
+import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
@@ -92,7 +93,7 @@ export function cleanProfile(x, seedLook) {
 }
 
 export function createRoom() {
-  return {golpes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
+  return {golpes: [], poderes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
     sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
@@ -377,9 +378,9 @@ function cobrarJefe(room, p, now) {
 // Lo que se puede golpear en el mundo (sombras y cosas) en un mapa.
 const blancosMundo = (room, map) => [...sombrasIn(room, map), ...cosasIn(room, map)];
 // Golpe a una sombra o a una cosa. Si cae, suelta su botín y le paga la experiencia a quien la tumbó.
-function golpeMundo(room, p, o, dmg, now, push) {
+function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   const out = [], esSombra = room.sombras.has(o.id);
-  if (now < (o.inv || 0)) return {hit: null, out};
+  if (!forzar && now < (o.inv || 0)) return {hit: null, out};
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1};
@@ -445,6 +446,10 @@ export function tick(room, now) {
   if (room.golpes.length) {
     const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
     for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...golpear(room, p, {...g, x: p.x, y: p.y}, now)); }
+  }
+  if (room.poderes?.length) {
+    const due = room.poderes.filter((g) => g.at <= now); room.poderes = room.poderes.filter((g) => g.at > now);
+    for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...resolverPoder(room, p, g, now)); }
   }
   if (room.balas.size) out.push(...balasStep(room, now));
   if (room.ev) out.push(...evStep(room, now));
@@ -514,10 +519,10 @@ function slow(p, what, ms, now) {
 // Daño a otra persona; si queda sin vida, vuelve a aparecer en la entrada del mapa.
 // Modo tranquilo: activo desde tranquiloEn (null = apagado).
 const tranqOn = (p, now) => p.tranquiloEn !== undefined && p.tranquiloEn !== null && now >= p.tranquiloEn;
-function damage(room, by, target, dmg, now, push, delay = 0) {
+function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   const out = [];
-  // rodando, recién golpeado o recién aparecido: no recibe daño
-  if (now < (target.rodar || 0) || now < (target.inv || 0) || now < (target.prot || 0)) return {hit: null, out};
+  // rodando, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
+  if (now < (target.rodar || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
   if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
   target.inv = now + INVULN_GOLPE;
@@ -718,6 +723,50 @@ function evStep(room, now) {
   return out;
 }
 
+// ---------- poderes de las legendarias ----------
+// Cada ataque con una legendaria cuenta; al tocarle, su poder sale un instante después (para que se vea y pegue aparte del golpe).
+const PODER_DEMORA = 160;
+function soltarPoderes(room, p, a, base, hits, now) {
+  const ps = poderesDe(p.weapon); if (!ps.length || isCasa(p.map)) return;
+  p.podN ||= {};
+  for (const pw of ps) {
+    if (pw.k === 'almas') continue;
+    p.podN[pw.k] = (p.podN[pw.k] || 0) + 1;
+    if (p.podN[pw.k] % pw.cada) continue;
+    room.poderes.push({por: p.id, map: p.map, k: pw.k, a, x: p.x, y: p.y, base, at: now + PODER_DEMORA});
+  }
+  almasTras(room, p, hits, base, now);
+}
+// Cosecha de Almas: quien cae suelta un alma que busca al siguiente (y te cura un poco).
+function almasTras(room, p, hits, base, now) {
+  if (!poderesDe(p.weapon).some((pw) => pw.k === 'almas')) return;
+  for (const h of hits) if (h.hp === 0 && !h.jefe && h.id !== p.id) room.poderes.push({por: p.id, map: p.map, k: 'almas', a: 0, x: h.x, y: h.y, sin: h.id, base, at: now + PODER_DEMORA + 120});
+}
+// a quién puede tocar un poder: otras personas, sombras y cosas, y el pollo
+function blancosPoder(room, p, x, y, now) {
+  const j = jefeVivo(room, p.map, now);
+  return [...inMap(room, p.map).filter((o) => o !== p).map((o) => ({o, tipo: 'p', x: o.x, y: o.y})),
+    ...blancosMundo(room, p.map).map((o) => ({o, tipo: 'm', x: o.x, y: o.y})),
+    ...(j ? [{o: j, tipo: 'j', ...puntoJefe(j, x, y)}] : [])];
+}
+function resolverPoder(room, p, g, now) {
+  const pp = PODER_PLAZA[g.k], todos = blancosPoder(room, p, g.x, g.y, now), out = [], hits = [];
+  let toca;
+  if (pp.forma === 'rayos') toca = rayosSobre(g.x, g.y, todos);
+  else if (pp.forma === 'alma') toca = rayosSobre(g.x, g.y, todos.filter((b) => b.o.id !== g.sin), 1, pp.r);
+  else toca = todos.filter((b) => tocaPoder(g.k, g.x, g.y, g.a, b.x, b.y));
+  for (const b of toca) {
+    const d = Math.hypot(b.x - g.x, b.y - g.y) || 1, emp = [(b.x - g.x) / d * 14, (b.y - g.y) / d * 14];
+    const r = b.tipo === 'p' ? damage(room, p, b.o, danoPoder(g.k, g.base, true), now, emp, 0, true)
+      : b.tipo === 'm' ? golpeMundo(room, p, b.o, danoPoder(g.k, g.base, false), now, emp, true)
+        : golpeJefe(room, p, danoPoder(g.k, g.base, false), now);
+    if (r.hit) hits.push(r.hit); out.push(...r.out);
+  }
+  let cura = null;
+  if (g.k === 'almas' && toca.length && hpNow(p, now) < maxOf(p)) { p.hp = hpNow(p, now) + 1; p.lastHit = now; cura = {id: p.id, hp: p.hp}; }
+  if (g.k !== 'almas') almasTras(room, p, hits, g.base, now);
+  return [{to: 'map', map: p.map, msg: {t: 'poder', id: p.id, k: g.k, a: g.a, x: Math.round(g.x), y: Math.round(g.y), to: toca.map((b) => [Math.round(b.x), Math.round(b.y)]), hits, ...(cura ? {cura} : {})}}, ...out];
+}
 // Golpe cuerpo a cuerpo (corte, estocada o giro) desde g.x, g.y hacia g.a.
 function golpear(room, p, g, now) {
   const f = FAM[g.fam], cb = combatOf(g.st), out = [], hits = [];
@@ -750,6 +799,7 @@ function golpear(room, p, g, now) {
     }
   }
   const w = g.w || {};
+  soltarPoderes(room, p, g.a, danoPlaza(g.fam, g.st), hits, now);
   return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out, ...cargarEsp(room, p, hits)];
 }
 // ---------- la habilidad especial del arma ----------
@@ -806,7 +856,8 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
   const ang = angulo(a + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
   const cb = combatOf(st), crit = !!cb.crit && Math.random() < cb.crit, dano = danoPlaza(fam, st, {carga, crit});
   const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
-  room.balas.set(b.id, b);
+  room.balas.set(b.id, b); b.base = danoPlaza(fam, st);
+  soltarPoderes(room, p, ang, b.base, [], now);
   out.unshift({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio}});
   return out;
 }
@@ -851,6 +902,7 @@ function balasStep(room, now) {
       if (r.hit) hits.push(r.hit); mas.push(...r.out);
     }
     room.balas.delete(b.id);
+    if (by.map === b.map && hits.length) almasTras(room, by, hits, b.base || b.dano, now);
     out.push({to: 'map', map: b.map, msg: {t: 'pum', id: b.id, x: Math.round(pt.x), y: Math.round(pt.y), hits}}, ...mas);
   }
   return out;
