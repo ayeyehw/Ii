@@ -9,7 +9,8 @@ const U=(r,o,tpl)=>B(r,o).find(i=>i.tpl===tpl)?.uid;
 const give=(r,o,tpl,extra={})=>{const it=rollItem(tpl,{now:0,por:o,serials:r.serials});Object.assign(it,extra);assert.ok(addItem(r,o,it));return it;};
 const who=(owner,admin=false,look=null)=>({owner,name:owner+' Apellido',look,admin});
 const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
-const enter=(r,c,o,now=0,prof)=>join(r,c,who(o),now,prof);
+// el pollo del bosque queda desinflado en estas pruebas: aquí se prueba la plaza, no el jefe (tiene sus propias pruebas)
+const enter=(r,c,o,now=0,prof)=>{const res=join(r,c,who(o),now,prof);if(r.jefe&&!r.jefe.muerto){r.jefe.muerto=1;r.jefe.hp=0;}return res;};
 const P=(r,c)=>r.players.get(c);
 const F=(r,o)=>r.profiles.get(o);
 
