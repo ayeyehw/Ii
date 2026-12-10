@@ -163,6 +163,80 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
 - Combate, monstruos, IA, jefes y efectos. Trampas, temas y decorado de salas. Bendiciones y sus combinaciones. Poderes
   legendarios. Música por etapa. La plaza entera, incluido tu nivel.
 
+## 8. Segunda pieza: 40 armas de mazmorra que se sienten distintas
+El usuario pidió: "no me importa que haya 40, pero que las 40 se sientan distintas, como en Soul Knight o Isaac". Hoy
+hay 381 armas, pero solo 8 formas de pelear (familias); dentro de una familia solo cambian nombre, daño, elemento e ícono.
+
+- **Orden:** primero la pieza 1 (descenso por etapas con las armas de hoy en los cofres). Después esta pieza, que
+  reemplaza el contenido de los cofres por las 40 armas nuevas. *Propuesta mía,* así el roguelike se juega pronto.
+- **En la mazmorra** cada arma tiene su comportamiento propio. **En la plaza (decidido por el usuario)** se comporta como
+  su familia (`FAM`): la escopeta pega como un `tirador`, el látigo como una `lanza`. El servidor no programa
+  comportamientos nuevos.
+- **Las 381 armas actuales siguen existiendo en la plaza** (armería, forja, mochila). Solo dejan de salir en la mazmorra.
+- **Rareza:** cada arma de mazmorra tiene calidad 1 a 5. Las de etapas más hondas son las más raras. Las dos míticas
+  actuales (Cetro de la Media Luna y Libera) entran como armas 39 y 40.
+- **Energía** (como Soul Knight): las armas de magia y algunas de disparo gastan la energía que ya existe
+  (`ENERGIA_BASE`/`ENERGIA_REGEN`); las de cuerpo a cuerpo no.
+- **Arte:** se reutilizan los íconos existentes cuando el arma calza con una familia (espadas, hachas, lanzas, martillos,
+  bastones, arcos). Las que no tienen ícono (escopeta, honda, bumerán, shuriken, látigo, escudo, puños, libro, burbujas,
+  fuelle, etc.) necesitan ícono y proyectil nuevos en pixel. Son arte propio hecho con referencia aprobada por el usuario;
+  si hace falta, arte temporal de prototipo, aceptado por el usuario y marcado como tal.
+
+Lista propuesta (*propuesta mía*; la familia de la plaza va entre paréntesis):
+
+Cuerpo a cuerpo
+1. Espada corta (espada): combo de 3. Es el arma inicial.
+2. Mandoble (espada): lento, barrido muy ancho, desvía balas.
+3. Dagas gemelas (espada): golpes muy rápidos y cortos; crítico seguro por la espalda.
+4. Katana (espada): mantener para cargar; al soltar, tajo-dash que te lleva atravesando enemigos.
+5. Espada de sangre (espada): cada golpe cura un poco; cada 5 tajos te cuesta medio corazón.
+6. Hoja voladora (espada): la lanzas, vuela y vuelve a tu mano; pega en la ida y la vuelta.
+7. Látigo de cadenas (lanza): golpe largo en línea que atrae al enemigo hacia ti.
+8. Guadaña (hacha): al soltar la carga hace un barrido de 360°; cada baja suelta un alma que cura.
+9. Lanza (lanza): estocada larga con mucho empuje.
+10. Tridente (lanza): tres puntas en abanico corto.
+11. Martillo sísmico (martillo): golpe al suelo que lanza una onda en anillo.
+12. Hacha arrojadiza (hacha): se lanza en arco y se clava; vuelve sola a los 2 s.
+13. Mangual (martillo): gira mientras mantienes apretado; te mueves más lento.
+14. Puños de hierro (puño): combo sin fin; cada 5.º golpe explota.
+15. Escudo de torre (martillo): bloquea balas de frente; el golpe empuja muy lejos.
+
+Disparo
+16. Arco (arco): cargar para más daño y velocidad.
+17. Ballesta (arco): flecha lenta de recargar que atraviesa a todos.
+18. Arco triple (arco): tres flechas en abanico.
+19. Honda (tirador): piedra que rebota en las paredes hasta 3 veces.
+20. Escopeta (tirador): 5 balas en abanico, retroceso que te empuja.
+21. Pistola (tirador): tiro rápido y preciso.
+22. Repetidora (tirador): ráfaga continua que se calienta; si se sobrecalienta, se traba 1 s.
+23. Rifle de cazador (tirador): carga larga con línea de mira; atraviesa todo.
+24. Lanzabombas (tirador): bomba en arco que explota en área.
+25. Burbujera (tirador): burbujas lentas que atrapan y elevan al enemigo 1 s.
+26. Bumerán (tirador): va en curva y vuelve.
+27. Shuriken (tirador): tres estrellas que saltan de un enemigo a otro.
+28. Fuelle de fuego (tirador): cono corto continuo que quema.
+
+Magia (gastan energía)
+29. Bastón de fuego (bastón): bola que explota al tocar.
+30. Bastón de rayo (bastón): rayo continuo mientras mantienes.
+31. Bastón de escarcha (bastón): bala lenta que se parte en 4 al chocar y congela.
+32. Orbes guardianes (bastón): tres orbes giran a tu alrededor y pegan solos.
+33. Libro de espíritus (bastón): invoca 2 fantasmas que persiguen enemigos.
+34. Varita de semillas (bastón): planta una flor-torreta que dispara 6 s.
+35. Bastón de tormenta (bastón): nube sobre el punto de mira que suelta rayos.
+36. Cetro del vacío (bastón): esfera lenta que atrae a los enemigos a su centro.
+37. Varita buscadora (bastón): misiles que persiguen al enemigo más cercano.
+38. Bastón de veneno (bastón): deja charcos que dañan con el tiempo.
+
+Míticas (ya existen)
+39. Cetro de la Media Luna (bastón): rayos y el arcoíris cada 5 disparos.
+40. Libera, Hoja del Guardián / Arco del Alba (espada/arco): rayo de luz cada 4 ataques.
+
+- **Bendiciones:** deben combinar con todas (Rebote, Eco, Tormenta, etc.). Donde una no tenga sentido con un arma (Rebote
+  en el látigo), se aplica a su golpe más cercano o no sale en las cartas mientras se use esa arma; queda al builder.
+- **Balance:** queda al builder con el jugador automático. Meta: ninguna arma es siempre la mejor; cada una gana en algún
+  tipo de sala.
+
 ## Lo que queda al builder
 - Los números exactos de vida, daño y cantidad por piso, y los tiempos mínimos del servidor, ajustados con el jugador
   automático.
