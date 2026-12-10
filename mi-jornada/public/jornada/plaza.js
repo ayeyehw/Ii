@@ -2,7 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=3';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=4';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=22';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=17';
 import {TEMPLATES} from './plaza-catalog.mjs';
@@ -12,13 +12,15 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=59';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=60';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
 import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {TABLON_JEFE} from './plaza-jefe.mjs';
+import {CARTEL_RECORDS} from './plaza-records.mjs';
+import {MAZMORRAS} from './plaza-calabozo.mjs?v=c11';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
@@ -156,6 +158,8 @@ function onMsg(m) {
     case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; Audio.play('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
     case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
     case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
+    case 'records': S.records = m; if (!$('records').hidden) renderRecords(); break;
+    case 'recordCal': if (m.nuevo) { if (m.name !== S.players.get(S.me)?.name) toast(`${m.name} hizo el récord de la ${MAZMORRAS[m.maz]?.nombre || 'mazmorra'}: ${reloj(m.ms)}`, true); } else toast(m.puesto === 1 ? `¡Récord de la semana! ${reloj(m.ms)}` : `Quedaste ${m.puesto}.º en los récords: ${reloj(m.ms)}`, true); break;
     case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
     case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
@@ -475,6 +479,25 @@ function drawAvisoJefe(t) {
   if (Math.floor(t / 400) % 2) return; // flechita hacia el bosque
   ctx.fillStyle = '#e0464f'; const ax = 458, ay = 150;
   ctx.fillRect(ax, ay - 1, 5, 3); ctx.fillRect(ax + 5, ay - 3, 1, 7); ctx.fillRect(ax + 6, ay - 2, 1, 5); ctx.fillRect(ax + 7, ay - 1, 1, 3); ctx.fillRect(ax + 8, ay, 1, 1);
+}
+// tiempo de una partida: 4:07
+const reloj = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let recTab = 'cripta';
+function renderRecords() {
+  const m = S.records, tabs = $('recTabs'), list = $('recLista'); tabs.replaceChildren(); list.replaceChildren();
+  for (const [k, z] of Object.entries(MAZMORRAS)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recTab ? ' sel' : ''); b.textContent = z.nombre;
+    b.onclick = () => { recTab = k; Audio.play('click'); renderRecords(); }; tabs.append(b);
+  }
+  const l = m?.maz?.[recTab] || [];
+  l.forEach((d, i) => {
+    const li = document.createElement('li'), n = document.createElement('b'), c = document.createElement('span'), pu = document.createElement('span');
+    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = reloj(d.ms);
+    li.append(pu, charCanvas(d.look?.c ?? 0, {size: 32}), n, c); list.append(li);
+  });
+  $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? 'Nadie ha botado al jefe esta semana. El récord está libre.' : '…';
+  const dias = m ? Math.max(1, Math.ceil(m.fin / 86400000)) : 0;
+  $('recFin').textContent = m ? `Se borra el lunes (${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}).` : '';
 }
 function renderSemana() {
   const m = S.semana, box = $('semPodio'), ahora = $('semAhora'); box.replaceChildren(); ahora.replaceChildren();
@@ -1315,6 +1338,7 @@ function interactables(map) {
     if (k === 'banca') list.push({kind: 'sit', o: i, x, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x - 16, y - 22, 32, 22]});
     if (k === 'tablon') list.push({kind: 'race', x, y: y + 8, label: 'Apostar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
+    else if (k === 'letrero' && map === CARTEL_RECORDS.map && x === CARTEL_RECORDS.x && y === CARTEL_RECORDS.y) list.push({kind: 'records', x, y: y + 8, label: 'Récords', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === TABLON_JEFE.map && x === TABLON_JEFE.x && y === TABLON_JEFE.y) list.push({kind: 'semana', x, y: y + 8, label: 'Ver', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === OBRA.map && x === OBRA.x && y === OBRA.y) list.push({kind: 'obra', x, y: y + 8, label: 'Mejorar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
@@ -2074,6 +2098,7 @@ function interact(it) {
   else if (it.kind === 'merc') openSheet('mercader');
   else if (it.kind === 'obra') openSheet('pueblo');
   else if (it.kind === 'semana') openSheet('semana');
+  else if (it.kind === 'records') openSheet('records');
   else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
@@ -2383,6 +2408,7 @@ function openSheet(id, op = {}) {
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
   if (id === 'pueblo') { send({t: 'pueblo'}); renderPueblo(); }
   if (id === 'semana') { send({t: 'jefeSemana'}); renderSemana(); }
+  if (id === 'records') { send({t: 'records'}); renderRecords(); }
   if (id === 'huevos') renderEggSheet();
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();

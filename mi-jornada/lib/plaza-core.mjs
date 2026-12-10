@@ -13,7 +13,8 @@ import {costoForja} from './plaza-forja.mjs';
 import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
-import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado} from './plaza-jefe.mjs';
+import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
+import {recordsDeSemana, anotarRecord, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
@@ -94,13 +95,13 @@ export function createRoom() {
   return {golpes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
-    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, pueblo: nuevoPueblo()};
+    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
 export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae', 'pueblo']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, pueblo: room.pueblo};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -122,7 +123,7 @@ export function importWorld(room, w) {
   room.chicks.clear(); for (const c of Array.isArray(w.chicks) ? w.chicks : []) if (ok(c) && Number.isFinite(c.born)) room.chicks.set(c.id, c);
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
-  room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado);
+  room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado); room.records = importRecords(w.records);
   room.pueblo = importPueblo(w.pueblo);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
@@ -855,6 +856,16 @@ function balasStep(room, now) {
   return out;
 }
 
+// Anota el tiempo de la partida en los récords de la semana. Un primer lugar nuevo se anuncia a toda la plaza.
+function recordCal(room, p, run, now) {
+  room.records = recordsDeSemana(room.records, now);
+  const ms = now - run.t0, puesto = anotarRecord(room.records, run.maz, p.owner, p.name || '', p.look || null, ms);
+  if (!puesto) return [];
+  room.jefeSucio = true; // guarda el mundo (la bandera sirve para todo lo que no avisa a la plaza)
+  const out = [{to: 'self', msg: {t: 'recordCal', puesto, maz: run.maz, ms}}];
+  if (puesto === 1) out.push({to: 'all', msg: {t: 'recordCal', nuevo: true, name: p.name || '', maz: run.maz, ms}});
+  return out;
+}
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
   if (!p || !msg || typeof msg !== 'object') return [];
@@ -981,10 +992,12 @@ export function handle(room, connId, msg, now) {
       const bot = valida && run ? botinCalabozo(run, valida, msg.cofres) : {armas: [], cristales: 0};
       f.cristales = Math.min(9999, (f.cristales || 0) + bot.cristales);
       const objeto = () => bot.armas.flatMap((tpl) => premioJefe(room, p, now, tpl));
-      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe, cristales: bot.cristales}}, meMsg(room, p), ...objeto()]);
+      // récord de la semana: solo si limpió todo y botó al jefe; el tiempo lo mide el servidor
+      const rec = valida?.jefe && run ? recordCal(room, p, run, now) : [];
+      if (!r) return done([{to: 'self', msg: {t: 'calabozoPremio', coins: 0, nada: true, xp, sube, jefe: !!valida?.jefe, cristales: bot.cristales}}, meMsg(room, p), ...objeto(), ...rec]);
       f.calDia = {d: hoy, n: pagadas + 1};
       f.coins += r.coins;
-      return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube, cristales: bot.cristales}}, meMsg(room, p), ...objeto()]);
+      return done([{to: 'self', msg: {t: 'calabozoPremio', coins: r.coins, olas: r.olas, jefe: r.jefe, xp, sube, cristales: bot.cristales}}, meMsg(room, p), ...objeto(), ...rec]);
     }
     case 'forjar': { // el herrero sube un arma +1 (en la mochila o en la mano)
       if (slow(p, 'forjar', 300, now)) return done([]);
@@ -1255,6 +1268,11 @@ export function handle(room, connId, msg, now) {
       return done(n === null ? [] : [{to: 'map', map: p.map, msg: {t: 'corazones', n, de: p.id}}]);
     }
     case 'encargos': return done([encargosMsg(room, p, now)]);
+    case 'records': { // el cartel junto al portal y la pantalla de elegir mazmorra
+      if (slow(p, 'records', 500, now)) return done([]);
+      room.records = recordsDeSemana(room.records, now);
+      return done([{to: 'self', msg: {t: 'records', maz: pubRecords(room.records), fin: vuelveEn(now)}}]);
+    }
     case 'jefeSemana': { // el tablón del nido: los tres de la semana pasada y cómo va esta
       const j = jefeAhora(room, now);
       return done([{to: 'self', msg: {t: 'jefeSemana', pasado: room.jefePasado || null, ahora: topJefe(j, 3), vivo: !j.muerto}}]);

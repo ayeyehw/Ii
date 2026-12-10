@@ -250,3 +250,12 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .esp-tip{position:fixed;z-index:40;padding:6px 10px;background:#fff8e6;color:#2a1c28;font-weight:700;font-size:13px;box-shadow:0 0 0 2px #2a1c28,0 3px 0 2px #2a1c28;pointer-events:none;animation:espTip .8s steps(2) infinite}
 .esp-tip::after{content:'';position:absolute;right:-8px;top:50%;margin-top:-4px;border:4px solid transparent;border-left:6px solid #2a1c28}
 @keyframes espTip{50%{transform:translateX(-3px)}}
+.rec-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}.rec-tabs .px-btn{font-size:12px;padding:4px 2px}.rec-tabs .px-btn.sel{background:var(--gold)}
+.rec-lista{list-style:none;margin:0 0 4px;padding:0}
+.rec-fila{display:grid;grid-template-columns:22px 32px 1fr auto;align-items:center;gap:6px;padding:2px 6px}
+.rec-fila:nth-child(odd){background:#fff8e6}
+.rec-fila canvas{width:32px;height:32px}
+.rec-fila b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-n{font-weight:700;text-align:center;color:#fff8e6;background:#5a4a5a;line-height:20px}
+.rec-fila.p1 .rec-n{background:#e6a83a}.rec-fila.p2 .rec-n{background:#9aa3b5}.rec-fila.p3 .rec-n{background:#b47a46}
+.rec-t{font-weight:700;font-variant-numeric:tabular-nums}

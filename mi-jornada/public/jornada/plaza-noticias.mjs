@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.6', fecha: '10 de diciembre', titulo: 'Bendiciones y récords',
+    resumen: 'Cada partida del calabozo es distinta, y ahora hay tiempos que batir.',
+    notas: [
+      ['nuevo', 'En los altares eliges *1 de 3 bendiciones*. Las élites también regalan una.'],
+      ['nuevo', 'Junta dos bendiciones que combinan y se abre una *combinación*.'],
+      ['nuevo', '*Récords de la semana*: el cartel junto al portal muestra los más rápidos.'],
+    ],
+  },
+  {
     v: '1.5', fecha: '10 de diciembre', titulo: '¡Cuidado con el Pollo de Hule!',
     resumen: 'Un pollo gigante anida en el bosque cada semana. Péguenle entre todos.',
     notas: [
