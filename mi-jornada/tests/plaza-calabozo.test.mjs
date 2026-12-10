@@ -46,9 +46,9 @@ test('experiencia por mazmorra', () => {
 });
 test('monstruos por nivel: dentro del rango de la mazmorra', () => {
   assert.deepEqual(escalaMonstruo('cripta', 1), {nivel: 1, hp: 1, dano: 0});
-  assert.deepEqual(escalaMonstruo('cripta', 40), {nivel: 15, hp: 1.35, dano: 0});
+  assert.deepEqual(escalaMonstruo('cripta', 40), {nivel: 15, hp: 1.35, dano: 0.25});
   assert.deepEqual(escalaMonstruo('fortaleza', 15), {nivel: 15, hp: 1.35, dano: 0});
-  assert.deepEqual(escalaMonstruo('fortaleza', 30), {nivel: 30, hp: 1.73, dano: 0});
+  assert.deepEqual(escalaMonstruo('fortaleza', 30), {nivel: 30, hp: 1.73, dano: 0.25});
   assert.deepEqual(escalaMonstruo('infierno', 50), {nivel: 50, hp: 2.23, dano: 0.5});
 });
 
@@ -64,4 +64,12 @@ test('cada intento deja moneditas, aunque mueras en la primera oleada', () => {
 test('la catedral: abierta desde nivel 1, monstruos de nivel 1 a 30, paga ×0,6', () => {
   assert.deepEqual(escalaMonstruo('catedral', 5), {nivel: 5, hp: 1.1, dano: 0});
   assert.equal(pagoCalabozo({id: 'c', t0: 0, maz: 'catedral'}, {id: 'c', olas: CAL_OLAS, jefe: true}, 200000, 0).coins, 46);
+});
+
+test('daño de los monstruos: sube de a ¼ sin saltos del nivel 1 al 50 y nunca pasa del tope', () => {
+  for (const maz of ['cripta', 'catedral', 'fortaleza', 'infierno']) {
+    let antes = 0;
+    for (let n = 1; n <= 50; n++) { const d = escalaMonstruo(maz, n).dano; assert.ok(d - antes <= 0.25 && d >= antes, `${maz} ${n}`); assert.equal(d * 4, Math.round(d * 4)); assert.ok(d <= (maz === 'cripta' ? 0.25 : 0.5)); antes = d; }
+  }
+  assert.equal(escalaMonstruo('infierno', 50).dano, 0.5); assert.equal(escalaMonstruo('fortaleza', 15).dano, 0);
 });

@@ -13,10 +13,12 @@ export const MAZMORRAS = {
 };
 export const mazmorraDe = (k) => (Object.hasOwn(MAZMORRAS, k) ? k : 'cripta');
 
-// Monstruos según tu nivel: vida ×(1 + 2,5 % por nivel) y +1 de daño a nivel 25 y otro a nivel 40.
+// Monstruos según tu nivel: vida ×(1 + 2,5 % por nivel) y daño que sube parejo, de a ¼ de corazón cada 8 niveles
+// por encima del mínimo de la mazmorra (cripta hasta +¼; catedral, fortaleza e infierno hasta +½).
+const TOPE_DANO = {cripta: 0.25, catedral: 0.5, fortaleza: 0.5, infierno: 0.5};
 export function escalaMonstruo(maz, nivel) {
-  const [a, b] = MAZMORRAS[mazmorraDe(maz)].rango, n = Math.max(a, Math.min(b, nivel | 0 || 1));
-  return {nivel: n, hp: Math.round((1 + (n - 1) * 0.025) * 100) / 100, dano: n >= 40 ? 0.5 : 0};
+  const k = mazmorraDe(maz), [a, b] = MAZMORRAS[k].rango, n = Math.max(a, Math.min(b, nivel | 0 || 1));
+  return {nivel: n, hp: Math.round((1 + (n - 1) * 0.025) * 100) / 100, dano: Math.min(TOPE_DANO[k], Math.floor((n - a) / 8) * 0.25)};
 }
 
 // run: {id, t0, maz} abierto por el servidor; msg: {id, olas, jefe}; pagadas: partidas cobradas hoy.

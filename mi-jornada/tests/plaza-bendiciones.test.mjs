@@ -1,6 +1,6 @@
 // Bendiciones del calabozo: 1 de 3 cartas, niveles hasta 3 y combinaciones.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe} from '../lib/plaza-bendiciones.mjs';
+import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend} from '../lib/plaza-bendiciones.mjs';
 const rng = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 test('bendiciones: hay 12 y tres combinaciones de a pares', () => {
@@ -18,11 +18,11 @@ test('bendiciones: tres cartas distintas y nunca una que ya está al máximo', (
 test('bendiciones: repetida sube de nivel hasta 3 y el valor crece', () => {
   const t = {};
   assert.equal(valorBend(t, 'filo'), 0);
-  tomarBend(t, 'filo'); assert.equal(valorBend(t, 'filo'), 0.15);
-  tomarBend(t, 'filo'); tomarBend(t, 'filo'); assert.equal(valorBend(t, 'filo'), 0.45);
+  tomarBend(t, 'filo'); assert.equal(valorBend(t, 'filo'), 0.1);
+  tomarBend(t, 'filo'); tomarBend(t, 'filo'); assert.equal(valorBend(t, 'filo'), 0.25);
   assert.equal(tomarBend(t, 'filo'), null); assert.equal(t.filo, 3);
   assert.equal(cartaBend({}, 'tormenta').nivel, 1);
-  assert.match(cartaBend({tormenta: 1}, 'tormenta').txt, /8 golpes/);
+  assert.match(cartaBend({tormenta: 1}, 'tormenta').txt, /12 golpes/);
 });
 test('bendiciones: juntar un par abre la combinación una sola vez', () => {
   const t = {};
@@ -32,4 +32,21 @@ test('bendiciones: juntar un par abre la combinación una sola vez', () => {
   assert.equal(tomarBend(t, 'tormenta').combo, null);
   assert.deepEqual(combosDe(t), ['tempestad']);
   assert.equal(cartaBend(t, 'brasas').combo, null);
+});
+
+// Todas las combinaciones de 4 elecciones (lo más que da una mazmorra: altares + élites), de cerca y de lejos,
+// con crítico normal y con crítico al máximo: con la vida extra de los monstruos, nunca más de +45 % de poder real.
+test('balance: ninguna mezcla de 4 bendiciones fulmina a los monstruos', () => {
+  const K = Object.keys(BENDICIONES); let peor = 0;
+  const rec = (t, i, quedan) => {
+    if (!quedan) { for (const lejos of [false, true]) for (const cd of [1.5, 3]) peor = Math.max(peor, fuerzaBend(t, lejos, cd) / vidaBend(t, lejos, cd)); return; }
+    for (let j = i; j < K.length; j++) { if ((t[K[j]] || 0) >= BEND_MAX) continue; t[K[j]] = (t[K[j]] || 0) + 1; rec(t, j, quedan - 1); if (!--t[K[j]]) delete t[K[j]]; }
+  };
+  rec({}, 0, 4);
+  assert.ok(peor <= 1.45, `peor mezcla: ${peor.toFixed(2)}`);
+});
+test('balance: cada bendición de ataque se nota, y las de defensa no endurecen la mazmorra', () => {
+  for (const k of ['filo', 'tormenta', 'eco', 'rebote']) { const t = {[k]: 1}, lejos = k === 'rebote', neta = fuerzaBend(t, lejos) / vidaBend(t, lejos); assert.ok(neta >= 1.04 && neta <= 1.2, `${k}: ${neta.toFixed(3)}`); }
+  for (const k of ['cristal', 'hueso', 'sed', 'espinas', 'iman', 'pies']) assert.equal(vidaBend({[k]: 3}), 1, k);
+  assert.ok(vidaBend({filo: 2, tormenta: 1}) > 1.05);
 });
