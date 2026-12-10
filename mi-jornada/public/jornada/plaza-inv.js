@@ -1,7 +1,7 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=17';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=18';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';

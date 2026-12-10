@@ -4,7 +4,7 @@ import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRET
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=4';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=22';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=17';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -101,7 +101,7 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
-      if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en el bosque.'), 1200); } }
+      if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en su nido, al fondo del bosque.'), 1200); } }
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -1446,7 +1446,7 @@ function render(t) {
   // ambiente: motas junto al portal y luciérnagas en el bosque de noche
   cargarPv();
   if (S.map === PORTAL.map) dibujarPv(ctx, 'motas', PORTAL.x, PORTAL.y - 18, t, {loop: true, alpha: 0.8});
-  if (S.map === 'bosque' || S.map === 'huerto') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
+  if (S.map === 'bosque' || S.map === 'huerto' || S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) drawFx(f, t);
@@ -2576,7 +2576,7 @@ function frame(t) {
 }
 if (DEMO) window.__pz = {S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=22').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=23').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

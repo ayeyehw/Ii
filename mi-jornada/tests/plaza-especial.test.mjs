@@ -64,7 +64,7 @@ test('especial: la embestida te lleva hacia adelante sin atravesar paredes', () 
 });
 test('especial: le pega al Pollo de Hule y cuenta para el premio', () => {
   const r = createRoom(); join(r, 'a', who('ana'), DIA); const p = P(r, 'a');
-  Object.assign(p, {map: 'bosque', x: JEFE.x - 24, y: JEFE.y, prot: 0}); handle(r, 'a', {t: 'tic'}, DIA + 100);
+  Object.assign(p, {map: JEFE.map, x: JEFE.x - 24, y: JEFE.y, prot: 0}); handle(r, 'a', {t: 'tic'}, DIA + 100);
   p.esp = 99; const hp = r.jefe.hp;
   handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000);
   assert.ok(r.jefe.hp < hp); assert.ok(r.jefe.dano.ana > 0);

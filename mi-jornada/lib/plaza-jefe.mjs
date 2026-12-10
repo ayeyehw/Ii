@@ -4,7 +4,7 @@
 import {walkable} from './plaza-maps.mjs';
 
 export const JEFE = {
-  map: 'bosque', x: 292, y: 186, nombre: 'El Pollo de Hule',
+  map: 'nido', x: 262, y: 184, nombre: 'El Pollo de Hule',
   hp: 4000, vel: 16, radio: 16,       // radio: el cuerpo (golpes y balas lo tocan en el borde)
   ve: 170,                            // se despierta si alguien se acerca a esta distancia
   cada: 2600, cadaFuria: 1800,        // tiempo entre ataques; en furia (menos de la mitad de vida) ataca más seguido
@@ -13,8 +13,8 @@ export const JEFE = {
   calaveras: 2, calaverasMax: 4, cacasMax: 5,
   minimo: 10,                         // daño mínimo para cobrar premio
 };
-// Tablón junto al nido con los tres que más le pegaron la semana pasada.
-export const TABLON_JEFE = {map: 'bosque', x: 236, y: 132};
+// Tablón a la entrada del nido con los tres que más le pegaron la semana pasada.
+export const TABLON_JEFE = {map: 'nido', x: 92, y: 134};
 const SEMANA = 7 * 86400000, CORRE = 4 * 86400000 + 4 * 3600000; // el 5 de enero de 1970 fue lunes; el día cambia a las 4 a. m.
 export const semanaDe = (now) => Math.floor((now - CORRE) / SEMANA);
 export const vuelveEn = (now) => (semanaDe(now) + 1) * SEMANA + CORRE - now;

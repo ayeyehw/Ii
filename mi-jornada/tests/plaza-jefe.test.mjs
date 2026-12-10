@@ -1,15 +1,15 @@
-// El jefe semanal: el Pollo de Hule del bosque. Todos le pegan en la semana y cobran según lo que aportaron.
+// El jefe semanal: el Pollo de Hule de su nido (al fondo del bosque). Todos le pegan en la semana y cobran según lo que aportaron.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import {createRoom, join, handle, exportWorld, importWorld, WORLD_MSGS} from '../lib/plaza-core.mjs';
 import {JEFE, semanaDe, vuelveEn, nuevoJefe, jefeDeSemana, pegarJefe, premiosJefe, pasoJefe, puntoJefe, exportJefe, importJefe} from '../lib/plaza-jefe.mjs';
-import {walkable} from '../lib/plaza-maps.mjs';
+import {walkable, MAPS, findPath} from '../lib/plaza-maps.mjs';
 import {bagOf} from '../lib/plaza-items.mjs';
 const DIA = Date.UTC(2026, 11, 9, 15, 30); // miércoles
 const who = (owner) => ({owner, name: owner + ' Apellido', look: null, admin: false});
 const msgs = (out, t) => out.filter((o) => o.msg.t === t).map((o) => o.msg);
 const P = (r, c) => r.players.get(c);
-// pone a alguien en el bosque, al lado del pollo
-const alLado = (r, c, dx = 20) => Object.assign(P(r, c), {map: 'bosque', x: JEFE.x - dx, y: JEFE.y, prot: 0});
+// pone a alguien en el nido, al lado del pollo
+const alLado = (r, c, dx = 20) => Object.assign(P(r, c), {map: JEFE.map, x: JEFE.x - dx, y: JEFE.y, prot: 0});
 
 test('jefe: la semana cambia el lunes a las 4 a. m. UTC y nace uno nuevo', () => {
   const lunes = Date.UTC(2026, 11, 14, 4, 0);
@@ -100,15 +100,15 @@ test('jefe: se guarda con el mundo (vida, aportes y premios pendientes)', () => 
 });
 test('jefe en la sala: en una pelea larga invoca calaveras y suelta cacas (con tope)', () => {
   const r = createRoom(); join(r, 'c1', who('ana'), DIA); alLado(r, 'c1', 70);
-  for (let t = 0; t < 120000; t += 100) { Object.assign(P(r, 'c1'), {hp: 99, prot: 0, map: 'bosque'}); handle(r, 'c1', {t: 'tic'}, DIA + t); }
+  for (let t = 0; t < 120000; t += 100) { Object.assign(P(r, 'c1'), {hp: 99, prot: 0, map: JEFE.map}); handle(r, 'c1', {t: 'tic'}, DIA + t); }
   const cal = [...r.sombras.values()].filter((m) => m.k === 'calavera'), cacas = [...r.cosas.values()].filter((c) => c.k.startsWith('caca'));
   assert.ok(cal.length >= 1 && cal.length <= JEFE.calaverasMax, 'calaveras: ' + cal.length);
   assert.ok(cacas.length >= 1 && cacas.length <= JEFE.cacasMax, 'cacas: ' + cacas.length);
-  assert.ok(cacas.every((c) => walkable('bosque', c.x, c.y)));
+  assert.ok(cacas.every((c) => walkable(JEFE.map, c.x, c.y)));
 });
 test('jefe: al empezar la semana queda el podio de la pasada (con personaje) y se guarda', async () => {
   const {TABLON_JEFE, topJefe} = await import('../lib/plaza-jefe.mjs');
-  const {MAPS, findPath} = await import('../lib/plaza-maps.mjs');
+
   const r = createRoom(); join(r, 'c1', {...who('ana'), look: {c: 7}}, DIA); join(r, 'c2', who('beto'), DIA);
   alLado(r, 'c1'); handle(r, 'c1', {t: 'move', x: P(r, 'c1').x, y: P(r, 'c1').y}, DIA);
   const j = jefeDeSemana(null, DIA); r.jefe = j; pegarJefe(j, 'ana', 'Ana', 300, {c: 7}); pegarJefe(j, 'beto', 'Beto', 100);
@@ -121,12 +121,21 @@ test('jefe: al empezar la semana queda el podio de la pasada (con personaje) y s
   assert.equal(m.pasado.top[0].name, 'Ana'); assert.deepEqual(m.pasado.top[0].look, {c: 7}); assert.deepEqual(m.ahora, []); assert.equal(m.vivo, true);
   const r2 = createRoom(); importWorld(r2, JSON.parse(JSON.stringify(exportWorld(r))));
   assert.equal(r2.jefePasado.top[1].name, 'Beto');
-  // el tablón está en el bosque y se llega a él
-  assert.ok(MAPS.bosque.objects.some(([k, x, y]) => k === 'letrero' && x === TABLON_JEFE.x && y === TABLON_JEFE.y));
-  assert.ok(walkable('bosque', TABLON_JEFE.x, TABLON_JEFE.y + 10) && findPath('bosque', ...MAPS.bosque.spawn, TABLON_JEFE.x, TABLON_JEFE.y + 10)?.length);
+  // el tablón está a la entrada del nido y se llega a él
+  assert.ok(MAPS.nido.objects.some(([k, x, y]) => k === 'letrero' && x === TABLON_JEFE.x && y === TABLON_JEFE.y));
+  assert.ok(walkable('nido', TABLON_JEFE.x, TABLON_JEFE.y + 10) && findPath('nido', ...MAPS.nido.spawn, TABLON_JEFE.x, TABLON_JEFE.y + 10)?.length);
 });
 test('jefe: el saludo dice en cualquier mapa si el pollo anda suelto', () => {
   const r = createRoom(); const {out} = join(r, 'c1', who('ana'), DIA);
   const h = out.find((o) => o.msg.t === 'hello').msg; assert.equal(h.jefeVivo, true);
   r.jefe.muerto = DIA; const h2 = join(r, 'c2', who('beto'), DIA).out.find((o) => o.msg.t === 'hello').msg; assert.equal(h2.jefeVivo, false);
+});
+
+test('nido: zona propia del jefe, se entra desde el bosque y se llega caminando hasta el pollo', () => {
+  assert.equal(JEFE.map, 'nido');
+  const ida = MAPS.bosque.exits.find((e) => e.to === 'nido'), vuelta = MAPS.nido.exits.find((e) => e.to === 'bosque');
+  assert.ok(ida && vuelta);
+  assert.ok(walkable('nido', ida.tx, ida.ty) && walkable('bosque', vuelta.tx, vuelta.ty));
+  assert.ok(findPath('nido', ida.tx, ida.ty, JEFE.x - 30, JEFE.y)?.length, 'del portón al pollo');
+  assert.ok(findPath('bosque', ...MAPS.bosque.spawn, ida.x - 6, ida.y + ida.h / 2)?.length, 'del bosque al portón');
 });

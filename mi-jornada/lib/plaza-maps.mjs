@@ -48,21 +48,39 @@ export const MAPS = {
   },
   bosque: {
     name: 'Bosque', grass: 'oscuro',
-    sand: [[0, 136, 210, 48], [190, 96, 200, 150]],
+    sand: [[0, 136, 210, 48], [190, 96, 200, 150], [388, 140, 92, 36]],
     spawn: [40, 160],
-    exits: [{x: 0, y: 136, w: 10, h: 48, to: 'plaza', tx: 452, ty: 160, label: 'Plaza'}],
+    exits: [{x: 0, y: 136, w: 10, h: 48, to: 'plaza', tx: 452, ty: 160, label: 'Plaza'}, {x: 470, y: 140, w: 10, h: 36, to: 'nido', tx: 28, ty: 160, label: 'Nido'}],
     objects: [
       ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande'], 78, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
       ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
       ...column(['arbolAlto', 'arbolAlto'], 12, [104, 128, 214, 246, 280]),
-      ...column(['arbolGrande', 'arbolGrande2'], 470, [130, 190, 250]),
+      ...column(['arbolGrande', 'arbolGrande2'], 470, [128, 236, 288]),
       ['arbolAncho', 70, 236], ['arbol', 120, 268], ['rosaAlto', 150, 228], ['arbolAncho', 90, 116],
-      ['letrero', 236, 132], ['arbol', 420, 230], ['arbolAlto', 410, 150], ['rosa', 440, 290],
+      ['arbol', 420, 236], ['rosa', 440, 290],
       ['roca', 250, 120], ['rocaChica', 340, 236], ['rocaChica', 180, 280],
       ['espada', 438, 110], ['letrero', 390, 126],
       ['hongo', 60, 280], ['hongoRojo', 200, 214], ['hongo', 380, 270], ['hongoRojo', 160, 96], ['hongo', 300, 280], ['pasto', 240, 270], ['pasto', 120, 200],
     ],
     itemSpots: [[230, 150], [320, 140], [360, 200], [260, 220], [110, 220], [60, 300], [440, 260], [200, 300], [300, 300], [140, 110]],
+  },
+  nido: {
+    // Al fondo del bosque: el claro donde anida el Pollo de Hule, jefe de la semana. Solo para pelear con él.
+    name: 'Nido del Pollo', grass: 'oscuro',
+    sand: [[0, 140, 120, 36], [112, 84, 300, 196], [140, 70, 244, 224]],
+    spawn: [30, 158],
+    exits: [{x: 0, y: 140, w: 10, h: 36, to: 'bosque', tx: 452, ty: 158, label: 'Bosque'}],
+    objects: [
+      ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande2'], 66, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
+      ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
+      ...column(['arbolAlto', 'arbolAlto'], 12, [100, 124, 214, 246, 280]),
+      ...column(['arbolGrande', 'arbolGrande2', 'arbolGrande'], 468, [130, 196, 262]),
+      ['arbolAncho', 70, 236], ['arbolAncho', 66, 112], ['arbolAlto', 440, 110],
+      ['letrero', 92, 134], // tablón del nido: el podio de la semana pasada
+      ['roca', 118, 96], ['rocaChica', 410, 96], ['roca', 420, 270], ['rocaChica', 114, 262],
+      ['hongoRojo', 150, 300], ['hongo', 360, 300], ['hongo', 96, 200], ['pasto', 440, 200], ['pasto', 60, 290], ['hongoRojo', 430, 160],
+    ],
+    itemSpots: [[60, 200], [80, 280], [440, 230], [430, 140]],
   },
   huerto: {
     name: 'Huerto', grass: 'claro',
