@@ -215,3 +215,22 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 #espBtn::after{content:'';position:absolute;inset:0;pointer-events:none;background:conic-gradient(rgba(16,12,28,.6) calc((1 - var(--carga,0)) * 360deg),transparent 0)}
 #espBtn.lleno{background:#f7c548;animation:espLleno .9s steps(2) infinite}
 @keyframes espLleno{50%{transform:scale(1.08)}}
+/* obra del Mercadillo: el pueblo se mejora entre todos */
+.pb-meta{display:flex;flex-direction:column;gap:2px;margin:2px 0 8px}
+.pb-meta .enc-barra{display:block;height:12px;background:#2a1c28;padding:2px}
+.pb-meta .enc-barra i{display:block;height:100%;width:0;background:var(--gold);box-shadow:inset 0 -3px 0 #c98f2a;transition:width .4s steps(8)}
+.pb-meta small{font-size:12px;font-weight:700}
+.pb-mejoras{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+.pb-mejora{display:flex;align-items:center;gap:8px;padding:5px 8px;background:#fff8e6;box-shadow:inset 0 0 0 2px #2a1c28;opacity:.6}
+.pb-mejora div{flex:1;display:flex;flex-direction:column}
+.pb-mejora small{font-size:12px;line-height:1.3}
+.pb-mejora .pb-estado{font-weight:700;font-size:12px}
+.pb-mejora.sigue{opacity:1;background:#fff4dc;box-shadow:inset 0 0 0 2px #e6a83a}
+.pb-mejora.hecha{opacity:1;background:#e4f7df;box-shadow:inset 0 0 0 2px #3b7d4f}
+.pb-mejora.hecha .pb-estado{color:#3b7d4f}
+.pb-dones{display:flex;gap:6px}
+.pb-dones .px-btn{flex:1}
+.pb-tit{margin:8px 0 2px;font-size:13px}
+.pb-top{list-style:none;margin:0;padding:0;font-size:13px}
+.pb-top li{display:flex;justify-content:space-between;padding:2px 4px}
+.pb-top li:nth-child(odd){background:#fff8e6}

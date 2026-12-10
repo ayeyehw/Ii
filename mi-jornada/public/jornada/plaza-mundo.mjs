@@ -130,7 +130,7 @@ export const textoEncargo = (e) => ENCARGOS[e.k].txt(e.n);
 // ---------- el comerciante ----------
 // Llega los primeros 15 minutos de cada hora con tres ofertas que cambian con cada visita.
 export const MERCADER = {nombre: 'Panchito', look: 14, x: 240, y: 196, minutos: 15};
-export const mercaderAqui = (now) => new Date(now).getUTCMinutes() < MERCADER.minutos;
+export const mercaderAqui = (now, minutos = MERCADER.minutos) => new Date(now).getUTCMinutes() < minutos;
 export const visitaMercader = (now) => Math.floor(now / 3600000);
 export function ofertasMercader(visita) {
   const rnd = semilla(hash('mercader|' + visita)), pool = [...new Set([...SPAWN_POOL, ...PRIZE_POOL])].filter((k) => TEMPLATES[k]), out = [];

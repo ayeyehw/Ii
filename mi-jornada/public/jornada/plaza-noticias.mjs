@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.5', fecha: '10 de diciembre', titulo: '¡Cuidado con el Pollo de Hule!',
+    resumen: 'Un pollo gigante anida en el bosque cada semana. Péguenle entre todos.',
+    notas: [
+      ['nuevo', 'El *Pollo de Hule*, jefe de la semana en el bosque. Premios según cuánto ayudaste.'],
+      ['nuevo', 'Cada arma tiene un *especial*: pega para cargar la estrella y suéltalo.'],
+      ['nuevo', 'La *obra del Mercadillo*: den monedas entre todos y el Mercadillo mejora.'],
+    ],
+  },
+  {
     v: '1.4', fecha: '9 de diciembre', titulo: '¡Abre el Mercadillo!',
     resumen: 'Baja por el camino de la plaza: hay vecinos, un comerciante y animalitos.',
     notas: [

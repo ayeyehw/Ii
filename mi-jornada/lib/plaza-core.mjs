@@ -14,6 +14,7 @@ import {pagoCalabozo, MAZMORRAS, mazmorraDe} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel, xpCalabozo} from './plaza-nivel.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe} from './plaza-jefe.mjs';
+import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
@@ -93,13 +94,13 @@ export function createRoom() {
   return {golpes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
-    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefeSucio: false};
+    sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefeSucio: false, pueblo: nuevoPueblo()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
-export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae']);
+export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae', 'pueblo']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe)};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), pueblo: room.pueblo};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -122,6 +123,7 @@ export function importWorld(room, w) {
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
   room.jefe = importJefe(w.jefe);
+  room.pueblo = importPueblo(w.pueblo);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
@@ -183,7 +185,7 @@ function award(room, owner, tplId, now) {
 const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', msg: {
   t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
-  sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now),
+  sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
   esp: {n: p.esp || 0, max: espMax(p)},
 }});
@@ -1252,18 +1254,28 @@ export function handle(room, connId, msg, now) {
       return done(n === null ? [] : [{to: 'map', map: p.map, msg: {t: 'corazones', n, de: p.id}}]);
     }
     case 'encargos': return done([encargosMsg(room, p, now)]);
+    case 'pueblo': return done([{to: 'self', msg: {t: 'pueblo', pb: pubPueblo(room.pueblo)}}]);
+    case 'donar': { // dona monedas al letrero de obra del Mercadillo (hay que estar al lado)
+      if (p.map !== OBRA.map || Math.hypot(p.x - OBRA.x, p.y - OBRA.y) > 40 || slow(p, 'donar', 400, now)) return done([]);
+      const r = donar(room.pueblo, p.owner, p.name, Number(msg.n), f.coins);
+      if (!r.dado) return done([{to: 'self', msg: {t: 'pueblo', pb: pubPueblo(room.pueblo)}}]);
+      f.coins -= r.dado;
+      return done([{to: 'all', msg: {t: 'pueblo', pb: pubPueblo(room.pueblo), por: p.name, de: p.id, n: r.dado, ...(r.subio ? {subio: r.subio} : {})}}, meMsg(room, p)]);
+    }
     case 'encargo': { // cobrar el encargo de un vecino (hay que estar a su lado)
       const v = VECINOS.find((x) => x.id === msg.v), e = v && encargosDe(f, p.owner, now).find((x) => x.v === v.id);
       if (!e || !cercaDe(p, v, 56) || slow(p, 'encargo', 500, now)) return done([]);
       if (e.cob || e.h < e.n) return done([encargosMsg(room, p, now)]);
-      e.cob = true; f.coins += PREMIO_ENCARGO.monedas;
-      return done([{to: 'self', msg: {t: 'encargoPago', v: v.id, monedas: PREMIO_ENCARGO.monedas, xp: PREMIO_ENCARGO.xp}}, ...darXp(room, p, PREMIO_ENCARGO.xp, now), encargosMsg(room, p, now)]);
+      const pago = premioEncargo(PREMIO_ENCARGO, nivelPueblo(room.pueblo.fondo));
+      e.cob = true; f.coins += pago.monedas;
+      return done([{to: 'self', msg: {t: 'encargoPago', v: v.id, monedas: pago.monedas, xp: pago.xp}}, ...darXp(room, p, pago.xp, now), encargosMsg(room, p, now)]);
     }
     case 'mercader': case 'comprarMerc': { // el comerciante: llega los primeros minutos de cada hora
-      if (!mercaderAqui(now)) return done([{to: 'self', msg: {t: 'mercader', fuera: true, vuelve: 3600000 - (now % 3600000)}}]);
+      const minMerc = minutosMercader(nivelPueblo(room.pueblo.fondo));
+      if (!mercaderAqui(now, minMerc)) return done([{to: 'self', msg: {t: 'mercader', fuera: true, vuelve: 3600000 - (now % 3600000)}}]);
       const vis = visitaMercader(now);
       if (!room.merc || room.merc.vis !== vis) room.merc = {vis, ofertas: ofertasMercader(vis)};
-      const lista = () => ({to: 'self', msg: {t: 'mercader', ofertas: room.merc.ofertas, hasta: MERCADER.minutos * 60000 - (now % 3600000)}});
+      const lista = () => ({to: 'self', msg: {t: 'mercader', ofertas: room.merc.ofertas, hasta: minMerc * 60000 - (now % 3600000)}});
       if (msg.t === 'mercader') return done([lista()]);
       if (!cercaDe(p, MERCADER, 60) || slow(p, 'comprarMerc', 400, now)) return done([]);
       const o = room.merc.ofertas[msg.i], no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}, lista()]);

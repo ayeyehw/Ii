@@ -18,6 +18,7 @@ import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
 import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
+import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -68,7 +69,7 @@ const S = {
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
   mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, racha: {n: 0, t: -1e9, pop: 0, max: 0}, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
-  sombras: new Map(), cosas: new Map(), ondas: [], esp: null, jefe: null, encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
+  sombras: new Map(), cosas: new Map(), ondas: [], esp: null, jefe: null, pueblo: {fondo: 0, nivel: 0, meta: MEJORAS[0].meta, desde: 0, top: []}, encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
 const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
@@ -96,7 +97,7 @@ function onMsg(m) {
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
-      S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp);
+      S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
@@ -159,6 +160,7 @@ function onMsg(m) {
     case 'encargoListo': { const v = VECINOS.find((x) => x.id === m.v); toast(`¡Encargo listo! Ve al Mercadillo donde ${v?.nombre || 'el vecino'} a cobrar.`, true); Audio.play('p-logro'); break; }
     case 'encargoPago': { const me2 = meP(), v = VECINOS.find((x) => x.id === m.v); Audio.play('victoria'); S.flash = {start: t, dur: 220, color: '#fff3a0'}; shake(4, 260); if (me2) { floatText('¡Gracias!', me2.x, me2.y - 46, '#fff3a0', true); trozos(me2.x, me2.y - 20, ['#f7c548', '#fff3a0', '#e6a83a'], 24, 1.2); } if (v) toast(`${v.nombre} te pagó ${m.monedas} monedas.`, true); break; }
     case 'cofre': toast(`¡Apareció un cofre dorado en el ${m.nombre}!`, true); Audio.play('secreto'); break;
+    case 'pueblo': onPueblo(m); break;
     case 'mercader': if (m.solo && $('mercader').hidden) break; S.mercOf = {...m, at: t}; if (!m.fuera) S.mercAqui = true; if (!$('mercader').hidden) renderMercader(); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
@@ -646,7 +648,7 @@ function renderEncargos() {
     txt.append(n, d, barra, cuenta);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary';
     const cerca = me && S.map === BARRIO && Math.hypot(me.x - v.x, me.y - v.y) < 56;
-    b.textContent = e.cob ? 'Hecho' : `+${PREMIO_ENCARGO.monedas}`; b.disabled = e.cob || e.h < e.n || !cerca;
+    b.textContent = e.cob ? 'Hecho' : `+${premioEncargo(PREMIO_ENCARGO, S.pueblo.nivel).monedas}`; b.disabled = e.cob || e.h < e.n || !cerca;
     if (!e.cob && e.h >= e.n && !cerca) b.title = `Ve donde ${v.nombre} para cobrar`;
     b.onclick = () => { Audio.play('click'); flushMove(now0(), true); send({t: 'encargo', v: v.id}); };
     li.append(charCanvas(v.look, {size: 48}), txt, b); box.append(li);
@@ -655,6 +657,60 @@ function renderEncargos() {
   const sal = $('encSaludo'), quien = S.saludo && VECINOS.find((x) => x.id === S.saludo.v);
   sal.hidden = !quien; if (quien) { const b = document.createElement('b'); b.textContent = quien.nombre + ': '; sal.replaceChildren(b, S.saludo.txt); }
   $('encResumen').textContent = hechos === 3 ? '¡Terminaste los encargos de hoy! Mañana hay nuevos.' : listos ? 'Tienes premios para cobrar: ve donde el vecino.' : 'Cada vecino te pide algo distinto. Cambian cada día.';
+}
+// ---------- el pueblo que se mejora entre todos ----------
+function onPueblo(m) {
+  const antes = S.pueblo.nivel; S.pueblo = m.pb;
+  if (m.de === S.me && m.n) { toast(`Diste ${m.n} monedas para el Mercadillo. ¡Gracias!`); Audio.play('cloc'); }
+  else if (m.n && S.map === BARRIO) toast(`${m.por} dio ${m.n} monedas para el Mercadillo.`);
+  if (m.subio && m.subio > antes) { const mj = MEJORAS[m.subio - 1]; toast(`¡El Mercadillo mejoró! ${mj.nombre}: ${mj.txt}`, true); Audio.play('legendario'); if (S.map === BARRIO) fiestaPueblo(); }
+  if (!$('pueblo').hidden) renderPueblo();
+}
+function renderPueblo() {
+  const pb = S.pueblo, ul = $('pbMejoras'); ul.replaceChildren();
+  $('pbBolsa').textContent = `${S.coins ?? 0} monedas`;
+  const lleno = !pb.meta, k = lleno ? 1 : Math.min(1, (pb.fondo - pb.desde) / (pb.meta - pb.desde));
+  $('pbBarra').style.width = Math.round(k * 100) + '%';
+  $('pbCuenta').textContent = lleno ? `${pb.fondo} monedas. ¡El Mercadillo está completo!` : `${pb.fondo} / ${pb.meta} monedas`;
+  MEJORAS.forEach((mj, i) => {
+    const li = document.createElement('li'), n = document.createElement('b'), d = document.createElement('small'), e = document.createElement('span');
+    li.className = 'pb-mejora' + (i < pb.nivel ? ' hecha' : i === pb.nivel ? ' sigue' : '');
+    n.textContent = mj.nombre; d.textContent = mj.txt; e.className = 'pb-estado'; e.textContent = i < pb.nivel ? 'Listo' : `${mj.meta}`;
+    const txt = document.createElement('div'); txt.append(n, d); li.append(txt, e); ul.append(li);
+  });
+  const bs = $('pbDones'); bs.replaceChildren();
+  const me = meP(), cerca = me && S.map === OBRA.map && Math.hypot(me.x - OBRA.x, me.y - OBRA.y) < 40;
+  for (const n of DONES) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary'; b.textContent = `Dar ${n}`;
+    b.disabled = lleno || !cerca || (S.coins ?? 0) < n;
+    b.onclick = () => { Audio.play('click'); flushMove(now0(), true); send({t: 'donar', n}); };
+    bs.append(b);
+  }
+  $('pbNota').textContent = lleno ? 'Gracias a todos, el Mercadillo quedó precioso.' : !cerca ? 'Ve al letrero de obra del Mercadillo para dar monedas.' : 'Lo que das es para todos: cuando se llena la barra, el Mercadillo mejora.';
+  const top = $('pbTop'); top.replaceChildren();
+  $('pbTopTit').hidden = !pb.top.length;
+  pb.top.forEach((d, i) => { const li = document.createElement('li'), n = document.createElement('span'), c = document.createElement('b'); n.textContent = `${i + 1}. ${d.name}`; c.textContent = d.n; li.append(n, c); top.append(li); });
+}
+function fiestaPueblo() {
+  const t = now0(), cols = ['#ff6b8a', '#f7c548', '#63d46b', '#5fb0e6', '#c07ef0', '#fff8e6'];
+  for (let i = 0; i < 60; i++) S.confeti.push({x: Math.random(), y: -0.05 - Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: 0.25 + Math.random() * 0.35, col: cols[i % cols.length], g: Math.random() * 6, t0: t});
+}
+// Banderines del Mercadillo (primera mejora): cuerdas entre faroles y árboles con triangulitos de colores que se mecen.
+const BANDERINES = [[[200, 61], [280, 61]], [[104, 22], [200, 61]], [[280, 61], [376, 22]]];
+function drawBanderines(t) {
+  if (S.map !== BARRIO || S.pueblo.nivel < 1) return;
+  const cols = ['#e0464f', '#f7c548', '#63d46b', '#5fb0e6', '#c07ef0'];
+  for (const [[x0, y0], [x1, y1]] of BANDERINES) {
+    const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 8), comba = 7;
+    const pt = (k) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * comba];
+    ctx.fillStyle = '#3b2622';
+    for (let i = 0; i <= 60; i++) { const [x, y] = pt(i / 60); ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    for (let i = 1; i < n; i++) {
+      const [x, y] = pt(i / n), X = Math.round(x), Y = Math.round(y) + 1, largo = 4 + (Math.sin(t / 420 + i * 1.7 + x0) > 0.6 ? 1 : 0);
+      for (let r = 0; r < largo; r++) { const w = Math.max(1, Math.round(5 * (1 - r / largo))); ctx.fillStyle = cols[(i + x0) % cols.length]; ctx.fillRect(X - Math.floor(w / 2), Y + r, w, 1); }
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(X - 2, Y, 2, 1);
+    }
+  }
 }
 function renderMercader() {
   const box = $('mercLista'); if (!box) return; box.replaceChildren();
@@ -1221,6 +1277,7 @@ function interactables(map) {
     if (k === 'banca') list.push({kind: 'sit', o: i, x, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x - 16, y - 22, 32, 22]});
     if (k === 'tablon') list.push({kind: 'race', x, y: y + 8, label: 'Apostar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
+    else if (k === 'letrero' && map === OBRA.map && x === OBRA.x && y === OBRA.y) list.push({kind: 'obra', x, y: y + 8, label: 'Mejorar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
   if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 18, PORTAL.y - 46, 36, 48]});
@@ -1311,6 +1368,7 @@ function render(t) {
     }
     if (!alive) S.stampede = null;
   }
+  drawBanderines(t);
   if (S.map === 'plaza') { drawDrops(t, false); drawMago(t); }
   if (S.map === 'huerto') drawEggs(t, false);
   // proyectiles en arco
@@ -1847,7 +1905,7 @@ function step(dt, t) {
   if (S.jefe) { const j = S.jefe, dx = j.tx - j.x, dy = j.ty - j.y, d = Math.hypot(dx, dy); if (d > 80) { j.x = j.tx; j.y = j.ty; } else if (d > 0.3) { const s = Math.min(d, Math.max(20, d * 6) * dt); j.x += dx / d * s; j.y += dy / d * s; } }
   if ((S.sombras.size || (S.jefe && !S.jefe.muerto)) && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
   stepAnimales(dt, t);
-  if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now()); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
+  if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now(), minutosMercader(S.pueblo.nivel)); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
   for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final
   if (S.balas.size && S.joined && t - (S.ticAt || 0) > 100) { S.ticAt = t; send({t: 'tic'}); } // latido: hace avanzar las balas
   if (S.golpesFx.length) S.golpesFx = S.golpesFx.filter((g) => t - g.t0 < g.dur);
@@ -1973,6 +2031,7 @@ function interact(it) {
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
   else if (it.kind === 'merc') openSheet('mercader');
+  else if (it.kind === 'obra') openSheet('pueblo');
   else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
@@ -2269,6 +2328,7 @@ function openSheet(id, op = {}) {
   if (id === 'carrera') renderRace();
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
+  if (id === 'pueblo') { send({t: 'pueblo'}); renderPueblo(); }
   if (id === 'huevos') renderEggSheet();
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();

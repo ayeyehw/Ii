@@ -104,6 +104,7 @@ export const MAPS = {
       // la banca de Don Ramón y el farol de Nieves
       ['banca', 146, 172], ['farol', 124, 236],
       ['banca', 330, 254], ['macetaRosa', 84, 96],
+      ['letrero', 152, 108], // letrero de obra: el pueblo que se mejora entre todos
       ['flores', 50, 120], ['pasto', 440, 250], ['floresRosa', 60, 280], ['pasto', 120, 296], ['flores', 420, 296],
     ],
     itemSpots: [[100, 116], [380, 96], [96, 240], [400, 236], [240, 252], [170, 120], [310, 120], [300, 200]],
