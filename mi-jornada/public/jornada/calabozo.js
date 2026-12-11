@@ -273,7 +273,7 @@ export function iniciarCalabozo(dep) {
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
     A.th = {}; for (const n of Object.keys(TH)) if (!TINTES[n]) cargar(`./calabozo/temporal/touhou/${n}.png?v=1`).then((i) => { A.th[n] = i; for (const [t, [b, pal]] of Object.entries(TINTES)) if (b === n && i) A.th[t] = teñirBrillo(i, pal); }); // arte temporal, ver su LEEME
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
-    if (COCINA) { A.coc = {}; for (const n of ['sala', ...Object.values(PIEL_COCINA)]) cargar(`./calabozo/cocina/${n}.png?v=1`).then((i) => { A.coc[n] = i; }); }
+    if (COCINA) { A.coc = {}; for (const n of ['sala', ...Object.values(PIEL_COCINA)]) cargar(`./calabozo/cocina/${n}.png?v=2`).then((i) => { A.coc[n] = i; }); }
     A.isa = {}; for (const [k, f] of [['pelea', 'door_01_normaldoor'], ['jefe', 'door_10_bossroomdoor'], ['tesoro', 'door_02_treasureroomdoor'], ['altar', 'door_07_holyroomdoor'], ['elite', 'door_03_ambushroomdoor'], ['secreta', 'door_08_holeinwall']]) cargar(`./calabozo/temporal/isaac/${f}.png?v=1`).then((i) => { A.isa[k] = i; });
     cargar('./calabozo/temporal/isaac/door_01_mausoleumdoor.png?v=1').then((i) => { A.isaCri = i; }); // puerta de mausoleo para la cripta (temporal)
     A.reliq = Object.fromEntries([...RELIQ.map((R) => [R.k, pintar(R.ico, R.pal)]), ...Object.entries(BEND_ICO).map(([k, [f, pal]]) => [k, pintarIco(f, pal)])]); A.cri = {}; for (const n of ['cripta', 'enredaderas', 'huesos', 'fuegos', 'velas', 'luciernagas']) cargar(`./calabozo/cripta/${n}.png?v=1`).then((i) => { A.cri[n] = i; }); // ver calabozo/cripta/LEEME.md
@@ -1870,7 +1870,8 @@ export function iniciarCalabozo(dep) {
     for (const p of vis) {
       if (inf && p.dy > 0) { pieza(rejas > 0.5 ? INF.rejaC : INF.rejaA, p.x - 28, -3); continue; }
       const h = p.dy !== 0, bx = h ? p.x - 16 : p.x - 8, by = h ? (p.dy > 0 ? 28 : H - 16) : p.y - 16;
-      ctx.fillStyle = '#07050c'; ctx.fillRect(bx, by, h ? 32 : 16, h ? (p.dy > 0 ? 20 : 16) : 32);
+      ctx.fillStyle = coc ? '#3a2418' : '#07050c'; ctx.fillRect(bx, by, h ? 32 : 16, h ? (p.dy > 0 ? 20 : 16) : 32);
+      if (coc) { ctx.fillStyle = '#9c6a3e'; if (h) { ctx.fillRect(bx - 2, by, 2, p.dy > 0 ? 20 : 16); ctx.fillRect(bx + 32, by, 2, p.dy > 0 ? 20 : 16); if (p.dy > 0) ctx.fillRect(bx - 2, by - 2, 36, 2); } else { ctx.fillRect(bx, by - 2, 16, 2); ctx.fillRect(bx, by + 32, 16, 2); } }
       if (h && p.dy > 0 && !coc) tile(224, 176, 32, 16, bx, 28);
       const cierre = Math.round(rejas * 7);
       if (cierre > 0) { ctx.fillStyle = '#9aa2bf'; if (h) for (let i = 2; i < 32; i += 5) ctx.fillRect(bx + i, by, 2, Math.round((p.dy > 0 ? 20 : 16) * rejas)); else for (let i = 2; i < 32; i += 5) ctx.fillRect(bx, by + i, Math.round(16 * rejas), 2); }
@@ -2147,12 +2148,13 @@ export function iniciarCalabozo(dep) {
     textos = textos.filter((t) => !t.fin);
   }
   function luz() { // penumbra con la luz cálida de las antorchas
-    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = enCocina() ? '#dfe3ea' : LUZ[maz] || LUZ.fortaleza; ctx.fillRect(0, 0, W, H); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = enCocina() ? '#f6ead8' : LUZ[maz] || LUZ.fortaleza; ctx.fillRect(0, 0, W, H); ctx.restore();
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const fl = 1 + Math.sin(clock / 90) * 0.05;
     if (maz === 'infierno') { for (const [x, y, r] of [...BRASEROS.map((x) => [x, 44, 60]), ...PILARES.map(([x, y]) => [x, y - 14, 34]), ...CHARCOS.map((c) => [c.x + 29, c.y + 28, 60])]) { const g = ctx.createRadialGradient(x, y, 2, x, y, r * fl); g.addColorStop(0, 'rgba(255,140,60,.4)'); g.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g; ctx.fillRect(x - r - 10, y - r - 10, r * 2 + 20, r * 2 + 20); } }
     else if (maz === 'catedral') { for (const x of [192 - 118, 192 - 59, 192 + 59, 192 + 118]) { const g = ctx.createRadialGradient(x, 24, 2, x, 60, 60); g.addColorStop(0, 'rgba(150,170,255,.22)'); g.addColorStop(1, 'rgba(120,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 70, 0, 140, 130); } }
-    else if (enCocina()) { for (const x of [96, 288]) { const g = ctx.createRadialGradient(x, 6, 4, x, 70, 150); g.addColorStop(0, 'rgba(225,240,255,.16)'); g.addColorStop(1, 'rgba(200,220,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 150, 0, 300, H); } }
+    else if (enCocina()) { for (const x of [72, 260]) { const g = ctx.createRadialGradient(x, 8, 2, x, 40, 110); g.addColorStop(0, 'rgba(255,214,140,.22)'); g.addColorStop(1, 'rgba(255,190,120,0)'); ctx.fillStyle = g; ctx.fillRect(x - 110, 0, 220, 160); }
+      ctx.fillStyle = 'rgba(255,246,210,.7)'; for (let i = 0; i < 14; i++) { const t = clock / 9000 + i * 0.137, k = (t * 3.1 + i * 0.29) % 1, x = Math.round(110 + k * 80 + Math.sin(t * 6 + i) * 6), y = Math.round(60 + k * 120 + Math.cos(t * 5 + i * 2) * 4); if (Math.sin(clock / 700 + i * 1.7) > -0.3) ctx.fillRect(x, y, 1, 1); } }
     else [88, 152, 232, 296].forEach((x, i) => { // cada antorcha titila a su ritmo, alumbra el piso de abajo y suelta chispas
       const pas = Math.floor(clock / 70), azar = ((pas * 7919 + i * 104729) % 1000) / 1000, f = 1 + Math.sin(clock / 97 + i * 2.1) * 0.07 + Math.sin(clock / 41 + i * 5.3) * 0.05 + (azar - 0.5) * 0.08, al = 0.36 + (f - 1) * 1.2;
       let g = ctx.createRadialGradient(x, 30, 2, x, 50, 70 * f); g.addColorStop(0, `rgba(255,170,80,${al.toFixed(3)})`); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80, 0, 160, 140);
