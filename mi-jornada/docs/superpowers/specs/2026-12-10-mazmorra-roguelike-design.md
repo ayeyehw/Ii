@@ -283,3 +283,15 @@ es *propuesta mía* siguiendo ese pedido.
   automático.
 - Cómo se dibuja el portal y la sala de cofre, con el arte existente.
 - Cómo partir el cambio en tareas y la migración de los récords y de una partida abierta (`calRun`) con el formato viejo.
+
+## Balance medido (11 de diciembre)
+
+Jugador automático, nivel 10, 3 corazones, sin bendiciones; vida ×(1 + 0,06·(piso−1)), daño extra ⌊(piso−1)/5⌋·¼, monstruos por sala 5 + 2·(piso−1) + distancia (+2 élite), con tope.
+
+| Piso | Arma inicial (común) | Arma épica (q4) |
+|---|---|---|
+| 1 | 2 de 2 sin perder corazones | 2 de 2 sin perder corazones |
+| 8 | 2 de 2 muertos en la primera sala | 2 de 2 limpian (pierden ¼ y 1½) |
+| 16 | 4 de 4 muertos | 3 de 4 muertos |
+
+Cumple la meta (piso 1 sin perder más de 2 corazones con el arma inicial; piso 16 con una épica y sin bendiciones se pierde al menos la mitad de las veces), así que los números quedan como están. El piso 8 con el arma inicial es duro a propósito: para entonces ya tienes armas de los cofres.
