@@ -491,41 +491,6 @@ test('tranquilo se guarda en el perfil',()=>{
  const {r}=duelo();handle(r,'c2',{t:'tranquilo',on:true},1000);assert.equal(F(r,'beto').tranquilo,true);
  assert.equal(cleanProfile({tranquilo:true}).tranquilo,true);assert.equal(cleanProfile({}).tranquilo,false);
 });
-test('calabozo: abrir, vencer al jefe y cobrar una sola vez (monedas + objeto)',()=>{
- const r=createRoom();enter(r,'c1','ana');const c0=r.profiles.get('ana').coins;r.profiles.get('ana').xp=1e6;
- const id=handle(r,'c1',{t:'calabozo',maz:'fortaleza'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
- const pr=out.find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr.coins,74);assert.ok(r.profiles.get('ana').coins>=c0+74);
- assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto del gacha');
- const otra=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300100).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(otra.coins,0);
-});
-test('calabozo: paga experiencia, también pasado el límite diario de monedas',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const id=handle(r,'c1',{t:'calabozo'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},300000);
- assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.xp,160);assert.equal(r.profiles.get('ana').xp,160);
- assert.equal(out.find((o)=>o.msg?.t==='me').msg.nivel.nivel>1,true);
- r.profiles.get('ana').calDia={d:today(400000),n:99};
- const id2=handle(r,'c1',{t:'calabozo'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const pr=handle(r,'c1',{t:'calabozoFin',id:id2,olas:2,jefe:false},430000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr.coins,0);assert.equal(pr.xp,40);assert.equal(r.profiles.get('ana').xp,200);
- assert.equal(cleanProfile({xp:500}).xp,500);assert.equal(cleanProfile({xp:-3}).xp,0);assert.equal(cleanProfile({}).xp,0);
-});
-test('calabozo: cada mazmorra pide su nivel y paga lo suyo',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const no=handle(r,'c1',{t:'calabozo',maz:'infierno'},1000);
- assert.deepEqual(no.map((o)=>o.msg),[{t:'calabozoNo',maz:'infierno',n:30}]);
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},4000).find((o)=>o.msg?.t==='calabozo').msg;
- assert.equal(id.maz,'cripta');
- const pr=handle(r,'c1',{t:'calabozoFin',id:id.id,olas:5,jefe:true},300000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr.coins,39);assert.equal(pr.xp,160);
- r.profiles.get('ana').xp=1e6;
- const id2=handle(r,'c1',{t:'calabozo',maz:'infierno'},400000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const pr2=handle(r,'c1',{t:'calabozoFin',id:id2,olas:5,jefe:true},700000).find((o)=>o.msg?.t==='calabozoPremio').msg;
- assert.equal(pr2.coins,95);assert.equal(pr2.xp,640);
-});
 test('equipar pide nivel desde azul',()=>{
  const r=createRoom();enter(r,'c1','ana');
  const it=rollItem('espada_brasa',{now:1});addItem(r,'ana',it);
@@ -563,53 +528,9 @@ test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario a
  }finally{Math.random=real;}
  assert.equal(cleanProfile({pityL:12}).pityL,12);
 });
-test('calabozo: vencer al jefe da objeto sí o sí, también pasado el límite del día',()=>{
- const r=createRoom();enter(r,'c1','ana');
- r.profiles.get('ana').calDia={d:today(1000),n:99};
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},60000);
- assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,0);
- assert.ok(out.some((o)=>o.msg?.t==='prize'),'entrega un objeto aunque no queden monedas del día');
-});
-test('calabozo: con la mochila llena, el objeto del jefe se paga en monedas',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const f=r.profiles.get('ana');
- const bag=bagOf(r,'ana');for(let i=0;i<200;i++)bag.set('x'+i,{uid:'x'+i,tpl:'diamante',n:999,lugar:'mochila',liga_a:'otro'});
- const c0=f.coins;const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true},60000);
- const full=out.find((o)=>o.msg?.t==='full');assert.ok(full);assert.equal(full.msg.coins,30);
- assert.equal(f.coins,c0+39+30);
-});
-test('calabozo: si el teléfono se reconecta a mitad de partida, igual paga y da objeto',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- leave(r,'c1',5000);enter(r,'c2','ana');
- const out=handle(r,'c2',{t:'calabozoFin',id,olas:5,jefe:true},60000);
- assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.coins,39);
- assert.ok(out.some((o)=>o.msg?.t==='prize'));
-});
-
 // ── Armas: jefe, cofres, forja y armería ──
-import {RANGO_Q,armasDelDia,precioArma,cofresDe} from '../lib/plaza-botin.mjs';
+import {RANGO_Q,armasDelDia,precioArma} from '../lib/plaza-botin.mjs';
 import {costoForja} from '../lib/plaza-forja.mjs';
-test('calabozo: el jefe suelta un arma de la mejor calidad de su mazmorra y da cristales',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true,cofres:0},300000);
- const pr=out.find((o)=>o.msg?.t==='prize').msg.it;
- assert.equal(TEMPLATES[pr.tpl].slot,'arma');assert.ok([RANGO_Q.cripta[1],5].includes(TEMPLATES[pr.tpl].q));
- assert.equal(F(r,'ana').cristales,3);assert.equal(out.find((o)=>o.msg?.t==='calabozoPremio').msg.cristales,3);
- assert.equal(out.find((o)=>o.msg?.t==='me').msg.cristales,3);
- assert.equal(cleanProfile({cristales:7}).cristales,7);assert.equal(cleanProfile({cristales:-1}).cristales,0);
-});
-test('calabozo: los cofres no pueden ser más que los del mapa',()=>{
- const r=createRoom();enter(r,'c1','ana');
- const m=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg;
- const tope=cofresDe({seed:m.seed,maz:'cripta'});
- const out=handle(r,'c1',{t:'calabozoFin',id:m.id,olas:2,jefe:false,cofres:500},300000);
- const armas=out.filter((o)=>o.msg?.t==='prize').length;
- assert.equal(armas+F(r,'ana').cristales,tope);
-});
 test('forja: sube +1 cobrando monedas y cristales; sin plata no; el arma en la mano muestra su forja',()=>{
  const r=createRoom();enter(r,'c1','ana');const f=F(r,'ana');
  const it=give(r,'ana','hx044');handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},100);
@@ -633,11 +554,4 @@ test('armería: lista del día y comprar un arma de la lista',()=>{
  f.coins=precioArma(tpl);const out=handle(r,'c1',{t:'comprarArma',tpl},3000);
  assert.equal(self(out,'armaComprada').it.tpl,tpl);assert.equal(f.coins,0);
  assert.equal(self(handle(r,'c1',{t:'comprarArma',tpl:'espada_piedra'},4000),'aviso').k,'no');
-});
-test('una legendaria se anuncia a toda la plaza (solo el nombre, nunca el owner)',()=>{
- const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- const id=handle(r,'c1',{t:'calabozo',maz:'cripta'},1000).find((o)=>o.msg?.t==='calabozo').msg.id;
- const real=Math.random;Math.random=()=>0.001;let out;try{out=handle(r,'c1',{t:'calabozoFin',id,olas:5,jefe:true,cofres:0},300000);}finally{Math.random=real;}
- const a=out.find((o)=>o.msg?.t==='legendaria');assert.ok(a);assert.equal(a.to,'all');
- assert.equal(TEMPLATES[a.msg.tpl].q,5);assert.equal(a.msg.name,P(r,'c1').name);assert.deepEqual(Object.keys(a.msg).sort(),['name','t','tpl']);
 });

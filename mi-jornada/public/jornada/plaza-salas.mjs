@@ -120,16 +120,21 @@ function temas(r, m) {
     s.tema = bolsa.splice(i, 1)[0];
   }
 }
-function monstruosDe(r, maz, tipo, dist) {
+function monstruosDe(r, maz, tipo, dist, piso) {
   // hordas: muchos monstruos por sala; el cliente los suelta de a poco con un tope de vivos a la vez
-  const tope = maz === 'catedral' ? 10 : maz === 'cripta' ? 14 : 18, b = BANDO[maz], n = Math.min(tope, 7 + Math.floor(dist * 1.4) + (tipo === 'elite' ? 2 : 0)), out = [];
+  // en el descenso (piso = 1..4 dentro de la etapa) la cantidad sube con el piso y vuelve a bajar al empezar la etapa
+  const tope = maz === 'catedral' ? 10 : maz === 'cripta' ? 14 : 18, b = BANDO[maz], extra = tipo === 'elite' ? 2 : 0;
+  const n = Math.min(tope, piso ? 5 + 2 * (piso - 1) + dist + extra : 7 + Math.floor(dist * 1.4) + extra), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
   return out;
 }
 
-export function generarMazmorra(seed, maz = 'cripta') {
-  const N = SALAS_POR[maz] || SALAS_POR.cripta;
+// opts (descenso): salas = cuántas salas sin contar la secreta; final = 'jefe' | 'portal' (la sala del fondo);
+// tesoro = false para no poner tesoro; altares = cuántos altares; n = piso dentro de la etapa (1..4).
+// Sin opciones el mapa sale idéntico al de siempre.
+export function generarMazmorra(seed, maz = 'cripta', opts = {}) {
+  const N = opts.salas || SALAS_POR[maz] || SALAS_POR.cripta, desc = !!opts.salas;
   for (let intento = 0; ; intento++) {
     const r = azar((seed >>> 0) + intento * 7919), celdas = new Map(), orden = [];
     const poner = (gx, gy) => { const s = {gx, gy}; celdas.set(gx + ',' + gy, s); orden.push(s); };
@@ -150,10 +155,11 @@ export function generarMazmorra(seed, maz = 'cripta') {
     const hojas = salas.filter((s) => s.id && vecinos(m, s).length === 1).sort((a, b) => b.dist - a.dist);
     if (hojas.length < 2) continue;
     salas[0].tipo = 'entrada';
-    const jefe = hojas[0]; jefe.tipo = 'jefe'; m.jefe = jefe.id;
+    const jefe = hojas[0]; jefe.tipo = opts.final || 'jefe'; m.jefe = jefe.id;
     const libres = (prefHoja) => barajar(r, salas.filter((s) => s.tipo === 'pelea' && (!prefHoja || vecinos(m, s).length === 1)));
-    for (const t of ['tesoro', 'altar', 'altar']) { const s = libres(true)[0] || libres(false)[0]; if (!s) break; s.tipo = t; }
-    const nElite = r() < 0.5 ? 1 : 2, cand = salas.filter((s) => s.tipo === 'pelea').sort((a, b) => b.dist - a.dist);
+    const lista = desc ? [...(opts.tesoro === false ? [] : ['tesoro']), ...Array(opts.altares ?? 2).fill('altar')] : ['tesoro', 'altar', 'altar'];
+    for (const t of lista) { const s = libres(true)[0] || libres(false)[0]; if (!s) break; s.tipo = t; }
+    const nElite = desc ? (r() < 0.5 ? 0 : 1) : r() < 0.5 ? 1 : 2, cand = salas.filter((s) => s.tipo === 'pelea').sort((a, b) => b.dist - a.dist);
     if (cand.length < nElite + 1) continue; // siempre queda al menos una sala de pelea
     for (let i = 0; i < nElite; i++) cand[i].tipo = 'elite';
     // sala secreta: una celda vacía pegada a dos o más salas (que no sean el jefe)
@@ -173,9 +179,9 @@ export function generarMazmorra(seed, maz = 'cripta') {
       s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares).filter((p) => !s.hoyo || fueraHoyo(p, 16));
       if (maz === 'catedral') s.jarrones = []; // los jarrones son de la hoja de las mazmorras de siempre
       if (s.tema === 'campanario') { if (!s.pilares.length) s.pilares = [[124, 118], [260, 176]]; s.campanas = Math.min(2, s.pilares.length); }
-      s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' ? monstruosDe(r, maz, s.tipo, s.dist) : [];
+      s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal' ? monstruosDe(r, maz, s.tipo === 'portal' ? 'pelea' : s.tipo, s.dist, opts.n) : [];
     }
-    if (maz === 'cripta' || maz === 'fortaleza') for (const s of salas) if (s.tipo === 'pelea' || s.tipo === 'elite') formaYTrampas(seed, s);
+    if (maz === 'cripta' || maz === 'fortaleza') for (const s of salas) if (s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal') formaYTrampas(seed, s);
     return m;
   }
 }

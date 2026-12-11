@@ -270,17 +270,18 @@ test('bienvenida: de la dueña queda tras guardar y cargar la sala',async()=>{
  const c2=again(ctx),w=new PlazaRoom(c2,{}),a2=await enter(w,c2,'ana',{casa:'mia'});
  assert.equal(a2.last('hello').casa.bienvenida,true);
 });
-test('calabozo: si la sala se duerme a mitad de partida, igual paga y da objeto',async()=>{
+test('calabozo: si la sala se duerme a mitad de partida, la partida sigue guardada y se puede cobrar',async()=>{
  const store=new Map(),storage={get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
  const base=fakeCtx(),ctx={...base,storage},room=new PlazaRoom(ctx,{});await room.ready;
  const a=await enter(room,ctx,'ana');
  const t0=Date.now;try{
-  await room.webSocketMessage(a,JSON.stringify({t:'calabozo',maz:'cripta'}));
+  await room.webSocketMessage(a,JSON.stringify({t:'calabozo'}));
   const id=a.last('calabozo').id;
   const dormida=new PlazaRoom(ctx,{});await dormida.ready; // hibernación: la sala se rehace desde el almacenamiento
   Date.now=()=>t0()+60000;
-  await dormida.webSocketMessage(a,JSON.stringify({t:'calabozoFin',id,olas:5,jefe:true}));
-  assert.equal(a.last('calabozoPremio').coins,39);
-  assert.ok(a.last('prize')||a.last('full'),'da objeto');
+  await dormida.webSocketMessage(a,JSON.stringify({t:'calabozo'}));
+  assert.equal(a.last('calabozoGuardada').etapa,0);
+  await dormida.webSocketMessage(a,JSON.stringify({t:'calabozoFin',id}));
+  assert.equal(a.last('calabozoPremio').coins,4);
  }finally{Date.now=t0;}
 });

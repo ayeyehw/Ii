@@ -2,8 +2,6 @@
 // Datos puros, compartidos por el servidor y el navegador. rng() devuelve 0..1.
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {ARMAS} from './plaza-armas-lista.mjs';
-import {generarMazmorra} from './plaza-salas.mjs';
-import {CAL_OLAS} from './plaza-calabozo.mjs';
 
 // calidades que suelta cada mazmorra (el jefe, la más alta) y los elementos que salen más seguido.
 // Las legendarias van aparte: casi nunca, y sobre todo en el Infierno (PROB_LEG es la del jefe; un cofre, la quinta parte).
@@ -16,36 +14,21 @@ const rango = (maz) => RANGO_Q[maz] || RANGO_Q.cripta;
 export const armasDe = (maz) => { const [lo, hi] = rango(maz); return ARMAS.filter((a) => a[3] >= lo && a[3] <= hi).map((a) => a[0]); };
 
 // elige con peso: las de su elemento valen el triple
-function elegir(maz, ids, rng) {
+export function elegirArma(maz, ids, rng) {
   const el = ELEM[maz] || [], w = ids.map((id) => (el.includes(TEMPLATES[id].el ?? null) ? 3 : 1));
   let r = rng() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ids.length; i++) if ((r -= w[i]) < 0) return ids[i];
   return ids[ids.length - 1];
 }
 export const LEGENDARIAS = ARMAS.filter((a) => a[3] === 5).map((a) => a[0]);
-export const armaLegendaria = (maz, rng = Math.random) => elegir(maz, LEGENDARIAS, rng);
+export const armaLegendaria = (maz, rng = Math.random) => elegirArma(maz, LEGENDARIAS, rng);
 const leg = (maz) => PROB_LEG[maz] ?? PROB_LEG.cripta;
-export const armaJefe = (maz, rng = Math.random) => (rng() < leg(maz) ? armaLegendaria(maz, rng) : elegir(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng));
+export const armaJefe = (maz, rng = Math.random) => (rng() < leg(maz) ? armaLegendaria(maz, rng) : elegirArma(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng));
 // cofre: casi siempre una de calidad bajo la del jefe; una de cada diez, la del jefe; muy rara vez, una legendaria
 export function armaCofre(maz, rng = Math.random) {
   if (rng() < leg(maz) / 5) return armaLegendaria(maz, rng);
   const hi = rango(maz)[1], top = rng() < 0.1;
-  return elegir(maz, armasDe(maz).filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
-}
-
-// cuántos cofres y salas secretas tiene el mapa de esa partida (tope de lo que el navegador puede reclamar)
-export const cofresDe = (run) => generarMazmorra(run.seed, run.maz).salas.filter((s) => s.tipo === 'tesoro' || s.tipo === 'secreta').length;
-
-// Lo que deja una partida ya validada: armas (ids) y cristales de forja.
-// Pasar todas las oleadas da 1 cristal; el jefe, 2 más y su arma. Cada cofre: mitad arma, mitad cristal.
-export function botinCalabozo(run, valida, cofres, rng = Math.random) {
-  const out = {armas: [], cristales: 0};
-  if (!run || !valida) return out;
-  if (valida.olas >= CAL_OLAS) out.cristales += 1;
-  if (valida.jefe) { out.cristales += 2; out.armas.push(armaJefe(run.maz, rng)); }
-  const n = Math.min(cofresDe(run), Math.max(0, Math.floor(Number(cofres) || 0)));
-  for (let i = 0; i < n; i++) if (rng() < 0.5) out.armas.push(armaCofre(run.maz, rng)); else out.cristales += 1;
-  return out;
+  return elegirArma(maz, armasDe(maz).filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
 }
 
 // Armería de la plaza: 6 armas por día (calidades 1,2,2,3,3,4), iguales para todos durante el día.

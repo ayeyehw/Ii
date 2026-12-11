@@ -1,0 +1,91 @@
+// El descenso: una sola mazmorra larga de 4 etapas (las mazmorras de siempre) con 4 pisos cada una.
+// Pisos 1-3 de cada etapa terminan en un portal; el piso 4, en el jefe de la etapa.
+// Reglas puras, compartidas por el servidor y el navegador: con la misma semilla los dos arman el mismo piso
+// y el mismo botín, así el servidor puede revisar lo que dice el teléfono.
+import {generarMazmorra} from './plaza-salas.mjs';
+
+export const ETAPAS = ['cripta', 'catedral', 'fortaleza', 'infierno'];
+export const PISOS_ETAPA = 4, PISOS = ETAPAS.length * PISOS_ETAPA;
+
+const pisoOk = (piso) => Math.max(1, Math.min(PISOS, Math.floor(Number(piso)) || 1));
+// etapa 0..3, la mazmorra de esa etapa y el número de piso dentro de ella (1..4)
+export function etapaDe(piso) {
+  const p = pisoOk(piso), etapa = Math.floor((p - 1) / PISOS_ETAPA);
+  return {etapa, maz: ETAPAS[etapa], n: p - etapa * PISOS_ETAPA};
+}
+export const semillaPiso = (seedBase, piso) => (Math.imul(seedBase >>> 0, 2654435761) + pisoOk(piso) * 97) >>> 0;
+
+// Los monstruos se ponen más duros piso a piso (ya no según tu nivel): vida ×1 en el piso 1 hasta ×1,9 en el 16,
+// y +¼ de corazón de daño en los pisos 6, 11 y 16.
+export function escalaPiso(piso) {
+  const p = pisoOk(piso);
+  return {hp: Math.round((1 + 0.06 * (p - 1)) * 100) / 100, dano: Math.floor((p - 1) / 5) * 0.25};
+}
+
+// El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
+export function generarPiso(seedBase, piso) {
+  const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
+  return generarMazmorra(semilla, maz, {salas: 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
+}
+
+// ---------- botín de la partida ----------
+// Todo sale de la semilla del piso (cada tirada con su propia sal), así el servidor puede rehacerlo y revisar
+// que el arma que te llevas a la plaza de verdad te la pudo ofrecer tu partida.
+import {TEMPLATES} from './plaza-catalog.mjs';
+import {azar} from './plaza-salas.mjs';
+import {armasDe, RANGO_Q, PROB_LEG, LEGENDARIAS, elegirArma} from './plaza-botin.mjs';
+
+export const ARMA_INICIAL = 'hx044'; // Estoque del Camino: espada común
+export const MITICAS = ['hx370', 'hx374', 'hx379'];
+const SAL = {cofre: 0x0c0f, cofre2: 0x0c1f, elite: 0x0e1e, secreta: 0x05ec, jefe: 0x0fe0};
+const rngDe = (seedBase, piso, sal) => azar((semillaPiso(seedBase, piso) ^ sal) >>> 0);
+
+// Legendarias solo desde la fortaleza; las míticas, solo en el infierno.
+export function armaDescenso(maz, tipo, rng) {
+  const [lo, hi] = RANGO_Q[maz] || RANGO_Q.cripta;
+  const pLeg = maz === 'fortaleza' || maz === 'infierno' ? PROB_LEG[maz] : 0;
+  const legs = maz === 'infierno' ? LEGENDARIAS : LEGENDARIAS.filter((id) => !MITICAS.includes(id));
+  const alta = tipo === 'jefe' || tipo === 'secreta'; // el jefe y el cofre dorado: la calidad más alta de la etapa
+  if (rng() < (alta ? pLeg : pLeg / 5)) return elegirArma(maz, legs, rng);
+  const todas = armasDe(maz).filter((id) => TEMPLATES[id].q >= lo && TEMPLATES[id].q <= hi);
+  if (alta) return elegirArma(maz, todas.filter((id) => TEMPLATES[id].q === hi), rng);
+  const top = rng() < 0.1;
+  return elegirArma(maz, todas.filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
+}
+
+// Cofre a la entrada del piso: dos armas y una bendición. No hay cofre al empezar una etapa (el jefe ya dejó su arma).
+export function ofertaCofre(seedBase, piso) {
+  const p = pisoOk(piso), {maz, n} = etapaDe(p);
+  if (n === 1) return [];
+  const a = armaDescenso(maz, 'cofre', rngDe(seedBase, p, SAL.cofre)), r2 = rngDe(seedBase, p, SAL.cofre2);
+  let b = armaDescenso(maz, 'cofre', r2);
+  for (let i = 0; i < 8 && b === a; i++) b = armaDescenso(maz, 'cofre', r2);
+  return [{k: 'arma', id: a}, {k: 'arma', id: b}, {k: 'bend'}];
+}
+const tiene = (seedBase, piso, tipo) => generarPiso(seedBase, piso).salas.some((s) => s.tipo === tipo);
+export const armaElite = (seedBase, piso) => (tiene(seedBase, piso, 'elite') ? armaDescenso(etapaDe(piso).maz, 'elite', rngDe(seedBase, piso, SAL.elite)) : null);
+export const armaSecreta = (seedBase, piso) => (tiene(seedBase, piso, 'secreta') ? armaDescenso(etapaDe(piso).maz, 'secreta', rngDe(seedBase, piso, SAL.secreta)) : null);
+export const armaJefeEtapa = (seedBase, etapa) => { const piso = (Math.max(0, Math.min(3, etapa | 0)) + 1) * PISOS_ETAPA; return armaDescenso(etapaDe(piso).maz, 'jefe', rngDe(seedBase, piso, SAL.jefe)); };
+
+// Todas las armas que la partida pudo ofrecer hasta pisoMax (fin: ya botó al jefe de ese piso).
+export function armasPosibles(seedBase, pisoMax, fin = false) {
+  const max = pisoOk(pisoMax), out = new Set([ARMA_INICIAL]);
+  for (let p = 1; p <= max; p++) {
+    for (const c of ofertaCofre(seedBase, p)) if (c.id) out.add(c.id);
+    for (const id of [armaElite(seedBase, p), armaSecreta(seedBase, p)]) if (id) out.add(id);
+    if (p % PISOS_ETAPA === 0 && (p < max || fin)) out.add(armaJefeEtapa(seedBase, p / PISOS_ETAPA - 1));
+  }
+  return out;
+}
+// ¿Se puede llevar esta arma a la plaza? Al retirarse, como mucho la calidad más alta de la etapa.
+export function armaValida(seedBase, pisoMax, id, {retirada = false, etapa = 0} = {}) {
+  if (typeof id !== 'string' || !TEMPLATES[id] || !armasPosibles(seedBase, pisoMax, true).has(id)) return false;
+  return !retirada || TEMPLATES[id].q <= (RANGO_Q[ETAPAS[etapa]] || RANGO_Q.cripta)[1];
+}
+
+// Tiempo mínimo creíble para limpiar un piso: cada sala de pelea (élite y portal incluidas) y, en el piso 4, el jefe.
+import {MIN_SALA, MIN_JEFE} from './plaza-calabozo.mjs';
+export function minPiso(seedBase, piso) {
+  const m = generarPiso(seedBase, piso), n = m.salas.filter((s) => s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal').length;
+  return n * MIN_SALA + (m.salas.some((s) => s.tipo === 'jefe') ? MIN_JEFE : 0);
+}
