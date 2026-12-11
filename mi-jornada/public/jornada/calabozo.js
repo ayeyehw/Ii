@@ -3,7 +3,9 @@
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
 import {CAL_OLAS, CAL_MONEDA_OLA, CAL_MONEDA_JEFE, MAZMORRAS, escalaMonstruo} from './plaza-calabozo.mjs?v=c12';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=2';
-import {combateMazmorra, setsDe, golpeMazmorra} from './plaza-stats.mjs?v=c7';
+import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
+import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
+import {ARMA_INICIAL} from './plaza-descenso.mjs?v=c13';
 import {generarMazmorra, puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c12';
 import {PODERES} from './plaza-legendarias.mjs';
 import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, vidaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=2';
@@ -246,15 +248,48 @@ export function iniciarCalabozo(dep) {
   });
 
   // ---------- estado ----------
-  const w = S.weapon && FAM[S.weapon.fam] ? S.weapon : null, fam = w ? w.fam : 'puño', F = FAM[fam], q = w?.q ?? 0;
-  const estilo = fx.estiloEfecto(q, w?.set || null, {el: w?.el, fo: w?.fo || 0}), mult = 1 + q * 0.3, EL = estilo.elemento;
-  // arma legendaria: su poder (tajo, grieta, rayos, nova, almas) y el color de su aura
-  const PODER = (w && TEMPLATES[w.k]?.poder) || null, PD = PODER ? PODERES[PODER] : null;
-  const AURA = q >= 5 ? ['#fff6c8', '#ffd84a', '#e67839'] : q >= 4 ? ['#f6dcff', '#c08af0', '#7a4b9c'] : q >= 3 ? ['#ffffff', '#bfe3ff', '#6fa2e0'] : null;
+  // El arma en la mano: en el descenso llevas dos que encontraste en la partida (sin forja ni sets de la plaza).
+  // equipar() recalcula todo lo que depende del arma; tus estadísticas y tu nivel de la plaza sí cuentan.
+  let w, fam, F, q, estilo, mult, EL, PODER, PD, AURA, LIBERA, ARCOIRIS, CB, ESP, ESPERA, base0;
   let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0;
-  // Libera (las dos armas del Guardián): el rayo arcoíris sale como escena de película
-  const LIBERA = w && (w.k === 'hx370' || w.k === 'hx379'), ARCOIRIS = w && w.k === 'hx374'; let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
-  const CB = combateMazmorra(S.stats || {}, setsDe(S.bag), fam, S.nivel?.nivel || 1, w?.fo || 0), ESP = new Set(CB.especial), ESPERA = F.espera * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
+  let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
+  let mochila = {armas: [ARMA_INICIAL], mano: 0}, armaLista = false; // las dos armas de la partida (ids) y cuál va en la mano
+  function equipar(nueva) {
+    w = nueva && FAM[nueva.fam] ? nueva : null; fam = w ? w.fam : 'puño'; F = FAM[fam]; q = w?.q ?? 0;
+    estilo = fx.estiloEfecto(q, null, {el: w?.el, fo: 0}); mult = 1 + q * 0.3; EL = estilo.elemento;
+    // arma legendaria: su poder (tajo, grieta, rayos, nova, almas) y el color de su aura
+    PODER = (w && TEMPLATES[w.k]?.poder) || null; PD = PODER ? PODERES[PODER] : null; golpesPoder = 0;
+    AURA = q >= 5 ? ['#fff6c8', '#ffd84a', '#e67839'] : q >= 4 ? ['#f6dcff', '#c08af0', '#7a4b9c'] : q >= 3 ? ['#ffffff', '#bfe3ff', '#6fa2e0'] : null;
+    // Libera (las dos armas del Guardián): el rayo arcoíris sale como escena de película
+    LIBERA = !!w && (w.k === 'hx370' || w.k === 'hx379'); ARCOIRIS = !!w && w.k === 'hx374'; disparos = 0;
+    CB = combateMazmorra(S.stats || {}, {}, fam, S.nivel?.nivel || 1, 0); ESP = new Set(CB.especial); ESPERA = F.espera * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
+    base0 = {dano: CB.dano, crit: CB.critProb};
+    if (armaLista) { CB.dano = Math.round(base0.dano * (1 + bv('filo')) * 100) / 100; CB.critProb = Math.min(0.75, base0.crit + bv('suerte')); }
+    if (armaLista) { yo.carga = null; yo.combo = 0; yo.max = Math.max(yo.max, CB.corazones); }
+  }
+  const enMano = () => armaDeTpl(mochila.armas[mochila.mano], TEMPLATES);
+  function cambiarArma() {
+    const antes = mochila.mano; mochila = cambiar(mochila); if (mochila.mano === antes) return;
+    equipar(enMano()); Audio.play('click'); flotar(TEMPLATES[w.k]?.name || '', yo.x, yo.y - 28, QCOL[q] || '#fff8e6');
+  }
+  // tomar un arma del suelo: con espacio libre se suma; si no, se cambia por la de la mano (que queda en el suelo)
+  function tomarArma(it) {
+    const r = recoger(mochila, it.id); mochila = r.estado; it.tomado = 1; equipar(enMano());
+    if (r.suelta) items.push({k: 'arma', id: r.suelta, x: it.x, y: it.y, t0: clock, nueva: false});
+    son('estrella', 0.7); flotar(TEMPLATES[it.id]?.name || '', yo.x, yo.y - 28, QCOL[TEMPLATES[it.id]?.q] || '#fff8e6');
+  }
+  // el arma del suelo sobre la que estás parado (para cambiarla con Q o el botón)
+  const armaBajo = () => items.find((it) => it.k === 'arma' && !it.tomado && Math.hypot(it.x - yo.x, it.y - yo.y) < 14);
+  function iconoArma(id, x, y, esc) { // ícono del arma desde la hoja de objetos de la plaza, centrado en (x, y)
+    const fr = TEMPLATES[id]?.icon && G.objMap?.[TEMPLATES[id].icon]; if (!fr || !G.obj) return false;
+    ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(x - fr[2] * esc / 2), Math.round(y - fr[3] * esc / 2), fr[2] * esc, fr[3] * esc); return true;
+  }
+  function armaSuelo(it) { // flota con un brillo del color de su calidad
+    const col = QCOL[TEMPLATES[it.id]?.q] || '#fff8e6', bob = Math.sin((clock - it.t0) / 260) * 1.5;
+    sombra(it.x, it.y, 6); ctx.globalAlpha = 0.35 + 0.15 * Math.sin(clock / 180); ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(it.x, it.y - 1, 9, 3.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    if (!iconoArma(it.id, it.x, it.y - 10 + bob, 0.75)) { ctx.fillStyle = col; ctx.fillRect(it.x - 2, it.y - 16 + bob, 4, 12); }
+  }
+  equipar(enMano());
   const yo = {x: 192, y: 150, hp: CB.corazones, max: CB.corazones, arm: CB.armadura, cristal: 0, rompe: 0, escudo: false, hojas: null, a: -Math.PI / 2, flip: false, inv: 0, rodar: null, rodarT: -9999, golpeT: -9999, combo: 0, carga: null, energia: 100, muerto: 0, esc: 1, escMax: 1, heridoT: -9999, escSig: 0}; // esc: escudo que se recarga si no te pegan
   let bajas = 0, maz = MAZMORRAS[dep.maz] ? dep.maz : null, ESC = {nivel: 1, hp: 1, dano: 0}, eleSel = 0, eleCajas = [];
   const miNivel = () => S.nivel?.nivel || 1;
@@ -270,7 +305,7 @@ export function iniciarCalabozo(dep) {
   // sensación: racha de bajas, cámara lenta con zoom, monedas que saltan y reliquias de los altares
   let racha = {n: 0, t: -1e9, max: 0, pop: 0}, lentoHasta = 0, lentoK = 1, zoom = null, monedas = [], oro = 0, oroPop = 0, oroCadena = 0, oroUlt = 0, oroSon = 0, cuota = 0, cuotaPor = 1, pedestal = null, anuncio = null, reliqs = [], coronaN = 0; const rel = {};
   // bendiciones de la partida: nivel de cada una, la elección abierta (el juego se queda quieto) y sus contadores
-  const bend = {}, base0 = {dano: CB.dano, crit: CB.critProb}; let eleccion = null, golpesN = 0, ataquesN = 0, brasasL = [], brasaT = 0, espinaT = 0;
+  const bend = {}; armaLista = true; let eleccion = null, golpesN = 0, ataquesN = 0, brasasL = [], brasaT = 0, espinaT = 0;
   // vida de los monstruos: tu nivel y, encima, lo que suben tus bendiciones de daño
   const hpEsc = () => ESC.hp * vidaBend(bend, F.tipo === 'disparo' || F.tipo === 'hechizo', CB.critDano);
   const bv = (k) => valorBend(bend, k), rodarMs = () => 1000 / CB.vel * (1 - bv('pies'));
@@ -378,6 +413,7 @@ export function iniciarCalabozo(dep) {
       if (eleccion) { const n = eleccion.cartas.length; if (k === 'arrowleft' || k === 'a') eleccion.sel = (eleccion.sel + n - 1) % n; else if (k === 'arrowright' || k === 'd') eleccion.sel = (eleccion.sel + 1) % n; else if (/^[1-3]$/.test(k)) elegirBend(+k - 1); else if (k === 'enter' || k === ' ' || k === 'e' || k === 'f' || k === 'j') elegirBend(eleccion.sel); e.preventDefault(); return; }
       keys.add(k);
       if (k === ' ' || k === 'shift') { rodar(); e.preventDefault(); }
+      if (k === 'q') { const it = armaBajo(); if (it) tomarArma(it); else cambiarArma(); }
       if (k === 'f' || k === 'j' || k === 'e') presionar();
     } else { keys.delete(k); if (k === 'f' || k === 'j' || k === 'e') soltar(); }
   };
@@ -385,7 +421,7 @@ export function iniciarCalabozo(dep) {
   const aMundo = (cx, cy) => [((cx * dpr) - ox) / sc, ((cy * dpr) - oy) / sc];
   const botones = () => { // en pantalla (px css)
     const u = Math.min(innerWidth, innerHeight) / 100;
-    return {salir: {x: innerWidth - u * 11, y: u * 3, r: u * 4.5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, u};
+    return {salir: {x: innerWidth - u * 11, y: u * 3, r: u * 4.5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, cambio: {x: innerWidth - u * 13, y: innerHeight - u * 40, r: u * 8}, u};
   };
   const tactil = () => tocando || matchMedia('(pointer:coarse)').matches;
   const dentro = (b, x, y) => Math.hypot(x - b.x, y - b.y) <= b.r;
@@ -395,6 +431,7 @@ export function iniciarCalabozo(dep) {
     if (eleccion) { const i = eleccion.cajas.findIndex((c) => e.clientX * dpr >= c.x && e.clientX * dpr <= c.x + c.w && e.clientY * dpr >= c.y && e.clientY * dpr <= c.y + c.h); if (i >= 0) elegirBend(i); return; }
     if (fase === 'elegir') { const c = eleCajas.find((b) => e.clientX * dpr >= b.x && e.clientX * dpr <= b.x + b.w && e.clientY * dpr >= b.y && e.clientY * dpr <= b.y + b.h); if (c?.k === 'volver') cerrar(); else if (c) elegirMaz(c.k); return; }
     if (tactil() && dentro(b.rodar, e.clientX, e.clientY)) { rodar(); return; }
+    if (tactil() && dentro(b.cambio, e.clientX, e.clientY)) { const it = armaBajo(); if (it) tomarArma(it); else cambiarArma(); return; }
     if (e.pointerType === 'mouse') { mouse = [e.clientX, e.clientY]; presionar(); return; }
     if (dentro(b.ataque, e.clientX, e.clientY)) { apunta = {id: e.pointerId, x0: e.clientX, y0: e.clientY, a: null}; presionar(true); cv.setPointerCapture(e.pointerId); return; }
     if (e.clientX < innerWidth * 0.55 && !joy) { joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY}; cv.setPointerCapture(e.pointerId); }
@@ -590,7 +627,7 @@ export function iniciarCalabozo(dep) {
     brasasL = brasasL.filter((q) => clock - q.t0 < 1500);
     for (const q of brasasL) if (clock - (q.f ?? q.t0 - 400) > 380) { q.f = clock; vfx('fuego', q.x, q.y - 3, 0.28, {desde: 200}); }
     if (brasasL.length) for (const e of objetivos()) if (brasasL.some((q) => Math.hypot(e.x - q.x, (e.y - q.y) * 1.6) < 9 + e.r)) { e.brasa = (e.brasa || 0) + Math.max(0.5, bv('brasas')) * dt; if (e.brasa >= 0.5) { const d = e.brasa; e.brasa = 0; dañar(e, d, 0, 0, false); } }
-    if (bend.iman) for (const it of items) if (!it.tomado && !it.iman && Math.hypot(yo.x - it.x, yo.y - it.y) < 70 + bv('iman')) it.iman = 60;
+    if (bend.iman) for (const it of items) if (!it.tomado && !it.iman && it.k !== 'arma' && Math.hypot(yo.x - it.x, yo.y - it.y) < 70 + bv('iman')) it.iman = 60;
   }
   function lento(k, ms) { const ahora = performance.now(); lentoK = Math.min(k, ahora < lentoHasta ? lentoK : 1); lentoHasta = Math.max(lentoHasta, ahora + ms); }
   function acercar(x, y, z, ms) { zoom = {x, y, z, t0: performance.now(), ms}; }
@@ -1142,9 +1179,9 @@ export function iniciarCalabozo(dep) {
       yo.flip = Math.cos(yo.a) < 0;
       yo.energia = Math.min(100, yo.energia + 20 * dt);
       if (yo.esc < yo.escMax && clock - yo.heridoT > 8000 && clock > yo.escSig) { yo.esc++; yo.escSig = clock + 8000; yo.escSube = clock; son('g-curar', 0.35); }
-      for (const it of items) { if (it.tomado || (it.k === 'cristal' && yo.cristal >= 2) || (it.k !== 'cristal' && yo.hp >= yo.max)) continue; const dx = yo.x - it.x, dy = yo.y - 4 - it.y, dd = Math.hypot(dx, dy);
+      for (const it of items) { if (it.tomado || it.k === 'arma' || (it.k === 'cristal' && yo.cristal >= 2) || (it.k !== 'cristal' && yo.hp >= yo.max)) continue; const dx = yo.x - it.x, dy = yo.y - 4 - it.y, dd = Math.hypot(dx, dy);
         if (dd < 70 || it.iman) { it.iman = (it.iman || 60) + 420 * dt; const v = Math.min(dd, it.iman * dt); it.x += dx / dd * v; it.y += dy / dd * v; } }
-      for (const it of items) if (!it.tomado && Math.hypot(it.x - yo.x, it.y - yo.y) < 12) { if (it.k === 'cristal' && yo.cristal >= 2) continue; it.tomado = 1; if (it.k === 'cristal') { for (let i = 0; i < 3; i++) brillo('llamaAzul', yo.x - 8 + i * 8, yo.y + 2, 0.7, {ms: 50, tras: i * 60}); yo.cristal = (yo.cristal || 0) + 1; son('g-curar'); vfx('agua', yo.x, yo.y - 8, 0.4); flotar('+1', yo.x, yo.y - 24, '#bfe3ff'); continue; } const cu = it.k === 'medio' ? 0.5 : 1; yo.hp = Math.min(yo.max, yo.hp + cu); son('g-curar'); vfx('magia', yo.x, yo.y - 12, 0.5); flotar(cu < 1 ? '+½' : '+1', yo.x, yo.y - 24, '#6fc3ff'); }
+      for (const it of items) if (!it.tomado && Math.hypot(it.x - yo.x, it.y - yo.y) < 12) { if (it.k === 'arma') { if (mochila.armas.length < 2 && it.nueva !== false) tomarArma(it); continue; } if (it.k === 'cristal' && yo.cristal >= 2) continue; it.tomado = 1; if (it.k === 'cristal') { for (let i = 0; i < 3; i++) brillo('llamaAzul', yo.x - 8 + i * 8, yo.y + 2, 0.7, {ms: 50, tras: i * 60}); yo.cristal = (yo.cristal || 0) + 1; son('g-curar'); vfx('agua', yo.x, yo.y - 8, 0.4); flotar('+1', yo.x, yo.y - 24, '#bfe3ff'); continue; } const cu = it.k === 'medio' ? 0.5 : 1; yo.hp = Math.min(yo.max, yo.hp + cu); son('g-curar'); vfx('magia', yo.x, yo.y - 12, 0.5); flotar(cu < 1 ? '+½' : '+1', yo.x, yo.y - 24, '#6fc3ff'); }
     }
     if (maz === 'catedral') efectosCatedral(dt);
     pasoMonedas(dt);
@@ -1657,6 +1694,7 @@ export function iniciarCalabozo(dep) {
       if (apunta?.a != null) { const [x, y] = P(yo.x, yo.y - 9); ctx.strokeStyle = 'rgba(255,248,230,.6)'; ctx.lineWidth = sc; ctx.setLineDash([sc * 2, sc * 3]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(apunta.a) * 60 * sc, y + Math.sin(apunta.a) * 60 * sc); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (!fin?.panel && tactil()) botonRodar(b); // en PC se rueda con espacio o shift
+    if (!fin?.panel) botonArmas(b);
     if (!fin?.panel && fase !== 'elegir') { // monedas ganadas en la partida, debajo de los corazones
       const k = Math.max(2, Math.round(u * 0.42)), y0 = u * 2.5 + 20 * k, pop = clock - oroPop < 160 ? 1 + (1 - (clock - oroPop) / 160) * 0.35 : 1;
       if (oro > 0 || monedas.length) { const cx4 = Math.round(u * 2.5 + 6 * k), cy4 = Math.round(y0 + 6 * k); for (const [c, e] of [['#14203a', 1], ['#4fa8ff', 0]]) { ctx.fillStyle = c; ctx.fillRect(cx4 - (4 + e) * k, cy4 - (3 + e) * k, (8 + 2 * e) * k, (6 + 2 * e) * k); ctx.fillRect(cx4 - (3 + e) * k, cy4 - (4 + e) * k, (6 + 2 * e) * k, (8 + 2 * e) * k); } ctx.fillStyle = '#d4f0ff'; ctx.fillRect(cx4 - 2 * k, cy4 - 3 * k, k, 2 * k); ctx.fillStyle = '#2a6fd0'; ctx.fillRect(cx4, cy4 - 2 * k, k, 4 * k); pixelText(ctx, String(oro), u * 2.5 + 13 * k, y0 + 10 * k, u * 4.4 * pop, {fill: '#6fc3ff', stroke: '#10141a', align: 'left', px: Math.max(1, u / 3)}); }
@@ -1710,6 +1748,18 @@ export function iniciarCalabozo(dep) {
   }
   // Botón de rodar: redondo, con flecha que gira al rodar y la recarga como reloj que se llena.
   const FLECHA = ['..xxxx...', '.x....x..', 'x......x.', 'x.......x', 'x.....xxx', '.x.....x.', '..x......', '...xx....'];
+  // las dos armas abajo a la derecha: la de la mano resaltada; en celular es también el botón de cambiar
+  function botonArmas(b) {
+    const c = b.cambio, u = b.u * dpr, k = Math.max(2, Math.round(u * 0.5)), x = c.x * dpr, y = c.y * dpr;
+    mochila.armas.forEach((id, i) => {
+      const mano = i === mochila.mano, s = mano ? 1 : 0.7, bx = x - (mano ? 0 : u * 9), by = y + (mano ? 0 : u * 2), lado = 22 * k * s;
+      if (A.ui) caja9(mano ? 'cajaO' : 'ranura', bx - lado / 2, by - lado / 2, lado, lado, Math.max(1, Math.round(k * 0.6)), 4);
+      ctx.save(); ctx.translate(bx, by); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = mano ? 1 : 0.7;
+      const fr = TEMPLATES[id]?.icon && G.objMap?.[TEMPLATES[id].icon]; if (fr && G.obj) { const e = lado * 0.8 / Math.max(fr[2], fr[3]); ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * e / 2, -fr[3] * e / 2, fr[2] * e, fr[3] * e); }
+      ctx.restore();
+    });
+    if (armaBajo()) pixelText(ctx, 'Q', x, y - 16 * k, u * 3, {fill: '#f7c548', stroke: '#10141a', px: u / 3});
+  }
   function botonRodar(b) {
     const rr = b.rodar, x = rr.x * dpr, y = rr.y * dpr, r = rr.r * dpr, rec = clamp((clock - yo.rodarT) / rodarMs(), 0, 1), listo2 = rec >= 1;
     if (A.ui) { // bota del pack: se hunde al rodar y se oscurece mientras recarga, de abajo hacia arriba
@@ -1886,7 +1936,7 @@ export function iniciarCalabozo(dep) {
     { const pr = propsCalabozo(); for (const r of restos) cosas.push({y: r.y - 20, d: () => { const im = pr.astillas[r.f]; ctx.save(); ctx.globalAlpha = Math.min(1, (2200 - (clock - r.t0)) / 500); ctx.translate(Math.round(r.x), Math.round(r.y - r.z)); ctx.rotate(Math.round(r.rot / (Math.PI / 2)) * Math.PI / 2); ctx.drawImage(im, -2, -2); ctx.restore(); }});
       for (const j of jarrones) if (j.hp > 0 && j.tipo && j.tipo !== 'jarron') cosas.push({y: j.y, d: () => { const im = pr[j.tipo], sh = j.golpe && clock - j.golpe < 160 ? Math.round(Math.sin((clock - j.golpe) / 20) * 1.5) : 0; sombra(j.x, j.y, j.tipo === 'caja' ? 8 : 7); ctx.drawImage(im, Math.round(j.x - im.width / 2 + sh), Math.round(j.y - im.height + 2)); }}); }
     for (const j of jarrones) if (j.hp > 0 && (!j.tipo || j.tipo === 'jarron')) cosas.push({y: j.y, d: () => { sombra(j.x, j.y, 5); if (A.jarron) { const f = (clock + j.brillo) % 5000 < 800 ? Math.floor(((clock + j.brillo) % 5000) / 50) : 0; ctx.drawImage(A.jarron, f * 16, 0, 16, 16, j.x - 8, j.y - 15, 16, 16); } }});
-    for (const it of items) if (!it.tomado) cosas.push({y: it.y, d: () => { if (A.cor) cor(it.k === 'cristal' ? 24 : it.k === 'medio' ? 23 : 25, it.x - 8, it.y - 14 + Math.sin(clock / 200) * 1.5, 1); else if (A.ui) ui('chico', it.x - 8, it.y - 14 + Math.sin(clock / 200) * 1.5, 1); else corazon(Math.round(it.x - 3), Math.round(it.y - 8 + Math.sin(clock / 200) * 1.5), 1, true); }});
+    for (const it of items) if (!it.tomado) cosas.push({y: it.y, d: () => { if (it.k === 'arma') { armaSuelo(it); return; } if (A.cor) cor(it.k === 'cristal' ? 24 : it.k === 'medio' ? 23 : 25, it.x - 8, it.y - 14 + Math.sin(clock / 200) * 1.5, 1); else if (A.ui) ui('chico', it.x - 8, it.y - 14 + Math.sin(clock / 200) * 1.5, 1); else corazon(Math.round(it.x - 3), Math.round(it.y - 8 + Math.sin(clock / 200) * 1.5), 1, true); }});
     for (const m of ene) cosas.push({y: m.y, d: () => { if (m.k === 'P' || m.k === 'O') dibujarCatedral(m); else if (m.k === 'g') dibujarGargola(m); else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); if (ENEM[m.k].spr) dibujarSpr(m); else dibujarZombi(m); } if (!m.muerto && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } }});
     if (jefe) cosas.push({y: jefe.y, d: cat ? dibujarKiki : dibujarJefe});
     if (cofre) cosas.push({y: cofre.y, d: () => { // cofre del tesoro (arte temporal, ver calabozo/temporal/cofre/LEEME.md): se abre en 4 cuadros
@@ -1932,6 +1982,6 @@ export function iniciarCalabozo(dep) {
     },
     cerrar,
     // solo para pruebas automáticas
-    prueba: {bend: () => ({...bend}), eleccion: () => eleccion && eleccion.cartas.map((c) => ({...c})), abrirBend(n = 1) { abrirEleccion(n); return !!eleccion; }, elegirBend(i) { if (eleccion) eleccion.t0 = -1e9; elegirBend(i); }, hueso: () => yo.hueso || 0, cristal: () => yo.cristal, critProb: () => CB.critProb, racha(n) { racha.n = n; racha.t = clock; racha.pop = clock; }, uno() { const e = objetivos()[0]; if (e) dañar(e, 999, 0, 4); return !!e; }, juice: () => ({racha: racha.n, max: racha.max, oro, monedas: monedas.length, reliqs: [...reliqs], pedestal: pedestal ? {x: pedestal.x, y: pedestal.y, k: pedestal.r.k, tomado: !!pedestal.tomado} : null, cuota, lento: performance.now() < lentoHasta, zoom: !!zoom, dano: CB.dano, max2: yo.max}), peli: () => !!peli, lanzarPeli: (a = 0, arco = false) => pelicula(a, 50, arco), pant: (x, y) => [...P(x, y).map((v) => v / dpr), sc / dpr], brillo(n, x, y, e, o) { brillo(n, x, y, e, o); }, brillos: () => brillos.map((b) => b.n), trampas: () => { const sa = salaAct(); return {hoyos: hoyosAct(), muros: sa?.muros || [], arriba: murosAct().length, pinchos: sa?.pinchos || [], troneras: sa?.troneras || [], grietas: sa?.grietas || [], rotas: [...trampas.rotas]}; }, props: () => jarrones.map((j) => ({x: j.x, y: j.y, tipo: j.tipo || 'jarron', hp: j.hp})), restos: () => restos.length, mapa: () => mapa && {salaId, tipo: salaAct()?.tipo, limpias: [...limpias], salas: mapa.salas.map((x) => ({id: x.id, tipo: x.tipo, tema: x.tema, gx: x.gx, gy: x.gy})), puertas: salaAct() ? salidas() : {}}, irA(id) { entrarSala(id, null); }, herirJefe(n) { if (jefe && !jefe.entrando) dañar(jefe, n, 0, 0, false); }, jefe: () => jefe && {hp: jefe.hp, max: jefe.max, st: jefe.st, f2: !!jefe.f2}, jefeXY: () => jefe && {x: jefe.x, y: jefe.y}, deco: () => deco.map((q) => ({tipo: q.tipo, caja: q.caja})), balas: () => balas.filter((b) => !b.mia).map((b) => ({x: b.x, y: b.y, vx: b.vx, vy: b.vy})), marcas: () => marcas.filter((m) => !m.sinDano).map((m) => ({x: m.x, y: m.y, r: m.r})), ondas: () => ondas.length, efc: () => efc.length, ene: () => ene.map((e) => ({k: e.k, st: e.st, hp: e.hp, x: Math.round(e.x), y: Math.round(e.y)})), campana() { if (salaAct()?.campanas) tocarCampana(0); return ene.filter((e) => e.aturde > clock).length; }, matar() { for (const e of ene) if (e.st === 'oculto' || e.st === 'sale') e.st = 'anda'; for (const e of objetivos()) dañar(e, 999, 0, 0); for (const s of spawnCola) if (!s.hecho) { s.hecho = 1; } }, estado: () => ({x: yo.x, y: yo.y, fase, ola, hp: yo.hp, jefe: jefe && {hp: jefe.hp, st: jefe.st}, ene: ene.filter((e) => !e.muerto).length, run, premio, objeto, panel: !!fin?.panel}), dios() { yo.dios = true; }, vida(h, c = 0, a = yo.arm) { yo.hp = h; yo.cristal = c; yo.arm = a; }, caer() { yo.dios = false; yo.inv = 0; yo.hp = 1; herirme(1); }, pos(x, y) { yo.x = x; yo.y = y; }, poder: () => ({poder: PODER, golpes: golpesPoder, especiales: balas.filter((b) => b.tajo || b.alma).length, grietas: grietas.length, fx: fxs.map((f) => f.k).filter((k) => k !== 'pv')})},
+    prueba: {darArma(id) { items.push({k: 'arma', id, x: yo.x, y: yo.y, t0: clock}); }, armas: () => ({...mochila, mano: mochila.mano, k: w?.k}), cambiar() { cambiarArma(); }, tomar() { const it = armaBajo(); if (it) tomarArma(it); return !!it; }, bend: () => ({...bend}), eleccion: () => eleccion && eleccion.cartas.map((c) => ({...c})), abrirBend(n = 1) { abrirEleccion(n); return !!eleccion; }, elegirBend(i) { if (eleccion) eleccion.t0 = -1e9; elegirBend(i); }, hueso: () => yo.hueso || 0, cristal: () => yo.cristal, critProb: () => CB.critProb, racha(n) { racha.n = n; racha.t = clock; racha.pop = clock; }, uno() { const e = objetivos()[0]; if (e) dañar(e, 999, 0, 4); return !!e; }, juice: () => ({racha: racha.n, max: racha.max, oro, monedas: monedas.length, reliqs: [...reliqs], pedestal: pedestal ? {x: pedestal.x, y: pedestal.y, k: pedestal.r.k, tomado: !!pedestal.tomado} : null, cuota, lento: performance.now() < lentoHasta, zoom: !!zoom, dano: CB.dano, max2: yo.max}), peli: () => !!peli, lanzarPeli: (a = 0, arco = false) => pelicula(a, 50, arco), pant: (x, y) => [...P(x, y).map((v) => v / dpr), sc / dpr], brillo(n, x, y, e, o) { brillo(n, x, y, e, o); }, brillos: () => brillos.map((b) => b.n), trampas: () => { const sa = salaAct(); return {hoyos: hoyosAct(), muros: sa?.muros || [], arriba: murosAct().length, pinchos: sa?.pinchos || [], troneras: sa?.troneras || [], grietas: sa?.grietas || [], rotas: [...trampas.rotas]}; }, props: () => jarrones.map((j) => ({x: j.x, y: j.y, tipo: j.tipo || 'jarron', hp: j.hp})), restos: () => restos.length, mapa: () => mapa && {salaId, tipo: salaAct()?.tipo, limpias: [...limpias], salas: mapa.salas.map((x) => ({id: x.id, tipo: x.tipo, tema: x.tema, gx: x.gx, gy: x.gy})), puertas: salaAct() ? salidas() : {}}, irA(id) { entrarSala(id, null); }, herirJefe(n) { if (jefe && !jefe.entrando) dañar(jefe, n, 0, 0, false); }, jefe: () => jefe && {hp: jefe.hp, max: jefe.max, st: jefe.st, f2: !!jefe.f2}, jefeXY: () => jefe && {x: jefe.x, y: jefe.y}, deco: () => deco.map((q) => ({tipo: q.tipo, caja: q.caja})), balas: () => balas.filter((b) => !b.mia).map((b) => ({x: b.x, y: b.y, vx: b.vx, vy: b.vy})), marcas: () => marcas.filter((m) => !m.sinDano).map((m) => ({x: m.x, y: m.y, r: m.r})), ondas: () => ondas.length, efc: () => efc.length, ene: () => ene.map((e) => ({k: e.k, st: e.st, hp: e.hp, x: Math.round(e.x), y: Math.round(e.y)})), campana() { if (salaAct()?.campanas) tocarCampana(0); return ene.filter((e) => e.aturde > clock).length; }, matar() { for (const e of ene) if (e.st === 'oculto' || e.st === 'sale') e.st = 'anda'; for (const e of objetivos()) dañar(e, 999, 0, 0); for (const s of spawnCola) if (!s.hecho) { s.hecho = 1; } }, estado: () => ({x: yo.x, y: yo.y, fase, ola, hp: yo.hp, jefe: jefe && {hp: jefe.hp, st: jefe.st}, ene: ene.filter((e) => !e.muerto).length, run, premio, objeto, panel: !!fin?.panel}), dios() { yo.dios = true; }, vida(h, c = 0, a = yo.arm) { yo.hp = h; yo.cristal = c; yo.arm = a; }, caer() { yo.dios = false; yo.inv = 0; yo.hp = 1; herirme(1); }, pos(x, y) { yo.x = x; yo.y = y; }, poder: () => ({poder: PODER, golpes: golpesPoder, especiales: balas.filter((b) => b.tajo || b.alma).length, grietas: grietas.length, fx: fxs.map((f) => f.k).filter((k) => k !== 'pv')})},
   };
 }
