@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.12', fecha: '11 de diciembre', titulo: 'Entran los jefes',
+    resumen: 'Cada jefe ahora se presenta como corresponde antes de pelear.',
+    notas: [
+      ['nuevo', 'La sala se apaga, el jefe cae y su *nombre se escribe letra por letra* con su apodo.'],
+      ['mejora', 'Barra de vida del jefe nueva: se llena al empezar y deja ver *cuánto le acabas de quitar*.'],
+      ['arreglo', 'En grupo, los *jarrones, cajas y barriles* rotos se ven rotos para todos.'],
+    ],
+  },
+  {
     v: '1.11', fecha: '11 de diciembre', titulo: 'Al calabozo en grupo',
     resumen: 'Baja con hasta 3 compañeros: mismo calabozo, mismos monstruos, cada uno con su botín.',
     notas: [
