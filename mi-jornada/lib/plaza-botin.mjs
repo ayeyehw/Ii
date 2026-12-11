@@ -16,21 +16,21 @@ const rango = (maz) => RANGO_Q[maz] || RANGO_Q.cripta;
 export const armasDe = (maz) => { const [lo, hi] = rango(maz); return ARMAS.filter((a) => a[3] >= lo && a[3] <= hi).map((a) => a[0]); };
 
 // elige con peso: las de su elemento valen el triple
-function elegir(maz, ids, rng) {
+export function elegirArma(maz, ids, rng) {
   const el = ELEM[maz] || [], w = ids.map((id) => (el.includes(TEMPLATES[id].el ?? null) ? 3 : 1));
   let r = rng() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ids.length; i++) if ((r -= w[i]) < 0) return ids[i];
   return ids[ids.length - 1];
 }
 export const LEGENDARIAS = ARMAS.filter((a) => a[3] === 5).map((a) => a[0]);
-export const armaLegendaria = (maz, rng = Math.random) => elegir(maz, LEGENDARIAS, rng);
+export const armaLegendaria = (maz, rng = Math.random) => elegirArma(maz, LEGENDARIAS, rng);
 const leg = (maz) => PROB_LEG[maz] ?? PROB_LEG.cripta;
-export const armaJefe = (maz, rng = Math.random) => (rng() < leg(maz) ? armaLegendaria(maz, rng) : elegir(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng));
+export const armaJefe = (maz, rng = Math.random) => (rng() < leg(maz) ? armaLegendaria(maz, rng) : elegirArma(maz, armasDe(maz).filter((id) => TEMPLATES[id].q === rango(maz)[1]), rng));
 // cofre: casi siempre una de calidad bajo la del jefe; una de cada diez, la del jefe; muy rara vez, una legendaria
 export function armaCofre(maz, rng = Math.random) {
   if (rng() < leg(maz) / 5) return armaLegendaria(maz, rng);
   const hi = rango(maz)[1], top = rng() < 0.1;
-  return elegir(maz, armasDe(maz).filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
+  return elegirArma(maz, armasDe(maz).filter((id) => (top ? TEMPLATES[id].q === hi : TEMPLATES[id].q < hi)), rng);
 }
 
 // cuántos cofres y salas secretas tiene el mapa de esa partida (tope de lo que el navegador puede reclamar)

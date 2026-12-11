@@ -41,3 +41,54 @@ test('generarMazmorra sin opciones sigue igual', () => {
   let s = ''; for (const m of ['cripta', 'catedral', 'fortaleza', 'infierno']) for (const x of [1, 123, 999]) s += JSON.stringify(generarMazmorra(x, m));
   assert.equal(createHash('sha1').update(s).digest('hex'), '592b521ae843aafac5be1b7e42322f592b0073bd');
 });
+
+import {ARMA_INICIAL, MITICAS, armaDescenso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, armasPosibles, armaValida} from '../lib/plaza-descenso.mjs';
+import {TEMPLATES} from '../lib/plaza-catalog.mjs';
+import {azar} from '../lib/plaza-salas.mjs';
+import {RANGO_Q} from '../lib/plaza-botin.mjs';
+
+test('arma inicial: espada común', () => { assert.equal(ARMA_INICIAL, 'hx044'); assert.equal(TEMPLATES.hx044.fam, 'espada'); assert.equal(TEMPLATES.hx044.q, 1); });
+test('ofertas: deterministas, sin cofre al empezar etapa', () => {
+  assert.deepEqual(ofertaCofre(9, 1), []); assert.deepEqual(ofertaCofre(9, 5), []); assert.deepEqual(ofertaCofre(9, 13), []);
+  const o = ofertaCofre(9, 2); assert.equal(o.length, 3); assert.deepEqual(o, ofertaCofre(9, 2));
+  assert.deepEqual(o.map((c) => c.k), ['arma', 'arma', 'bend']);
+  assert.ok(o.slice(0, 2).every((c) => TEMPLATES[c.id]?.slot === 'arma'));
+  assert.notEqual(o[0].id, o[1].id);
+});
+test('legendarias solo desde la fortaleza; míticas solo en el infierno', () => {
+  const r = azar(1); let legF = 0, mitI = 0;
+  for (let i = 0; i < 4000; i++) {
+    for (const t of ['cofre', 'elite', 'secreta', 'jefe']) {
+      assert.ok(TEMPLATES[armaDescenso('cripta', t, r)].q < 5);
+      assert.ok(TEMPLATES[armaDescenso('catedral', t, r)].q < 5);
+      const f = armaDescenso('fortaleza', t, r); assert.ok(!MITICAS.includes(f)); if (TEMPLATES[f].q === 5) legF++;
+      if (MITICAS.includes(armaDescenso('infierno', t, r))) mitI++;
+    }
+  }
+  assert.ok(legF > 0 && mitI > 0);
+});
+test('élite y secreta: solo si el piso las tiene', () => {
+  for (let s = 1; s < 30; s++) for (let p = 1; p <= 16; p++) {
+    const m = generarPiso(s, p);
+    assert.equal(armaElite(s, p) !== null, m.salas.some((x) => x.tipo === 'elite'));
+    assert.equal(armaSecreta(s, p) !== null, m.salas.some((x) => x.tipo === 'secreta'));
+  }
+});
+test('armasPosibles: solo lo que se pudo ofrecer hasta ese piso', () => {
+  const s = 31, p3 = armasPosibles(s, 3);
+  assert.ok(p3.has(ARMA_INICIAL) && p3.has(ofertaCofre(s, 2)[0].id) && p3.has(ofertaCofre(s, 3)[1].id));
+  assert.ok(!p3.has(ofertaCofre(s, 4)[0].id) || [...ofertaCofre(s, 2), ...ofertaCofre(s, 3)].some((c) => c.id === ofertaCofre(s, 4)[0].id) || armaElite(s, 1) === ofertaCofre(s, 4)[0].id);
+  const j = armaJefeEtapa(s, 0);
+  assert.ok(armasPosibles(s, 4, true).has(j));
+  assert.ok(armasPosibles(s, 5).has(j));
+});
+test('armaValida: id inventado no, retirada con tope de calidad de la etapa', () => {
+  assert.equal(armaValida(31, 16, 'hx999', {retirada: false, etapa: 3}), false);
+  assert.equal(armaValida(31, 16, 'nada', {retirada: false, etapa: 3}), false);
+  assert.equal(armaValida(31, 4, ARMA_INICIAL, {retirada: true, etapa: 0}), true);
+  for (let s = 1; s < 60; s++) {
+    const alta = [...armasPosibles(s, 12, true)].find((id) => TEMPLATES[id].q > RANGO_Q.fortaleza[1]);
+    if (alta) { assert.equal(armaValida(s, 12, alta, {retirada: true, etapa: 2}), false); assert.equal(armaValida(s, 12, alta, {retirada: false, etapa: 3}), true); return; }
+  }
+  assert.fail('no salió ninguna arma sobre el tope en 60 semillas');
+});
