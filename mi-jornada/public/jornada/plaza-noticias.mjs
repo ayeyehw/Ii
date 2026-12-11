@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.14', fecha: '11 de diciembre', titulo: 'Golpes que pesan',
+    resumen: 'El calabozo se siente más: golpes, cofres y un visitante dorado.',
+    notas: [
+      ['mejora', 'Cada golpe frena el mundo un instante y las bajas *salen volando* y dejan su mancha en el piso.'],
+      ['nuevo', 'Los cofres *tiemblan antes de abrirse* y sueltan un rayo del color de su rareza. Si es legendario, el arma gira en el aire.'],
+      ['nuevo', 'A veces aparece el *duende del tesoro*: huye soltando monedas y, si lo atrapas, deja un cofre.'],
+    ],
+  },
+  {
     v: '1.13', fecha: '11 de diciembre', titulo: 'Frente al portal',
     resumen: 'Ahora el grupo se arma en el bosque, frente al portal.',
     notas: [
