@@ -26,7 +26,7 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
 - Se puede jugar en la colación: la partida se guarda al terminar cada etapa.
 
 ## No metas
-- Multijugador o cooperativo dentro de la mazmorra.
+- (Ya no es no-meta: el usuario pidió multijugador; ver sección 9.)
 - Mover la pelea al servidor.
 - Cambiar la plaza: el nivel, la XP, la armería, la forja y el jefe semanal siguen igual.
 - Arte nuevo de monstruos o salas: se usa el de las 4 mazmorras que ya existen.
@@ -167,8 +167,7 @@ sensación de "una partida más": cada bajada arma un personaje distinto, y lleg
 El usuario pidió: "no me importa que haya 40, pero que las 40 se sientan distintas, como en Soul Knight o Isaac". Hoy
 hay 381 armas, pero solo 8 formas de pelear (familias); dentro de una familia solo cambian nombre, daño, elemento e ícono.
 
-- **Orden:** primero la pieza 1 (descenso por etapas con las armas de hoy en los cofres). Después esta pieza, que
-  reemplaza el contenido de los cofres por las 40 armas nuevas. *Propuesta mía,* así el roguelike se juega pronto.
+- **Orden:** ver "Orden de entrega" al final. Esta pieza reemplaza el contenido de los cofres por las 40 armas nuevas.
 - **En la mazmorra** cada arma tiene su comportamiento propio. **En la plaza (decidido por el usuario)** se comporta como
   su familia (`FAM`): la escopeta pega como un `tirador`, el látigo como una `lanza`. El servidor no programa
   comportamientos nuevos.
@@ -236,6 +235,48 @@ Míticas (ya existen)
   en el látigo), se aplica a su golpe más cercano o no sale en las cartas mientras se use esa arma; queda al builder.
 - **Balance:** queda al builder con el jugador automático. Meta: ninguna arma es siempre la mejor; cada una gana en algún
   tipo de sala.
+
+## 9. Tercera pieza: multijugador como Soul Knight / Isaac
+Pedido del usuario: "hazlo igual que el Soul y el Isaac el multijugador", y que no se sienta lag. Todo lo de esta sección
+es *propuesta mía* siguiendo ese pedido.
+
+- **Grupo de 1 a 4.** Al entrar por el portal del bosque eliges "Solo" o "Grupo". En "Grupo" se abre una sala de espera
+  con tu personaje; los jugadores que estén en la plaza ven el grupo abierto en el portal y entran tocándolo. Quien lo
+  creó (el anfitrión) aprieta "Bajar" cuando quiere. Sin códigos ni invitaciones aparte.
+- **Una partida compartida:** todos bajan juntos el mismo mapa (la semilla es del anfitrión). Cada uno lleva sus 2 armas,
+  sus bendiciones y su vida. Los cofres y altares son **por jugador**: cada uno elige sus propias cartas (nadie le quita
+  el arma a otro). Las monedas que caen son para quien las recoge.
+- **Caer y revivir (como Soul Knight):** si te quedas sin vida caes al suelo; un compañero te revive quedándose 2 s a tu
+  lado y vuelves con 2 corazones. Si caen todos, la partida termina para el grupo. Al pasar de piso los caídos reviven.
+- **Puertas y portal:** la sala se cierra con todos adentro (quien quedó afuera es llevado a la puerta, como en Isaac). El
+  portal se usa cuando todos los vivos están encima. La pregunta "Seguir / Volver" la responde cada uno: quien vuelve se
+  lleva su arma y sale; el resto sigue.
+- **Dificultad:** más vida de los monstruos con más jugadores: ×(1 + 0,6 por jugador extra). El builder lo ajusta.
+- **Cómo se evita el lag:**
+  - El teléfono del anfitrión calcula monstruos, jefe y balas enemigas, con el código actual del calabozo.
+  - Cada teléfono mueve a su propio personaje **al instante** (predicción): moverse, rodar y atacar nunca esperan a la red.
+  - Lo que manda cada uno: posición, ángulo y ataques, ~15 veces por segundo. Lo que manda el anfitrión: estado de
+    monstruos y balas, ~15 veces por segundo, solo lo que cambió.
+  - Los demás jugadores y los monstruos se dibujan **interpolados ~100 ms atrás**, así se mueven suaves aunque la red
+    tenga saltos.
+  - Al pegarle a un monstruo, el número, el destello y el sonido salen **al instante** en tu pantalla; el anfitrión
+    descuenta la vida y lo confirma.
+  - Los golpes que te dan los decide **tu** teléfono con lo que ve (como Soul Knight): si esquivaste en tu pantalla, no te
+    pegó.
+  - El servidor de la plaza solo reenvía los mensajes del grupo (no calcula la pelea).
+  - Si el anfitrión se desconecta, otro jugador del grupo pasa a ser anfitrión con el último estado.
+- **Servidor:** sigue abriendo, validando y pagando cada partida **por jugador** como en la pieza 1 (cada uno tiene su
+  `calRun`). Para un grupo, el servidor guarda el grupo (miembros, anfitrión, semilla) y reenvía.
+- **Guardar:** en grupo, cada jugador guarda su avance por etapa igual que solo. Si alguien se desconecta y vuelve
+  mientras el grupo sigue, vuelve a entrar al grupo; si el grupo ya no existe, retoma solo desde su etapa guardada.
+- **Récords:** el piso más hondo cuenta para cada miembro; el tiempo más rápido se anota en una tabla aparte de grupos
+  (con los nombres del grupo).
+
+## Orden de entrega (pedido del usuario: terminar uno, publicar, terminar otro, publicar)
+1. **Pieza 1 — Descenso para un jugador** (secciones 1-7). Se publica al terminarla.
+2. **Pieza 2 — Multijugador** (sección 9). Va antes que las armas para que cada arma nueva nazca sabiendo sincronizarse.
+   Se publica al terminarla.
+3. **Pieza 3 — Las 40 armas** (sección 8). Se publica al terminarla.
 
 ## Lo que queda al builder
 - Los números exactos de vida, daño y cantidad por piso, y los tiempos mínimos del servidor, ajustados con el jugador
