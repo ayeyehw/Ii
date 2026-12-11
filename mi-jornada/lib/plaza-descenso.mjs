@@ -82,3 +82,10 @@ export function armaValida(seedBase, pisoMax, id, {retirada = false, etapa = 0} 
   if (typeof id !== 'string' || !TEMPLATES[id] || !armasPosibles(seedBase, pisoMax, true).has(id)) return false;
   return !retirada || TEMPLATES[id].q <= (RANGO_Q[ETAPAS[etapa]] || RANGO_Q.cripta)[1];
 }
+
+// Tiempo mínimo creíble para limpiar un piso: cada sala de pelea (élite y portal incluidas) y, en el piso 4, el jefe.
+import {MIN_SALA, MIN_JEFE} from './plaza-calabozo.mjs';
+export function minPiso(seedBase, piso) {
+  const m = generarPiso(seedBase, piso), n = m.salas.filter((s) => s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal').length;
+  return n * MIN_SALA + (m.salas.some((s) => s.tipo === 'jefe') ? MIN_JEFE : 0);
+}

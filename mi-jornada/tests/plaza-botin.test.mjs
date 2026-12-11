@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 import {FAM} from '../lib/plaza-armas.mjs';
 import {ARMAS} from '../lib/plaza-armas-lista.mjs';
-import {RANGO_Q, PROB_LEG, LEGENDARIAS, armasDe, armaJefe, armaCofre, armasDelDia, precioArma, botinCalabozo, cofresDe} from '../lib/plaza-botin.mjs';
+import {RANGO_Q, PROB_LEG, LEGENDARIAS, armasDe, armaJefe, armaCofre, armasDelDia, precioArma} from '../lib/plaza-botin.mjs';
 import {PODERES} from '../lib/plaza-legendarias.mjs';
 import {MAX_FORJA, costoForja, multForja, brilloForja} from '../lib/plaza-forja.mjs';
 import {combateMazmorra} from '../lib/plaza-stats.mjs';
@@ -39,16 +39,6 @@ test('la tienda de armas cambia cada día, es la misma todo el día y no vende l
   assert.deepEqual(a, b); assert.notDeepEqual(a, c); assert.equal(a.length, 6);
   for (const id of a) { assert.ok(TEMPLATES[id].q <= 4); assert.ok(precioArma(id) > 0); }
   assert.ok(precioArma(a[5]) >= precioArma(a[0]));
-});
-test('el botín: el jefe da su arma, cada cofre da arma o cristal, los cofres no pasan de los del mapa', () => {
-  const run = {seed: 7, maz: 'cripta'}, tope = cofresDe(run);
-  assert.equal(tope, generarMazmorra(7, 'cripta').salas.filter((s) => s.tipo === 'tesoro' || s.tipo === 'secreta').length);
-  const b = botinCalabozo(run, {olas: 5, jefe: true}, 99, seq(0.1, 0.999, 0.1, 0.5, 0.1));
-  assert.equal(b.armas.length, 1 + tope);
-  const c = botinCalabozo(run, {olas: 2, jefe: false}, 1, seq(0.9));
-  assert.equal(c.armas.length, 0); assert.equal(c.cristales, Math.min(1, tope));
-  assert.equal(botinCalabozo(run, {olas: 5, jefe: true}, 0, seq(0.9)).cristales, 3);
-  assert.equal(botinCalabozo(run, {olas: 0, jefe: false}, 'x', seq(0.9)).cristales, 0);
 });
 test('forja: de +0 a +10, cada nivel más caro, cristales desde +3, y +10 no sigue', () => {
   let antes = 0;

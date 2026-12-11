@@ -92,3 +92,11 @@ test('armaValida: id inventado no, retirada con tope de calidad de la etapa', ()
   }
   assert.fail('no salió ninguna arma sobre el tope en 60 semillas');
 });
+
+import {minPiso} from '../lib/plaza-descenso.mjs';
+test('minPiso cuenta las salas de pelea y el jefe', () => {
+  for (const p of [3, 4]) {
+    const m = generarPiso(5, p), n = m.salas.filter((x) => ['pelea', 'elite', 'portal'].includes(x.tipo)).length;
+    assert.equal(minPiso(5, p), n * 6000 + (p === 4 ? 5000 : 0));
+  }
+});

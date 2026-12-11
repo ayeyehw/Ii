@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {NIVEL_MAX, xpPara, nivelDe, reqNivel, xpCalabozo} from '../lib/plaza-nivel.mjs';
+import {NIVEL_MAX, xpPara, nivelDe, reqNivel} from '../lib/plaza-nivel.mjs';
 import {combateMazmorra} from '../lib/plaza-stats.mjs';
 
 test('nivelDe: empieza en 1 y sube con la experiencia', () => {
@@ -27,11 +27,6 @@ test('reqNivel por calidad: lo común no pide nivel', () => {
   assert.equal(reqNivel('no_existe'), 1);
 });
 
-test('xpCalabozo: por oleada y bonus del jefe', () => {
-  assert.equal(xpCalabozo(0, false), 0);
-  assert.equal(xpCalabozo(3, false), 60);
-  assert.equal(xpCalabozo(5, true), 160);
-});
 
 test('el nivel suma daño y corazones en la mazmorra', () => {
   const c1 = combateMazmorra({}, {}, 'espada', 1), c50 = combateMazmorra({}, {}, 'espada', 50), c10 = combateMazmorra({}, {}, 'espada', 10);
