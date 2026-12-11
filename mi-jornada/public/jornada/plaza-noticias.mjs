@@ -2,6 +2,15 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.13', fecha: '11 de diciembre', titulo: 'Frente al portal',
+    resumen: 'Ahora el grupo se arma en el bosque, frente al portal.',
+    notas: [
+      ['nuevo', 'El portal se abre en pantalla completa: cada uno *se para en una piedra* frente a él.'],
+      ['nuevo', 'Los grupos abiertos esperan como *estandartes*: tócalo para unirte.'],
+      ['mejora', 'Para bajar, *mantén presionado el portal*. Bajan todos juntos.'],
+    ],
+  },
+  {
     v: '1.12', fecha: '11 de diciembre', titulo: 'Entran los jefes',
     resumen: 'Cada jefe ahora se presenta como corresponde antes de pelear.',
     notas: [
