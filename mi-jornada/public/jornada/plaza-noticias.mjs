@@ -2,6 +2,16 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.8', fecha: '11 de diciembre', titulo: 'El descenso',
+    resumen: 'El calabozo es ahora una sola mazmorra larga: baja todo lo que puedas.',
+    notas: [
+      ['nuevo', '*4 etapas y 16 pisos*: cripta, catedral, fortaleza e infierno. Cruza el portal de cada piso.'],
+      ['nuevo', 'Las armas se encuentran *adentro*: cofres, élites y salas secretas. Lleva dos y cambia con Q.'],
+      ['nuevo', 'Tras cada jefe eliges: *seguir bajando* o volver a la plaza con *una de tus armas*.'],
+      ['mejora', 'Récords nuevos: *el más hondo* y *el más rápido* en ganar el descenso.'],
+    ],
+  },
+  {
     v: '1.7', fecha: '10 de diciembre', titulo: 'Legendarias de verdad',
     resumen: 'Las armas legendarias ya no son solo bonitas: su poder también vale en la plaza.',
     notas: [

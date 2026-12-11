@@ -1,6 +1,6 @@
 // Conexión de la casa con la plaza: el servidor de verdad (WebSocket) o la demo (?demo), que corre
 // la misma lógica del servidor aquí mismo, con compañeros simulados que vienen de visita.
-import {createRoom, join, handle} from './plaza-core.mjs?v=21';
+import {createRoom, join, handle} from './plaza-core.mjs?v=23';
 import {rollItem, addItem, bagOf} from './plaza-items.mjs';
 import {gridDe} from './plaza-casas.mjs';
 import {MUEBLES, findPath, cellsOf, isFree} from './casa-core.mjs';

@@ -2,8 +2,8 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=5';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=22';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=6';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=23';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -12,7 +12,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=61';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=62';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -20,10 +20,10 @@ import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {TABLON_JEFE} from './plaza-jefe.mjs';
 import {CARTEL_RECORDS} from './plaza-records.mjs';
-import {MAZMORRAS} from './plaza-calabozo.mjs?v=c12';
+import {etapaDe} from './plaza-descenso.mjs?v=c13';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
-import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=1';
+import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -161,7 +161,9 @@ function onMsg(m) {
     case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
     case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
     case 'records': S.records = m; if (!$('records').hidden) renderRecords(); break;
-    case 'recordCal': if (m.nuevo) { if (m.name !== S.players.get(S.me)?.name) toast(`${m.name} hizo el récord de la ${MAZMORRAS[m.maz]?.nombre || 'mazmorra'}: ${reloj(m.ms)}`, true); } else toast(m.puesto === 1 ? `¡Récord de la semana! ${reloj(m.ms)}` : `Quedaste ${m.puesto}.º en los récords: ${reloj(m.ms)}`, true); break;
+    case 'recordCal': { const v = m.tipo === 'hondo' ? pisoTxt(m.piso) : reloj(m.ms);
+      if (m.nuevo) { if (m.name !== S.players.get(S.me)?.name) toast(m.tipo === 'hondo' ? `${m.name} llegó más hondo que nadie: ${v}` : `${m.name} hizo el récord de la mazmorra: ${v}`, true); }
+      else toast(m.puesto === 1 ? `¡Récord de la semana! ${v}` : `Quedaste ${m.puesto}.º en los récords: ${v}`, true); break; }
     case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
     case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
@@ -484,20 +486,21 @@ function drawAvisoJefe(t) {
 }
 // tiempo de una partida: 4:07
 const reloj = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-let recTab = 'cripta';
+let recTab = 'hondo';
+const pisoTxt = (p) => { const E = etapaDe(p); return `${E.etapa + 1}-${E.n}`; }; // piso 6 → 2-2
 function renderRecords() {
   const m = S.records, tabs = $('recTabs'), list = $('recLista'); tabs.replaceChildren(); list.replaceChildren();
-  for (const [k, z] of Object.entries(MAZMORRAS)) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recTab ? ' sel' : ''); b.textContent = z.nombre;
+  for (const [k, nom] of [['hondo', 'Más hondo'], ['tiempo', 'Más rápido']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recTab ? ' sel' : ''); b.textContent = nom;
     b.onclick = () => { recTab = k; Audio.play('click'); renderRecords(); }; tabs.append(b);
   }
-  const l = m?.maz?.[recTab] || [];
+  const l = m?.[recTab] || [];
   l.forEach((d, i) => {
     const li = document.createElement('li'), n = document.createElement('b'), c = document.createElement('span'), pu = document.createElement('span');
-    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = reloj(d.ms);
+    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = recTab === 'hondo' ? pisoTxt(d.piso) : reloj(d.ms);
     li.append(pu, charCanvas(d.look?.c ?? 0, {size: 32}), n, c); list.append(li);
   });
-  $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? 'Nadie ha botado al jefe esta semana. El récord está libre.' : '…';
+  $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? (recTab === 'hondo' ? 'Nadie ha bajado esta semana.' : 'Nadie ha ganado esta semana.') : '…';
   const dias = m ? Math.max(1, Math.ceil(m.fin / 86400000)) : 0;
   $('recFin').textContent = m ? `Se borra el lunes (${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}).` : '';
 }
