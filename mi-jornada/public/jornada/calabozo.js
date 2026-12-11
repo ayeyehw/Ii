@@ -6,10 +6,10 @@ import {RANGO_Q} from './plaza-botin.mjs?v=c13';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=2';
 import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
-import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA} from './plaza-descenso.mjs?v=c13';
+import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA} from './plaza-descenso.mjs?v=c14';
 import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c13';
 import {PODERES} from './plaza-legendarias.mjs';
-import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, vidaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=2';
+import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=2';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
   'pilar-sale', 'pilar-anda', 'pilar-salta', 'pilar-oculto', 'pilar-bala', 'ojo-quieto', 'ojo-pliega', 'ojo-herido', 'ojo-aro', 'ojo-punta',
@@ -255,6 +255,7 @@ export function iniciarCalabozo(dep) {
   let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0;
   let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
   let mochila = {armas: [ARMA_INICIAL], mano: 0}, armaLista = false; // las dos armas de la partida (ids) y cuál va en la mano
+  // como Isaac: dentro todos entran igual de débiles (sin stats ni nivel de la plaza); la fuerza sale de lo que encuentras
   function equipar(nueva) {
     w = nueva && FAM[nueva.fam] ? nueva : null; fam = w ? w.fam : 'puño'; F = FAM[fam]; q = w?.q ?? 0;
     estilo = fx.estiloEfecto(q, null, {el: w?.el, fo: 0}); mult = 1 + q * 0.3; EL = estilo.elemento;
@@ -263,7 +264,7 @@ export function iniciarCalabozo(dep) {
     AURA = q >= 5 ? ['#fff6c8', '#ffd84a', '#e67839'] : q >= 4 ? ['#f6dcff', '#c08af0', '#7a4b9c'] : q >= 3 ? ['#ffffff', '#bfe3ff', '#6fa2e0'] : null;
     // Libera (las dos armas del Guardián): el rayo arcoíris sale como escena de película
     LIBERA = !!w && (w.k === 'hx370' || w.k === 'hx379'); ARCOIRIS = !!w && w.k === 'hx374'; disparos = 0;
-    CB = combateMazmorra(S.stats || {}, {}, fam, S.nivel?.nivel || 1, 0); ESP = new Set(CB.especial); ESPERA = F.espera * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
+    CB = combateMazmorra({}, {}, fam, 1, 0); ESP = new Set(CB.especial); ESPERA = F.espera * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
     base0 = {dano: CB.dano, crit: CB.critProb};
     if (armaLista) { CB.dano = Math.round(base0.dano * (1 + bv('filo')) * 100) / 100; CB.critProb = Math.min(0.75, base0.crit + bv('suerte')); }
     if (armaLista) { yo.carga = null; yo.combo = 0; yo.max = Math.max(yo.max, CB.corazones); }
@@ -313,7 +314,7 @@ export function iniciarCalabozo(dep) {
   // bendiciones de la partida: nivel de cada una, la elección abierta (el juego se queda quieto) y sus contadores
   const bend = {}; armaLista = true; let eleccion = null, golpesN = 0, ataquesN = 0, brasasL = [], brasaT = 0, espinaT = 0;
   // vida de los monstruos: tu nivel y, encima, lo que suben tus bendiciones de daño
-  const hpEsc = () => ESC.hp * vidaBend(bend, F.tipo === 'disparo' || F.tipo === 'hechizo', CB.critDano);
+  const hpEsc = (base = 0) => ESC.hp * (base >= 11 ? 0.45 : 1); // la vida solo la sube el piso (lo que agarras te hace más fuerte de verdad); los grandes ya vienen duros: suben menos
   const bv = (k) => valorBend(bend, k), rodarMs = () => 1000 / CB.vel * (1 - bv('pies'));
   const kMon = () => MAZMORRAS[maz]?.monedas ?? 1, rachaDur = () => (rel.reloj ? 7000 : 3500); // cripta: fondo pintado por sala y adornos que estorban (sarcófagos, braseros)
   const rotasDe = new Map(); let trampas = {rotas: new Set(), pisa: new Map(), tiro: new Map()};
@@ -822,7 +823,7 @@ export function iniciarCalabozo(dep) {
   // el dash ya no te salva de todo: solo del suelo (ondas, círculos, pinchos, charcos); suelo = true en esos golpes
   function herirme(d, de, inv = 750, suelo = false) {
     if (yo.hp <= 0 || yo.dios || clock < yo.inv || (suelo && yo.rodar && clock - yo.rodar.t0 < 300)) return false;
-    d = Math.min(3, d + ESC.dano); // monstruos de nivel alto pegan más, pero ningún golpe pasa de 3 corazones
+    d = Math.max(0.5, Math.min(3, d + (jefe ? Math.max(0, ESC.dano) : ESC.dano))); // la cripta pega medio corazón y más hondo se pega más (el jefe no se ablanda); ningún golpe pasa de 3 corazones
     yo.heridoT = clock; espinas(de);
     if (yo.hueso > 0) { // Escudo de hueso: un bloqueo por sala
       yo.hueso--; yo.inv = clock + 650; temblor = 3; son('g-crack', 0.7); son('g-desvio', 0.6); brillo('estrellaAzul', yo.x, yo.y - 10, 0.7, {ms: 20}); flotar('¡Hueso!', yo.x, yo.y - 26, '#f2ead8');
@@ -929,21 +930,21 @@ export function iniciarCalabozo(dep) {
   function nacer(k) {
     if (k === 'P') { // aparece quieto como una columna más, lejos de ti
       let x = 192, y = 132; for (let i = 0; i < 30; i++) { x = X0 + 20 + Math.random() * (X1 - X0 - 40); y = Y0 + 20 + Math.random() * (Y1 - Y0 - 30); const c = {x, y}; chocar(c, 10); x = c.x; y = c.y; if (Math.hypot(x - yo.x, y - yo.y) > 80 && !PILARES.some(([px, py]) => Math.hypot(px - x, py - y) < 30) && !ene.some((o) => Math.hypot(o.x - x, o.y - y) < 30)) break; }
-      const hp = Math.round(ENEM.P.hp * hordaHp('P') * hpEsc() * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10;
+      const hp = Math.round(ENEM.P.hp * hordaHp('P') * hpEsc(ENEM.P.hp) * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10;
       ene.push({k, x, y, hp, max: hp, r: 7, esc: 1, st: 'oculto', t: clock, espera: 900 + Math.random() * 3500, naciendo: 0, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 2000 + Math.random() * 1500});
       return;
     }
-    if (maz === 'catedral') { const p = puntos[Math.floor(Math.random() * puntos.length)] || PUERTAS[0], hp = Math.round(ENEM[k].hp * hordaHp(k) * hpEsc() * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10;
+    if (maz === 'catedral') { const p = puntos[Math.floor(Math.random() * puntos.length)] || PUERTAS[0], hp = Math.round(ENEM[k].hp * hordaHp(k) * hpEsc(ENEM[k].hp) * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10;
       ene.push({k, x: p.x + p.dx * 30, y: p.y + p.dy * 30, hp, max: hp, r: ENEM[k].r, esc: 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1600 + Math.random() * 1000, n: Math.floor(Math.random() * 3)}); son('estrella', 0.4); return; }
     const p = puntos[Math.floor(Math.random() * puntos.length)] || PUERTAS[0], D = ENEM[k];
-    const hp = Math.round(D.hp * hordaHp(k) * hpEsc() * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10; // más hondo, más vida
+    const hp = Math.round(D.hp * hordaHp(k) * hpEsc(D.hp) * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10; // más hondo, más vida
     ene.push({k, x: p.x + p.dx * 14 + (Math.random() - 0.5) * 16, y: p.y + p.dy * 14 + (Math.random() - 0.5) * 10, hp, max: hp, r: D.r, esc: D.esc || 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1500 + Math.random() * 1200});
     vfx('zrGk'.includes(k) ? 'tumba' : 'circulo', p.x + p.dx * 14, p.y + p.dy * 14, 'zrGk'.includes(k) ? 0.6 : 0.45);
     if (!'zrGk'.includes(k)) { brillo('flashM', p.x + p.dx * 14, p.y + p.dy * 14 - 10, 0.6, {ms: 30}); brillo('humoAzul', p.x + p.dx * 14, p.y + p.dy * 14 + 4, 0.55, {ms: 30, tras: 150}); }
     if ('zrGkobd'.includes(k)) son(ENEM[k].gru || 'zgru', 0.9);
   }
   function nacerJefe() {
-    const jh = Math.round(MAZMORRAS[maz].jefeHp * hpEsc());
+    const jh = Math.round(MAZMORRAS[maz].jefeHp * (ESC.jefe || 1));
     jefe = {jefe: true, x: 192, y: 40, hp: jh, max: jh, r: 16, esc: 1, st: 'entra', entrando: true, t: clock, kx: 0, ky: 0, n: 0};
     if (maz === 'catedral') { jefe.r = 12; jefe.x = 192; jefe.y = 70; decir(JEFE_NOM[maz], 2200); voz(1); musica('jefe'); return; }
     decir(JEFE_NOM[maz], 2200); son('jrugido'); vfx('rugido', jefe.x, jefe.y - 16, 0.8); musica('jefe'); temblor = 6;
@@ -1037,7 +1038,7 @@ export function iniciarCalabozo(dep) {
       const quiere = m.st2 ? 0 : d < 110 ? -1 : d > 170 ? 1 : 0.2 * Math.sin(clock / 700 + m.fase);
       m.x += Math.cos(a) * D.vel * quiere * dt; m.y += Math.sin(a) * D.vel * quiere * dt; m.mueve = quiere !== 0;
       if (!m.st2 && clock > m.tiro && ene.filter((o) => !o.muerto).length < 12) { m.st2 = clock; m.tiro = clock + 5200 + Math.random() * 1500; son('g-hechizo', 0.6); brillo('morada', m.x, m.y - 12, 0.7, {ms: 30}); }
-      if (m.st2 && clock - m.st2 > 820) { m.st2 = 0; for (let i = 0; i < 2; i++) { const aa = Math.random() * 7, c = {x: m.x + Math.cos(aa) * 22, y: m.y + Math.sin(aa) * 16}; chocar(c, 6); const hp = Math.round(ENEM.z.hp * hpEsc() * 10) / 10; ene.push({k: 'z', x: c.x, y: c.y, hp, max: hp, r: 6, esc: 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 2000, llamado: true}); vfx('tumba', c.x, c.y, 0.6); } son('zgru', 0.8); }
+      if (m.st2 && clock - m.st2 > 820) { m.st2 = 0; for (let i = 0; i < 2; i++) { const aa = Math.random() * 7, c = {x: m.x + Math.cos(aa) * 22, y: m.y + Math.sin(aa) * 16}; chocar(c, 6); const hp = Math.round(ENEM.z.hp * hpEsc(ENEM.z.hp) * 10) / 10; ene.push({k: 'z', x: c.x, y: c.y, hp, max: hp, r: 6, esc: 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 2000, llamado: true}); vfx('tumba', c.x, c.y, 0.6); } son('zgru', 0.8); }
     } else if (m.k === 'g') { // gárgola: guarda distancia y escupe piedras con aviso
       const quiere = d < 90 ? -1 : d > 150 ? 1 : 0.15 * Math.sin(clock / 700 + m.fase);
       m.x += Math.cos(a) * D.vel * quiere * dt + Math.cos(a + Math.PI / 2) * 14 * dt * Math.sin(clock / 900 + m.fase); m.y += Math.sin(a) * D.vel * quiere * dt;

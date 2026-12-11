@@ -15,11 +15,14 @@ export function etapaDe(piso) {
 }
 export const semillaPiso = (seedBase, piso) => (Math.imul(seedBase >>> 0, 2654435761) + pisoOk(piso) * 97) >>> 0;
 
-// Los monstruos se ponen más duros piso a piso (ya no según tu nivel): vida ×1 en el piso 1 hasta ×1,9 en el 16,
-// y +¼ de corazón de daño en los pisos 6, 11 y 16.
+// Los monstruos se ponen más duros piso a piso (ni tu nivel ni tus stats de la plaza cuentan adentro): vida ×2,6 en el
+// piso 1 hasta ×5,2 en el 16, con el salto grande en el infierno. jefe: la escala de vida propia del jefe.
 export function escalaPiso(piso) {
   const p = pisoOk(piso);
-  return {hp: Math.round((1 + 0.06 * (p - 1)) * 100) / 100, dano: Math.floor((p - 1) / 5) * 0.25};
+  // daño: en la cripta todo golpe quita medio corazón (como el primer piso de Isaac); sube de a cuarto después.
+  // vida: +0.12 por piso hasta la fortaleza, +0.32 por piso en el infierno; el jefe sigue su escala de antes
+  const hp = 2.6 + 0.12 * (Math.min(p, 12) - 1) + 0.32 * Math.max(0, p - 12);
+  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][etapaDe(p).etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
 
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).

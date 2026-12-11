@@ -2,6 +2,16 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.9', fecha: '11 de diciembre', titulo: 'Empezar desde abajo',
+    resumen: 'En el calabozo todos entran igual: la fuerza la vas juntando en la partida.',
+    notas: [
+      ['mejora', 'Tu nivel y tus stats de la plaza ya *no cuentan adentro*: los monstruos aguantan más golpes al principio.'],
+      ['mejora', 'Lo que encuentras te hace *más fuerte de verdad*: las bendiciones ya no les suben la vida a los monstruos.'],
+      ['mejora', 'En la cripta cada golpe quita *medio corazón*; el infierno pega fuerte.'],
+      ['arreglo', 'El rastro de fuego del dash ya no se queda en la sala anterior, y la música del jefe no se mezcla.'],
+    ],
+  },
+  {
     v: '1.8', fecha: '11 de diciembre', titulo: 'El descenso',
     resumen: 'El calabozo es ahora una sola mazmorra larga: baja todo lo que puedas.',
     notas: [
