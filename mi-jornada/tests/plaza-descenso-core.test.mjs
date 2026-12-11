@@ -26,7 +26,7 @@ test('descenso: abre en piso 1 con el arma inicial, sin pedir nivel', () => {
 test('descenso: calabozoPiso rechaza rápido, fuera de orden y repetido', () => {
   const {r, T, run, abrir} = sala(), m = abrir();
   handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 1}, T(500)); assert.equal(run().piso, 1, 'muy rápido');
-  handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 2}, T(900000)); assert.equal(run().piso, 1, 'fuera de orden');
+  handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 2}, T(minPiso(m.seed, 1))); assert.equal(run().piso, 1, 'saltarse un piso sin el tiempo de los dos');
   handle(r, 'c1', {t: 'calabozoPiso', id: 'otro', piso: 1}, T(10)); assert.equal(run().piso, 1, 'otro id');
   handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 1}, T(10)); assert.equal(run().piso, 2);
   handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 1}, T(900000)); assert.equal(run().piso, 2, 'repetido');
@@ -106,4 +106,43 @@ test('descenso: partida del formato viejo se descarta', () => {
   f().calRun = {id: 'x', t0: 1, maz: 'cripta', seed: 3};
   assert.equal(abrir().piso, 1);
   assert.equal(cleanProfile({calRun: {id: 'x', t0: 1, maz: 'cripta', seed: 3}}).calRun, null);
+});
+
+test('descenso: un portal perdido se pone al día con el siguiente y el servidor confirma el piso', () => {
+  const {r, T, run, msg, abrir} = sala(), m = abrir();
+  const out = handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 2}, T(minPiso(m.seed, 1) + minPiso(m.seed, 2) + 200));
+  assert.equal(run().piso, 3); assert.equal(msg(out, 'calabozoPiso').piso, 3);
+  assert.equal(msg(handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 1}, T(10)), 'calabozoPiso').piso, 3, 'repetido: igual confirma');
+  handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: 4}, T(9e6)); assert.equal(run().piso, 3, 'el piso del jefe no se cruza por portal');
+});
+test('descenso: Seguir al toque en la partida guardada no lo frena el límite de mensajes', () => {
+  const {r, T, msg, abrir, avanzar} = sala(), m = abrir(); avanzar(m, 2);
+  assert.ok(msg(handle(r, 'c1', {t: 'calabozo'}, T(3000)), 'calabozoGuardada'));
+  assert.equal(msg(handle(r, 'c1', {t: 'calabozo', seguir: true}, T(300)), 'calabozo')?.piso, 1);
+});
+test('descenso: al botar al jefe se paga y se guarda; después se elige seguir o volver sin pagar de nuevo', () => {
+  const {r, T, f, run, msg, abrir, avanzar} = sala(), m = abrir(); avanzar(m, 4);
+  const jefe = msg(handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, T(minPiso(m.seed, 4) + 100)), 'calabozoPremio');
+  assert.equal(jefe.sigue, true); assert.ok(jefe.coins > 0); assert.equal(run().piso, 5); assert.equal(run().guardado.hp, 5);
+  const c1 = f().coins, x1 = f().xp;
+  assert.equal(msg(handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, T(100)), 'calabozoPremio').coins, jefe.coins, 'repetido: mismo premio');
+  assert.equal(f().coins, c1, 'repetido no paga');
+  // se cierra la app antes de elegir: retoma en la etapa 2
+  assert.equal(msg(handle(r, 'c1', {t: 'calabozo'}, T(3000)), 'calabozoGuardada').etapa, 1);
+  const cof = ofertaCofre(m.seed, 2)[0].id;
+  const fin = msg(handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, seguir: false, arma: cof}, T(100)), 'calabozoPremio');
+  assert.equal(fin.arma, cof); assert.equal(f().coins, c1); assert.equal(f().xp, x1); assert.equal(f().calRun, null);
+});
+test('descenso: Seguir tras el jefe guarda el arma del jefe recogida después', () => {
+  const {r, T, run, msg, abrir, avanzar} = sala(), m = abrir(); avanzar(m, 4);
+  handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 4}, T(minPiso(m.seed, 4) + 100));
+  const aj = [...armasPosibles(m.seed, 4, true)].find((id) => !armasPosibles(m.seed, 4, false).has(id)) || ARMA_INICIAL;
+  handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, seguir: true, armas: [ARMA_INICIAL, aj], bend: {}, hp: 3}, T(100));
+  assert.deepEqual(run().guardado.armas, [ARMA_INICIAL, aj]); assert.equal(run().guardado.hp, 3); assert.equal(run().piso, 5);
+});
+test('descenso: morir justo después de cobrar al jefe no paga otra vez', () => {
+  const {r, T, f, msg, abrir, avanzar} = sala(), m = abrir(); avanzar(m, 4);
+  handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [], bend: {}, hp: 3}, T(minPiso(m.seed, 4) + 100));
+  const c1 = f().coins; handle(r, 'c1', {t: 'calabozoFin', id: m.id}, T(500));
+  assert.equal(f().coins, c1); assert.equal(f().calRun, null);
 });

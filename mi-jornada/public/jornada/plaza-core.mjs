@@ -920,10 +920,33 @@ function limpiarRun(r) {
   const n = (v) => (Number.isFinite(v) ? v : 0), g = r.guardado || {};
   return {id: r.id.slice(0, 12), seedBase: r.seedBase >>> 0, etapa: r.etapa, piso: Math.max(r.etapa * PISOS_ETAPA + 1, Math.min((r.etapa + 1) * PISOS_ETAPA, Math.floor(n(r.piso)) || 1)),
     pisoT0: n(r.pisoT0), tramoT0: n(r.tramoT0), ultimoT: n(r.ultimoT), jugadoMs: Math.max(0, n(r.jugadoMs)),
+    cobrado: r.cobrado && Number.isInteger(r.cobrado.etapa) ? {etapa: Math.max(0, Math.min(3, r.cobrado.etapa)), piso: (Math.max(0, Math.min(3, r.cobrado.etapa)) + 1) * PISOS_ETAPA, pago: {coins: n(r.cobrado.pago?.coins), xp: n(r.cobrado.pago?.xp), cristales: n(r.cobrado.pago?.cristales), sube: 0}} : null,
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)}};
 }
-const nuevaRun = (now) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, guardado: {armas: [ARMA_INICIAL], bend: {}, hp: null}});
+const nuevaRun = (now) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, guardado: {armas: [ARMA_INICIAL], bend: {}, hp: null}});
 const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp});
+// Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
+const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= hasta; q++) t += minPiso(seed, q); return t; };
+// Botó al jefe de la etapa: paga una sola vez, anota el piso y guarda con qué sigue (la etapa siguiente empieza ya).
+function cobrarJefeEtapa(room, p, f, run, msg, now) {
+  const {etapa, maz} = etapaDe(run.piso), piso = (etapa + 1) * PISOS_ETAPA;
+  if (run.piso < piso - 1 || now - run.pisoT0 < minTramo(run.seedBase, run.piso, piso)) return null; // a lo más un portal perdido antes del jefe
+  run.piso = piso; const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
+  run.jugadoMs += Math.max(0, now - run.tramoT0); run.cobrado = {etapa, piso, pago};
+  const ok = armasPosibles(run.seedBase, piso, true);
+  run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id)), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
+  if (etapa < 3) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
+  return recordCal(room, p, 'hondo', piso, now);
+}
+// Se vuelve a la plaza (o ganó): el arma elegida si la partida pudo dársela; la partida termina.
+function cerrarRun(room, p, f, run, armaPedida, now) {
+  const {etapa, piso, pago} = run.cobrado, gano = etapa === 3;
+  const arma = armaValida(run.seedBase, piso, armaPedida, {retirada: !gano, etapa}) ? armaPedida : null;
+  f.calRun = null;
+  const tiempo = gano ? recordCal(room, p, 'tiempo', run.jugadoMs, now) : [];
+  const obj = arma ? premioJefe(room, p, now, arma) : [];
+  return [{to: 'self', msg: {t: 'calabozoPremio', ...pago, sube: 0, etapa, sigue: false, gano, arma}}, meMsg(room, p), ...obj, ...tiempo];
+}
 // Paga un tramo: monedas solo dentro del tope del día; experiencia y cristales siempre.
 function pagarTramo(room, p, f, maz, pisos, jefe, now) {
   const hoy = today(now), d = f.calDia, pagadas = d && d.d === hoy ? d.n : 0, pr = pagoTramo(maz, pisos, jefe);
@@ -1051,43 +1074,42 @@ export function handle(room, connId, msg, now) {
       return done(golpear(room, p, g, now));
     }
     case 'calabozo': { // abre o retoma la partida del descenso (una por jugador; sobrevive a reconexiones)
-      if (slow(p, 'calabozo', 1500, now)) return done([]);
-      let run = f.calRun = limpiarRun(f.calRun);
-      if (run && !msg.seguir && !msg.nuevo) return done([{to: 'self', msg: {t: 'calabozoGuardada', etapa: run.etapa}}]);
+      if (!msg.seguir && !msg.nuevo && slow(p, 'calabozo', 1500, now)) return done([]); // seguir y nuevo responden a un menú: van siempre
+      let run = f.calRun = limpiarRun(f.calRun), antes = [];
+      if (run?.cobrado?.etapa === 3) { antes = cerrarRun(room, p, f, run, run.guardado.armas[0], now); run = null; } // ganó y cerró antes de elegir arma
+      if (run && !msg.seguir && !msg.nuevo) return done([...antes, {to: 'self', msg: {t: 'calabozoGuardada', etapa: run.etapa}}]);
       if (run && msg.seguir) { // vuelve al inicio de su etapa con lo que tenía al empezarla; el tramo abandonado igual cuenta
         run.jugadoMs += Math.max(0, run.ultimoT - run.tramoT0);
-        Object.assign(run, {piso: run.etapa * PISOS_ETAPA + 1, tramoT0: now, pisoT0: now, ultimoT: now});
+        Object.assign(run, {piso: run.etapa * PISOS_ETAPA + 1, tramoT0: now, pisoT0: now, ultimoT: now, cobrado: null});
       } else run = f.calRun = nuevaRun(now);
-      return done([{to: 'self', msg: runMsg(run)}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
+      return done([...antes, {to: 'self', msg: runMsg(run)}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
-    case 'calabozoPiso': { // cruzó el portal del piso: solo si va en orden y no fue imposible de rápido
+    case 'calabozoPiso': { // terminó el piso msg.piso y cruzó su portal; si un aviso se perdió, este pone al día
       const run = f.calRun;
-      if (!run || msg.id !== run.id || msg.piso !== run.piso || run.piso % PISOS_ETAPA === 0 || now - run.pisoT0 < minPiso(run.seedBase, run.piso)) return done([]);
-      run.piso++; run.pisoT0 = run.ultimoT = now;
-      return done([...recordCal(room, p, 'hondo', run.piso, now), meMsg(room, p)]);
+      if (!run || msg.id !== run.id || !Number.isInteger(msg.piso)) return done([]);
+      const ack = () => ({to: 'self', msg: {t: 'calabozoPiso', piso: run.piso}});
+      if (msg.piso < run.piso || msg.piso % PISOS_ETAPA === 0 || etapaDe(msg.piso).etapa !== run.etapa || now - run.pisoT0 < minTramo(run.seedBase, run.piso, msg.piso)) return done([ack()]);
+      run.piso = msg.piso + 1; run.pisoT0 = run.ultimoT = now; run.cobrado = null;
+      return done([ack(), ...recordCal(room, p, 'hondo', run.piso, now), meMsg(room, p)]);
     }
-    case 'calabozoEtapa': { // botó al jefe de la etapa: se paga, y sigue bajando o se vuelve con un arma
+    case 'calabozoEtapa': { // jefe: sin seguir/arma cobra y guarda; con seguir actualiza lo guardado; con arma vuelve a la plaza
       const run = f.calRun;
-      if (!run || msg.id !== run.id || run.piso % PISOS_ETAPA !== 0 || now - run.pisoT0 < minPiso(run.seedBase, run.piso)) return done([]);
-      const {etapa, maz} = etapaDe(run.piso), pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
-      run.jugadoMs += Math.max(0, now - run.tramoT0);
-      const rec = recordCal(room, p, 'hondo', run.piso, now);
-      const premio = (extra) => done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, ...extra}}, meMsg(room, p), ...rec]);
+      if (!run || msg.id !== run.id) return done([]);
+      let rec = [];
+      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); }
+      else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
+      const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && etapa < 3) {
-        const ok = armasPosibles(run.seedBase, run.piso, true);
-        run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id)), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
-        Object.assign(run, {etapa: etapa + 1, piso: run.piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
-        return premio({sigue: true, arma: null});
+        if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id)), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
+        return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
-      const gano = etapa === 3, arma = armaValida(run.seedBase, run.piso, msg.arma, {retirada: !gano, etapa}) ? msg.arma : null;
-      f.calRun = null;
-      const tiempo = gano ? recordCal(room, p, 'tiempo', run.jugadoMs, now) : [];
-      const obj = arma ? premioJefe(room, p, now, arma) : [];
-      return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, gano, arma}}, meMsg(room, p), ...obj, ...rec, ...tiempo]);
+      if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
+      return done([...cerrarRun(room, p, f, run, msg.arma, now), ...rec]);
     }
     case 'calabozoFin': { // murió: se pagan los pisos limpiados de la etapa en curso y la partida se pierde
       const run = f.calRun;
       if (!run || msg.id !== run.id) return done([]);
+      if (run.cobrado) return done(cerrarRun(room, p, f, run, null, now)); // ya cobró al jefe: no se paga de nuevo
       const {etapa, maz} = etapaDe(run.piso), pago = pagarTramo(room, p, f, maz, run.piso - (etapa * PISOS_ETAPA + 1), false, now);
       f.calRun = null;
       return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, muerto: true}}, meMsg(room, p), ...recordCal(room, p, 'hondo', run.piso, now)]);

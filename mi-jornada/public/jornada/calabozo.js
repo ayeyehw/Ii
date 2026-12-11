@@ -294,7 +294,11 @@ export function iniciarCalabozo(dep) {
   const yo = {x: 192, y: 150, hp: CB.corazones, max: CB.corazones, arm: CB.armadura, cristal: 0, rompe: 0, escudo: false, hojas: null, a: -Math.PI / 2, flip: false, inv: 0, rodar: null, rodarT: -9999, golpeT: -9999, combo: 0, carga: null, energia: 100, muerto: 0, esc: 1, escMax: 1, heridoT: -9999, escSig: 0}; // esc: escudo que se recarga si no te pegan
   let bajas = 0, maz = 'cripta', ESC = {nivel: 1, hp: 1, dano: 0};
   // el descenso: piso actual (1..16), semilla de la partida, portal de salida y la oferta del cofre de la entrada
-  let piso = 1, seed = 0, portal = null, ofertaPiso = [], jefeFin = false;
+  let piso = 1, seed = 0, portal = null, ofertaPiso = [], jefeFin = false, cobradoEn = 0;
+  // avisos al servidor que esperan respuesta: se reenvían cada 4 s hasta que llega (la red del celular se corta)
+  const pend = {};
+  const enviar = (clave, m) => { pend[clave] = {m, t: performance.now()}; send(m); };
+  const reenviar = () => { const t = performance.now(); for (const x of Object.values(pend)) if (t - x.t > 4000) { x.t = t; send(x.m); } };
   PILARES = PILARES4; OLAS = OLAS_DE.fortaleza;
   let diferidos = [], restos = []; // restos: astillas de cajas y barriles
   const tipoProp = (x, y, id) => { const h = (x * 7 + y * 13 + (id + 3) * 29) % 9; return h < 2 ? 'caja' : h < 3 ? 'barril' : 'jarron'; }; // ráfagas de los monstruos: disparos que salen un poco después
@@ -410,15 +414,16 @@ export function iniciarCalabozo(dep) {
   // cruzar el portal: al piso siguiente con un fundido (el de la sala del jefe pregunta antes)
   function cruzarPortal() {
     if (portal.jefe) { menuJefe(); return; }
-    send({t: 'calabozoPiso', id: run, piso}); portal = null; cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8);
+    enviar('piso', {t: 'calabozoPiso', id: run, piso}); portal = null; cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8);
   }
   function seguirBajando() {
-    send({t: 'calabozoEtapa', id: run, seguir: true, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp});
+    enviar('jefe', {t: 'calabozoEtapa', id: run, seguir: true, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp});
     portal = null; cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8);
   }
   // botaste al jefe: su arma cae al suelo y se abre un portal; al tocarlo eliges seguir o volver
   function finJefe() {
     jefeFin = true; limpias.add(salaId); fase = 'libre'; rejas = 0;
+    enviar('jefe', {t: 'calabozoEtapa', id: run, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp}); // se cobra y se guarda ya, antes de elegir
     items.push({k: 'arma', id: armaJefeEtapa(seed, etapaDe(piso).etapa), x: 192, y: 156, t0: clock});
     abrirPortal(192, 112, true); decir(etapaDe(piso).etapa === 3 ? '¡El infierno es tuyo!' : 'Toca el portal', 1800);
   }
@@ -433,7 +438,7 @@ export function iniciarCalabozo(dep) {
   // con qué arma vuelves a la plaza; al retirarte, solo hasta la calidad más alta de la etapa
   function elegirQueLlevar(retirada) {
     const tope = RANGO_Q[maz]?.[1] ?? 5, cartas = mochila.armas.map((id) => ({k: 'arma', id, off: retirada && (TEMPLATES[id]?.q ?? 0) > tope}));
-    const fin2 = (id) => { send({t: 'calabozoEtapa', id: run, seguir: false, arma: id}); portal = null; terminar(retirada ? 'retirada' : 'gano'); };
+    const fin2 = (id) => { delete pend.jefe; enviar('fin', {t: 'calabozoEtapa', id: run, seguir: false, arma: id}); portal = null; terminar(retirada ? 'retirada' : 'gano'); };
     if (!cartas.some((c) => !c.off)) { fin2(null); return; }
     abrirMenu('Elige el arma que te llevas', cartas, (c) => fin2(c.id));
   }
@@ -1202,6 +1207,7 @@ export function iniciarCalabozo(dep) {
     dibujar();
   }
   function actualizar(dt) {
+    reenviar();
     if (!run && fase === 'abriendo') return;
     // fases
     if (fase === 'abriendo' && run && mapa) { musica('calabozo'); entrarSala(mapa.inicio, null); }
@@ -1294,7 +1300,7 @@ export function iniciarCalabozo(dep) {
   function terminar(como) {
     const E = etapaDe(piso), gano = como !== 'muerto';
     fin = {gano, como, etapa: E.etapa, t0: clock, inicio, olas: gano ? PISOS_ETAPA : Math.min(PISOS_ETAPA - 1, E.n - 1)};
-    if (!gano) { if (run) send({t: 'calabozoFin', id: run}); else fin.panel = true; }
+    if (!gano) { delete pend.jefe; delete pend.piso; if (run) enviar('fin', {t: 'calabozoFin', id: run}); else fin.panel = true; }
     run = null;
     setTimeout(() => { if (fin && !fin.panel && !fin.oculto) fin.panel = true; }, 4000);
   }
@@ -2042,15 +2048,16 @@ export function iniciarCalabozo(dep) {
   return {
     msg(m) {
       if (m.t === 'calabozo') { // la partida (nueva o la guardada, desde el inicio de su etapa)
-        eleccion = null; run = m.id; seed = m.seed >>> 0; inicio = clock; fin = null; premio = null; objeto = null;
+        eleccion = null; for (const k in pend) delete pend[k]; cobradoEn = 0; run = m.id; seed = m.seed >>> 0; inicio = clock; fin = null; premio = null; objeto = null;
         mochila = {armas: (Array.isArray(m.armas) && m.armas.length ? m.armas : [ARMA_INICIAL]).slice(0, 2), mano: 0};
         for (const k of Object.keys(bend)) delete bend[k]; Object.assign(bend, m.bend || {}); equipar(enMano());
         yo.max = Math.max(CB.corazones, yo.max); yo.hp = clamp(m.hp ?? yo.max, 0.5, yo.max); entrarPiso(m.piso || 1);
       }
       else if (m.t === 'calabozoGuardada') menuGuardada(m.etapa | 0);
       else if (m.t === 'recordCal' && !m.nuevo && m.puesto === 1) { decir(m.tipo === 'tiempo' ? '¡Récord de tiempo!' : '¡Récord de profundidad!', 2600); Audio.play('legendario'); }
-      else if (m.t === 'calabozoPremio' && m.sigue) { if (m.coins > 0) { flotar(`+${m.coins} monedas`, yo.x, yo.y - 30, '#6fc3ff', true); Audio.play('moneda'); } }
-      else if (m.t === 'calabozoPremio') { premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.arma ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
+      else if (m.t === 'calabozoPiso') { if (pend.piso && m.piso > pend.piso.m.piso) delete pend.piso; }
+      else if (m.t === 'calabozoPremio' && m.sigue) { delete pend.jefe; if (cobradoEn === m.etapa + 1) return; cobradoEn = m.etapa + 1; if (m.coins > 0) { flotar(`+${m.coins} monedas`, yo.x, yo.y - 30, '#6fc3ff', true); Audio.play('moneda'); } }
+      else if (m.t === 'calabozoPremio') { delete pend.fin; premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.arma ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
       else if (m.t === 'prize' && fin) { const q2 = m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, mas = objeto ? (objeto.mas || 0) + 1 : 0; if (!objeto || q2 > objeto.q) objeto = {tpl: m.it?.tpl, q: q2, t0: clock}; objeto.mas = mas; if (!fin.oculto) fin.panel = true; }
       else if (m.t === 'full' && fin) { lleno = m.coins ? `Mochila llena: +${m.coins} monedas` : 'Mochila llena'; if (m.coins) Audio.play('moneda'); }
     },
