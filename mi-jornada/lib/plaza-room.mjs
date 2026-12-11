@@ -7,7 +7,7 @@ import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorl
 import {bagOf} from './plaza-items.mjs';
 import {registrar, isCasa} from './plaza-casas.mjs';
 
-const MAX_MSG = 1000;
+const MAX_MSG = 1000, MAX_MSG_GRUPO = 16000; // los del grupo llevan los monstruos de la sala
 // Regalos de la administración: un compañero que alguien ganó y no le quedó guardado. Se entrega al entrar, una sola vez.
 // `para` es el SHA-256 del dueño, para que el id de nadie quede en el código.
 export const REGALOS = [
@@ -141,7 +141,7 @@ export class PlazaRoom {
 
   async webSocketMessage(ws, data) {
     const conn = ws.deserializeAttachment()?.conn;
-    if (!conn || typeof data !== 'string' || data.length > MAX_MSG) return;
+    if (!conn || typeof data !== 'string' || data.length > (data.startsWith('{"t":"g"') ? MAX_MSG_GRUPO : MAX_MSG)) return;
     await this.ready;
     let msg; try { msg = JSON.parse(data); } catch { return; }
     if (msg?.t === 'kick') {
@@ -157,6 +157,7 @@ export class PlazaRoom {
     if (me) this.loadCasa(me.map);
     if (msg?.t === 'casa' && typeof msg.id === 'string') this.loadCasa(msg.id);
     const out = handle(this.room, conn, msg, Date.now());
+    if (msg?.t === 'g' && out.every((o) => o.msg.t === 'g')) { this.send(conn, out); return; } // reenvío del grupo: nada que guardar
     if (out.length && ['move', 'warp', 'sit', 'emote', 'sentar', 'casa'].includes(msg?.t)) this.save(conn);
     await this.persist(conn, out);
     this.send(conn, out);

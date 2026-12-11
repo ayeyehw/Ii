@@ -19,6 +19,7 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
+import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
@@ -496,13 +497,16 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   if (bonus) out.push({to: 'self', msg: {t: 'bonus', coins: bonus}});
   if (!casa) out.push(...cobrarJefe(room, p, now));
   for (const c of regalados) out.push({to: 'self', msg: {t: 'wish', c, rarity: RARITY[c], dup: false, refund: 0, lucky: false}}); // su revelación, como en la fuente
+  const grupo = volver(room, owner); // volvió en plena partida de grupo: recupera su puesto
+  if (grupo) out.push(...avisoGrupo(room, grupo));
   return {replaced, out};
 }
 export function leave(room, connId) {
   const p = room.players.get(connId);
   if (!p) return [];
   room.players.delete(connId);
-  return [{to: 'map', map: p.map, msg: {t: 'leave', id: p.id}}, roster(room), ...evOut(room, p)];
+  const enGrupo = !!grupoDe(room, p.owner), g = enGrupo ? desconectar(room, p.owner, Date.now()) : null;
+  return [{to: 'map', map: p.map, msg: {t: 'leave', id: p.id}}, roster(room), ...evOut(room, p), ...(enGrupo ? [...avisoGrupo(room, g), listaMsg(room)] : [])];
 }
 export function kick(room, adminConn, targetId, now) {
   const a = room.players.get(adminConn);
@@ -939,10 +943,10 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
   return recordCal(room, p, 'hondo', piso, now);
 }
 // Se vuelve a la plaza (o ganó): el arma elegida si la partida pudo dársela; la partida termina.
-function cerrarRun(room, p, f, run, armaPedida, now) {
+function cerrarRun(room, p, f, run, armaPedida, now, slot = 'calRun') {
   const {etapa, piso, pago} = run.cobrado, gano = etapa === 3;
   const arma = armaValida(run.seedBase, piso, armaPedida, {retirada: !gano, etapa}) ? armaPedida : null;
-  f.calRun = null;
+  f[slot] = null;
   const tiempo = gano ? recordCal(room, p, 'tiempo', run.jugadoMs, now) : [];
   const obj = arma ? premioJefe(room, p, now, arma) : [];
   return [{to: 'self', msg: {t: 'calabozoPremio', ...pago, sube: 0, etapa, sigue: false, gano, arma}}, meMsg(room, p), ...obj, ...tiempo];
@@ -965,6 +969,19 @@ function recordCal(room, p, tipo, v, now) {
   const dato = tipo === 'hondo' ? {piso: v} : {ms: v}, out = [{to: 'self', msg: {t: 'recordCal', tipo, puesto, ...dato}}];
   if (puesto === 1) out.push({to: 'all', msg: {t: 'recordCal', tipo, nuevo: true, name: p.name || '', ...dato}});
   return out;
+}
+// ---------- grupos del calabozo ----------
+const connDe = (room, owner) => { for (const [c, q] of room.players) if (q.owner === owner) return c; return null; };
+// a cada miembro conectado, el grupo y su propio puesto
+function avisoGrupo(room, g) {
+  if (!g) return [];
+  return g.m.map((x, i) => { const c = x && !x.fuera && connDe(room, x.owner); return c ? {to: 'conn', conn: c, msg: {t: 'grupo', g: pubGrupo(g), yo: i}} : null; }).filter(Boolean);
+}
+const listaMsg = (room) => ({to: 'all', msg: {t: 'grupos', list: listaGrupos(room)}});
+// dejó la partida de grupo (murió, volvió o ganó): sale del grupo y los demás se enteran
+function dejaGrupo(room, p) {
+  if (!grupoDe(room, p.owner)) return [];
+  const {g} = salirGrupo(room, p.owner); return [...avisoGrupo(room, g), listaMsg(room)];
 }
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
@@ -1084,8 +1101,41 @@ export function handle(room, connId, msg, now) {
       } else run = f.calRun = nuevaRun(now);
       return done([...antes, {to: 'self', msg: runMsg(run)}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
+    case 'grupo': {
+      if (slow(p, 'grupo', 300, now)) return done([]);
+      limpiarGrupos(room, now);
+      const quien = {owner: p.owner, name: p.name, look: p.look};
+      if (msg.a === 'crear' || msg.a === 'unir') {
+        const r = msg.a === 'crear' ? crearGrupo(room, quien, now) : unirGrupo(room, quien, msg.id);
+        if (r.err) return done([{to: 'self', msg: {t: 'grupoNo', err: r.err}}]);
+        return done([...avisoGrupo(room, r.g), listaMsg(room)]);
+      }
+      if (msg.a === 'salir') { if (!grupoDe(room, p.owner)) return done([]); const {g} = salirGrupo(room, p.owner); return done([{to: 'self', msg: {t: 'grupo', g: null}}, ...avisoGrupo(room, g), listaMsg(room)]); }
+      if (msg.a === 'bajar') { // todos bajan con la misma semilla; cada uno con su partida (en otro espacio: la guardada no se toca)
+        const r = bajarGrupo(room, p.owner, Math.floor(Math.random() * 2 ** 31));
+        if (r.err) return done([]);
+        const runs = [];
+        for (const x of r.g.m) {
+          const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
+          if (!f2) continue;
+          f2.calRunG = {...nuevaRun(now), seedBase: r.g.seed};
+          runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1}});
+        }
+        return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
+      }
+      if (msg.a === 'lista') return done([{to: 'self', msg: {t: 'grupos', list: listaGrupos(room)}}]);
+      return done([]);
+    }
+    case 'g': { // reenvío dentro del grupo (posiciones, monstruos, golpes); el servidor no calcula la pelea
+      const g = grupoDe(room, p.owner);
+      if (!g?.jugando || !msg.d || typeof msg.d !== 'object' || Array.isArray(msg.d)) return done([]);
+      if (now - (p.gT || 0) > 1000) { p.gT = now; p.gN = 0; }
+      if (++p.gN > 40) return done([]);
+      const de = puestoDe(g, p.owner), para = Number.isInteger(msg.a) ? msg.a : undefined;
+      return done(destinos(g, p.owner, para).map((o) => connDe(room, o)).filter(Boolean).map((c) => ({to: 'conn', conn: c, msg: {t: 'g', de, d: msg.d}})));
+    }
     case 'calabozoPiso': { // terminó el piso msg.piso y cruzó su portal; si un aviso se perdió, este pone al día
-      const run = f.calRun;
+      const run = msg.g ? f.calRunG : f.calRun;
       if (!run || msg.id !== run.id || !Number.isInteger(msg.piso)) return done([]);
       const ack = () => ({to: 'self', msg: {t: 'calabozoPiso', piso: run.piso}});
       if (msg.piso < run.piso || msg.piso % PISOS_ETAPA === 0 || etapaDe(msg.piso).etapa !== run.etapa || now - run.pisoT0 < minTramo(run.seedBase, run.piso, msg.piso)) return done([ack()]);
@@ -1093,7 +1143,7 @@ export function handle(room, connId, msg, now) {
       return done([ack(), ...recordCal(room, p, 'hondo', run.piso, now), meMsg(room, p)]);
     }
     case 'calabozoEtapa': { // jefe: sin seguir/arma cobra y guarda; con seguir actualiza lo guardado; con arma vuelve a la plaza
-      const run = f.calRun;
+      const run = msg.g ? f.calRunG : f.calRun, slot = msg.g ? 'calRunG' : 'calRun';
       if (!run || msg.id !== run.id) return done([]);
       let rec = [];
       if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); }
@@ -1104,15 +1154,15 @@ export function handle(room, connId, msg, now) {
         return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
       if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
-      return done([...cerrarRun(room, p, f, run, msg.arma, now), ...rec]);
+      return done([...cerrarRun(room, p, f, run, msg.arma, now, slot), ...rec, ...(msg.g ? dejaGrupo(room, p) : [])]);
     }
     case 'calabozoFin': { // murió: se pagan los pisos limpiados de la etapa en curso y la partida se pierde
-      const run = f.calRun;
+      const run = msg.g ? f.calRunG : f.calRun, slot = msg.g ? 'calRunG' : 'calRun', sale = msg.g ? dejaGrupo : () => [];
       if (!run || msg.id !== run.id) return done([]);
-      if (run.cobrado) return done(cerrarRun(room, p, f, run, null, now)); // ya cobró al jefe: no se paga de nuevo
+      if (run.cobrado) return done([...cerrarRun(room, p, f, run, null, now, slot), ...sale(room, p)]); // ya cobró al jefe: no se paga de nuevo
       const {etapa, maz} = etapaDe(run.piso), pago = pagarTramo(room, p, f, maz, run.piso - (etapa * PISOS_ETAPA + 1), false, now);
-      f.calRun = null;
-      return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, muerto: true}}, meMsg(room, p), ...recordCal(room, p, 'hondo', run.piso, now)]);
+      f[slot] = null;
+      return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, muerto: true}}, meMsg(room, p), ...recordCal(room, p, 'hondo', run.piso, now), ...sale(room, p)]);
     }
     case 'forjar': { // el herrero sube un arma +1 (en la mochila o en la mano)
       if (slow(p, 'forjar', 300, now)) return done([]);
