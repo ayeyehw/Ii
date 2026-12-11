@@ -259,3 +259,7 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .rec-n{font-weight:700;text-align:center;color:#fff8e6;background:#5a4a5a;line-height:20px}
 .rec-fila.p1 .rec-n{background:#e6a83a}.rec-fila.p2 .rec-n{background:#9aa3b5}.rec-fila.p3 .rec-n{background:#b47a46}
 .rec-t{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* sala de espera del calabozo: solo o en grupo */
+.grupo-acciones{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 2px}.grupo-acciones .px-btn{flex:1;min-width:120px}
+.arma-fila.yo{background:var(--paper)}

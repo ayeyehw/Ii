@@ -2,6 +2,17 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.11', fecha: '11 de diciembre', titulo: 'Al calabozo en grupo',
+    resumen: 'Baja con hasta 3 compañeros: mismo calabozo, mismos monstruos, cada uno con su botín.',
+    notas: [
+      ['nuevo', '*Grupos de hasta 4*: arma uno en el portal del bosque y el anfitrión los baja a todos.'],
+      ['nuevo', 'Si caes, un compañero a tu lado te *levanta con 2 corazones*. Si caen todos, se acaba la partida.'],
+      ['nuevo', 'Cofres, altares, monedas y armas son *de cada uno*: nadie te quita lo tuyo.'],
+      ['mejora', 'Las salas se cierran con todos adentro y los monstruos aguantan más mientras más sean.'],
+      ['mejora', 'Si el anfitrión se va, otro del grupo sigue la partida sin cortarse.'],
+    ],
+  },
+  {
     v: '1.10', fecha: '11 de diciembre', titulo: 'Cada arma pega distinto',
     resumen: 'Monstruos nuevos que disparan y envenenan, y cada arma tiene su propia especial.',
     notas: [

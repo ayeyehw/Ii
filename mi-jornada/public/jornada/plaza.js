@@ -2,8 +2,8 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=8';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=23';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=9';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=24';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -12,7 +12,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=65';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=66';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -172,6 +172,10 @@ function onMsg(m) {
     case 'encargoPago': { const me2 = meP(), v = VECINOS.find((x) => x.id === m.v); Audio.play('victoria'); S.flash = {start: t, dur: 220, color: '#fff3a0'}; shake(4, 260); if (me2) { floatText('¡Gracias!', me2.x, me2.y - 46, '#fff3a0', true); trozos(me2.x, me2.y - 20, ['#f7c548', '#fff3a0', '#e6a83a'], 24, 1.2); } if (v) toast(`${v.nombre} te pagó ${m.monedas} monedas.`, true); break; }
     case 'cofre': toast(`¡Apareció un cofre dorado en el ${m.nombre}!`, true); Audio.play('secreto'); break;
     case 'pueblo': onPueblo(m); break;
+    case 'grupos': S.grupos = m.list || []; if (!$('grupo').hidden) renderGrupo(); break;
+    case 'grupo': S.grupo = m.g ? {g: m.g, yo: m.yo} : null; if (!$('grupo').hidden) renderGrupo(); break;
+    case 'grupoNo': toast({ya: 'Ya estás en un grupo.', lleno: 'Ese grupo ya está lleno.', jugando: 'Ese grupo ya bajó.', no: 'Ese grupo ya no existe.'}[m.err] || 'No se pudo.'); break;
+    case 'calabozo': if (m.g && !S.cal && S.grupo) { closeSheets(); enterGame(); abrirCalabozo(undefined, {...S.grupo, run: m}); } break;
     case 'mercader': if (m.solo && $('mercader').hidden) break; S.mercOf = {...m, at: t}; if (!m.fuera) S.mercAqui = true; if (!$('mercader').hidden) renderMercader(); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
@@ -777,6 +781,31 @@ function drawBanderines(t) {
       ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(X - 2, Y, 2, 1);
     }
   }
+}
+// Sala de espera del portal: bajar solo, armar un grupo o unirse a uno que espera (hasta 4).
+function renderGrupo() {
+  const acc = $('grupoAcc'), box = $('grupoLista'); if (!acc || !box) return; acc.replaceChildren(); box.replaceChildren();
+  const boton = (txt, fn, clase = 'px-btn') => { const b = document.createElement('button'); b.type = 'button'; b.className = clase; b.textContent = txt; b.onclick = () => { Audio.play('click'); fn(); }; return b; };
+  const fila = (look, nombre, detalle, btn, yo) => {
+    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
+    li.className = 'arma-fila' + (yo ? ' yo' : ''); n.textContent = nombre; d.textContent = detalle; txt.append(n, d);
+    li.append(look ? charCanvas(look.c ?? 0, {size: 40}) : document.createElement('span'), txt); if (btn) li.append(btn); box.append(li);
+  };
+  const G0 = S.grupo?.g;
+  if (G0) {
+    const host = G0.host === S.grupo.yo, n = G0.m.filter(Boolean).length;
+    $('grupoSub').textContent = `grupo de ${n}`;
+    if (host) acc.append(boton(n > 1 ? `Bajar los ${n}` : 'Bajar', () => send({t: 'grupo', a: 'bajar'}), 'px-btn primary'));
+    acc.append(boton('Salir del grupo', () => send({t: 'grupo', a: 'salir'})));
+    G0.m.forEach((x, i) => { if (x) fila(x.look, x.name || 'Alguien', i === G0.host ? 'Anfitrión' : i === S.grupo.yo ? 'Tú' : 'Listo', null, i === S.grupo.yo); });
+    for (let i = n; i < 4; i++) fila(null, 'Libre', '', null, false);
+    return;
+  }
+  $('grupoSub').textContent = 'solo o en grupo';
+  acc.append(boton('Bajar solo', () => { closeSheets(); abrirCalabozo(); }, 'px-btn primary'), boton('Crear grupo', () => send({t: 'grupo', a: 'crear'})));
+  const lista = S.grupos || [];
+  if (!lista.length) { const p = document.createElement('p'); p.className = 'muted tiny'; p.textContent = 'Nadie está armando grupo ahora.'; box.append(p); return; }
+  for (const g of lista) fila(null, `Grupo de ${g.name}`, `${g.n} de 4`, boton('Unirse', () => send({t: 'grupo', a: 'unir', id: g.id}), 'px-btn primary'), false);
 }
 function renderMercader() {
   const box = $('mercLista'); if (!box) return; box.replaceChildren();
@@ -1834,7 +1863,7 @@ function drawMenu(t) {
 function menuAction(id) {
   Audio.play('abrir');
   if (id === 'jugar') { if (!S.logged) { location.href = './'; return; } enterGame(); }
-  else if (id === 'calabozo') { enterGame(); abrirCalabozo(); }
+  else if (id === 'calabozo') { enterGame(); openSheet('grupo'); }
   else openSheet(id);
 }
 function enterGame(toque = true) {
@@ -1850,14 +1879,14 @@ function pantallaCompleta() {
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
 // Calabozo: zona de batalla encima de la plaza (pantalla propia); el servidor abre y paga la partida.
-function abrirCalabozo(maz) {
+function abrirCalabozo(maz, grupo = null) {
   if (S.cal) return;
   const go = () => {
     if (!S.joined) { setTimeout(go, 200); return; }
     S.keys.clear(); S.joy = null;
     S.cal = iniciarCalabozo({S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, cortes: {get img() { return CORTES.img.complete ? CORTES.img : null; }, get json() { return CORTES.map; }},
       fx: {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano},
-      maz, alSalir: () => { S.cal = null; }, otraVez: (k) => setTimeout(() => abrirCalabozo(k), 50)});
+      maz, grupo, alSalir: () => { S.cal = null; }, otraVez: (k) => setTimeout(() => abrirCalabozo(k), 50)});
   };
   go();
 }
@@ -2108,7 +2137,7 @@ function interact(it) {
   else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
-  else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else abrirCalabozo(); }
+  else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else openSheet('grupo'); }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 // Hacia dónde apunta: en PC el mouse; si no, al enemigo más cercano a tu alcance (sombras y el Pollo de Hule, como en
@@ -2456,6 +2485,7 @@ function openSheet(id, op = {}) {
   if (id === 'carrera') renderRace();
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
+  if (id === 'grupo') { send({t: 'grupo', a: 'lista'}); renderGrupo(); }
   if (id === 'pueblo') { send({t: 'pueblo'}); renderPueblo(); }
   if (id === 'semana') { send({t: 'jefeSemana'}); renderSemana(); }
   if (id === 'records') { send({t: 'records'}); renderRecords(); }
@@ -2616,7 +2646,8 @@ function frame(t) {
   try { if (!parado) step(dt, t); updateCamera(dt, t); render(parado ? S.stopT : t); if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-if (DEMO) window.__pz = {S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
+// ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
+if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => openSheet(id), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: () => abrirCalabozo(), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=24').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {

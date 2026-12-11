@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=24">
+<link rel="stylesheet" href="./plaza.css?v=25">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -73,6 +73,13 @@
     <p class="enc-saludo" id="encSaludo" hidden></p>
     <p class="muted tiny" id="encResumen"></p>
     <ul class="arma-lista" id="encLista"></ul>
+  </div>
+</section>
+<section class="sheet" id="grupo" hidden aria-label="Bajar al calabozo">
+  <div class="px-panel sheet-box narrow">
+    <header><h2>Calabozo <small id="grupoSub">solo o en grupo</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <div class="grupo-acciones" id="grupoAcc"></div>
+    <ul class="arma-lista" id="grupoLista"></ul>
   </div>
 </section>
 <section class="sheet" id="mercader" hidden aria-label="Comerciante">
@@ -180,8 +187,8 @@
 <div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
 <audio id="music" src="./temporal/gt/m-plaza.mp3?v=1" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
-<script type="importmap">{"imports":{"./plaza-especial.mjs":"./plaza-especial.mjs?v=c14","./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c13","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c13","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6","./plaza-botin.mjs":"./plaza-botin.mjs?v=c13","./plaza-salas.mjs":"./plaza-salas.mjs?v=c14","./plaza-descenso.mjs":"./plaza-descenso.mjs?v=c14","./plaza-records.mjs":"./plaza-records.mjs?v=c13","./plaza-poderes.mjs":"./plaza-poderes.mjs?v=c13","./plaza-bendiciones.mjs":"./plaza-bendiciones.mjs?v=2"}}</script>
-<script type="module" src="./plaza.js?v=115"></script>
+<script type="importmap">{"imports":{"./plaza-especial.mjs":"./plaza-especial.mjs?v=c14","./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c6","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c6","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c13","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c13","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c6","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6","./plaza-botin.mjs":"./plaza-botin.mjs?v=c13","./plaza-salas.mjs":"./plaza-salas.mjs?v=c14","./plaza-descenso.mjs":"./plaza-descenso.mjs?v=c14","./plaza-records.mjs":"./plaza-records.mjs?v=c13","./plaza-poderes.mjs":"./plaza-poderes.mjs?v=c13","./plaza-bendiciones.mjs":"./plaza-bendiciones.mjs?v=2","./plaza-grupos.mjs":"./plaza-grupos.mjs?v=1"}}</script>
+<script type="module" src="./plaza.js?v=116"></script>
 <div class="esp-tip" id="espTip" hidden></div>
 </body>
 </html>
