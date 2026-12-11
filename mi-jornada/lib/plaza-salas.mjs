@@ -6,10 +6,10 @@ export const GRILLA = 6;
 export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12};
 // Monstruos de cada mazmorra: los de pelea normal y los que solo salen en las élites.
 const BANDO = {
-  cripta: {pelea: 'zzzrrk', elite: 'Gv'},
-  catedral: {pelea: 'PPPPO', elite: 'O'}, // pilar vivo y ojo alado
-  fortaleza: {pelea: 'zzoabgkef', elite: 'dGv'},
-  infierno: {pelea: 'iibbgdkef', elite: 'ddv'},
+  cripta: {pelea: 'zzzrrkcm', elite: 'Gv'}, // c cráneo (dispara almas), m limo (deja veneno)
+  catedral: {pelea: 'PPPPOc', elite: 'O'}, // pilar vivo y ojo alado
+  fortaleza: {pelea: 'zzoabgkefcm', elite: 'dGv'},
+  infierno: {pelea: 'iibbgdkefcm', elite: 'ddv'},
 };
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.

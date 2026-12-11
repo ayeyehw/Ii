@@ -2,7 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
-import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=7';
+import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=8';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=23';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
@@ -12,7 +12,7 @@ import {FAM} from './plaza-armas.mjs';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=64';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=65';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -2157,11 +2157,12 @@ function onEspecial(m, t) {
   floatText('¡' + e.nombre + '!', m.x, m.y - 34, '#fff3a0', true);
   const r = e.r || e.alcance || e.largo || 30, col = ['#fff3a0', '#f7c548', '#ffffff'];
   if (e.forma === 'circulo' || e.forma === 'meteoro') { S.ondas.push({x: m.cx, y: m.cy, r, t0: t, dur: 420}); trozos(m.cx, m.cy - 4, m.fam === 'martillo' ? ['#8a6a4a', '#b49070', '#5a4a3a'] : col, m.fam === 'martillo' ? 22 : 14, 1.2); }
-  if (m.fam === 'hacha' || m.fam === 'espada') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
+  if (m.fam === 'hacha') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
+  if (m.fam === 'espada') { cargarPoderFx(); const el = TEMPLATES[p?.weapon?.k]?.el, ca = Math.cos(m.a), sa = Math.sin(m.a); brillo(el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul', m.x + ca * 14, m.y - 9 + sa * 14, 1.25, {rot: m.a, ms: 25, va: [ca * 90, sa * 90]}, t); }
   if (m.fam === 'baston') pvFx('explota', m.cx, m.cy - 6, {esc: 0.8});
   if (m.fam === 'lanza') { pvFx('lanza', m.x + Math.cos(m.a) * 10, m.y - 9 + Math.sin(m.a) * 10, {esc: 1, rot: m.a}); addFx('polvo', m.x - Math.cos(m.a) * 10, m.y, 380); }
   if (m.fam === 'puño') { addFx('puño', m.x, m.y - 10, 320, {a: m.a}); S.ondas.push({x: m.x + Math.cos(m.a) * 14, y: m.y + Math.sin(m.a) * 10, r: 26, t0: t, dur: 300}); }
-  Audio.play(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' || m.fam === 'espada' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
+  Audio.play(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
   if (mio || m.hits.some((h) => h.id === S.me)) { shake(m.fam === 'martillo' || m.fam === 'baston' ? 7 : 4, 300); S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; }
   for (const h of m.hits) golpePv(h.x, h.y, m.a, estiloEfecto(4, null, {}), true, 'golpe');
   applyHits(m.hits, t, 'espada', m.id);

@@ -38,7 +38,7 @@ test('todo conectado, sin salas encimadas, dentro de la grilla de 6×6', () => {
   }
 });
 test('las salas de pelea traen monstruos de su mazmorra; entrada, altar y tesoro vienen vacías', () => {
-  const PROPIOS = {cripta: 'zrGkv', catedral: 'PO', fortaleza: 'zoabgdGkefv', infierno: 'dibgkefv'};
+  const PROPIOS = {cripta: 'zrGkvcm', catedral: 'POc', fortaleza: 'zoabgdGkefvcm', infierno: 'dibgkefvcm'};
   for (let seed = 1; seed < 100; seed++) for (const maz of ['cripta', 'catedral', 'fortaleza', 'infierno']) {
     for (const s of generarMazmorra(seed, maz).salas) {
       if (['entrada', 'altar', 'tesoro', 'jefe'].includes(s.tipo)) assert.equal(s.monstruos.length, 0);
@@ -57,7 +57,7 @@ const enHoyo = ([x, y], m = 0) => ((x - HOYO.x) / (HOYO.rx + m)) ** 2 + ((y - HO
 test('la catedral tiene 10 salas y sus propios monstruos: pilares vivos y ojos alados', () => {
   assert.equal(SALAS_POR.catedral, 10);
   for (let seed = 1; seed < 100; seed++) for (const s of generarMazmorra(seed, 'catedral').salas) {
-    for (const k of s.monstruos) assert.ok('PO'.includes(k), k);
+    for (const k of s.monstruos) assert.ok('POc'.includes(k), k);
     assert.deepEqual(s.jarrones, [], 'la catedral no usa jarrones de otra hoja');
   }
 });

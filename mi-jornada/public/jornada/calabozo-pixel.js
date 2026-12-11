@@ -37,6 +37,8 @@ oLLLobbbOssdo
 const PAL = {
   rojo: {o: '#3b0a1e', D: '#9a1838', R: '#e0304e', r: '#ff6878', p: '#ffb0b8', w: '#ffffff'},
   fuego: {o: '#4a1206', D: '#b8380f', R: '#ff6a2a', r: '#ff9a4a', p: '#ffd890', w: '#fffbe8'},
+  alma: {o: '#1e0f33', D: '#5a2e8f', R: '#9a5ad8', r: '#c49af0', p: '#ecdcff', w: '#ffffff'},
+  veneno: {o: '#10260c', D: '#2f6a24', R: '#5aa04a', r: '#8fd06a', p: '#d4f5b0', w: '#ffffff'},
   escudo: {o: '#231f30', W: '#ffffff', L: '#c3cde6', s: '#8a96bd', d: '#5c6589', O: '#1b3c7a', b: '#3f86e0', B: '#7fc4ff', w: '#e8f6ff'},
   vacio: {o: '#231f30', W: '#5c5f78', L: '#46485e', s: '#3a3c50', d: '#2e2f40', O: '#26273a', b: '#33354a', B: '#3a3c52', w: '#46485e'},
 };
@@ -49,7 +51,7 @@ function lienzo(txt, pal) {
 let cache = null;
 export function pixelCalabozo() {
   if (cache) return cache;
-  cache = {orbe: {rojo: ORBE.map((t) => lienzo(t, PAL.rojo)), fuego: ORBE.map((t) => lienzo(t, PAL.fuego))}, escudo: lienzo(ESCUDO, PAL.escudo), escudoVacio: lienzo(ESCUDO, PAL.vacio)};
+  cache = {orbe: {rojo: ORBE.map((t) => lienzo(t, PAL.rojo)), fuego: ORBE.map((t) => lienzo(t, PAL.fuego)), alma: ORBE.map((t) => lienzo(t, PAL.alma)), veneno: ORBE.map((t) => lienzo(t, PAL.veneno))}, escudo: lienzo(ESCUDO, PAL.escudo), escudoVacio: lienzo(ESCUDO, PAL.vacio)};
   return cache;
 }
 

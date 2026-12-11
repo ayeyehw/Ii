@@ -4,7 +4,7 @@ import {enCono, enLinea, TOPE_PLAZA} from './plaza-armas.mjs';
 
 export const ESPECIALES = {
   'puño': {nombre: 'Gran golpe', forma: 'cono', alcance: 32, arco: 140, dano: 2, empuje: 26},
-  espada: {nombre: 'Remolino', forma: 'circulo', r: 38, dano: 2, empuje: 18},
+  espada: {nombre: 'Tajo lunar', forma: 'cono', alcance: 56, arco: 170, dano: 2, empuje: 20}, // media luna hacia adelante; el remolino queda solo para el hacha
   lanza: {nombre: 'Embestida', forma: 'linea', largo: 80, ancho: 18, dano: 2, empuje: 20, avanza: 44},
   martillo: {nombre: 'Terremoto', forma: 'circulo', r: 52, dano: 3, empuje: 28},
   hacha: {nombre: 'Torbellino', forma: 'circulo', r: 42, dano: 3, empuje: 22},

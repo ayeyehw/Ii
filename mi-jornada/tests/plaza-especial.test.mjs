@@ -24,8 +24,9 @@ test('especial: todas las familias de armas tienen una, y un arma mejor carga m�
   assert.equal(cargaMax(undefined), cargaMax(0));
   for (const e of Object.values(ESPECIALES)) assert.ok(Math.min(TOPE_PLAZA, e.dano) <= TOPE_PLAZA);
 });
-test('especial: zonas (remolino alrededor, meteoro adelante, embestida en línea)', () => {
-  const rem = zonaEspecial('espada', 100, 100, 0); assert.ok(tocaZona(rem, 100, 130) && tocaZona(rem, 70, 100)); assert.ok(!tocaZona(rem, 100, 160));
+test('especial: zonas (remolino del hacha alrededor, tajo de la espada adelante, meteoro adelante, embestida en línea)', () => {
+  const rem = zonaEspecial('hacha', 100, 100, 0); assert.ok(tocaZona(rem, 100, 130) && tocaZona(rem, 70, 100)); assert.ok(!tocaZona(rem, 100, 160));
+  const taj = zonaEspecial('espada', 100, 100, 0); assert.ok(tocaZona(taj, 150, 100) && tocaZona(taj, 110, 130)); assert.ok(!tocaZona(taj, 60, 100));
   const met = zonaEspecial('baston', 100, 100, 0); assert.ok(tocaZona(met, 160, 100)); assert.ok(!tocaZona(met, 40, 100));
   const emb = zonaEspecial('lanza', 100, 100, 0); assert.ok(tocaZona(emb, 170, 100)); assert.ok(!tocaZona(emb, 140, 140));
   assert.equal(abanicoEspecial('arco', 0).length, ESPECIALES.arco.n); assert.deepEqual(abanicoEspecial('espada', 0), []);

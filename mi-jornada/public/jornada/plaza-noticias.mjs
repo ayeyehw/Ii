@@ -2,6 +2,17 @@
 // tipo: 'nuevo' | 'mejora' | 'arreglo'. Sale al entrar a la plaza cuando hay una versión que no has visto.
 export const NOTICIAS = [
   {
+    v: '1.10', fecha: '11 de diciembre', titulo: 'Cada arma pega distinto',
+    resumen: 'Monstruos nuevos que disparan y envenenan, y cada arma tiene su propia especial.',
+    notas: [
+      ['nuevo', '*Especial de arma*: carga la estrella pegando y suéltala con R o clic derecho. Lanza, martillo, arco, bastón y puño tienen la suya.'],
+      ['nuevo', 'Monstruos nuevos: el *cráneo* dispara almas en espiral y el *limo* deja charcos de veneno.'],
+      ['nuevo', 'Estados: *veneno*, *quemadura* y *lentitud*. El dash te salva de los charcos.'],
+      ['mejora', 'El cambio de arma ahora está en la *bandeja de abajo*, con la que tienes en la mano marcada.'],
+      ['mejora', 'Íconos nuevos para las bendiciones, y los brillos ya no son todos azules.'],
+    ],
+  },
+  {
     v: '1.9', fecha: '11 de diciembre', titulo: 'Empezar desde abajo',
     resumen: 'En el calabozo todos entran igual: la fuerza la vas juntando en la partida.',
     notas: [
