@@ -333,7 +333,7 @@ export function iniciarCalabozo(dep) {
     PILARES = sa.pilares; ene = []; balas = []; diferidos = []; restos = []; marcas = []; ondas = []; items = []; spawnCola = []; jefe = null;
     jarrones = jarrosDe.get(id) || sa.jarrones.filter(([x, y]) => maz !== 'infierno' || !CHARCOS.some((c) => x > c.x && x < c.x + 58 && y > c.y && y < c.y + 57)).map(([x, y]) => { const tipo = maz === 'cripta' ? 'jarron' : tipoProp(x, y, id); return {x, y, tipo, hp: tipo === 'caja' ? 2 : 1, brillo: Math.random() * 5000}; });
     if (por) { const p = DIR_PUERTA[por]; yo.x = clamp(p.x + p.dx * 26, X0, X1); yo.y = clamp(p.y + p.dy * 26, Y0, Y1); } else { yo.x = 192; yo.y = 132; }
-    yo.rodar = null; efc = []; brillos = [];
+    yo.rodar = null; efc = []; brillos = []; brasasL = []; fxs = []; // el fuego del dash y los efectos no pasan a la sala nueva
     const ps = puertasDe(mapa, sa);
     puntos = Object.entries(ps).filter(([d]) => d !== por).map(([d]) => DIR_PUERTA[d]);
     if (!puntos.length) puntos = [[96, 100], [288, 100], [96, 186], [288, 186]].filter(([x, y]) => Math.hypot(x - yo.x, y - yo.y) > 70).map(([x, y]) => ({x, y, dx: 0, dy: 0}));
@@ -391,13 +391,13 @@ export function iniciarCalabozo(dep) {
   };
   const musica = (n) => {
     const t = maz === 'catedral' && (n === 'calabozo' || n === 'jefe') ? (n === 'jefe' ? 'catedralJefe' : 'catedral') : n === 'calabozo' && maz === 'infierno' ? 'infierno' : n;
-    if (t !== tema && MUS[t]) { MUS[t].currentTime = 0; MUS[t].volume = t === 'victoria' || t === 'derrota' ? 0.38 : MUS[t].volume; }
+    if (t !== tema && MUS[t]) { MUS[t].currentTime = 0; MUS[t].v = t === 'victoria' || t === 'derrota' ? 0.38 : MUS[t].v ?? 0; MUS[t].volume = MUS[t].v; }
     tema = t;
   };
   // voz de Kiki: 10 frases cortas (arte temporal, ver LEEME de la catedral)
   const VOZ = []; let vozAct = null;
   const voz = (i) => { if (!Audio.sfxOn) return; if (!VOZ[i]) { VOZ[i] = new window.Audio(`./calabozo/temporal/catedral/voz-${i}.mp3?v=1`); } if (vozAct && !vozAct.ended) vozAct.pause(); vozAct = VOZ[i]; vozAct.currentTime = 0; vozAct.volume = 0.85; vozAct.play().catch(() => {}); };
-  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const callar = peli && performance.now() - peli.t0 < PELI.fin - 400, meta = Audio.musicOn && n === tema ? (callar ? 0.05 : 0.38) : 0, paso = dt * (callar ? 2.5 : 0.8); a.volume = clamp(a.volume + clamp(meta - a.volume, -paso, paso), 0, 1); if (meta > 0 && a.paused && !a.ended) a.play().catch(() => {}); if (!meta && !a.paused && a.volume === 0) a.pause(); } }
+  function mezclar(dt) { for (const [n, a] of Object.entries(MUS)) { const callar = peli && performance.now() - peli.t0 < PELI.fin - 400, meta = Audio.musicOn && n === tema ? (callar ? 0.05 : 0.38) : 0, paso = dt * (callar ? 2.5 : 0.8); a.v = clamp((a.v ?? 0) + clamp(meta - (a.v ?? 0), -paso, paso), 0, 1); a.volume = a.v; if (meta > 0 && a.paused && !a.ended) a.play().catch(() => {}); if (!meta && !a.paused && a.v === 0) a.pause(); } } // a.v: el volumen propio (en iPhone a.volume no cambia y la música vieja nunca se pausaba)
   Audio.callar(true);
   // ---------- el descenso ----------
   // cada piso es un mapa nuevo, armado con la semilla de la partida (el servidor arma el mismo)
