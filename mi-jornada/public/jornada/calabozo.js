@@ -11,7 +11,7 @@ import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c14';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
-import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=2';
+import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=3';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
   'pilar-sale', 'pilar-anda', 'pilar-salta', 'pilar-oculto', 'pilar-bala', 'ojo-quieto', 'ojo-pliega', 'ojo-herido', 'ojo-aro', 'ojo-punta',
@@ -476,6 +476,7 @@ export function iniciarCalabozo(dep) {
     enviar('jefe', {t: 'calabozoEtapa', id: run, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp}); // se cobra y se guarda ya, antes de elegir
     items.push({k: 'arma', id: armaJefeEtapa(seed, etapaDe(piso).etapa), x: 192, y: 156, t0: clock});
     abrirPortal(192, 112, true); decir(etapaDe(piso).etapa === 3 ? '¡El infierno es tuyo!' : 'Toca el portal', 1800);
+    if (etapaDe(piso).etapa !== 3) despues(1300, () => abrirEleccion(salaId * 7 + 991, 2));
   }
   const op = (id, nom, txt, col = '#fff8e6', o = {}) => ({k: 'op', id, nom, txt, col, ...o});
   function menuJefe() {
@@ -750,10 +751,11 @@ export function iniciarCalabozo(dep) {
   }
   // Cosecha de Almas: el que cae suelta un alma que busca al siguiente y te cura
   // ---------- bendiciones ----------
-  function abrirEleccion(sem) { // tres cartas; el juego queda quieto hasta que eliges
+  function abrirEleccion(sem, salto = 1) { // tres cartas; el juego queda quieto hasta que eliges (la del jefe sube 2 niveles)
     if (!vivo()) return;
     const ks = ofrecerBend(azarCri((mapa?.seed || 1) * 17 + sem + Object.keys(bend).length * 101), bend); if (!ks.length) return;
-    eleccion = {cartas: ks.map((k) => cartaBend(bend, k)), sel: 1 % ks.length, t0: performance.now(), cajas: []};
+    eleccion = {cartas: ks.map((k) => cartaBend(bend, k, salto)), sel: 1 % ks.length, t0: performance.now(), cajas: [], ...(salto > 1 ? {titulo: 'Bendición del jefe'} : {})};
+    if (salto > 1) { Audio.play('legendario'); son('fanfarria'); }
     keys.clear(); joy = null; apunta = null; yo.carga = null;
     Audio.play('raro'); son('estrella');
   }
@@ -770,11 +772,11 @@ export function iniciarCalabozo(dep) {
     aplicarBend(c);
   }
   function aplicarBend(c) {
-    const r = tomarBend(bend, c.k); if (!r) return;
+    const r = tomarBend(bend, c.k, c.salto || 1); if (!r) return;
     CB.dano = Math.round(base0.dano * (1 + bv('filo')) * 100) / 100; CB.critProb = Math.min(0.75, base0.crit + bv('suerte'));
-    if (c.k === 'cristal') { yo.cristal = Math.min(2, (yo.cristal || 0) + 1); brillo('llamaAzul', yo.x, yo.y - 6, 0.8, {ms: 40}); }
+    if (c.k === 'cristal') { yo.cristal = Math.min(2, (yo.cristal || 0) + (c.salto || 1)); brillo('llamaAzul', yo.x, yo.y - 6, 0.8, {ms: 40}); }
     if (c.k === 'hueso' && (fase === 'olas' || fase === 'jefe')) yo.hueso = Math.max(yo.hueso || 0, bv('hueso'));
-    const q = Math.min(5, 2 + r.nivel);
+    const q = c.salto > 1 ? 5 : Math.min(5, 2 + r.nivel);
     anuncio = {R: {k: c.k, nom: r.nivel > 1 ? `${c.nom} ${'I'.repeat(r.nivel)}` : c.nom, txt: c.txt, q}, t0: clock};
     Audio.play(QSON[q] || 'raro'); son('estrella'); temblor = 3; lento(0.35, 450);
     for (let i2 = 0; i2 < 8; i2++) brillo(q >= 5 ? 'sol' : q >= 4 ? 'lunaRosa' : 'estrellaAzul', yo.x + Math.cos(i2 * 0.785) * 20, yo.y - 10 + Math.sin(i2 * 0.785) * 12, 0.6, {ms: 30, tras: i2 * 30});
@@ -946,7 +948,7 @@ export function iniciarCalabozo(dep) {
     if (e.jefe) { vfx('crater', e.x, e.y, 1); vfx('vasija', e.x, e.y - 6, 1.3); vfx('aterriza', e.x, e.y, 1.1); const rojo = maz === 'infierno'; brillo(rojo ? 'nubeR' : 'nubeOro', e.x, e.y - 16, 1.8, {ms: 45}); brillo('onda', e.x, e.y - 4, 1, {crece: 2.2, ms: 16}); brillo('humo', e.x, e.y - 6, 2, {ms: 55, tras: 300}); for (let i = 0; i < 5; i++) brillo('estrellaAzul', e.x + Math.cos(i * 1.26) * 26, e.y - 14 + Math.sin(i * 1.26) * 16, 0.8, {ms: 30, tras: 120 + i * 110}); }
     else { brillo(e.k === 'd' ? 'nubeR' : 'humo', e.x, e.y - 4, e.k === 'd' ? 0.8 : 0.6, {ms: 35}); vfx(e.k === 'b' ? 'muereB' : e.k === 'd' ? 'muereD' : 'gG'.includes(e.k) ? 'vasija' : 'muere', e.x, e.y - (e.k === 'g' ? 0 : 8), e.k === 'b' ? 0.4 : e.k === 'd' ? 0.5 : 0.6); }
     if (e.jefe) { temblor = 8; fase = 'victoria'; faseT = clock; musica('victoria'); return; }
-    const rr = Math.random(); if ('Gdo'.includes(e.k) && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
+    const rr = Math.random(); if ('Gdo'.includes(e.k) && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.86) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
   function salirVolando(e) { // la baja sale despedida en la dirección del golpe, rebota y deja su mancha
     const a = e.ultA ?? Math.atan2(e.y - yo.y, e.x - yo.x), k = e.esc > 1.2 ? 0.55 : 1;
@@ -974,7 +976,7 @@ export function iniciarCalabozo(dep) {
     if (j.tipo === 'barril') { explotar(j, remoto); return; }
     if (j.tipo === 'caja') { son('g-crack'); astillas(j.x, j.y - 6, 9); vfx('aterriza', j.x, j.y, 0.45); }
     else { son('g-crack'); vfx('vasija', j.x, j.y, 0.6); }
-    const r = Math.random(); items.push(...(r < 0.02 ? [{k: 'cristal'}] : r < 0.07 ? [{k: 'corazon'}] : r < 0.15 ? [{k: 'medio'}] : []).map((o) => ({...o, x: j.x, y: j.y, t0: clock})));
+    const r = Math.random(); items.push(...(r < 0.02 ? [{k: 'cristal'}] : r < 0.085 ? [{k: 'corazon'}] : r < 0.175 ? [{k: 'medio'}] : []).map((o) => ({...o, x: j.x, y: j.y, t0: clock})));
   }
   // el dash ya no te salva de todo: solo del suelo (ondas, círculos, pinchos, charcos); suelo = true en esos golpes
   // est: lo que deja el golpe si entra (veneno o lentitud). En el anfitrión, si el blanco es un compañero, se le avisa.
@@ -1245,7 +1247,7 @@ export function iniciarCalabozo(dep) {
   function morirCatedral(e) {
     if (e.jefe) { voz(10); musica('victoria'); temblor = 8; balas = balas.filter((b) => b.mia); marcas = []; efc = efc.filter((f) => f.k !== 'bombota'); for (let i = 0; i < 4; i++) efc.push({k: 'explosion', x: e.x + (i % 2 ? 14 : -14) * (i > 1 ? 1 : 0.4), y: e.y + 4 - (i > 1 ? 10 : 0), t0: clock + i * 220, dur: 900, esc: 1.2}); son('c-bombota'); fase = 'victoria'; faseT = clock; return; }
     son(e.k === 'P' ? 'c-pmuere' : 'c-omuere', 0.8); efc.push({k: 'estalla', x: e.x, y: e.y + (e.k === 'O' ? -2 : 6), t0: clock, dur: 420, esc: e.k === 'O' ? 1.1 : 1.3});
-    const rr = Math.random(); if (e.k === 'O' && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.88) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
+    const rr = Math.random(); if (e.k === 'O' && rr < 0.15) items.push({k: 'cristal', x: e.x, y: e.y, t0: clock}); else if (rr > 0.86) items.push({k: 'medio', x: e.x, y: e.y, t0: clock});
   }
   function iaDuende(m, dt, d, a) { // corre al revés de ti en zigzag y va soltando monedas; a los 8 s se esfuma
     m.t0 ??= clock; const huye = a + Math.PI + Math.sin((clock + m.fase) / 240) * 0.9, v = ENEM.T.vel * (d < 80 ? 1.1 : 0.7);
@@ -2250,7 +2252,7 @@ export function iniciarCalabozo(dep) {
     txt(el.titulo || 'Elige una bendición', cv.width / 2, cv.height * 0.13, u * 6, '#f7c548');
     el.cajas = [];
     el.cartas.forEach((c, i) => {
-      const sel = i === el.sel, x = x0 + i * (cw + gap), y = y0 - (sel ? u * 2 : 0), tq = c.k === 'arma' ? TEMPLATES[c.id]?.q ?? 0 : 0, col = c.k === 'arma' ? QCOL[tq] : c.k === 'op' ? c.col : c.combo ? QCOL[5] : QCOL[2 + c.nivel];
+      const sel = i === el.sel, x = x0 + i * (cw + gap), y = y0 - (sel ? u * 2 : 0), tq = c.k === 'arma' ? TEMPLATES[c.id]?.q ?? 0 : 0, col = c.k === 'arma' ? QCOL[tq] : c.k === 'op' ? c.col : c.combo || c.salto > 1 ? QCOL[5] : QCOL[2 + c.nivel];
       el.cajas.push({x, y, w: cw, h: ch});
       if (c.k === 'arma' || c.k === 'op') { cartaMenu(c, x, y, cw, ch, k, sel, col, tq, txt, u); return; }
       if (c.combo) { const pul = 0.5 + 0.5 * Math.sin(clock / 160); ctx.fillStyle = `rgba(247,197,72,${0.25 + 0.3 * pul})`; ctx.fillRect(Math.round(x - k * 5), Math.round(y - k * 5), Math.round(cw + k * 10), Math.round(ch + k * 10)); }

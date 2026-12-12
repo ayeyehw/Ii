@@ -27,9 +27,10 @@ const cora = (v) => (v === 0.5 ? '½ corazón' : v === 0.75 ? '¾ de corazón' :
 // Valor de una bendición según el nivel que tienes (0 si no la tienes).
 export const valorBend = (tengo, k) => (tengo[k] ? BENDICIONES[k].v[Math.min(BEND_MAX, tengo[k]) - 1] : 0);
 // Texto de la carta: lo que te daría tomarla (el nivel siguiente).
-export function cartaBend(tengo, k) {
-  const n = Math.min(BEND_MAX, (tengo[k] || 0) + 1), b = BENDICIONES[k];
-  return {k, nom: b.nom, nivel: n, txt: b.txt(b.v[n - 1], n), combo: comboQueAbre(tengo, k)};
+// salto: cuántos niveles sube de una vez (la del jefe sube 2).
+export function cartaBend(tengo, k, salto = 1) {
+  const n = Math.min(BEND_MAX, (tengo[k] || 0) + salto), b = BENDICIONES[k];
+  return {k, nom: b.nom, nivel: n, salto, txt: b.txt(b.v[n - 1], n), combo: comboQueAbre(tengo, k)};
 }
 // la carta abre una combinación si todavía no la tienes y ya tienes su pareja
 const comboQueAbre = (tengo, k) => (tengo[k] ? null : Object.entries(COMBOS).find(([, c]) => c.par.includes(k) && tengo[c.par.find((x) => x !== k)])?.[0] || null);
@@ -41,9 +42,9 @@ export function ofrecerBend(rng, tengo) {
   return out;
 }
 // Toma una: sube el nivel y dice si se abrió una combinación nueva.
-export function tomarBend(tengo, k) {
+export function tomarBend(tengo, k, salto = 1) {
   if (!BENDICIONES[k] || (tengo[k] || 0) >= BEND_MAX) return null;
-  const antes = combosDe(tengo); tengo[k] = (tengo[k] || 0) + 1;
+  const antes = combosDe(tengo); tengo[k] = Math.min(BEND_MAX, (tengo[k] || 0) + Math.max(1, salto | 0));
   const nuevo = combosDe(tengo).find((c) => !antes.includes(c)) || null;
   return {k, nivel: tengo[k], combo: nuevo};
 }

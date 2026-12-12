@@ -50,3 +50,13 @@ test('balance: cada bendición de ataque se nota, y las de defensa no endurecen 
   for (const k of ['cristal', 'hueso', 'sed', 'espinas', 'iman', 'pies']) assert.equal(vidaBend({[k]: 3}), 1, k);
   assert.ok(vidaBend({filo: 2, tormenta: 1}) > 1.05);
 });
+
+test('la bendición del jefe sube dos niveles de una vez, sin pasar del máximo', () => {
+  const t = {};
+  assert.equal(cartaBend(t, 'filo', 2).nivel, 2);
+  assert.equal(tomarBend(t, 'filo', 2).nivel, 2);
+  assert.equal(cartaBend(t, 'filo', 2).nivel, 3);
+  assert.equal(tomarBend(t, 'filo', 2).nivel, 3);
+  assert.equal(tomarBend(t, 'filo', 2), null);
+  assert.equal(tomarBend({}, 'eco').nivel, 1);
+});
