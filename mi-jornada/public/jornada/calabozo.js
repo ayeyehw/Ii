@@ -539,6 +539,14 @@ export function iniciarCalabozo(dep) {
     abrirMenu('Elige el arma que te llevas', cartas, (c) => fin2(c.id));
   }
   // partida guardada: seguir desde el inicio de la etapa, empezar de nuevo (con confirmación) o salir
+  // pausa: en solitario el mundo se congela mientras hay menú abierto; en grupo sigue corriendo
+  const puedePausar = () => run && !fin && !eleccion && (GR || !yo.muerto);
+  function menuPausa() {
+    abrirMenu('Pausa', [op('seguir', 'Seguir', GR ? 'El grupo no se detiene: vuelve rápido.' : 'Todo quedó quieto donde lo dejaste.', '#9be7a0'),
+      op('musica', Audio.musicOn ? 'Música: sí' : 'Música: no', 'Los efectos siguen sonando.', '#c8cde0'),
+      op('salir', 'Salir a la plaza', GR ? 'Dejas al grupo y vuelves a la plaza.' : 'Luego sigues desde el inicio de esta etapa.', '#e0544e')],
+    (c) => { if (c.id === 'musica') { Audio.toggleMusic(); menuPausa(); eleccion.sel = 1; } else if (c.id === 'salir') cerrar(); }, {pausa: true});
+  }
   function menuGuardada(etapa, seguro = false) {
     abrirMenu('Tienes una partida a medias', [op('seguir', 'Seguir', `Vuelves al inicio de la etapa ${etapa + 1} con lo que tenías.`, '#9be7a0'),
       seguro ? op('nuevo', '¿Seguro?', 'Toca otra vez para perder la partida guardada.', '#e0544e', {seguro: true}) : op('nuevo', 'Empezar de nuevo', 'Desde la etapa 1, con el arma inicial.', '#f7c548'),
@@ -554,7 +562,8 @@ export function iniciarCalabozo(dep) {
     const k = e.key.toLowerCase(); e.stopImmediatePropagation();
     if (e.type === 'keydown') {
       if (e.repeat) return;
-      if (eleccion) { const n = eleccion.cartas.length; if (k === 'escape' && eleccion.fn && !run) cerrar(); else if (k === 'arrowleft' || k === 'a') eleccion.sel = (eleccion.sel + n - 1) % n; else if (k === 'arrowright' || k === 'd') eleccion.sel = (eleccion.sel + 1) % n; else if (/^[1-3]$/.test(k)) elegirBend(+k - 1); else if (k === 'enter' || k === ' ' || k === 'e' || k === 'f' || k === 'j') elegirBend(eleccion.sel); e.preventDefault(); return; }
+      if (eleccion) { const n = eleccion.cartas.length; if (eleccion.pausa && (k === 'escape' || k === 'p')) eleccion = null; else if (k === 'escape' && eleccion.fn && !run) cerrar(); else if (k === 'arrowleft' || k === 'a') eleccion.sel = (eleccion.sel + n - 1) % n; else if (k === 'arrowright' || k === 'd') eleccion.sel = (eleccion.sel + 1) % n; else if (/^[1-3]$/.test(k)) elegirBend(+k - 1); else if (k === 'enter' || k === ' ' || k === 'e' || k === 'f' || k === 'j') elegirBend(eleccion.sel); e.preventDefault(); return; }
+      if ((k === 'escape' || k === 'p') && puedePausar()) { menuPausa(); e.preventDefault(); return; }
       keys.add(k);
       if (k === ' ' || k === 'shift') { rodar(); e.preventDefault(); }
       if (k === 'q') { const it = armaBajo(); if (it) tomarArma(it); else cambiarArma(); }
@@ -566,7 +575,7 @@ export function iniciarCalabozo(dep) {
   const aMundo = (cx, cy) => [((cx * dpr) - ox) / sc, ((cy * dpr) - oy) / sc];
   const botones = () => { // en pantalla (px css)
     const u = Math.min(innerWidth, innerHeight) / 100;
-    return {salir: {x: innerWidth - u * 11, y: u * 3, r: u * 4.5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, cambio: {x: innerWidth - u * 17, y: innerHeight - (tactil() ? u * 41 : u * 10), r: u * 13}, esp: {x: innerWidth - u * (tactil() ? 42 : 37), y: innerHeight - (tactil() ? u * 39 : u * 10), r: u * 8}, u};
+    return {pausa: {x: innerWidth - u * 9, y: u * 7.5, r: u * 5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, cambio: {x: innerWidth - u * 17, y: innerHeight - (tactil() ? u * 41 : u * 10), r: u * 13}, esp: {x: innerWidth - u * (tactil() ? 42 : 37), y: innerHeight - (tactil() ? u * 39 : u * 10), r: u * 8}, u};
   };
   const tactil = () => tocando || matchMedia('(pointer:coarse)').matches;
   const dentro = (b, x, y) => Math.hypot(x - b.x, y - b.y) <= b.r;
@@ -574,6 +583,7 @@ export function iniciarCalabozo(dep) {
     const b = botones(); tocando = e.pointerType !== 'mouse';
     if (fin?.panel) { panelToque(e.clientX, e.clientY); return; }
     if (eleccion) { const i = eleccion.cajas.findIndex((c) => e.clientX * dpr >= c.x && e.clientX * dpr <= c.x + c.w && e.clientY * dpr >= c.y && e.clientY * dpr <= c.y + c.h); if (i >= 0) elegirBend(i); return; }
+    if (puedePausar() && dentro({...b.pausa, r: b.pausa.r * 1.4}, e.clientX, e.clientY)) { menuPausa(); return; }
     if (tactil() && dentro(b.rodar, e.clientX, e.clientY)) { rodar(); return; }
     if (tactil() && dentro(b.esp, e.clientX, e.clientY)) { especialYa(); return; }
     if (tactil() && dentro(b.cambio, e.clientX, e.clientY)) { const it = armaBajo(); if (it) tomarArma(it); else cambiarArma(); return; }
@@ -903,7 +913,7 @@ export function iniciarCalabozo(dep) {
   }
   // menú con cartas (seguir, volver, armas): usa la misma pantalla que las bendiciones
   function abrirMenu(titulo, cartas, fn, o = {}) {
-    eleccion = {titulo, cartas, fn, sel: o.sel ?? Math.max(0, cartas.findIndex((c) => !c.off)), t0: performance.now(), cajas: []};
+    eleccion = {titulo, cartas, fn, pausa: o.pausa, sel: o.sel ?? Math.max(0, cartas.findIndex((c) => !c.off)), t0: performance.now(), cajas: []};
     keys.clear(); joy = null; apunta = null; yo.carga = null; Audio.play('click');
   }
   function elegirBend(i) {
@@ -2471,6 +2481,7 @@ export function iniciarCalabozo(dep) {
     }
     if (!fin?.panel && tactil()) botonRodar(b); // en PC se rueda con espacio o shift
     if (!fin?.panel) { botonArmas(b); botonEsp(b); }
+    if (puedePausar()) botonPausa(b);
     if (!fin?.panel) { // monedas ganadas en la partida, debajo de los corazones
       const k = Math.max(2, Math.round(u * 0.42)), y0 = u * 2.5 + 20 * k, pop = clock - oroPop < 160 ? 1 + (1 - (clock - oroPop) / 160) * 0.35 : 1;
       if (oro > 0 || monedas.length) { const cx4 = Math.round(u * 2.5 + 6 * k), cy4 = Math.round(y0 + 6 * k); for (const [c, e] of [['#14203a', 1], ['#4fa8ff', 0]]) { ctx.fillStyle = c; ctx.fillRect(cx4 - (4 + e) * k, cy4 - (3 + e) * k, (8 + 2 * e) * k, (6 + 2 * e) * k); ctx.fillRect(cx4 - (3 + e) * k, cy4 - (4 + e) * k, (6 + 2 * e) * k, (8 + 2 * e) * k); } ctx.fillStyle = '#d4f0ff'; ctx.fillRect(cx4 - 2 * k, cy4 - 3 * k, k, 2 * k); ctx.fillStyle = '#2a6fd0'; ctx.fillRect(cx4, cy4 - 2 * k, k, 4 * k); pixelText(ctx, String(oro), u * 2.5 + 13 * k, y0 + 10 * k, u * 4.4 * pop, {fill: '#6fc3ff', stroke: '#10141a', align: 'left', px: Math.max(1, u / 3)}); }
@@ -2582,6 +2593,13 @@ export function iniciarCalabozo(dep) {
     glifo(ESTRELLA_ESP, x + sw / 2 - 4.5 * p, y + sh / 2 - 4.5 * p, p, lleno ? {o: '#5a3210', y: '#f7c548'} : {o: '#2a2c40', y: '#6b7190'});
     if (lleno && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - k, y - k, sw + 2 * k, k); ctx.fillRect(x - k, y + sh, sw + 2 * k, k); ctx.fillRect(x - k, y, k, sh); ctx.fillRect(x + sw, y, k, sh); }
     if (!tactil()) pixelText(ctx, 'R', x + sw / 2, y + sh + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
+  }
+  // dos barras sobre una moneda oscura, al pixel, como el resto del HUD
+  function botonPausa(b) {
+    const P = Math.max(2, Math.round(b.pausa.r * dpr / 7)), x0 = Math.round(b.pausa.x * dpr - 6.5 * P), y0 = Math.round(b.pausa.y * dpr - 6.5 * P);
+    const fila = (y, a, w, c) => { ctx.fillStyle = c; ctx.fillRect(x0 + a * P, y0 + y * P, w * P, P); };
+    for (let y = 0; y < 13; y++) { const m = [4, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 4][y]; fila(y + 1, m, 13 - 2 * m, 'rgba(10,6,20,.45)'); fila(y, m, 13 - 2 * m, '#2a1c28'); if (y && y < 12) { const m2 = [0, 3, 2, 1, 1, 1, 1, 1, 1, 1, 2, 3][y]; fila(y, m2, 13 - 2 * m2, '#fff8e6'); } }
+    for (let y = 4; y < 9; y++) { fila(y, 4, 2, '#2a1c28'); fila(y, 7, 2, '#2a1c28'); }
   }
   function botonRodar(b) {
     const rr = b.rodar, x = rr.x * dpr, y = rr.y * dpr, r = rr.r * dpr, rec = clamp((clock - yo.rodarT) / rodarMs(), 0, 1), listo2 = rec >= 1;
