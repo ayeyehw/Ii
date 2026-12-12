@@ -291,7 +291,7 @@ export function iniciarCalabozo(dep) {
   // El arma en la mano: en el descenso llevas dos que encontraste en la partida (sin forja ni sets de la plaza).
   // equipar() recalcula todo lo que depende del arma; tus estadísticas y tu nivel de la plaza sí cuentan.
   let PE = [1, 1], w, fam, F, q, estilo, mult, EL, PODER, PD, AURA, LIBERA, ARCOIRIS, CB, ESP, ESPERA, base0;
-  let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0;
+  let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0, crateres = [], piedritas = [];
   let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
   let intro = null, focoIntro = null; // presentación del jefe (ver calabozo-intro.mjs)
   const enIntro = () => !!intro && clock - intro.t0 < INTRO.sale;
@@ -593,14 +593,19 @@ export function iniciarCalabozo(dep) {
       return;
     }
     if (LIBERA && fam !== 'arco' && yo.combo === (F.combo || 3) - 1 && clock >= peliSig) { pelicula(a, base * 1.5); return; }
+    // golpe de gracia (último del combo): salta hacia adelante, cae pesado y rompe el piso; el golpe entra al caer
+    const gracia = F.combo && yo.combo === F.combo - 1 && es !== 'filo' && !yo.rodar;
+    const pesado = es === 'pesada' || fam === 'martillo' || fam === 'hacha';
     const pega = () => {
+      const cx = yo.x, cy = yo.y - 9;
       const fuerte = yo.combo === 2 ? 1.5 : 1;
       const fc = {x: cx, y: cy, a, combo: yo.combo + 1, dur: F.tipo === 'giro' ? 320 : 240, es};
       const tajo = es === 'filo' && yo.combo === 2, vuelta = es === 'sable' && yo.combo === 2; // el Filo corta como relámpago; el Sable gira entero
       if (tajo && !yo.rodar) { yo.x += Math.cos(a) * 34; yo.y += Math.sin(a) * 34 * 0.8; chocar(yo, 6); fc.x2 = yo.x; fc.y2 = yo.y - 9; fc.dur = 300; son('corte_fuerte', 0.6, 1.3); }
       fxAdd('corte', fc);
-      if (fam === 'martillo' || (es === 'pesada' && yo.combo === 2)) { fxAdd('onda', {x: cx + Math.cos(a) * F.alcance * 0.7, y: yo.y + Math.sin(a) * F.alcance * 0.5, dur: 380, R: es === 'lucero' ? 54 : fam === 'martillo' ? 42 : 34}); temblor = Math.max(temblor, 3); }
-      if (tajo) {} else if (F.tipo !== 'giro' && !yo.rodar) { const dl = yo.combo === 2 || F.tipo === 'estocada' ? 9 : 3; yo.x += Math.cos(a) * dl; yo.y += Math.sin(a) * dl * 0.8; chocar(yo, 6); } // cada golpe te adelanta un poco; el tercero, una estocada
+      if (gracia) aterrizar(a, pesado);
+      if (fam === 'martillo' && !gracia) { fxAdd('onda', {x: cx + Math.cos(a) * F.alcance * 0.7, y: yo.y + Math.sin(a) * F.alcance * 0.5, dur: 380, R: es === 'lucero' ? 54 : fam === 'martillo' ? 42 : 34}); temblor = Math.max(temblor, 3); }
+      if (!tajo && !gracia && F.tipo !== 'giro' && !yo.rodar) impulso(a, yo.combo === 1 ? 11 : F.tipo === 'estocada' ? 9 : 6, 120); // cada golpe te lleva un paso adelante
       if (EL === 'hielo' && F.tipo !== 'giro') brillo('tajoHielo', cx + Math.cos(a) * 12, cy + Math.sin(a) * 12, 0.6, {rot: a + Math.PI / 2, ms: 30});
       if (fam === 'lanza') vfx('lanza', cx + Math.cos(a) * 6, cy + Math.sin(a) * 6, 0.8, {rot: a});
       if (fam === 'hacha') { vfx('giro', cx, cy + 4, F.alcance * 2 / 110); vfx('aterriza', yo.x, yo.y, 0.45); }
@@ -625,7 +630,25 @@ export function iniciarCalabozo(dep) {
       if (eco && n) despues(180, () => ecoGolpe(tocados, base * fuerte * bv('eco'), a));
       if (n) acerto(F.tipo === 'giro' || yo.combo === 2 ? 80 : 50);
     };
-    if (F.prepara) { yo.prepara = clock; setTimeout(pega, F.prepara); } else pega();
+    if (gracia) { const ms = pesado ? 300 : 230; impulso(a, pesado ? 16 : 22, ms, pesado ? 22 : 16); despues(ms, () => { if (vivo()) pega(); }); son('rodar', 0.5, 0.8); }
+    else if (F.prepara) { yo.prepara = clock; setTimeout(pega, F.prepara); } else pega();
+  }
+  // movimiento del cuerpo al pegar: paso o salto suave (alto = altura del salto en px)
+  function impulso(a, d, ms, alto = 0) { yo.mov = {t0: clock, dur: ms, dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.8, e: 0, alto}; }
+  // la caída del golpe de gracia: grietas en el piso, piedritas, polvo, onda y temblor
+  function aterrizar(a, pesado, x = yo.x + Math.cos(a) * 9, y = yo.y + Math.sin(a) * 5, remoto = false) {
+    const R = pesado ? 32 : 22, ramas = [], losas = [];
+    for (let i = 0, n = pesado ? 9 : 6; i < n; i++) { let aa = i / n * Math.PI * 2 + Math.random() * 0.5, px = 0, py = 0; const pts = [], L = R * (0.6 + Math.random() * 0.5);
+      for (let l = 0; l < L; l += 2) { aa += (Math.random() - 0.5) * 0.7; px += Math.cos(aa) * 2; py += Math.sin(aa) * 1.3; pts.push([Math.round(px), Math.round(py)]); } ramas.push(pts); }
+    for (let i = 0, n = pesado ? 6 : 4; i < n; i++) { const aa = i / n * Math.PI * 2 + Math.random() * 0.6, d = R * (0.22 + Math.random() * 0.12); losas.push({x: Math.round(Math.cos(aa) * d), y: Math.round(Math.sin(aa) * d * 0.6), w: 3 + (Math.random() * 3 | 0), h: 2 + (Math.random() * 2 | 0)}); }
+    crateres.push({x, y, t0: clock, R, ramas, losas});
+    for (let i = 0, n = pesado ? 14 : 9; i < n; i++) { const aa = Math.random() * Math.PI * 2, v = 30 + Math.random() * 60; piedritas.push({x0: x, y0: y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v * 0.6, vz: 70 + Math.random() * 80, t0: clock, c: i % 3}); }
+    fxAdd('onda', {x, y, dur: pesado ? 420 : 340, R: pesado ? 46 : 32});
+    vfx('aterriza', x, y, pesado ? 0.8 : 0.55);
+    temblor = Math.max(temblor, pesado ? 7 : 5); stopHasta = Math.max(stopHasta, performance.now() + (pesado ? 110 : 70));
+    yo.cae = clock; son('g-crack', pesado ? 0.9 : 0.6, pesado ? 0.7 : 0.9); son('jpisa', pesado ? 0.55 : 0.35, pesado ? 0.9 : 1.2);
+    if (!remoto) evento({k: 'cr', x: r1(x), y: r1(y), p: pesado ? 1 : 0});
+    if (crateres.length > 6) crateres.shift();
   }
   // ---------- Libera: escena de película ----------
   // 0-650 ms: todo se congela, bajan las barras de cine, se oscurece y la luz se junta en el arma.
@@ -1440,7 +1463,8 @@ export function iniciarCalabozo(dep) {
     // jugador
     if (yo.hp > 0 && !(GR && eleccion)) {
       let [mx, my] = mover(); const m = Math.hypot(mx, my);
-      if (yo.rodar && clock - yo.rodar.t0 < 250) { yo.x += yo.rodar.dx * 190 * dt; yo.y += yo.rodar.dy * 190 * dt; }
+      if (yo.rodar && clock - yo.rodar.t0 < 250) { yo.mov = null; yo.x += yo.rodar.dx * 190 * dt; yo.y += yo.rodar.dy * 190 * dt; }
+      else if (yo.mov) { const k = Math.min(1, (clock - yo.mov.t0) / yo.mov.dur), e = 1 - (1 - k) ** 2; yo.x += yo.mov.dx * (e - yo.mov.e); yo.y += yo.mov.dy * (e - yo.mov.e); yo.mov.e = e; yo.corre = false; if (k >= 1) yo.mov = null; }
       else { yo.rodar = null; if (m) { yo.x += mx * 72 * CB.vel * velEstado() * dt; yo.y += my * 72 * CB.vel * velEstado() * dt; yo.corre = true; if (!(mouse && !tocando) && !apunta) yo.a = Math.atan2(my, mx); } else yo.corre = false; }
       if (yo.kx) { yo.x += yo.kx * dt; yo.y += yo.ky * dt; yo.kx *= 0.8; yo.ky *= 0.8; if (Math.abs(yo.kx) < 2) yo.kx = yo.ky = 0; }
       const yy = yo.y, porPuerta = fin?.gano && !fin.panel && !rejas && Math.abs(yo.x - 192) < 12 && yy > Y1 - 1;
@@ -1640,6 +1664,7 @@ export function iniciarCalabozo(dep) {
       case 'baja': if (de === GR.host) bajarJuntos(); break;
       case 'muro': abiertas.add(ev.id); break;
       case 'cf': if (de === GR.host && ev.s === salaId && !cofre) cofre = {x: ev.x, y: ev.y, abierto: 0, duende: 1, q: ev.q}; break;
+      case 'cr': if (!g.lejos) aterrizar(0, !!ev.p, +ev.x || 0, +ev.y || 0, true); break;
       case 'esc': { const m = porId(ev.id); if (m) { m.escapo = 1; brillo('humo', m.x, m.y - 6, 0.9, {ms: 30}); } } break;
       case 'jr': if (ev.p === piso) { const lista = ev.s === salaId ? jarrones : jarrosDe.get(ev.s), j = lista?.find((o) => o.i === ev.i);
         if (j) { if (j.hp > 0) { if (ev.s === salaId) romper(j, true); else j.hp = j.tipo === 'caja' && j.hp > 1 ? j.hp - 1 : 0; } }
@@ -2049,13 +2074,18 @@ export function iniciarCalabozo(dep) {
     if (clock < yo.inv && Math.floor(clock / 70) % 2) ctx.globalAlpha = 0.35;
     if (yo.hp <= 0) { drawChar(ctx, S.look.c, 2, Math.min(8, Math.floor((clock - yo.muerto) / 140)), yo.x, yo.y, yo.flip, 1); ctx.restore(); return; }
     if (rodando) { ctx.translate(yo.x, yo.y - 9); ctx.rotate((clock - yo.rodar.t0) / 250 * Math.PI * 2 * (yo.rodar.dx < 0 ? -1 : 1)); drawChar(ctx, S.look.c, 1, 2, 0, 9, yo.flip, 1); ctx.restore(); return; }
-    const sw = clock - yo.golpeT, golpe = sw < 200, herido = clock < yo.inv - 650;
+    const sw = clock - yo.golpeT, golpe = sw < 200 || !!yo.mov?.alto, herido = clock < yo.inv - 650;
     // igual que en la plaza: fila 1 = correr (4 cuadros), 0 = quieto (8), 3 = herido; el golpe es un cuadro de carrera con estirón
     const row = herido ? 3 : golpe || yo.corre ? 1 : 0, col = herido ? 0 : golpe ? 2 : yo.corre ? Math.floor(clock / 100) % 4 : Math.floor(clock / 125) % 8;
     const dx = golpe ? Math.cos(yo.a) * Math.round(3 * Math.sin(sw / 200 * Math.PI)) : 0;
-    drawChar(ctx, S.look.c, row, col, yo.x + dx, yo.y, yo.flip, 1);
+    // salto del golpe de gracia: se estira en el aire y se aplasta al caer
+    const mv = yo.mov, km = mv?.alto ? Math.min(1, (clock - mv.t0) / mv.dur) : 0, alto = mv?.alto ? Math.sin(km * Math.PI) * mv.alto : 0, ca = yo.cae ? (clock - yo.cae) / 160 : 1;
+    let ex = 1, ey = 1; if (alto) { ex = 0.88; ey = 1.14; } else if (ca < 1) { ex = 1 + 0.3 * (1 - ca); ey = 1 - 0.24 * (1 - ca); }
+    ctx.translate(yo.x + dx, yo.y); ctx.scale(ex, ey);
+    drawChar(ctx, S.look.c, row, col, 0, -alto / ey, yo.flip, 1);
     ctx.restore();
   }
+  const altoYo = () => (yo.mov?.alto ? Math.sin(Math.min(1, (clock - yo.mov.t0) / yo.mov.dur) * Math.PI) * yo.mov.alto : 0);
   // capa de pantalla: efectos con los dibujos de la plaza (en px de pantalla, s = escala)
   const P = (x, y) => [ox + x * sc, oy + y * sc];
   // el arma va en la mano, al costado del cuerpo hacia donde se apunta; si se apunta hacia arriba queda detrás del cuerpo
@@ -2064,7 +2094,7 @@ export function iniciarCalabozo(dep) {
     if (yo.hp <= 0 || !w || (yo.rodar && clock - yo.rodar.t0 < 250)) return;
     const rk = yo.fogT ? Math.max(0, 1 - (clock - yo.fogT) / 110) : 0, tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; // rk: retroceso al disparar
     const lado = Math.cos(yo.a) < 0 ? -1 : 1, sw0 = clock - yo.golpeT, dx = sw0 < 200 ? Math.cos(yo.a) * Math.round(3 * Math.sin(sw0 / 200 * Math.PI)) : 0;
-    const [x, y] = P(yo.x + dx + lado * 4 + Math.cos(yo.a) * (2 - rk * 3), yo.y - 6 + Math.sin(yo.a) * (2 - rk * 2));
+    const [x, y] = P(yo.x + dx + lado * 4 + Math.cos(yo.a) * (2 - rk * 3), yo.y - 6 - altoYo() + Math.sin(yo.a) * (2 - rk * 2));
     const sw = sw0 < 180 ? Math.sin(sw0 / 180 * Math.PI) * 1.2 * (yo.combo % 2 ? -1 : 1) : 0;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, temX, temY); if (clock < yo.inv && Math.floor(clock / 70) % 2) ctx.globalAlpha = 0.35;
     fx.dibujarArmaEnMano(ctx, {x, y, a: yo.a, fam, img: G.obj, fr, carga: yo.carga ? Math.min(1, (clock - yo.carga.t0) / 900) : 0, prepara: yo.prepara && clock - yo.prepara < F.prepara ? (clock - yo.prepara) / F.prepara : 0, zoom: sc, swing: sw, forja: estilo.forja, t: clock});
@@ -2136,6 +2166,26 @@ export function iniciarCalabozo(dep) {
       const v = Math.min(1, (clock - n.t0) / 250, (n.hasta - clock) / 400), n2 = Math.ceil(n.r * 2.2); ctx.globalAlpha = 0.6 * v; ctx.fillStyle = '#7ac05a';
       for (let i = 0; i < n2; i++) { if (i % 4 > 1) continue; const aa = i / n2 * Math.PI * 2 - clock / 1600, [x, y] = P(n.x + Math.cos(aa) * n.r, n.y + Math.sin(aa) * n.r * 0.6); ctx.fillRect(Math.round(x), Math.round(y), sc * 2, sc); }
       ctx.globalAlpha = 1; }
+    for (const c of crateres) { // el piso roto del golpe de gracia
+      const e = clock - c.t0, v = 1 - clamp((e - 1600) / 700, 0, 1); if (v <= 0) continue;
+      const crece = Math.min(1, e / 90); ctx.globalAlpha = v;
+      const B = (wx, wy, w, h, col) => { const [x, y] = P(wx, wy); ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w * sc), Math.round(h * sc)); };
+      // hoyo hundido: anillo oscuro, fondo más oscuro y borde de luz abajo
+      const hr = Math.round(c.R * 0.42 * Math.min(1, e / 60));
+      for (let yy = -4; yy <= 4; yy++) { const ww = Math.round(hr * Math.sqrt(1 - (yy / 4.6) ** 2)); B(c.x - ww, c.y + yy, ww * 2, 1, yy < 2 ? '#0a070e' : '#1a1520'); }
+      for (let yy = -3; yy <= 3; yy++) { const ww = Math.round(hr * 0.62 * Math.sqrt(1 - (yy / 3.6) ** 2)); B(c.x - ww, c.y + yy, ww * 2, 1, '#040306'); }
+      { const ww = Math.round(hr * 0.8); B(c.x - ww, c.y + 5, ww * 2, 1, 'rgba(255,236,210,.28)'); }
+      // grietas gruesas que corren desde el hoyo (2 px, con filo de luz)
+      for (const r of c.ramas) { const n = Math.ceil(r.length * crece);
+        for (let i = 0; i < n; i++) { const gx = c.x + r[i][0], gy = c.y + r[i][1], g2 = i < r.length * 0.45 ? 2 : 1; B(gx, gy, g2, g2, '#08060c'); B(gx, gy + g2, g2, 1, 'rgba(255,236,210,.25)'); } }
+      // trozos de losa levantados alrededor
+      for (const l of c.losas) { B(c.x + l.x - 1, c.y + l.y + l.h, l.w + 1, 1, '#08060c'); B(c.x + l.x, c.y + l.y - 1, l.w, l.h, '#6f6878'); B(c.x + l.x, c.y + l.y - 1, l.w, 1, '#a59db0'); }
+      ctx.globalAlpha = 1; }
+    crateres = crateres.filter((c) => clock - c.t0 < 2300);
+    for (const p of piedritas) { // piedritas que saltan del piso roto
+      const t = (clock - p.t0) / 1000, z = Math.max(0, p.vz * t - 260 * t * t), k = Math.min(1, t * 1.6), [x, y] = P(p.x0 + p.vx * t * (1 - k * 0.4), p.y0 + p.vy * t * (1 - k * 0.4) - z);
+      ctx.globalAlpha = Math.max(0, 1 - (t - 0.5) * 2.5); ctx.fillStyle = ['#8a7f73', '#5f564e', '#c8b9a2'][p.c]; ctx.fillRect(Math.round(x), Math.round(y), sc * (p.c === 1 ? 2 : 1), sc * (p.c === 1 ? 2 : 1)); }
+    ctx.globalAlpha = 1; piedritas = piedritas.filter((p) => clock - p.t0 < 900);
     for (const g of grietas) { // la grieta de fuego en el suelo
       const v = 1 - Math.max(0, (clock - g.t0 - 700) / 600);
       g.pts.forEach(([gx, gy], i) => { const [x, y] = P(gx, gy), br = 0.5 + 0.5 * Math.sin(clock / 70 + i); ctx.globalAlpha = v; ctx.fillStyle = '#2a0f0a'; ctx.fillRect(Math.round(x - 2 * sc), Math.round(y - sc), sc * 5, sc * 3); ctx.fillStyle = br > 0.5 ? '#ffb347' : '#de523e'; ctx.fillRect(Math.round(x - sc), Math.round(y), sc * 3, sc); if (i % 2) { ctx.fillStyle = '#ffee83'; ctx.fillRect(Math.round(x), Math.round(y - (clock - g.t0) / 60 % 8 * sc), sc, sc); } });
