@@ -13,7 +13,7 @@ import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=80';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=81';
 import {abrirAntesala} from './antesala.js?v=2';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -879,13 +879,13 @@ function golpePv(x, y, a, estilo, fuerte, tipo = 'golpe') {
 }
 // golpe de gracia: el piso se rompe (hoyo, grietas, losas y piedritas), en px del mundo
 let crateres = [];
-function romperPiso(x, y, t, pesado) {
+function romperPiso(x, y, t, pesado, fuego = false) {
   const R = pesado ? 22 : 15, ramas = [], losas = [], piedras = [];
   for (let i = 0, n = pesado ? 8 : 6; i < n; i++) { let aa = i / n * Math.PI * 2 + Math.random() * 0.5, px = 0, py = 0; const pts = [], L = R * (0.6 + Math.random() * 0.5);
     for (let l = 0; l < L; l += 1.5) { aa += (Math.random() - 0.5) * 0.7; px += Math.cos(aa) * 1.5; py += Math.sin(aa); pts.push([Math.round(px), Math.round(py)]); } ramas.push(pts); }
   for (let i = 0; i < 4; i++) { const aa = i / 4 * Math.PI * 2 + Math.random() * 0.6, d = R * 0.3; losas.push([Math.round(Math.cos(aa) * d), Math.round(Math.sin(aa) * d * 0.6), 2 + (Math.random() * 2 | 0)]); }
   for (let i = 0; i < (pesado ? 10 : 7); i++) { const aa = Math.random() * Math.PI * 2, v = 20 + Math.random() * 40; piedras.push([Math.cos(aa) * v, Math.sin(aa) * v * 0.6, 50 + Math.random() * 60, i % 3]); }
-  crateres.push({x, y, t0: t, R, ramas, losas, piedras}); if (crateres.length > 8) crateres.shift();
+  crateres.push({x, y, t0: t, R, ramas, losas, piedras, fuego}); if (crateres.length > 8) crateres.shift();
 }
 function drawCrateres(t) {
   crateres = crateres.filter((c) => t - c.t0 < 2300);
@@ -895,7 +895,7 @@ function drawCrateres(t) {
     const hr = Math.round(c.R * 0.4 * Math.min(1, e / 60));
     for (let yy = -3; yy <= 3; yy++) { const ww = Math.round(hr * Math.sqrt(1 - (yy / 3.6) ** 2)); B(-ww, yy, ww * 2, 1, yy < 2 ? '#0a070e' : '#1a1520'); }
     B(-Math.round(hr * 0.7), 4, Math.round(hr * 1.4), 1, 'rgba(255,236,210,.3)');
-    for (const r of c.ramas) for (let i = 0, n = Math.ceil(r.length * crece); i < n; i++) { B(r[i][0], r[i][1], 1, 1, '#08060c'); if (i % 2) B(r[i][0], r[i][1] + 1, 1, 1, 'rgba(255,236,210,.25)'); }
+    for (const r of c.ramas) for (let i = 0, n = Math.ceil(r.length * crece); i < n; i++) { B(r[i][0], r[i][1], 1, 1, c.fuego && e < 1500 && i < r.length / 2 ? (Math.sin(t / 60 + i) > 0 ? '#ffb347' : '#de523e') : '#08060c'); if (i % 2) B(r[i][0], r[i][1] + 1, 1, 1, 'rgba(255,236,210,.25)'); }
     for (const [lx, ly, w] of c.losas) { B(lx - 1, ly + 1, w + 1, 1, '#08060c'); B(lx, ly - 1, w, 2, '#7a7468'); B(lx, ly - 1, w, 1, '#b0a898'); }
     const ts = e / 1000;
     if (ts < 0.9) for (const [vx, vy, vz, k] of c.piedras) { const z = Math.max(0, vz * ts - 200 * ts * ts); ctx.globalAlpha = Math.max(0, 1 - (ts - 0.5) * 2.5); B(vx * ts, vy * ts - z, k === 1 ? 2 : 1, k === 1 ? 2 : 1, ['#8a7f73', '#5f564e', '#c8b9a2'][k]); }
@@ -919,7 +919,9 @@ function onHit(m, t) {
   for (const h of m.hits) { addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20); addGolpeFx('estallido', h.x - Math.cos(a) * 3, h.y - 9, t, estilo, fuerte ? 220 : 170, {s: fuerte ? 1.2 : 0.85}); }
   if (fam !== 'puño' && f.combo && (m.combo || 0) === f.combo - 1) { // golpe de gracia: cae pesado y rompe el piso
     const es = estiloGolpe(TEMPLATES[tplOf(p.weapon?.k)]?.name), pesado = es === 'pesada' || fam === 'martillo' || fam === 'hacha';
-    p.graciaT = t; romperPiso(p.x + Math.cos(a) * 9, p.y + Math.sin(a) * 5, t, pesado); addGolpeFx('estallido', p.x + Math.cos(a) * 9, p.y - 2, t, estilo, 240, {s: pesado ? 1.4 : 1.1});
+    if (es === 'sable' || fam === 'hacha') p.giroT = t; // remolino: se da vuelta cuadro a cuadro
+    else if (es !== 'estoque' && es !== 'filo' && es !== 'hoja') romperPiso(p.x + Math.cos(a) * 9, p.y + Math.sin(a) * 5, t, pesado, es === 'tizona'); // los que saltan rompen el piso
+    addGolpeFx('estallido', p.x + Math.cos(a) * 9, p.y - 2, t, estilo, 240, {s: pesado ? 1.4 : 1.1});
     if (m.id === S.me) { S.stopUntil = Math.max(S.stopUntil, t + (pesado ? 110 : 70)); S.stopT = t; shake(pesado ? 6 : 4, 280); }
     Audio.play('explosion_chica', {vol: vol * (pesado ? 0.7 : 0.45)});
   }
@@ -1721,9 +1723,8 @@ function drawPlayer0(p, t) {
     drawChar(ctx, c, 1, 2, 0, 8 * big, flip, big); ctx.restore(); return;
   }
   if (p.weapon && !(t < p.hurtUntil) && !p.sit) drawArmaMano(p, t, x, big, sw, flip);
-  const ga = p.graciaT ? (t - p.graciaT) / 180 : 1;
-  if (ga < 1) { ctx.save(); ctx.translate(Math.round(x), p.y); ctx.scale(1 + 0.28 * (1 - ga), 1 - 0.22 * (1 - ga)); drawChar(ctx, c, row, col, 0, 0, flip, big); ctx.restore(); } // aplastón al caer
-  else drawChar(ctx, c, row, col, x, p.y, flip, big);
+  if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
+  drawChar(ctx, c, row, col, x, p.y, flip, big);
   if (t < (p.blanco || 0)) { ctx.globalAlpha = 0.85; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
 }
