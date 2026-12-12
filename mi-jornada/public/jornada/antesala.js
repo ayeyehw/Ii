@@ -32,7 +32,7 @@ export function abrirAntesala({S, send, Audio, portal, alBajarSolo, alCerrar}) {
     const lados = [[cx - ancho - 8, gy + 2], [cx + ancho - 12, gy + 2], [cx - ancho + 14, gy + 30], [cx + ancho - 34, gy + 30]].map(([x, y]) => ({x: Math.round(x), y}));
     return {cx, gy, portal: {x: cx, y: gy - 2}, piedras, lados, letrero: {x: 22, y: VH - 8}};
   };
-  const grupo = () => S.grupo?.g || null;
+  const grupo = () => (S.grupo?.g && !S.grupo.g.jugando ? S.grupo.g : null); // un grupo que ya está jugando sin mí no cuenta: puedo bajar solo
   const yoPuesto = () => S.grupo ? S.grupo.yo : -1;
   const soyAnfitrion = () => !grupo() || grupo().host === yoPuesto();
   const miembros = () => {
@@ -222,6 +222,7 @@ export function abrirAntesala({S, send, Audio, portal, alBajarSolo, alCerrar}) {
 
   function cerrar() { if (!cierre) cierre = performance.now(); }
   function fin() { cerrado = true; cancelAnimationFrame(raf); removeEventListener('resize', medir); removeEventListener('keydown', tecla); cv.remove(); alCerrar?.(); }
+  if (S.grupo?.g?.jugando) { send({t: 'grupo', a: 'salir'}); S.grupo = null; } // quedó colgado de una partida de grupo que ya dejó
   send({t: 'grupo', a: 'lista'});
   raf = requestAnimationFrame(frame);
   return {cerrar, quitar: fin, get abierta() { return !cerrado; }, _prueba: () => ({L: L(), k, VW, VH, dpr})};

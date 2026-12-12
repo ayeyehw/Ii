@@ -981,7 +981,7 @@ const listaMsg = (room) => ({to: 'all', msg: {t: 'grupos', list: listaGrupos(roo
 // dejó la partida de grupo (murió, volvió o ganó): sale del grupo y los demás se enteran
 function dejaGrupo(room, p) {
   if (!grupoDe(room, p.owner)) return [];
-  const {g} = salirGrupo(room, p.owner); return [...avisoGrupo(room, g), listaMsg(room)];
+  const {g} = salirGrupo(room, p.owner); return [{to: 'self', msg: {t: 'grupo', g: null}}, ...avisoGrupo(room, g), listaMsg(room)]; // también a quien sale: si no, su pantalla lo sigue creyendo en el grupo
 }
 export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);

@@ -85,3 +85,12 @@ test('plaza: la partida de grupo avanza, paga y al morir deja el grupo', () => {
   assert.ok(a(fin, 'calabozoPremio')[0].msg.muerto); assert.equal(r.profiles.get('beto').calRunG, null);
   assert.equal(r.grupos.get(g.id).m[1], null, 'sale del grupo');
 });
+test('plaza: quien deja la partida de grupo recibe que ya no está en el grupo (y puede bajar solo)', () => {
+  const {r, h, a} = sala();
+  const g = a(h('c0', {t: 'grupo', a: 'crear'}), 'grupo')[0].msg.g; h('c1', {t: 'grupo', a: 'unir', id: g.id});
+  const m = a(h('c0', {t: 'grupo', a: 'bajar'}), 'calabozo').find((o) => o.conn === 'c1').msg;
+  const out = h('c1', {t: 'calabozoFin', id: m.id, g: 1});
+  assert.ok(out.some((o) => o.to === 'self' && o.msg.t === 'grupo' && o.msg.g === null));
+  assert.ok(a(h('c1', {t: 'calabozo', nuevo: true}), 'calabozo').length, 'empieza su propia partida');
+  assert.deepEqual([...r.grupos.values()][0].m.map((x) => x?.owner ?? null), ['ana', null, null, null], 'ana sigue jugando');
+});
