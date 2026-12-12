@@ -1,10 +1,10 @@
 // Bendiciones del calabozo: 1 de 3 cartas, niveles hasta 3 y combinaciones.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend} from '../lib/plaza-bendiciones.mjs';
+import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend, FAMILIAS, familiasDe, pactosDe, TRANS_N} from '../lib/plaza-bendiciones.mjs';
 const rng = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
-test('bendiciones: hay 12 y tres combinaciones de a pares', () => {
-  assert.equal(Object.keys(BENDICIONES).length, 12);
+test('bendiciones: hay 44 y tres combinaciones de a pares', () => {
+  assert.equal(Object.keys(BENDICIONES).length, 44);
   assert.equal(Object.keys(COMBOS).length, 3);
   for (const c of Object.values(COMBOS)) assert.ok(c.par.every((k) => BENDICIONES[k]));
   for (const [k, b] of Object.entries(BENDICIONES)) { assert.equal(b.v.length, BEND_MAX, k); for (let n = 1; n <= 3; n++) assert.ok(b.txt(b.v[n - 1], n).length > 5); }
@@ -59,4 +59,33 @@ test('la bendición del jefe sube dos niveles de una vez, sin pasar del máximo'
   assert.equal(tomarBend(t, 'filo', 2).nivel, 3);
   assert.equal(tomarBend(t, 'filo', 2), null);
   assert.equal(tomarBend({}, 'eco').nivel, 1);
+});
+
+test('familias: cada una tiene al menos 3 bendiciones y 3 distintas te transforman una sola vez', () => {
+  for (const f of Object.keys(FAMILIAS)) assert.ok(Object.values(BENDICIONES).filter((b) => b.fam === f).length >= TRANS_N, f);
+  for (const b of Object.values(BENDICIONES)) assert.ok(!b.fam || FAMILIAS[b.fam], b.nom);
+  const t = {};
+  assert.equal(tomarBend(t, 'brasas').trans, null);
+  assert.equal(tomarBend(t, 'halo').trans, null);
+  assert.equal(tomarBend(t, 'halo').trans, null); // subir de nivel no cuenta como otra distinta
+  assert.equal(cartaBend(t, 'polvora').trans, 'fuego');
+  assert.equal(tomarBend(t, 'polvora').trans, 'fuego');
+  assert.deepEqual(familiasDe(t), ['fuego']);
+  assert.equal(tomarBend(t, 'ceniza').trans, null);
+});
+test('pactos: la carta avisa que cuesta un corazón solo la primera vez', () => {
+  const t = {};
+  assert.equal(cartaBend(t, 'alborde').pacto, true);
+  assert.equal(tomarBend(t, 'alborde').pacto, true);
+  assert.equal(cartaBend(t, 'alborde').pacto, false);
+  assert.equal(tomarBend(t, 'alborde').pacto, false);
+  tomarBend(t, 'sangria'); assert.equal(pactosDe(t), 2);
+  assert.equal(cartaBend({}, 'filo').pacto, false);
+});
+test('ofrecer: las raras y los pactos salen menos que las comunes', () => {
+  const r = rng(11), n = {};
+  for (let i = 0; i < 4000; i++) for (const k of ofrecerBend(r, {})) n[k] = (n[k] || 0) + 1;
+  assert.ok(n.segunda < n.filo * 0.6, `segunda ${n.segunda} filo ${n.filo}`);
+  assert.ok(n.alborde < n.filo * 0.8);
+  assert.equal(Object.keys(n).length, 44);
 });
