@@ -21,9 +21,9 @@ function luna(g, cx, cy, R, a, d, lado, col) {
   g.globalCompositeOperation = 'source-over';
 }
 // k: 0 → 1 a lo largo del golpe. borde: color del filo (el de la calidad del arma).
-export function dibujarLuna(ctx, {x, y, a, k, R = 34, sc = 2, lado = 1, borde = '#ffd6e4'}) {
+export function dibujarLuna(ctx, {x, y, a, k, R = 34, sc = 2, lado = 1, borde = '#ffd6e4', grosor = 1}) {
   const S = Math.ceil(R * 2 + 6), c0 = S / 2, [c, g] = lienzo('luna', S, S);
-  const aa = a + lado * 0.32 * (1 - k), d = R * (0.64 - 0.36 * k), ap = k < 0.12 ? 1 : 1 - (k - 0.12) / 0.88;
+  const aa = a + lado * 0.32 * (1 - k), d = R * (0.64 - 0.36 * k) * grosor, ap = k < 0.12 ? 1 : 1 - (k - 0.12) / 0.88;
   g.save(); g.beginPath(); g.rect(0, 0, S, S); g.clip();
   luna(g, c0, c0, R, aa, d, lado, k < 0.45 ? borde : '#c9a08a');
   if (k < 0.45) { const [c2, g2] = lienzo('luna2', S, S); luna(g2, c0, c0, R - 2, aa, d * 0.6, lado, '#ffffff'); g.drawImage(c2, 0, 0); }
@@ -55,5 +55,31 @@ export function dibujarNumero(ctx, pixelText, {txt, x, y, size, crit = false}) {
   ctx.fillStyle = '#10141a'; ctx.beginPath(); ctx.moveTo(-w * 0.85, size * 0.12); ctx.lineTo(w * 0.7, -size * 0.62); ctx.lineTo(w * 0.62, -size * 0.36); ctx.lineTo(-w * 0.6, size * 0.2); ctx.fill();
   pixelText(ctx, txt, 0, Math.round(size * 0.08), size, {fill: crit ? '#d9441e' : '#c8701a', stroke: '#10141a', px: Math.max(1, size / 14)});
   pixelText(ctx, txt, 0, 0, size, {fill: crit ? '#ff9b2f' : '#ffd84a', stroke: null});
+  ctx.restore();
+}
+
+// Estilo de golpe según el tipo de arma (la primera palabra del nombre). Lo que no está aquí usa el de su familia.
+const ESTILOS = {Estoque: 'estoque', Sable: 'sable', Filo: 'filo', Montante: 'pesada', Mandoble: 'pesada', Tizona: 'tizona', Hoja: 'hoja',
+  Tridente: 'tridente', Lucero: 'lucero', Katana: 'filo'};
+export const estiloGolpe = (nombre = '') => ESTILOS[String(nombre).split(' ')[0]] || null;
+// anillo: el giro completo (sable en su tercer golpe, hachas)
+export function dibujarAnillo(ctx, {x, y, k, R = 34, sc = 2, borde = '#ffd6e4'}) {
+  const S = Math.ceil(R * 2 + 6), c0 = S / 2, [c, g] = lienzo('anillo', S, S), gr = Math.max(1, R * 0.28 * (1 - k));
+  const aro = (col, rr, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.ellipse(c0, c0, rr, rr * 0.62, 0, 0, Math.PI * 2); g.stroke(); };
+  aro(k < 0.45 ? borde : '#c9a08a', R - gr / 2, gr); if (k < 0.45) aro('#ffffff', R - gr / 2, gr * 0.5);
+  ctx.save(); ctx.globalAlpha = k < 0.15 ? 1 : 1 - (k - 0.15) / 0.85; pegar(ctx, c, x, y, sc, c0, c0); ctx.restore();
+}
+// onda en el suelo: el martillo que cae (aro que se abre y polvo)
+export function dibujarOnda(ctx, {x, y, k, R = 40, sc = 2}) {
+  const S = Math.ceil(R * 2 + 8), c0 = S / 2, [c, g] = lienzo('onda', S, S), r = 6 + (R - 6) * Math.sqrt(k), gr = Math.max(1, 5 * (1 - k));
+  g.strokeStyle = '#fff3d6'; g.lineWidth = gr; g.beginPath(); g.ellipse(c0, c0, r, r * 0.45, 0, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#d8c3a0'; for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2, rr = r * (0.8 + (i % 3) * 0.1); g.fillRect(Math.round(c0 + Math.cos(t) * rr), Math.round(c0 + Math.sin(t) * rr * 0.45 - k * 6 * (i % 2 + 1)), 2, 2); }
+  ctx.save(); ctx.globalAlpha = 1 - k; pegar(ctx, c, x, y, sc, c0, c0); ctx.restore();
+}
+// tajo recto: el corte relámpago del Filo, una línea fina de punta a punta que se ensancha y se corta
+export function dibujarTajo(ctx, {x1, y1, x2, y2, k, sc = 2, borde = '#ffd6e4'}) {
+  const g2 = Math.max(0, (k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75)) * 4 * sc;
+  ctx.save(); ctx.lineCap = 'butt';
+  for (const [col, w] of [[borde, g2 + 2 * sc], ['#ffffff', Math.max(sc, g2 * 0.5)]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
   ctx.restore();
 }
