@@ -579,7 +579,7 @@ export function iniciarCalabozo(dep) {
     if (tactil() && dentro(b.cambio, e.clientX, e.clientY)) { const it = armaBajo(); if (it) tomarArma(it); else cambiarArma(); return; }
     if (e.pointerType === 'mouse') { mouse = [e.clientX, e.clientY]; if (e.button === 2) especialYa(); else presionar(); return; }
     if (dentro(b.ataque, e.clientX, e.clientY)) { apunta = {id: e.pointerId, x0: e.clientX, y0: e.clientY, a: null}; presionar(true); cv.setPointerCapture(e.pointerId); return; }
-    if (e.clientX < innerWidth * 0.55 && !joy) { joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY}; cv.setPointerCapture(e.pointerId); }
+    if (e.clientX < innerWidth * 0.55) { joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY}; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', (e) => {
     if (eleccion) { const i = eleccion.cajas.findIndex((c) => e.clientX * dpr >= c.x && e.clientX * dpr <= c.x + c.w && e.clientY * dpr >= c.y && e.clientY * dpr <= c.y + c.h); if (i >= 0) eleccion.sel = i; return; }
@@ -592,7 +592,13 @@ export function iniciarCalabozo(dep) {
     if (joy && e.pointerId === joy.id) joy = null;
     if (apunta && e.pointerId === apunta.id) { if (apunta.a !== null) yo.a = apunta.a; soltar(apunta.a); apunta = null; }
   };
-  cv.addEventListener('pointerup', arriba); cv.addEventListener('pointercancel', arriba);
+  cv.addEventListener('pointerup', arriba); cv.addEventListener('pointercancel', arriba); cv.addEventListener('lostpointercapture', arriba);
+  // si el sistema se traga el pointerup (notificación, gesto, cambio de app), el joystick no puede quedar pegado:
+  // al levantar dedos, si ya no queda ninguno en la mitad izquierda, se suelta
+  const sinDedos = (e) => { if (joy && ![...e.touches].some((t) => t.clientX < innerWidth * 0.6)) joy = null; if (apunta && ![...e.touches].some((t) => t.clientX >= innerWidth * 0.4)) { soltar(apunta.a); apunta = null; } };
+  addEventListener('touchend', sinDedos, {passive: true}); addEventListener('touchcancel', sinDedos, {passive: true});
+  const soltarTodo = () => { joy = null; if (apunta) { apunta = null; apretado = false; } keys.clear(); };
+  addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', () => { if (document.hidden) soltarTodo(); });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- jugador ----------

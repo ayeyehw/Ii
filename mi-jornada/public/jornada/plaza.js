@@ -13,7 +13,7 @@ import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=82';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=83';
 import {abrirAntesala} from './antesala.js?v=2';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -2359,7 +2359,7 @@ cv.addEventListener('pointerdown', (e) => {
     try { cv.setPointerCapture(e.pointerId); } catch {}
     return;
   }
-  if (e.pointerType === 'touch' && S.aim === null && !S.joy && e.clientX < innerWidth * 0.5) {
+  if (e.pointerType === 'touch' && S.aim === null && e.clientX < innerWidth * 0.5) { // un dedo nuevo a la izquierda siempre toma el joystick
     S.joy = {id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: now0(), active: false};
     try { cv.setPointerCapture(e.pointerId); } catch {}
     return;
@@ -2424,7 +2424,12 @@ addEventListener('pointerup', (e) => {
   else { S.pointer = [e.clientX, e.clientY]; throwAim(); }
 });
 addEventListener('pointercancel', (e) => { if (S.slotDrag?.id === e.pointerId) { if (S.slotDrag.on) endAim(); S.slotDrag = null; } });
-cv.addEventListener('pointercancel', joyEnd);
+cv.addEventListener('pointercancel', joyEnd); cv.addEventListener('lostpointercapture', joyEnd);
+// si el sistema se traga el pointerup (notificación, gesto, cambio de app), el joystick no queda pegado
+const joySuelto = () => { if (S.joy) { S.joy = null; flushMove(now0(), true); } };
+const sinDedos = (e) => { if (S.joy && ![...e.touches].some((t) => t.clientX < innerWidth * 0.6)) joySuelto(); };
+addEventListener('touchend', sinDedos, {passive: true}); addEventListener('touchcancel', sinDedos, {passive: true});
+addEventListener('blur', joySuelto); document.addEventListener('visibilitychange', () => { if (document.hidden) joySuelto(); });
 function tapAt(cx, cy) {
   const [wx, wy] = toWorld(cx, cy), me = meP(); if (!me) return;
   if (S.aim !== null) { throwAim(); return; }
