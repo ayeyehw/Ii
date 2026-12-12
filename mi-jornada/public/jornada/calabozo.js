@@ -11,6 +11,7 @@ import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c14';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
+import {dibujarLuna, dibujarEstocada, dibujarEstallido, dibujarNumero} from './calabozo-golpe.mjs?v=1';
 import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=3';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
@@ -593,6 +594,7 @@ export function iniciarCalabozo(dep) {
     const pega = () => {
       const fuerte = yo.combo === 2 ? 1.5 : 1;
       fxAdd('corte', {x: cx, y: cy, a, combo: yo.combo + 1, dur: F.tipo === 'giro' ? 320 : 240});
+      if (F.tipo !== 'giro' && !yo.rodar) { const dl = yo.combo === 2 || F.tipo === 'estocada' ? 9 : 3; yo.x += Math.cos(a) * dl; yo.y += Math.sin(a) * dl * 0.8; chocar(yo, 6); } // cada golpe te adelanta un poco; el tercero, una estocada
       if (EL === 'hielo' && F.tipo !== 'giro') brillo('tajoHielo', cx + Math.cos(a) * 12, cy + Math.sin(a) * 12, 0.6, {rot: a + Math.PI / 2, ms: 30});
       if (fam === 'lanza') vfx('lanza', cx + Math.cos(a) * 6, cy + Math.sin(a) * 6, 0.8, {rot: a});
       if (fam === 'hacha') { vfx('giro', cx, cy + 4, F.alcance * 2 / 110); vfx('aterriza', yo.x, yo.y, 0.45); }
@@ -904,10 +906,11 @@ export function iniciarCalabozo(dep) {
     d = Math.round(d * 10) / 10; e.hp -= d; e.hurt = clock; e.ultA = a;
     if (!usandoEsp && puedeCrit && espN < espMax()) { espN++; if (espN === espMax()) { son('estrella', 0.6); flotar('¡Especial lista!', yo.x, yo.y - 34, '#fff3a0'); } }
     if (!e.jefe) { const k = EL === 'agua' ? 17 : 12; e.kx = Math.cos(a) * empuje * k; e.ky = Math.sin(a) * empuje * k; }
-    flotar(String(Math.round(d * 10) / 10).replace('.', ','), e.x, e.y - 22 * (e.esc || 1), crit ? '#ffd84a' : e.jefe && e.st === 'aturdido' ? '#f7c548' : '#fff8e6', crit);
-    if (crit) { flotar('¡CRIT!', e.x, e.y - 32 * (e.esc || 1), '#ff9b2f'); stopHasta = Math.max(stopHasta, performance.now() + 70); temblor = Math.max(temblor, 3); }
+    textos.push({txt: String(Math.round(d * 10) / 10).replace('.', ','), x: e.x + (Math.random() - 0.5) * 8, y: e.y - 20 * (e.esc || 1) - (textos.length % 3) * 5, t0: clock, grande: crit, dano: true, vx: (Math.random() - 0.3) * 24});
+    if (puedeCrit) fxAdd('estallido', {x: e.x - Math.cos(a) * 3, y: e.y - 9 * (e.esc || 1), dur: crit ? 220 : 170, s: crit ? 1.25 : 0.85, sem: Math.random() * 6});
+    if (crit) { stopHasta = Math.max(stopHasta, performance.now() + 70); temblor = Math.max(temblor, 3); }
     if (puedeCrit && !crit) stopHasta = Math.max(stopHasta, performance.now() + (F.aturde ? 45 : 24)); // cada golpe tuyo frena el mundo un instante
-    vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
+    if (!puedeCrit) vfx('golpe', e.x, e.y - 9 * (e.esc || 1), 0.55);
     if (BR_EL[EL]) { const [n, k] = BR_EL[EL]; brillo(n, n === 'hielo' ? e.x - Math.cos(a) * 8 : e.x, e.y - 10 * (e.esc || 1), k * (crit ? 1.25 : 1), {rot: n === 'hielo' || n === 'lunaRosa' ? a : 0, ms: n === 'morada' ? 22 : 35}); if (crit && EL === 'hielo' && !e.jefe) brillo('bloqueHielo', e.x, e.y + 2, 0.75 * (e.esc || 1), {ms: 90, sigue: e}); }
     if (EL === 'fuego') vfx('fuego', e.x, e.y - 8, 0.45, {desde: 350, flip: Math.cos(a) < 0}); else if (EL === 'agua' || EL === 'hielo') {} else if (EL === 'hojas' || EL === 'veneno') vfx('hojas', e.x, e.y - 8, 0.45); else if (EL && puedeCrit && !BR_EL[EL]) vfx('magia', e.x, e.y - 10, 0.35); if (!e.jefe && !'gGPO'.includes(e.k)) vfx('sangre', e.x, e.y - 8, 0.45, {flip: Math.cos(a) < 0}); son(maz === 'catedral' ? 'c-golpe' : e.jefe || e.k === 'g' ? 'jgolpe' : 'carne', 0.8);
     if (e.jefe && maz === 'catedral' && e.hp > 0 && clock > (e.vozT || 0) && e.st === 'piensa') { e.vozT = clock + 5000; voz(9); }
@@ -2071,8 +2074,12 @@ export function iniciarCalabozo(dep) {
         const s2 = Math.max(1, Math.round(f.esc * sc)); ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (f.rot) ctx.rotate(f.rot); if (f.flip) ctx.scale(-1, 1);
         ctx.drawImage(img, fr[0], fr[1], w2, h2, -px * s2, -py * s2, w2 * s2, h2 * s2); ctx.restore();
       } else if (f.k === 'corte') {
-        const ff = f.fam || fam, FF = FAM[ff] || F, clave = fx.claveCorte({fam: ff, q: f.q ?? q, set: f.fam ? null : w?.set || null, combo: f.combo}); // f.fam: el corte de un compañero
+        const ff = f.fam || fam, FF = FAM[ff] || F, qq = f.q ?? q, borde = qq >= 5 ? '#ffe58a' : qq >= 4 ? '#e6c2ff' : qq >= 3 ? '#c4e4ff' : '#ffd6e4', kk = t / f.dur;
+        if (FF.tipo === 'estocada' || (ff === 'espada' && f.combo === 3)) { dibujarEstocada(ctx, {x, y, a: f.a, k: kk, largo: (FF.alcance || 30) * 1.7, sc, borde}); continue; }
+        if (FF.tipo === 'corte') { dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: (FF.alcance || 30) * 0.95 + 8, sc, lado: f.combo % 2 ? 1 : -1, borde}); continue; }
+        const clave = fx.claveCorte({fam: ff, q: f.q ?? q, set: f.fam ? null : w?.set || null, combo: f.combo}); // f.fam: el corte de un compañero
         if (!fx.dibujarCorteSprite(ctx, {x, y, a: f.a, t, dur: f.dur, img: cortesImg, cortes, clave, zoom: sc})) fx.dibujarCorte(ctx, {x, y, a: f.a, arco: FF.arco || 0, alcance: FF.alcance, tipo: FF.tipo, t, dur: f.dur, estilo, zoom: sc, sem: f.t0});
+      } else if (f.k === 'estallido') { dibujarEstallido(ctx, {x, y, k: t / f.dur, s: f.s, sc, sem: f.sem});
       } else if (f.k === 'rayo') { // rayo que baja del techo en zigzag
         const k = t / f.dur, top = oy + (T - 30) * sc; ctx.globalAlpha = k < 0.15 ? 1 : 1 - (k - 0.15) / 0.85;
         for (const [col, gr] of [['#7a4b9c', 5], ['#bfe3ff', 3], ['#ffffff', 1]]) { ctx.fillStyle = col; let px2 = x, py2 = top; const pasos = 9; for (let i = 1; i <= pasos; i++) { const ny = top + (y - top) * i / pasos, nx = x + (i < pasos ? (Math.sin(f.sem * 7 + i * 3.7 + Math.floor(t / 60)) * 7 * sc) : 0); const n2 = Math.ceil(Math.hypot(nx - px2, ny - py2) / sc); for (let j = 0; j < n2; j++) ctx.fillRect(Math.round(px2 + (nx - px2) * j / n2 - gr * sc / 2), Math.round(py2 + (ny - py2) * j / n2), gr * sc, sc); px2 = nx; py2 = ny; } }
@@ -2146,7 +2153,7 @@ export function iniciarCalabozo(dep) {
     if (yo.hp > 0 && w && !(yo.rodar && clock - yo.rodar.t0 < 250)) {
       if (yo.fogT && clock - yo.fogT < 150) { const fa = yo.fogA ?? yo.a, cal = fam === 'baston', im = fogonazo(cal ? estilo.borde : '#ffb347', cal ? estilo.centro : '#ffe07a')[Math.min(2, Math.floor((clock - yo.fogT) / 50))], [fx2, fy2] = P(yo.x + Math.cos(fa) * 14, yo.y - 9 + Math.sin(fa) * 12); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(fx2), Math.round(fy2)); ctx.rotate(fa); ctx.drawImage(im, -2 * sc, -3.5 * sc, 11 * sc, 7 * sc); ctx.restore(); }
     }
-    for (const tx of textos) { const k = (clock - tx.t0) / (tx.grande ? 950 : 800); if (k >= 1) { tx.fin = 1; continue; } const pop = k < 0.12 ? 1 + (1 - k / 0.12) * (tx.grande ? 0.8 : 0.45) : 1, [x, y] = P(tx.x + (tx.vx || 0) * Math.min(k, 0.35), tx.y - 16 * (1 - (1 - k) ** 2)); ctx.globalAlpha = 1 - Math.max(0, k - 0.65) / 0.35; pixelText(ctx, tx.txt, x, y, sc * (tx.grande ? 8 : 6) * pop, {fill: tx.col, stroke: '#10141a', px: sc / 2}); ctx.globalAlpha = 1; }
+    for (const tx of textos) { const k = (clock - tx.t0) / (tx.grande ? 950 : 800); if (k >= 1) { tx.fin = 1; continue; } const pop = k < 0.12 ? 1 + (1 - k / 0.12) * (tx.grande ? 0.8 : 0.45) : 1, [x, y] = P(tx.x + (tx.vx || 0) * Math.min(k, 0.35), tx.y - 16 * (1 - (1 - k) ** 2)); ctx.globalAlpha = 1 - Math.max(0, k - 0.65) / 0.35; if (tx.dano) dibujarNumero(ctx, pixelText, {txt: tx.txt, x, y, size: sc * (tx.grande ? 11 : 8) * pop, crit: tx.grande}); else pixelText(ctx, tx.txt, x, y, sc * (tx.grande ? 8 : 6) * pop, {fill: tx.col, stroke: '#10141a', px: sc / 2}); ctx.globalAlpha = 1; }
     textos = textos.filter((t) => !t.fin);
   }
   function luz() { // penumbra con la luz cálida de las antorchas
