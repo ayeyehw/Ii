@@ -1337,9 +1337,9 @@ export function iniciarCalabozo(dep) {
     }
     if (j.st === 'carriles') { // filas de aros desde un costado, con un hueco para pasar
       const n = p2 ? 4 : 3;
-      if (j.hecho < n && e >= 400 + j.hecho * 800) { const izq = (j.hecho + j.n) % 2 === 0, filas = Math.floor((Y1 - Y0) / 16) + 1, g = Math.floor(Math.random() * (filas - 2)); j.hecho++; son('c-aros', 0.7);
-        for (let f = 0; f < filas; f++) if (f !== g && f !== g + 1) tiro(izq ? X0 - 6 : X1 + 6, Y0 - 4 + f * 16, izq ? 0 : Math.PI, 110, 'aro', {r: 5, vida: 5200}); }
-      if (e > 400 + n * 800 + 600) listo(); return;
+      if (j.hecho < n && e >= 400 + j.hecho * 1000) { const izq = (j.hecho + j.n) % 2 === 0, filas = Math.floor((Y1 - Y0) / 16) + 1, g = Math.floor(Math.random() * (filas - 2)); j.hecho++; son('c-aros', 0.7);
+        for (let f = 0; f < filas; f++) if (f !== g && f !== g + 1) tiro(izq ? X0 - 6 : X1 + 6, Y0 - 4 + f * 16, izq ? 0 : Math.PI, 72, 'aro', {r: 5, vida: 6800}); }
+      if (e > 400 + n * 1000 + 600) listo(); return;
     }
     if (j.st === 'rayos') {
       if (!j.hecho) { j.hecho = 1; for (let i = 0; i < 5; i++) marcas.push({tipo: 'rayo', sigue: true, x: 0, y: 0, r: 16, t0: clock + i * 260, dur: 600, dano: 1}); }
