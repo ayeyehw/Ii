@@ -8,7 +8,8 @@ import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
-import {FAM} from './plaza-armas.mjs';
+import {FAM, esperaDe} from './plaza-armas.mjs';
+import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
@@ -885,11 +886,12 @@ function onHit(m, t) {
   const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set, p.weapon || {}), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
   if (fam === 'puño') addFx('puño', p.x, p.y - 10, 280, {a});
   else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
-    {a, tipo: f.tipo, arco: f.arco, alcance: f.alcance, clave: claveCorte({fam, q: m.q, set: m.set, combo: (m.combo || 0) + 1}), id: m.id});
+    {a, tipo: f.tipo, arco: f.arco, alcance: f.alcance, clave: claveCorte({fam, q: m.q, set: m.set, combo: (m.combo || 0) + 1}), id: m.id,
+      fam, q: m.q ?? 1, combo: (m.combo || 0) + 1, es: estiloGolpe(TEMPLATES[tplOf(p.weapon?.k)]?.name)});
   const vol = cerca(p.x, p.y);
   if (fam !== 'puño') Audio.play(m.q >= 5 ? 'corte_leyenda' : fuerte || m.q >= 4 ? (fam === 'hacha' ? 'giro' : 'corte_fuerte') : fam === 'lanza' ? 'estocada' : m.combo === 1 ? 'corte2' : 'corte', {vol});
   else if (!m.hits.length && m.id === S.me) Audio.play('lanzar', {vol: 0.6, rate: 1.4});
-  for (const h of m.hits) addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20);
+  for (const h of m.hits) { addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20); addGolpeFx('estallido', h.x - Math.cos(a) * 3, h.y - 9, t, estilo, fuerte ? 220 : 170, {s: fuerte ? 1.2 : 0.85}); }
   if (fam === 'hacha') pvFx('giro', p.x, p.y - 8, {esc: 0.45});
   else if (fam === 'lanza') pvFx('lanza', p.x + Math.cos(a) * 6, p.y - 9 + Math.sin(a) * 6, {esc: 0.6, rot: a});
   for (const h of m.hits) golpePv(h.x, h.y, a, estilo, fuerte || m.q >= 5, fam === 'puño' ? 'dolor' : 'golpe');
@@ -1528,10 +1530,12 @@ function drawCombate(t, SX, SY) {
   for (const g of S.golpesFx) {
     const e = t - g.t0;
     if (g.kind === 'corte') {
-      const p = S.players.get(g.id), x = SX(p ? p.x : g.x), y = SY(p ? p.y - 9 : g.y);
+      const p = S.players.get(g.id), x = SX(p ? p.x : g.x), y = SY(p ? p.y - 9 : g.y), q = g.q;
+      if (g.fam && dibujarGolpe(ctx, {x, y, a: g.a, k: e / g.dur, es: g.es, fam: g.fam, FF: {...FAM[g.fam], alcance: (FAM[g.fam].alcance || 30) * 0.7}, combo: g.combo, borde: q >= 5 ? '#ffe58a' : q >= 4 ? '#e6c2ff' : q >= 3 ? '#c4e4ff' : '#ffd6e4', sc: z})) continue;
       if (!dibujarCorteSprite(ctx, {x, y, a: g.a, t: e, dur: g.dur, img: CORTES.img.complete ? CORTES.img : null, cortes: CORTES.map, clave: g.clave, zoom: z}))
         dibujarCorte(ctx, {x, y, a: g.a, arco: g.arco, alcance: g.alcance, tipo: g.tipo, t: e, dur: g.dur, estilo: g.estilo, zoom: z, sem: g.sem});
-    } else dibujarImpacto(ctx, {x: SX(g.x), y: SY(g.y), estilo: g.estilo, t: e, dur: g.dur, zoom: z, radio: g.radio || 0, sem: g.sem});
+    } else if (g.kind === 'estallido') dibujarEstallido(ctx, {x: SX(g.x), y: SY(g.y), k: e / g.dur, s: g.s, sc: z, sem: g.sem});
+    else dibujarImpacto(ctx, {x: SX(g.x), y: SY(g.y), estilo: g.estilo, t: e, dur: g.dur, zoom: z, radio: g.radio || 0, sem: g.sem});
   }
   for (const b of S.balas.values()) {
     const [x, y, fin] = posBalaCliente(b, t); if (fin && t - b.t0 > b.alcance / b.v * 1000 + 120) continue;
@@ -2247,15 +2251,22 @@ function drawOndas(t) {
 }
 function attack(a = aimAngle(), extra = {}) {
   const me = meP(); if (!me || S.mode !== 'game' || (me.ko && now0() >= me.ko.start)) return;
-  const t = now0(); me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a;
+  const t = now0(); me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a; S.ultAtk = performance.now();
   flushMove(t, true); send({t: 'hit', a: Math.round(a * 1000) / 1000, ...extra});
 }
 // Arco: mantener carga (se tensa y suena la cuerda); al soltar se dispara con la carga en ms.
 function pressAttack() {
   if (famMia() === 'arco') { if (!S.carga) { S.carga = {t0: now0()}; Audio.play('cuerda', {vol: 0.7}); } return; }
-  attack();
+  S.mantiene = true; attack();
 }
-function releaseAttack(a) { if (!S.carga) return; const ms = cargaMs(now0()); S.carga = null; attack(a ?? aimAngle(), {carga: Math.round(ms)}); }
+// mantener el ataque: sigue golpeando al ritmo del arma (el pesado más lento)
+const esperaMia = () => esperaDe(famMia(), {vel: S.stats?.vel || 0}) + 40;
+function mantenerAtaque() {
+  const pr = S.actPress, ya = performance.now() - (S.ultAtk || 0) >= esperaMia(); if (famMia() === 'arco' || S.mode !== 'game' || !ya) return;
+  if (S.mantiene) attack();
+  else if (pr && performance.now() - pr.t0 > 260) { pr.repite = true; attack(pr.a ?? aimAngle()); }
+}
+function releaseAttack(a) { S.mantiene = false; if (!S.carga) return; const ms = cargaMs(now0()); S.carga = null; attack(a ?? aimAngle(), {carga: Math.round(ms)}); }
 function rodar() {
   const me = meP(), t = now0(); if (!me || S.mode !== 'game' || t < S.rodarUntil + 750 || me.sit) return;
   const a = S.mira; S.rodarUntil = t + 250; S.rodarA = a; me.rodar = {a, t0: t}; S.path = null; S.goal = null;
@@ -2427,7 +2438,7 @@ addEventListener('keydown', (e) => {
   if (/^[1-6]$/.test(k)) slotTap(+k - 1);
 });
 addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); S.keys.delete(k); if (['f', ' ', 'j', 'e'].includes(k)) releaseAttack(); });
-addEventListener('blur', () => { S.keys.clear(); S.carga = null; });
+addEventListener('blur', () => { S.keys.clear(); S.carga = null; S.mantiene = false; });
 
 // ---------- interfaz ----------
 let toastT = 0;
@@ -2614,7 +2625,7 @@ $('onlineBtn').onclick = () => openSheet('online');
 $('actBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault(); const me = meP(); if (!me || S.mode !== 'game') return;
   const it = nearInteract(me); if (it) { interact(it); return; }
-  S.actPress = {id: e.pointerId, x: e.clientX, y: e.clientY, a: null};
+  S.actPress = {id: e.pointerId, x: e.clientX, y: e.clientY, a: null, t0: performance.now()};
   try { $('actBtn').setPointerCapture(e.pointerId); } catch {}
   if (famMia() === 'arco') pressAttack();
 });
@@ -2625,7 +2636,7 @@ $('actBtn').addEventListener('pointermove', (e) => {
 const actUp = (e) => {
   const pr = S.actPress; if (!pr || pr.id !== e.pointerId) return; S.actPress = null;
   if (e.type === 'pointercancel') { S.carga = null; return; }
-  const a = pr.a ?? aimAngle(); if (S.carga) releaseAttack(a); else attack(a); // tocar sin arrastrar: autoapunta
+  const a = pr.a ?? aimAngle(); if (S.carga) releaseAttack(a); else if (!pr.repite) attack(a); // tocar sin arrastrar: autoapunta
 };
 $('actBtn').addEventListener('pointerup', actUp); $('actBtn').addEventListener('pointercancel', actUp);
 $('rodarBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); rodar(); });
@@ -2650,7 +2661,7 @@ function frame(t) {
   { const [w, h] = medida(); if (w && h && (w !== cv.width || h !== cv.height)) resize(); }
   const parado = t < S.stopUntil;
   { const k = Math.round(Math.max(0, Math.min(1, (t - (S.rodarUntil - 250)) / 1000)) * 20) / 20, b = $('rodarBtn'); if (b.dataset.k !== String(k)) { b.dataset.k = k; b.style.setProperty('--carga', k); b.classList.toggle('listo', k >= 1); } }
-  try { if (!parado) step(dt, t); updateCamera(dt, t); if (!S.cal) render(parado ? S.stopT : t); /* con el calabozo abierto (lienzo opaco encima) la plaza no se dibuja */ if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
+  try { mantenerAtaque(); if (!parado) step(dt, t); updateCamera(dt, t); if (!S.cal) render(parado ? S.stopT : t); /* con el calabozo abierto (lienzo opaco encima) la plaza no se dibuja */ if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)

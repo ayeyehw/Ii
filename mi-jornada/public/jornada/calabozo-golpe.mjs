@@ -62,6 +62,10 @@ export function dibujarNumero(ctx, pixelText, {txt, x, y, size, crit = false}) {
 const ESTILOS = {Estoque: 'estoque', Sable: 'sable', Filo: 'filo', Montante: 'pesada', Mandoble: 'pesada', Tizona: 'tizona', Hoja: 'hoja',
   Tridente: 'tridente', Lucero: 'lucero', Katana: 'filo'};
 export const estiloGolpe = (nombre = '') => ESTILOS[String(nombre).split(' ')[0]] || null;
+// peso de cada estilo: [cuánto tarda entre golpes, cuánto pega]. Lo rápido pega menos; lo pesado tarda y pega más.
+// en el calabozo la espada y la lanza pegan algo más (en la plaza el daño va en corazones enteros)
+export const DANO_MAZ = {espada: 1.15, lanza: 1.3};
+export const PESO = {estoque: [0.75, 0.72], filo: [0.88, 0.86], pesada: [1.45, 1.6]};
 // anillo: el giro completo (sable en su tercer golpe, hachas)
 export function dibujarAnillo(ctx, {x, y, k, R = 34, sc = 2, borde = '#ffd6e4'}) {
   const S = Math.ceil(R * 2 + 6), c0 = S / 2, [c, g] = lienzo('anillo', S, S), gr = Math.max(1, R * 0.28 * (1 - k));
@@ -82,4 +86,19 @@ export function dibujarTajo(ctx, {x1, y1, x2, y2, k, sc = 2, borde = '#ffd6e4'})
   ctx.save(); ctx.lineCap = 'butt';
   for (const [col, w] of [[borde, g2 + 2 * sc], ['#ffffff', Math.max(sc, g2 * 0.5)]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
   ctx.restore();
+}
+// el golpe de cada arma (calabozo y plaza). Devuelve true si ya lo dibujó entero.
+export function dibujarGolpe(ctx, {x, y, a, k, es, fam, FF, combo = 1, borde = '#ffd6e4', sc = 2, x2 = null, y2 = null}) {
+    const R0 = (FF.alcance || 30) * 0.95 + 8, lado = combo % 2 ? 1 : -1, LL = (FF.alcance || 30) * 1.6;
+    if (es === 'estoque') { if (combo === 3) { for (const [o, dl] of [[-0.2, 0], [0.2, 0.12], [0, 0.24]]) { const k2 = (k - dl) / 0.76; if (k2 >= 0 && k2 < 1) dibujarEstocada(ctx, {x, y, a: a + o, k: k2, largo: LL, sc, borde}); } } else dibujarEstocada(ctx, {x, y, a: a + lado * 0.12, k: k, largo: LL * 0.9, sc, borde}); return true; }
+    if (es === 'filo') { if (x2 != null) { dibujarTajo(ctx, {x1: x, y1: y, x2, y2, k: k, sc, borde}); } else dibujarLuna(ctx, {x, y, a: a, k: k, R: R0 * 1.05, sc, lado, borde, grosor: 0.5}); return true; }
+    if (es === 'pesada') { dibujarLuna(ctx, {x, y, a: a, k: k, R: R0 * 1.3, sc, lado, borde, grosor: 1.2}); return true; }
+    if (es === 'sable' && combo === 3) { dibujarAnillo(ctx, {x, y, k: k, R: R0, sc, borde}); return true; }
+    if (es === 'tizona') { if (combo === 3) { dibujarLuna(ctx, {x, y, a: a + 0.6, k: k, R: R0, sc, lado: 1, borde: '#ff9b2f'}); dibujarLuna(ctx, {x, y, a: a - 0.6, k: k, R: R0, sc, lado: -1, borde: '#ff9b2f'}); } else dibujarLuna(ctx, {x, y, a: a, k: k, R: R0, sc, lado, borde: '#ff9b2f'}); return true; }
+    if (es === 'hoja') { dibujarLuna(ctx, {x, y, a: a, k: k, R: R0, sc, lado, borde, grosor: 0.7}); if (k > 0.18) dibujarLuna(ctx, {x, y, a: a, k: (k - 0.18) / 0.82, R: R0 * 0.78, sc, lado: -lado, borde, grosor: 0.7}); return true; }
+    if (es === 'tridente') { for (const o of [-0.22, 0, 0.22]) dibujarEstocada(ctx, {x, y, a: a + o, k: k, largo: LL * 0.85, sc, borde}); return true; }
+    if (FF.tipo === 'giro') dibujarAnillo(ctx, {x, y: y + 4 * sc, k: k, R: (FF.alcance || 28) + 6, sc, borde});
+    if (FF.tipo === 'estocada' || (fam === 'espada' && combo === 3)) { dibujarEstocada(ctx, {x, y, a: a, k: k, largo: (FF.alcance || 30) * 1.7, sc, borde}); return true; }
+    if (FF.tipo === 'corte') { dibujarLuna(ctx, {x, y, a: a, k: k, R: (FF.alcance || 30) * 0.95 + 8, sc, lado: combo % 2 ? 1 : -1, borde}); return true; }
+  return false;
 }

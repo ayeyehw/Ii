@@ -11,7 +11,7 @@ import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c14';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
-import {dibujarLuna, dibujarEstocada, dibujarEstallido, dibujarNumero, dibujarAnillo, dibujarOnda, dibujarTajo, estiloGolpe} from './calabozo-golpe.mjs?v=2';
+import {dibujarLuna, dibujarEstocada, dibujarEstallido, dibujarNumero, dibujarAnillo, dibujarOnda, dibujarTajo, estiloGolpe, PESO, DANO_MAZ, dibujarGolpe} from './calabozo-golpe.mjs?v=4';
 import {BENDICIONES, COMBOS, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=3';
 // Catedral: todo sale de sus propias hojas (arte temporal, lista de reemplazo en calabozo/temporal/catedral/LEEME.txt)
 const CAT = ['arco', 'piso', 'zocalo', 'columna', 'vitral', 'escalera', 'estante', 'campana', 'fuente', 'fuente-base', 'explosion',
@@ -290,7 +290,7 @@ export function iniciarCalabozo(dep) {
   // ---------- estado ----------
   // El arma en la mano: en el descenso llevas dos que encontraste en la partida (sin forja ni sets de la plaza).
   // equipar() recalcula todo lo que depende del arma; tus estadísticas y tu nivel de la plaza sí cuentan.
-  let w, fam, F, q, estilo, mult, EL, PODER, PD, AURA, LIBERA, ARCOIRIS, CB, ESP, ESPERA, base0;
+  let PE = [1, 1], w, fam, F, q, estilo, mult, EL, PODER, PD, AURA, LIBERA, ARCOIRIS, CB, ESP, ESPERA, base0;
   let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0;
   let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
   let intro = null, focoIntro = null; // presentación del jefe (ver calabozo-intro.mjs)
@@ -300,13 +300,13 @@ export function iniciarCalabozo(dep) {
   // como Isaac: dentro todos entran igual de débiles (sin stats ni nivel de la plaza); la fuerza sale de lo que encuentras
   function equipar(nueva) {
     w = nueva && FAM[nueva.fam] ? nueva : null; fam = w ? w.fam : 'puño'; F = FAM[fam]; q = w?.q ?? 0;
-    estilo = fx.estiloEfecto(q, null, {el: w?.el, fo: 0}); mult = 1 + q * 0.3; EL = estilo.elemento;
+    estilo = fx.estiloEfecto(q, null, {el: w?.el, fo: 0}); PE = PESO[estiloGolpe(w && TEMPLATES[w.k]?.name)] || [1, 1]; mult = (1 + q * 0.3) * PE[1] * (DANO_MAZ[fam] || 1); EL = estilo.elemento;
     // arma legendaria: su poder (tajo, grieta, rayos, nova, almas) y el color de su aura
     PODER = (w && TEMPLATES[w.k]?.poder) || null; PD = PODER ? PODERES[PODER] : null; golpesPoder = 0;
     AURA = q >= 5 ? ['#fff6c8', '#ffd84a', '#e67839'] : q >= 4 ? ['#f6dcff', '#c08af0', '#7a4b9c'] : q >= 3 ? ['#ffffff', '#bfe3ff', '#6fa2e0'] : null;
     // Libera (las dos armas del Guardián): el rayo arcoíris sale como escena de película
     LIBERA = !!w && (w.k === 'hx370' || w.k === 'hx379'); ARCOIRIS = !!w && w.k === 'hx374'; disparos = 0;
-    CB = combateMazmorra({}, {}, fam, 1, 0); ESP = new Set(CB.especial); ESPERA = F.espera * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
+    CB = combateMazmorra({}, {}, fam, 1, 0); ESP = new Set(CB.especial); ESPERA = F.espera * PE[0] * ({arco: 1.8, tirador: 1.5}[fam] || 1) / CB.vel; // de lejos se dispara más lento que en la plaza
     base0 = {dano: CB.dano, crit: CB.critProb};
     if (armaLista) { CB.dano = Math.round(base0.dano * (1 + bv('filo')) * 100) / 100; CB.critProb = Math.min(0.75, base0.crit + bv('suerte')); }
     if (armaLista) { yo.carga = null; yo.combo = 0; yo.max = Math.max(yo.max, CB.corazones); }
@@ -560,8 +560,9 @@ export function iniciarCalabozo(dep) {
     for (const e of [...ene, ...(jefe && !jefe.muerto ? [jefe] : [])]) { if (e.muerto) continue; const d = dist(yo, e); if (d < bd) { bd = d; best = e; } }
     return best ? Math.atan2(best.y - 8 - (yo.y - 10), best.x - yo.x) : yo.a;
   }
-  function presionar() { if (!vivo()) return; if (fam === 'arco') { if (!yo.carga) { yo.carga = {t0: clock}; Audio.play('cuerda', {vol: 0.7}); } return; } atacar(mira()); }
-  function soltar(a) { if (fam !== 'arco' || !yo.carga) return; const ms = clock - yo.carga.t0; yo.carga = null; atacar(a ?? mira(), ms); }
+  let apretado = false; // mantener el ataque: sigue golpeando a su ritmo mientras no lo sueltes
+  function presionar() { if (!vivo()) return; if (fam === 'arco') { if (!yo.carga) { yo.carga = {t0: clock}; Audio.play('cuerda', {vol: 0.7}); } return; } apretado = true; atacar(mira()); }
+  function soltar(a) { apretado = false; if (fam !== 'arco' || !yo.carga) return; const ms = clock - yo.carga.t0; yo.carga = null; atacar(a ?? mira(), ms); }
   const vivo = () => yo.hp > 0 && !fin && run;
   function rodar() {
     if (!vivo() || eleccion || clock - yo.rodarT < rodarMs()) return;
@@ -765,7 +766,7 @@ export function iniciarCalabozo(dep) {
     const ks = ofrecerBend(azarCri((mapa?.seed || 1) * 17 + sem + Object.keys(bend).length * 101), bend); if (!ks.length) return;
     eleccion = {cartas: ks.map((k) => cartaBend(bend, k, salto)), sel: 1 % ks.length, t0: performance.now(), cajas: [], ...(salto > 1 ? {titulo: 'Bendición del jefe'} : {})};
     if (salto > 1) { Audio.play('legendario'); son('fanfarria'); }
-    keys.clear(); joy = null; apunta = null; yo.carga = null;
+    keys.clear(); joy = null; apunta = null; yo.carga = null; apretado = false;
     Audio.play('raro'); son('estrella');
   }
   // menú con cartas (seguir, volver, armas): usa la misma pantalla que las bendiciones
@@ -1420,6 +1421,7 @@ export function iniciarCalabozo(dep) {
     reenviar();
     if (!run && fase === 'abriendo') return;
     tickEspecial(); tickEstados(); pasoGrupo(dt);
+    if (apretado && !eleccion && vivo() && !yo.rodar && fam !== 'arco' && clock - yo.golpeT >= ESPERA) atacar(mira());
     // fases
     if (fase === 'abriendo' && run && mapa) { musica('calabozo'); entrarSala(mapa.inicio, null); }
     if (cambio) { const k = (clock - cambio.t0) / 260; if (k >= 1 && !cambio.hecho) { cambio.hecho = true; if (cambio.piso) { entrarPiso(cambio.piso); musica('calabozo'); entrarSala(mapa.inicio, null); } else entrarSala(cambio.id, cambio.por); } if (k >= 2) cambio = null; else return; }
@@ -2082,17 +2084,8 @@ export function iniciarCalabozo(dep) {
         ctx.drawImage(img, fr[0], fr[1], w2, h2, -px * s2, -py * s2, w2 * s2, h2 * s2); ctx.restore();
       } else if (f.k === 'corte') {
         const ff = f.fam || fam, FF = FAM[ff] || F, qq = f.q ?? q, borde = qq >= 5 ? '#ffe58a' : qq >= 4 ? '#e6c2ff' : qq >= 3 ? '#c4e4ff' : '#ffd6e4', kk = t / f.dur;
-        const es = f.es, R0 = (FF.alcance || 30) * 0.95 + 8, lado = f.combo % 2 ? 1 : -1, LL = (FF.alcance || 30) * 1.6;
-        if (es === 'estoque') { if (f.combo === 3) { for (const [o, dl] of [[-0.2, 0], [0.2, 0.12], [0, 0.24]]) { const k2 = (kk - dl) / 0.76; if (k2 >= 0 && k2 < 1) dibujarEstocada(ctx, {x, y, a: f.a + o, k: k2, largo: LL, sc, borde}); } } else dibujarEstocada(ctx, {x, y, a: f.a + lado * 0.12, k: kk, largo: LL * 0.9, sc, borde}); continue; }
-        if (es === 'filo') { if (f.x2 != null) { const [x2, y2] = P(f.x2, f.y2); dibujarTajo(ctx, {x1: x, y1: y, x2, y2, k: kk, sc, borde}); } else dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: R0 * 1.05, sc, lado, borde, grosor: 0.5}); continue; }
-        if (es === 'pesada') { dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: R0 * 1.3, sc, lado, borde, grosor: 1.2}); continue; }
-        if (es === 'sable' && f.combo === 3) { dibujarAnillo(ctx, {x, y, k: kk, R: R0, sc, borde}); continue; }
-        if (es === 'tizona') { if (f.combo === 3) { dibujarLuna(ctx, {x, y, a: f.a + 0.6, k: kk, R: R0, sc, lado: 1, borde: '#ff9b2f'}); dibujarLuna(ctx, {x, y, a: f.a - 0.6, k: kk, R: R0, sc, lado: -1, borde: '#ff9b2f'}); } else dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: R0, sc, lado, borde: '#ff9b2f'}); continue; }
-        if (es === 'hoja') { dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: R0, sc, lado, borde, grosor: 0.7}); if (kk > 0.18) dibujarLuna(ctx, {x, y, a: f.a, k: (kk - 0.18) / 0.82, R: R0 * 0.78, sc, lado: -lado, borde, grosor: 0.7}); continue; }
-        if (es === 'tridente') { for (const o of [-0.22, 0, 0.22]) dibujarEstocada(ctx, {x, y, a: f.a + o, k: kk, largo: LL * 0.85, sc, borde}); continue; }
-        if (FF.tipo === 'giro') dibujarAnillo(ctx, {x, y: y + 4 * sc, k: kk, R: (FF.alcance || 28) + 6, sc, borde});
-        if (FF.tipo === 'estocada' || (ff === 'espada' && f.combo === 3)) { dibujarEstocada(ctx, {x, y, a: f.a, k: kk, largo: (FF.alcance || 30) * 1.7, sc, borde}); continue; }
-        if (FF.tipo === 'corte') { dibujarLuna(ctx, {x, y, a: f.a, k: kk, R: (FF.alcance || 30) * 0.95 + 8, sc, lado: f.combo % 2 ? 1 : -1, borde}); continue; }
+        const [gx2, gy2] = f.x2 != null ? P(f.x2, f.y2) : [null, null];
+        if (dibujarGolpe(ctx, {x, y, a: f.a, k: kk, es: f.es, fam: ff, FF, combo: f.combo, borde, sc, x2: gx2, y2: gy2})) continue;
         const clave = fx.claveCorte({fam: ff, q: f.q ?? q, set: f.fam ? null : w?.set || null, combo: f.combo}); // f.fam: el corte de un compañero
         if (!fx.dibujarCorteSprite(ctx, {x, y, a: f.a, t, dur: f.dur, img: cortesImg, cortes, clave, zoom: sc})) fx.dibujarCorte(ctx, {x, y, a: f.a, arco: FF.arco || 0, alcance: FF.alcance, tipo: FF.tipo, t, dur: f.dur, estilo, zoom: sc, sem: f.t0});
       } else if (f.k === 'onda') { dibujarOnda(ctx, {x, y, k: t / f.dur, R: f.R, sc});

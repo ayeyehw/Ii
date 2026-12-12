@@ -6,12 +6,12 @@ import {TEMPLATES} from './plaza-catalog.mjs';
 // Los números son de partida: se afinan jugando.
 export const FAM = {
   'puño': {tipo: 'corte', alcance: 20, arco: 80, espera: 420, dano: 1, empuje: 9},
-  espada: {tipo: 'corte', alcance: 30, arco: 120, espera: 300, dano: 2, empuje: 12, combo: 3, desvia: 150},
-  lanza: {tipo: 'estocada', alcance: 48, ancho: 10, espera: 520, dano: 2, empuje: 16},
-  martillo: {tipo: 'corte', alcance: 26, arco: 100, espera: 760, dano: 3, empuje: 22, prepara: 160, aturde: 700},
-  hacha: {tipo: 'giro', alcance: 28, arco: 360, espera: 900, dano: 3, empuje: 20, prepara: 260},
+  espada: {tipo: 'corte', alcance: 30, arco: 120, espera: 380, dano: 2, empuje: 12, combo: 3, desvia: 150},
+  lanza: {tipo: 'estocada', alcance: 48, ancho: 10, espera: 560, dano: 2, empuje: 16},
+  martillo: {tipo: 'corte', alcance: 26, arco: 100, espera: 850, dano: 4, empuje: 22, prepara: 160, aturde: 700},
+  hacha: {tipo: 'giro', alcance: 28, arco: 360, espera: 950, dano: 4, empuje: 20, prepara: 260},
   arco: {tipo: 'disparo', alcance: 220, espera: 250, dano: 1, danoCarga: 2, empuje: 6, carga: [150, 900], vel: [120, 220]},
-  tirador: {tipo: 'disparo', alcance: 170, espera: 220, dano: 1, empuje: 4, vel: 180, dispersion: 0.18},
+  tirador: {tipo: 'disparo', alcance: 170, espera: 260, dano: 1, empuje: 4, vel: 180, dispersion: 0.18},
   baston: {tipo: 'hechizo', alcance: 180, espera: 600, dano: 2, empuje: 10, vel: 130, energia: 25, radio: 20},
 };
 const STAT = {corte: 'fue', estocada: 'fue', giro: 'fue', disparo: 'agi', hechizo: 'int'};
