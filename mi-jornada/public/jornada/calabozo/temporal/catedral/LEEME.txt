@@ -42,6 +42,9 @@ Kiki, la ídola (jefa)
   rayo.png            rayo de la 2a fase, 5 de 60x60                      300x60
   bomba-grande.png    bomba que te persigue                               61x56
   explosion.png       explosión grande, 16 de 42x59                       672x59
+  kiki-caras.png      retratos de la intro y de la fase 2, 12 de 150x160  1800x160
+                      (0-1 habla, 2-3 nya, 4 susto, 5-7 poseída, 8-9 grito, 10-11 grito quieta;
+                       pies abajo al centro de cada cuadro)
 Voz de Kiki (sacada de un clip de otro juego; reemplazar por voz propia)
   voz-1.mp3           al aparecer
   voz-2.mp3           al reírse y pasar a la 2a fase

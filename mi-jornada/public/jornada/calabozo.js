@@ -310,6 +310,7 @@ export function iniciarCalabozo(dep) {
     A.isa = {}; for (const [k, f] of [['pelea', 'door_01_normaldoor'], ['jefe', 'door_10_bossroomdoor'], ['tesoro', 'door_02_treasureroomdoor'], ['altar', 'door_07_holyroomdoor'], ['elite', 'door_03_ambushroomdoor'], ['secreta', 'door_08_holeinwall']]) cargar(`./calabozo/temporal/isaac/${f}.png?v=1`).then((i) => { A.isa[k] = i; });
     cargar('./calabozo/temporal/isaac/door_01_mausoleumdoor.png?v=1').then((i) => { A.isaCri = i; }); // puerta de mausoleo para la cripta (temporal)
     A.reliq = Object.fromEntries([...RELIQ.map((R) => [R.k, pintar(R.ico, R.pal)]), ...Object.entries(BEND_ICO).map(([k, [f, pal]]) => [k, pintarIco(f, pal)])]); A.cri = {}; for (const n of ['cripta', 'enredaderas', 'huesos', 'fuegos', 'velas', 'luciernagas']) cargar(`./calabozo/cripta/${n}.png?v=1`).then((i) => { A.cri[n] = i; }); // ver calabozo/cripta/LEEME.md
+    cargar('./calabozo/temporal/catedral/kiki-caras.png?v=1').then((i) => { A.caras = i; });
     A.cat = {}; for (const n of CAT) cargar(`./calabozo/temporal/catedral/${n}.png?v=2`).then((i) => { A.cat[n] = i; });
     cargar('./calabozo/temporal/cofre/cofre.png?v=1').then((i) => { A.cofre = i; }); cargar('./calabozo/jefe-cripta.png?v=1').then((i) => { A.jefeCri = i; }); // rey esqueleto (Foozle, CC0): 4 direcciones
     cargar('./calabozo/jefe-infierno.png?v=1').then((i) => { A.jefeInf = i; }); cargar('./calabozo/jefe-infierno-golpe.png?v=1').then((i) => { A.jefeGolpe = i; }); cargar('./calabozo/jefe-infierno-muere.png?v=1').then((i) => { A.jefeMuere = i; }); // golpe con el hacha, 9 cuadros de 88x88 // señor demonio: 8 direcciones de 64x64
@@ -325,6 +326,7 @@ export function iniciarCalabozo(dep) {
   let PE = [1, 1], w, fam, F, q, estilo, mult, EL, PODER, PD, AURA, LIBERA, ARCOIRIS, CB, ESP, ESPERA, ESPERA0, base0;
   let golpesPoder = 0, grietas = [], rastro = [], rastroT = 0, crateres = [], piedritas = [];
   let disparos = 0; let peli = null, peliSig = 0, temX = 0, temY = 0;
+  let corte = null; const CORTE_MS = 2900; // corte de Kiki al pasar a la fase 2
   let intro = null, focoIntro = null; // presentación del jefe (ver calabozo-intro.mjs)
   const enIntro = () => !!intro && clock - intro.t0 < INTRO.sale;
   function empezarIntro() { intro = {t0: clock, n: 0, tic: 0}; acercar(192, 80, 1.25, INTRO.sale + 200); }
@@ -1533,7 +1535,7 @@ export function iniciarCalabozo(dep) {
     const listo = () => { j.st = 'piensa'; j.t = clock; };
     if (j.st === 'entra') { j.y = Math.min(100, j.y + dt * 30); if (j.y >= 100) { j.entrando = false; listo(); } return; }
     if (enIntro()) { j.t = clock; return; }
-    if (j.st === 'rie') { if (e > 1000) listo(); return; }
+    if (j.st === 'rie') { if (e > (GR ? CORTE_MS : 1000)) listo(); return; } // en grupo el mundo no se congela: la risa dura lo que Kiki habla
     if (j.st === 'piensa') {
       const quiere = d < 90 ? -1 : d > 150 ? 1 : 0;
       j.x += (Math.cos(a) * 42 * quiere + Math.cos(a + Math.PI / 2) * 20 * Math.sin(clock / 800)) * dt; j.y += Math.sin(a) * 42 * quiere * dt; chocar(j, j.r);
@@ -2595,6 +2597,38 @@ export function iniciarCalabozo(dep) {
     if (lleno && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - k, y - k, sw + 2 * k, k); ctx.fillRect(x - k, y + sh, sw + 2 * k, k); ctx.fillRect(x - k, y, k, sh); ctx.fillRect(x + sw, y, k, sh); }
     if (!tactil()) pixelText(ctx, 'R', x + sw / 2, y + sh + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
   }
+  // Kiki habla solo dos veces: al presentarse y al pasar a la fase 2. Retrato grande abajo a la izquierda y globo letra por letra.
+  // Cuadros de kiki-caras.png (150x160 cada uno): 0-1 habla, 2-3 nya, 4 susto, 5-7 poseída, 8-9 grito, 10-11 grito quieta
+  function dialogoKiki(t, fin, texto, cuadro, col, desde = 300) {
+    const im = A.caras; if (!im) return;
+    const k = Math.max(1, Math.round(cv.height * 0.42 / 160)), pw = 150 * k, ph = 160 * k, paso = (v) => Math.floor(clamp(v, 0, 1) * 4) / 4;
+    const entra = paso(t / 240) * (1 - paso((t - (fin - 240)) / 240)), x = Math.round(cv.width * 0.02 - (1 - entra) * (pw + cv.width * 0.02)), y = cv.height - ph;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, cuadro * 150, 0, 150, 160, x, y, pw, ph);
+    const tl = t - desde, n = Math.min(texto.length, Math.max(0, Math.floor(tl / 36)));
+    if (tl > 0 && entra >= 1) {
+      const fs = Math.max(11, Math.round(cv.height * 0.042)), px = Math.max(2, Math.round(fs / 7)); ctx.font = `600 ${fs}px ${FONT}`;
+      const bw = Math.round(ctx.measureText(texto).width + fs * 1.6), bh = Math.round(fs * 2.2), bx = x + Math.round(pw * 0.78), by = Math.round(y + ph * 0.3 - bh);
+      pixelBox(ctx, bx, by, bw, bh, px, {fill: col.fondo, line: col.borde, shade: col.fondo});
+      ctx.fillStyle = col.borde; for (let i = 0; i < 3; i++) ctx.fillRect(bx - (i + 1) * px, by + bh - px * (3 + i * 2), px, px * 2); // colita hacia Kiki
+      pixelText(ctx, texto.slice(0, n), bx + fs * 0.8, by + bh / 2 + fs * 0.36, fs, {fill: '#fff4fa', stroke: null, align: 'left'});
+    }
+    ctx.restore();
+    return n >= texto.length;
+  }
+  const KIKI_INTRO = '¡Llegó mi público! ¡Nya!', KIKI_F2 = '¡Eso fue el ensayo! Ahora va en serio.'; // la fuente no trae ¿ ni ~
+  function introKiki(t) {
+    if (t < 450 || t > INTRO.fin) return;
+    const tt = t - 450, listo2 = tt - 300 > KIKI_INTRO.length * 36;
+    dialogoKiki(tt, INTRO.sale + 240 - 450, KIKI_INTRO, listo2 ? 2 + (Math.floor(tt / 400) % 2) : Math.floor(tt / 120) % 2, {fondo: '#2a1024', borde: '#ff8ac8'});
+  }
+  function corteKiki(t) {
+    const a = Math.floor(clamp(Math.min(t / 200, (CORTE_MS - t) / 200), 0, 1) * 4) / 4; // la sala se apaga en escalones
+    ctx.fillStyle = `rgba(14,6,22,${0.55 * a})`; ctx.fillRect(0, 0, cv.width, cv.height);
+    const listo2 = t - 800 > KIKI_F2.length * 36;
+    const cuadro = t < 250 ? 4 : t < 700 ? 5 + Math.floor(t / 90) % 3 : listo2 ? 10 + Math.floor(t / 300) % 2 : 8 + Math.floor(t / 110) % 2;
+    dialogoKiki(t, CORTE_MS, KIKI_F2, cuadro, {fondo: '#1a1024', borde: '#b07ef0'}, 800);
+  }
   // dos barras sobre una moneda oscura, al pixel, como el resto del HUD
   function botonPausa(b) {
     const P = Math.max(2, Math.round(b.pausa.r * dpr / 7)), x0 = Math.round(b.pausa.x * dpr - 6.5 * P), y0 = Math.round(b.pausa.y * dpr - 6.5 * P);
@@ -2809,6 +2843,9 @@ export function iniciarCalabozo(dep) {
     if (intro && jefe) { const nom = JEFE_NOM[maz], n = letrasEn(clock - intro.t0, nom.length);
       while (intro.n < n) { const ch = nom[intro.n++]; if (ch !== ' ' && ch !== ',') son('jpisa', 0.16, 1.7 + intro.n * 0.03); if (intro.n === nom.length) { temblor = Math.max(temblor, 5); son('p-impacto', 0.7); } } }
     if (intro && jefe) capaIntro(ctx, {t: clock - intro.t0, W: cv.width, H: cv.height, P: Math.max(2, sc), nombre: JEFE_NOM[maz], maz, foco: focoIntro, font: FONT});
+    if (maz === 'catedral' && intro && jefe) introKiki(clock - intro.t0);
+    if (maz === 'catedral' && jefe && jefe.st === 'rie' && !jefe.corte) { jefe.corte = 1; corte = {t0: performance.now()}; if (!GR) stopHasta = Math.max(stopHasta, corte.t0 + CORTE_MS - 250); }
+    if (corte) { const t = performance.now() - corte.t0; if (t > CORTE_MS) corte = null; else corteKiki(t); }
     // fundido: al entrar la sala aparece desde negro; al cruzar la puerta se apaga y vuelves al bosque
     const fe = eleccion && !run ? 0 : 1 - clock / 450, fs = paso.saliendo ? (clock - paso.saliendo) / 400 : 0, f = Math.max(fe, fs);
     if (f > 0) { ctx.fillStyle = `rgba(7,5,12,${Math.min(1, f)})`; ctx.fillRect(0, 0, cv.width, cv.height); }
