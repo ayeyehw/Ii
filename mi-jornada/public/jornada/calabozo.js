@@ -523,6 +523,7 @@ export function iniciarCalabozo(dep) {
     abrirPortal(192, 112, true); decir(etapaDe(piso).etapa === 3 ? '¡El infierno es tuyo!' : 'Toca el portal', 1800);
     if (etapaDe(piso).etapa !== 3) despues(1300, () => abrirEleccion(salaId * 7 + 991, 2));
   }
+  let traida = null;
   const op = (id, nom, txt, col = '#fff8e6', o = {}) => ({k: 'op', id, nom, txt, col, ...o});
   function menuJefe() {
     const E = etapaDe(piso), ult = E.etapa === 3;
@@ -533,7 +534,7 @@ export function iniciarCalabozo(dep) {
   }
   // con qué arma vuelves a la plaza; al retirarte, solo hasta la calidad más alta de la etapa
   function elegirQueLlevar(retirada) {
-    const tope = RANGO_Q[maz]?.[1] ?? 5, cartas = mochila.armas.map((id) => ({k: 'arma', id, off: retirada && (TEMPLATES[id]?.q ?? 0) > tope}));
+    const tope = RANGO_Q[maz]?.[1] ?? 5, cartas = mochila.armas.map((id) => ({k: 'arma', id, tuya: id === traida, off: id === traida || (retirada && (TEMPLATES[id]?.q ?? 0) > tope)}));
     const fin2 = (id) => { delete pend.jefe; enviar('fin', {t: 'calabozoEtapa', id: run, seguir: false, arma: id}); portal = null; terminar(retirada ? 'retirada' : 'gano'); };
     if (!cartas.some((c) => !c.off)) { fin2(null); return; }
     abrirMenu('Elige el arma que te llevas', cartas, (c) => fin2(c.id));
@@ -2553,7 +2554,7 @@ export function iniciarCalabozo(dep) {
       const fr = T2?.icon && G.objMap?.[T2.icon]; if (fr && G.obj) { const z = Math.max(1, Math.floor(wh * 0.7 / Math.max(fr[2], fr[3]))), bob = sel ? Math.round(Math.sin(clock / 260) * k) : 0; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(cx - fr[2] * z / 2), Math.round(wy + (wh - fr[3] * z) / 2 + bob), fr[2] * z, fr[3] * z); }
       const nom = T2?.name || c.id; txt(nom, cx, y + ch * 0.6, Math.min(u * 4.6, cw / Math.max(6, nom.length) * 1.5), sel && !c.off ? '#ffd84a' : '#fff8e6');
       txt(QNOM[tq] || '', cx, y + ch * 0.69, u * 3, col);
-      txt(c.off ? 'Muy buena para llevarla' : FAM_NOM[T2?.fam] || '', cx, y + ch * 0.8, fs, c.off ? '#e0544e' : '#c8cde0');
+      txt(c.off ? (c.tuya ? 'Ya es tuya' : 'Muy buena para llevarla') : FAM_NOM[T2?.fam] || '', cx, y + ch * 0.8, fs, c.off ? '#e0544e' : '#c8cde0');
       if (mochila.armas.includes(c.id) && el2() === 'cofre') txt('Ya la tienes', cx, y + ch * 0.8 + fs * 1.25, fs, '#8f98b5');
     } else {
       txt(c.nom, cx, y + ch * 0.32, Math.min(u * 5.2, cw / Math.max(6, c.nom.length) * 1.5), sel ? '#ffd84a' : col);
@@ -2830,6 +2831,7 @@ export function iniciarCalabozo(dep) {
       if (m.t === 'calabozo') { // la partida (nueva o la guardada, desde el inicio de su etapa)
         if (run !== m.id) { sangriaK = 0; segundaYa = false; monedasRun = 0; salasN = 0; }
         eleccion = null; for (const k in pend) delete pend[k]; cobradoEn = 0; run = m.id; seed = m.seed >>> 0; inicio = clock; fin = null; premio = null; objeto = null;
+        traida = typeof m.traida === 'string' ? m.traida : null; // el arma que trajo de la plaza: va prestada, no se lleva de vuelta como botín
         mochila = {armas: (Array.isArray(m.armas) && m.armas.length ? m.armas : [ARMA_INICIAL]).slice(0, 2), mano: 0};
         for (const k of Object.keys(bend)) delete bend[k]; Object.assign(bend, m.bend || {}); equipar(enMano());
         famAct = familiasDe(bend); const pa = pactosDe(bend); yo.max = Math.max(1, Math.max(CB.corazones, yo.max + (yo.pactos || 0)) - pa); yo.pactos = pa; recalcBend(); // cada pacto se llevó un corazón

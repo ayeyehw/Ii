@@ -925,10 +925,13 @@ function limpiarRun(r) {
   return {id: r.id.slice(0, 12), seedBase: r.seedBase >>> 0, etapa: r.etapa, piso: Math.max(r.etapa * PISOS_ETAPA + 1, Math.min((r.etapa + 1) * PISOS_ETAPA, Math.floor(n(r.piso)) || 1)),
     pisoT0: n(r.pisoT0), tramoT0: n(r.tramoT0), ultimoT: n(r.ultimoT), jugadoMs: Math.max(0, n(r.jugadoMs)),
     cobrado: r.cobrado && Number.isInteger(r.cobrado.etapa) ? {etapa: Math.max(0, Math.min(3, r.cobrado.etapa)), piso: (Math.max(0, Math.min(3, r.cobrado.etapa)) + 1) * PISOS_ETAPA, pago: {coins: n(r.cobrado.pago?.coins), xp: n(r.cobrado.pago?.xp), cristales: n(r.cobrado.pago?.cristales), sube: 0}} : null,
+    traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null,
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)}};
 }
-const nuevaRun = (now) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, guardado: {armas: [ARMA_INICIAL], bend: {}, hp: null}});
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp});
+// La partida empieza con el arma equipada en la plaza (sin ella, la inicial). Va prestada: sigue en la mochila y no cuenta como botín.
+const nuevaRun = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
+const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null});
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
 const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= hasta; q++) t += minPiso(seed, q); return t; };
 // Botó al jefe de la etapa: paga una sola vez, anota el piso y guarda con qué sigue (la etapa siguiente empieza ya).
@@ -938,7 +941,7 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
   run.piso = piso; const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
   run.jugadoMs += Math.max(0, now - run.tramoT0); run.cobrado = {etapa, piso, pago};
   const ok = armasPosibles(run.seedBase, piso, true);
-  run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id)), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
+  run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
   if (etapa < 3) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
   return recordCal(room, p, 'hondo', piso, now);
 }
@@ -1098,7 +1101,7 @@ export function handle(room, connId, msg, now) {
       if (run && msg.seguir) { // vuelve al inicio de su etapa con lo que tenía al empezarla; el tramo abandonado igual cuenta
         run.jugadoMs += Math.max(0, run.ultimoT - run.tramoT0);
         Object.assign(run, {piso: run.etapa * PISOS_ETAPA + 1, tramoT0: now, pisoT0: now, ultimoT: now, cobrado: null});
-      } else run = f.calRun = nuevaRun(now);
+      } else run = f.calRun = nuevaRun(now, armaTraida(room, p.owner));
       return done([...antes, {to: 'self', msg: runMsg(run)}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'grupo': {
@@ -1118,7 +1121,7 @@ export function handle(room, connId, msg, now) {
         for (const x of r.g.m) {
           const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
           if (!f2) continue;
-          f2.calRunG = {...nuevaRun(now), seedBase: r.g.seed};
+          f2.calRunG = {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed};
           runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1}});
         }
         return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
@@ -1150,7 +1153,7 @@ export function handle(room, connId, msg, now) {
       else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && etapa < 3) {
-        if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id)), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
+        if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
         return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
       if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);

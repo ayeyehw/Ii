@@ -146,3 +146,13 @@ test('descenso: morir justo después de cobrar al jefe no paga otra vez', () => 
   const c1 = f().coins; handle(r, 'c1', {t: 'calabozoFin', id: m.id}, T(500));
   assert.equal(f().coins, c1); assert.equal(f().calRun, null);
 });
+test('descenso: empieza con el arma equipada en la plaza; sigue en la mochila y se puede guardar al pasar de etapa', async () => {
+  const {rollItem, addItem} = await import('../lib/plaza-items.mjs');
+  const {r, T, f, avanzar, etapa, abrir, run} = sala(), tpl = Object.keys(TEMPLATES).find((k) => TEMPLATES[k].slot === 'arma' && k !== ARMA_INICIAL);
+  const it = rollItem(tpl, {now: 1}); addItem(r, 'ana', it); it.lugar = 'equipo:arma';
+  const m = abrir();
+  assert.deepEqual(m.armas, [tpl]); assert.equal(m.traida, tpl); assert.equal(it.lugar, 'equipo:arma');
+  avanzar(m, 4); etapa(m, {seguir: true, armas: [tpl], bend: {}, hp: 6});
+  assert.deepEqual(run().guardado.armas, [tpl], 'la traída vale aunque no haya salido en la partida');
+  assert.ok(f());
+});
