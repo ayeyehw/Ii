@@ -36,10 +36,7 @@ $('peleaBtn').onclick = () => {
   pz.botsPelean(on); $('peleaBtn').setAttribute('aria-pressed', String(on)); $('peleaBtn').textContent = on ? 'Bots pelean' : 'Bots tranquilos';
 };
 pz.darArma('espada_hierro');
-// nivel para probar las mazmorras: 1 Cripta, 15 Fortaleza, 30 Infierno
-const NIVELES = [1, 15, 30, 50]; let nv = 1;
-const ponerNivel = () => { pz.nivel(NIVELES[nv]); $('nivelBtn').textContent = 'Nv ' + NIVELES[nv]; };
-$('nivelBtn').onclick = () => { nv = (nv + 1) % NIVELES.length; ponerNivel(); };
-ponerNivel();
+// nivel alto: así cualquier arma se puede equipar (las legendarias piden nivel)
+pz.nivel(50);
 $('plataBtn').onclick = () => pz.plata(9999, 99);
-$('calBtn').onclick = () => { ponerNivel(); pz.calabozo(); };
+$('calBtn').onclick = () => pz.calabozo(); // bajas con el arma que tienes en la mano
