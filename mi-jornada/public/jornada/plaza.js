@@ -693,6 +693,13 @@ function drawItem(it, t) {
   const me = meP(), [x, y, alto] = posItem(it, t, me), b = it.de ? 0 : Math.round(Math.sin(t / 260 + it.x) * 1.5);
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 1, 8, 2);
   if (it.de && it.k !== 'moneda' && (it.q ?? 1) >= 2) { const k = 0.5 + Math.sin(t / 200) * 0.5; ctx.fillStyle = (QCOLOR[it.q] || '#fff') + '55'; ctx.beginPath(); ctx.ellipse(x, y - 2, 8 + k * 2, 3, 0, 0, 7); ctx.fill(); } // brillo de rareza
+  if (it.de && it.k !== 'moneda' && (it.q ?? 1) >= 3) { // lo bueno se ve de lejos: un haz de luz de su color que sube del suelo
+    const k = 0.5 + 0.5 * Math.sin(t / 340 + it.x), col = QCOLOR[it.q] || '#fff', h = 34 + (it.q - 3) * 10;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gr = ctx.createLinearGradient(0, y - h, 0, y); gr.addColorStop(0, col + '00'); gr.addColorStop(1, col + (k > 0.5 ? '66' : '44'));
+    ctx.fillStyle = gr; ctx.fillRect(Math.round(x) - 3, Math.round(y - h), 6, Math.round(h)); ctx.fillRect(Math.round(x) - 1, Math.round(y - h * 1.2), 2, Math.round(h * 1.2));
+    ctx.restore();
+  }
   drawFrame(ctx, 'item_' + it.k, Math.round(x - 8), Math.round(y - 18 + b - alto));
 }
 // Barra de experiencia y nivel en la pantalla; la fiesta de subir de nivel.
