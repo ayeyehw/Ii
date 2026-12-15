@@ -35,7 +35,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Géiseres**: en la Tierra Quemada el suelo se pone al rojo un segundo antes de escupir fuego donde estás o cerca. Si te quedas encima, quema.
 - **Bruma que esconde**: en el Bosque de Bruma las bestias se desdibujan a más de unos pasos. En el cementerio, de noche, salen el doble de almas.
 - **Botín que se acerca**: afuera, lo que suelta una bestia se te viene encima cuando pasas cerca.
-- **Reaparecer**: si caes, vuelves a Las Afueras, nunca al lado de las bestias.
+- **Reaparecer**: si caes, vuelves a Las Afueras, nunca al lado de las bestias. Donde caíste queda tu eco pálido unos minutos; si vuelves a pasar por ahí, se deshace en luz.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

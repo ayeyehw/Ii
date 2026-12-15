@@ -265,6 +265,7 @@ function onMsg(m) {
     case 'ko': {
       const p = S.players.get(m.id); if (!p) return;
       p.ko = {start: t + m.delay - 1300, x0: m.x0, y0: m.y0, x: m.x, y: m.y};
+      if (m.id === S.me && S.map === 'tierras') S.tz.caida = {x: m.x0, y: m.y0, t: t + m.delay, c: p.look?.c ?? 22, flip: p.flip}; // queda tu eco donde caíste
       if (m.by === S.me && m.id !== S.me) { S.stopUntil = Math.max(S.stopUntil, t + 160); S.stopT = t; shake(6, 350); S.flash = {start: t, dur: 220, color: '#fff3a0'}; floatText('¡K.O.!', m.x0, m.y0 - 34, '#fff3a0', true); sumarRacha(3, t); Audio.play('victoria', {vol: 0.5}); }
       setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : m.by === 'jefe' ? 'El Pollo de Hule te aplastó. Vuelves en un momento…' : m.by === 'geiser' ? 'La tierra te escupió fuego. Vuelves en un momento…' : `${S.players.get(m.by)?.name || SOMBRAS[S.sombras.get(m.by)?.k]?.nombre || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
       break;
@@ -1570,6 +1571,7 @@ function render(t) {
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   for (const m of S.sombras.values()) if (!grande || enVista(m.x, m.y)) list.push({y: m.y, sm: m});
   for (const c of S.cosas.values()) if (!grande || enVista(c.x, c.y)) list.push({y: c.y, cs: c});
+  if (S.map === 'tierras' && S.tz.caida && t > S.tz.caida.t) list.push({y: S.tz.caida.y - 1, fn: () => drawCaida(t)});
   if (S.jefe && S.map === JEFE.map) list.push({y: S.jefe.y, jefe: 1});
   for (const a of S.animales) list.push({y: a.y, an: a});
   if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
@@ -1853,6 +1855,17 @@ function pisada(p, t) {
   if (S.map !== 'tierras' || t - (p.pisadaAt || 0) < 230) return;
   p.pisadaAt = t; const z = zonaDe(p.x, p.y).k;
   if (z === 'quemada' || z === 'ruinas' || z === 'bruma' || z === 'pradera') addFx('pisada', p.x + (Math.random() - 0.5) * 4, p.y, z === 'bruma' ? 700 : 450, {z, ph: Math.random() * 7, suelo: 1});
+}
+// El eco de donde caíste en las Tierras: tu silueta tendida y pálida que se desvanece sola en unos minutos,
+// o se deshace en luz si vuelves a pasar por ahí.
+function drawCaida(t) {
+  const c = S.tz.caida, edad = t - c.t, me = meP();
+  if (edad > 180000 || S.map !== 'tierras') { S.tz.caida = null; return; }
+  if (me && !me.ko && edad > 2500 && Math.hypot(me.x - c.x, me.y - c.y) < 12) { trozos(c.x, c.y - 6, ['#bfe3ff', '#ffffff', '#9af5dc'], 14, 0.7); Audio.play('curar', {vol: 0.3, rate: 0.8}); S.tz.caida = null; return; }
+  const a = Math.min(1, edad / 1500) * Math.min(1, (180000 - edad) / 20000) * (0.26 + 0.06 * Math.sin(t / 500));
+  ctx.fillStyle = `rgba(150,200,255,${a * 0.6})`; ctx.beginPath(); ctx.ellipse(c.x, c.y - 1, 9, 3, 0, 0, 7); ctx.fill();
+  ctx.globalAlpha = a; drawChar(ctx, c.c, 2, 8, c.x, c.y, c.flip); ctx.globalAlpha = 1;
+  const k = (t / 1800) % 1; ctx.globalAlpha = a * (1 - k) * 2; ctx.fillStyle = '#dceeff'; ctx.fillRect(Math.round(c.x + Math.sin(t / 400) * 4), Math.round(c.y - 6 - k * 16), 1, 1); ctx.globalAlpha = 1;
 }
 function drawPlayer0(p, t) {
   const c = p.look?.c ?? 22, big = t < p.giantUntil ? 2 : 1;
