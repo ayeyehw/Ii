@@ -4,17 +4,18 @@ import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PO
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=26';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
+import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=19';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
+import {ambienteZona} from './plaza-ambiente.js?v=1';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=87';
-import {abrirAntesala} from './antesala.js?v=2';
+import {abrirAntesala} from './antesala.js?v=3';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -26,8 +27,8 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=33';
-import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import * as TZ from './plaza-tierras.js?v=34';
+import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -1510,10 +1511,7 @@ function updateCamera(dt, t) {
   if (S.mode === 'menu') { tx = (MAP_W - vw) / 2 + Math.sin(t / 9000) * Math.max(0, MAP_W - vw) / 2; ty = (MAP_H - vh) / 2; }
   else if (S.mago && S.map === 'plaza') { tx = FOUNTAIN.x - vw / 2; ty = FOUNTAIN.y - 75 - vh / 2; } // la cámara mira al mago mientras grita
   else { tx = (me ? me.x : MAP_W / 2) - vw / 2; ty = (me ? me.y - 12 : MAP_H / 2) - vh / 2; }
-  // afuera la cámara se adelanta un poco hacia donde caminas, para ver lo que viene
-  const L = S.lead || (S.lead = {x: 0, y: 0}), va = S.map === 'tierras' && me?.moving && S.mode === 'game' && S.mira != null;
-  const kl = 1 - Math.exp(-dt * (va ? 1.6 : 1.1)); L.x += ((va ? Math.cos(S.mira) * 24 : 0) - L.x) * kl; L.y += ((va ? Math.sin(S.mira) * 14 : 0) - L.y) * kl;
-  if (S.map === 'tierras' && S.mode === 'game') { tx += L.x; ty += L.y; } else { L.x = 0; L.y = 0; }
+  // afuera la cámara te sigue igual que en La Plaza: centrada en ti, sin adelantarse
   tx = vw >= MAP_W ? (MAP_W - vw) / 2 : Math.max(0, Math.min(MAP_W - vw, tx));
   ty = vh >= MAP_H ? (MAP_H - vh) / 2 : Math.max(0, Math.min(MAP_H - vh, ty));
   if (snapCamera) { camX = tx; camY = ty; snapCamera = false; }
@@ -1561,7 +1559,7 @@ function render(t) {
   const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (G.ground[S.map] && gw > 0 && gh > 0) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); }
   else ctx.drawImage(G.ground[S.map], 0, 0);
-  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); } else if (S.tz.musLuna) musicaLuna(false);
+  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); } else { ambienteZona(Audio, 0); if (S.tz.musLuna) musicaLuna(false); }
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1593,7 +1591,7 @@ function render(t) {
   try {
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
-  for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if ((s[2] || s[3]) && (!grande || enVista(x, y, 60))) list.push({y, k, x}); }
+  for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if ((s[2] || s[3]) && (!grande || enVista(x, y, s[1] > 100 ? 150 : 60))) list.push({y, k, x}); } // lo muy alto (la torre) se asoma desde más abajo
   if (grande) { TZ.objetosTierras(list, vista, t, ctx, S.tz); TZ.dibujarCuerpos(ctx, t, list); }
   for (const it of S.items.values()) list.push({y: it.y, it});
   if (S.map === PORTAL.map) list.push({y: PORTAL.y, portal: 1});
@@ -1877,6 +1875,7 @@ function drawObject(o, t) {
   drawObject0(o, t, s);
 }
 function drawObject0(o, t, s) {
+  if (S.map === 'tierras' && TZ.dibujarAdorno(ctx, o, t)) return; // adornos y árboles de cada bioma de las Tierras
   if (o.k === 'fuente') { drawFrame(ctx, 'fuente' + (Math.floor(t / 120) % 8), o.x - 24, o.y - 64); return; }
   if (o.k === 'espada') {
     const sh = t - S.sword.shakeAt < 200 ? Math.round(Math.sin(t / 15)) : 0;
@@ -1986,6 +1985,10 @@ function ambienteTierras(t) {
   if (esNoche(ahora) && zonaDe(me.x, me.y).k === 'pradera' && t > (S.tz.susAt || 0)) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
+  }
+  { // el aire propio de las Ruinas y de la ciénaga: entra al cruzar el borde, suena más cerca del agua
+    const zk = zonaDe(me.x, me.y).k, cerca = (L) => L.reduce((m, p) => Math.max(m, 1 - Math.hypot(p.x - me.x, (p.y - me.y) * 1.4) / 220), 0);
+    ambienteZona(Audio, {ruinas: zk === 'ruinas' ? 1 : 0, bruma: zk === 'bruma' ? 1 : 0, aguaR: cerca(RUINAS.pozas), aguaB: cerca(BRUMA.charcas), noche: esNoche(ahora)}); // y el de la ciénaga: ranas, grillos y burbujas
   }
   cargarVoces();
   if (t > (S.tz.gruAt || 0)) { // cada tanto gruñe alguna bestia despierta cercana (más fuerte cuanto más cerca)
@@ -3097,7 +3100,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=25').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=26').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

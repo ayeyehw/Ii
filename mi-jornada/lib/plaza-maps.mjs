@@ -14,6 +14,16 @@ export const SPRITES = {
   maceta: [16, 27, 14, 6], macetaRosa: [16, 30, 14, 6], banca: [32, 22, 30, 8], farol: [12, 45, 6, 4], letrero: [16, 18, 12, 5],
   tablon: [54, 46, 50, 6], roca: [23, 32, 20, 9], rocaChica: [23, 23, 20, 8], cerca: [30, 13, 30, 6], poste: [6, 45, 6, 45],
   espada: [23, 24, 21, 9], fuente: [48, 64, 44, 22],
+  brasero: [22, 28, 12, 5], pilarFuego: [22, 56, 14, 7], // Tierra Quemada (los dibuja plaza-tierras.js)
+  lapida: [14, 20, 10, 4], cruz: [13, 22, 7, 4], rota: [16, 17, 10, 4], urna: [16, 26, 10, 6], urnas: [33, 30, 26, 9], sarcofago: [46, 34, 40, 14], sarcofagoV: [29, 46, 24, 20], candelabro: [16, 32, 6, 4], // Cementerio (plaza-tierras.js)
+  columna: [19, 42, 13, 6], pedestal: [14, 32, 12, 6], pedestalRoto: [14, 32, 12, 6], muro: [32, 16, 32, 8], muroMedio: [32, 13, 32, 7], muroBajo: [32, 10, 32, 6], jarron: [16, 16, 10, 5], // Ruinas Hundidas (plaza-tierras.js)
+  torre: [64, 132, 44, 14], arco: [84, 70, 1, 0], pilar: [0, 0, 14, 8], agua: [0, 0, 16, 8], // el hito, el arco del cruce (sus pilares chocan aparte) y el agua honda de las pozas
+  // árboles de los biomas de las Tierras que no están en el atlas (los dibuja plaza-tierras.js)
+  claroAlto: [24, 54, 16, 9], claroGrande: [46, 76, 30, 12],
+  otonoArbol: [31, 43, 22, 10], otonoAncho: [44, 43, 34, 10], otonoAlto: [24, 54, 16, 9], otonoGrande: [46, 76, 30, 12], otonoGrande2: [47, 76, 30, 12],
+  brumaArbol: [31, 43, 22, 10], brumaAncho: [44, 43, 34, 10], brumaAlto: [24, 54, 16, 9], brumaGrande: [46, 76, 30, 12], brumaGrande2: [47, 76, 30, 12],
+  capilla: [104, 124, 84, 14], linterna: [16, 34, 10, 6],
+  seco: [46, 76, 10, 6], secoAlto: [24, 54, 8, 5],
   hongo: [16, 16, 0, 0], hongoRojo: [16, 16, 0, 0], pasto: [16, 16, 0, 0], flores: [16, 16, 0, 0], floresRosa: [16, 16, 0, 0],
 };
 

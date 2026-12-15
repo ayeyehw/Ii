@@ -1,7 +1,7 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
-import {MAPA_TIERRAS, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS} from './plaza-tierras.mjs';
+import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
@@ -36,7 +36,6 @@ const SPR = {
   demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
 };
 SPR.brujo = SPR.soldado;
-const PUERTA = {cripta: 'door_01_mausoleumdoor', catedral: 'door_07_holyroomdoor', infierno: 'door_10_bossroomdoor', fortaleza: 'door_01_normaldoor'};
 
 export function cargarTierras() {
   if (A.pide) return A.pide;
@@ -49,9 +48,31 @@ export function cargarTierras() {
     A.spr = {};
     await Promise.all(['orco', 'sangre', 'demonio', 'soldado'].map(async (n) => { A.spr[n] = await cargar(`./calabozo/e-${n}.png?v=1`); }));
     if (A.spr.soldado) A.spr.brujo = todo(A.spr.soldado, (r, g, b) => { const l = (r + g + b) / 3; return [Math.min(255, l * 1.35 + 30), l * 0.55, l * 0.4]; });
-    A.puerta = {};
-    await Promise.all(Object.entries(PUERTA).map(async ([maz, f]) => { A.puerta[maz] = await cargar(`./calabozo/temporal/isaac/${f}.png?v=1`); }));
     A.portal = await cargar('./plaza/portal.png?v=1');
+    A.inf = await cargar('./calabozo/infierno.png?v=1'); // braseros y pilares de la Tierra Quemada
+    const atlas = await cargar('./plaza/atlas.png?v=3');
+    if (atlas) { // las rocas de la Tierra Quemada son de basalto: sin pasto verde al pie
+      A.basalto = {};
+      for (const [k, [sx, sy, w, h]] of Object.entries(ROCAS)) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(atlas, sx, sy, w, h, 0, 0, w, h);
+        A.basalto[k] = todo(c, (r, g, b, a) => { if (g > r + 12 && g > b) return [44, 26, 37, a > 0 ? 255 : 0]; const l = (r + g + b) / 765; return [Math.round(18 + 170 * l), Math.round(10 + 100 * l), Math.round(16 + 104 * l)]; });
+      }
+    }
+    if (atlas) A.arb = arbolesBiomas(atlas);
+    A.seco = await cargar('./plaza/arbol-seco.png?v=1');
+    A.cem = await cargar('./plaza/cementerio.png?v=1'); // lápidas, sarcófagos, urnas y candelabros del cementerio
+    A.rui = await cargar('./plaza/ruinas.png?v=1'); // columnas, pedestales, muros caídos y jarrones de las ruinas
+    A.torre = await cargar('./plaza/ruinas-torre.png?v=1'); // la torre partida: se ve desde lejos y marca dónde está la mazmorra
+    A.arco = await cargar('./plaza/ruinas-arco.png?v=1'); // el arco roto por donde se entra a las Ruinas
+    A.capilla = await cargar('./plaza/bruma-capilla.png?v=1'); // la capilla hundida de la ciénaga: el hito del Bosque de la Bruma
+    A.linterna = await cargar('./plaza/bruma-linterna.png?v=1'); // linternas de piedra con fuego verde: la puerta de la ciénaga y la laguna
+    if (A.portal) { // un portal por zona, con el color de la zona (lo blanco del centro se queda blanco)
+      A.portalZona = {};
+      for (const [k, z] of Object.entries(ZONAS)) {
+        const n = parseInt(z.color.slice(1), 16), zc = [n >> 16, (n >> 8) & 255, n & 255];
+        A.portalZona[k] = todo(A.portal, (r, g, b) => { const l = Math.max(r, g, b) / 255, w = Math.max(0, Math.min(r, g, b) / 255 - 0.45) * 1.8 * 255; return zc.map((c) => Math.min(255, Math.round(c * (0.35 + l) + w))); });
+      }
+    }
     A.listo = true;
   })();
   return A.pide;
@@ -185,7 +206,8 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
   ctx.save(); if (pop < 1) ctx.globalAlpha = pop;
   if (c.k === 'recArbol') {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 11, 3, 0, 0, 7); ctx.fill();
-    drawFrame(ctx, 'arbol', x - 16, y - 44);
+    const ka = (c.ka ??= ARBOLES_ZONA[zonaDe(c.x, c.y).k]?.n || 'arbol'); // el árbol que se tala tiene el color de su bioma
+    dibujarArbol(ctx, ka, x - 0.5, y, 31, 43, drawFrame);
   } else if (c.k === 'recRoca') {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 9, y - 11, 18, 11); ctx.fillRect(x - 7, y - 13, 14, 2);
@@ -231,18 +253,109 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
   for (const f of FRAGMENTOS_TIERRAS) if (dentro(f.x, f.y, 20)) lista.push({y: f.y, fn: () => dibujarFragmento(ctx, f, t, estado.leidos?.has(f.id))});
 }
+// Adornos de la Tierra Quemada que chocan (los pone el mapa como objetos): braseros que crepitan y pilares con fuego adentro.
+const BRASERO = [71, 102, 134, 165, 197];
+const ROCAS = {roca: [890, 1080, 23, 32], rocaChica: [126, 1157, 23, 23]}; // cuadros de plaza/atlas.json
+const enQuemada = new Map();
+// Árboles de los biomas que no vienen en el atlas, sacados de los verdes oscuros:
+//  - lima (pradera): cada color del verde oscuro pasa al lima que tiene el mismo píxel en el árbol claro;
+//  - otoño (ruinas): cada verde de la hoja tiene su naranja fijo (mismas bandas que el árbol original) y el pasto del pie queda en musgo.
+const CUADRO = {arbol: [659, 1080, 31, 43], arbolClaro: [736, 1080, 31, 43], arbolAncho: [691, 1080, 44, 43], arbolAlto: [534, 1080, 24, 54], arbolGrande: [0, 1080, 46, 76], arbolGrande2: [47, 1080, 47, 76]};
+// otoño: cada verde de la hoja de Pixel Plains tiene su naranja (mismas bandas y sombras que el árbol original);
+// el pastito al pie del tronco queda en musgo, como el suelo de las Ruinas
+const OTONO = {'233b36': '4a1e22', '2a594f': '6e2a28', '336b4f': '8c3529', '3b7d4f': 'a8452b', '3f943e': 'c55c2e', '63ab3f': 'dd7c34', '84b841': 'e8963b', 'a4c443': 'f0ae45', 'b6ca4e': 'f4bf55', 'c8d45d': 'f9d36f'};
+// bruma: los mismos árboles en azules de neblina (el color del bosque en el mapa), con el pie en musgo frío
+const BRUMA_HOJA = {'233b36': '16261e', '2a594f': '1e3322', '336b4f': '284227', '3b7d4f': '33502c', '3f943e': '3f5f31', '63ab3f': '526f36', '84b841': '68823d', 'a4c443': '7f9545', 'b6ca4e': '93a64e', 'c8d45d': 'aab85c'}; // ciénaga: verde oliva turbio
+const BRUMA_PIE = {'233b36': '1a2e26', '2a594f': '1f3a2c', '336b4f': '264733', '3b7d4f': '2e553a', '3f943e': '386440', '63ab3f': '4a7646'};
+const MUSGO_PIE = {'233b36': '243a30', '2a594f': '33503f', '336b4f': '3d5e45', '3b7d4f': '46694b', '3f943e': '4f7450', '63ab3f': '5b7f54'};
+function arbolesBiomas(atlas) {
+  const corta = ([sx, sy, w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(atlas, sx, sy, w, h, 0, 0, w, h); return c; };
+  const px = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data, hex = (a, i) => (a[i] << 16) | (a[i + 1] << 8) | a[i + 2];
+  const verde = (r, g, b) => g > r + 8 && g >= b;
+  // mapa verde oscuro -> lima, píxel a píxel entre el árbol normal y el claro
+  const a = px(corta(CUADRO.arbol)), b = px(corta(CUADRO.arbolClaro)), lima = new Map();
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3] && b[i + 3] && verde(a[i], a[i + 1], a[i + 2])) lima.set(hex(a, i), [b[i], b[i + 1], b[i + 2]]);
+  const luz = ([r, g, bb]) => r * 0.3 + g * 0.59 + bb * 0.11, claves = [...lima.keys()].map((k) => [k, luz([k >> 16, (k >> 8) & 255, k & 255])]);
+  const aLima = (r, g, bb) => { const k = (r << 16) | (g << 8) | bb; if (lima.has(k)) return lima.get(k); const l = luz([r, g, bb]); let m = claves[0]; for (const c of claves) if (Math.abs(c[1] - l) < Math.abs(m[1] - l)) m = c; return lima.get(m[0]); };
+  const deHex = (t) => Object.fromEntries(Object.entries(t).map(([k, v]) => [parseInt(k, 16), [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4), 16)]]));
+  const OT0 = deHex(OTONO), MP0 = deHex(MUSGO_PIE), BH = deHex(BRUMA_HOJA), BP = deHex(BRUMA_PIE);
+  const otono = (k, OT = OT0, MP = MP0) => { // hojas naranjas y, desde donde empieza el tronco hacia abajo, el pasto en musgo
+    const c = corta(CUADRO[k]), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), a2 = d.data, w = c.width;
+    let tronco = c.height; for (let i = 0; i < a2.length; i += 4) if (a2[i + 3] && a2[i] > a2[i + 1] + 20 && a2[i] > 90) { tronco = Math.floor(i / 4 / w); break; }
+    for (let i = 0; i < a2.length; i += 4) {
+      if (!a2[i + 3] || !verde(a2[i], a2[i + 1], a2[i + 2])) continue;
+      const t = Math.floor(i / 4 / w) >= tronco ? MP : OT, k2 = hex(a2, i);
+      let col = t[k2]; if (!col) { const l = luz([a2[i], a2[i + 1], a2[i + 2]]); let m = null; for (const kk of Object.keys(t)) { const n = +kk, dl = Math.abs(luz([n >> 16, (n >> 8) & 255, n & 255]) - l); if (!m || dl < m[0]) m = [dl, t[kk]]; } col = m[1]; }
+      a2[i] = col[0]; a2[i + 1] = col[1]; a2[i + 2] = col[2];
+    }
+    g.putImageData(d, 0, 0); return c;
+  };
+  const tine = (k, f) => todo(corta(CUADRO[k]), (r, g, bb) => (verde(r, g, bb) ? f(r, g, bb) : [r, g, bb]));
+  return {claroAlto: tine('arbolAlto', aLima), claroGrande: tine('arbolGrande', aLima),
+    otonoArbol: otono('arbol'), otonoAncho: otono('arbolAncho'), otonoAlto: otono('arbolAlto'), otonoGrande: otono('arbolGrande'), otonoGrande2: otono('arbolGrande2'),
+    brumaArbol: otono('arbol', BH, BP), brumaAncho: otono('arbolAncho', BH, BP), brumaAlto: otono('arbolAlto', BH, BP), brumaGrande: otono('arbolGrande', BH, BP), brumaGrande2: otono('arbolGrande2', BH, BP)};
+}
+const SECO = {seco: [0, 0, 46, 76], secoAlto: [48, 22, 24, 54]}; // cuadros de plaza/arbol-seco.png
+const TUMBA = {lapida: [0, 0, 14, 20], cruz: [16, 0, 13, 22], rota: [31, 0, 16, 17], sarcofago: [48, 0, 46, 34], sarcofagoV: [96, 0, 29, 46], urna: [126, 0, 16, 26], urnas: [144, 0, 33, 30]}; // cuadros de plaza/cementerio.png
+const RUINA = {columna: [0, 0, 19, 42], pedestal: [20, 0, 14, 32], pedestalRoto: [35, 0, 14, 32], muro: [50, 0, 32, 16], muroMedio: [50, 17, 32, 13], muroBajo: [50, 31, 32, 10], jarron: [83, 0, 16, 16]}; // cuadros de plaza/ruinas.png
+// Árbol de un bioma por su clave: los del atlas con drawFrame, los teñidos o secos desde sus lienzos.
+export function dibujarArbol(ctx, k, x, y, ancho, alto, drawFrame) {
+  if (SECO[k]) { if (A.seco) { const [sx, sy, w, h] = SECO[k]; ctx.drawImage(A.seco, sx, sy, w, h, Math.round(x - w / 2), Math.round(y - h), w, h); } return true; }
+  const c = A.arb?.[k]; if (c) { ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height)); return true; }
+  if (k in (A.arb || {}) || /^(claro|otono|bruma[A-Z])/.test(k)) return true; // todavía cargando: no se dibuja nada
+  if (drawFrame) drawFrame(ctx, k, Math.round(x - ancho / 2), Math.round(y - alto));
+  return !!drawFrame;
+}
+export function dibujarAdorno(ctx, o, t) {
+  if (SECO[o.k] || /^(claro|otono|bruma[A-Z])/.test(o.k)) return dibujarArbol(ctx, o.k, o.x, o.y);
+  if (ROCAS[o.k]) { // roca: solo cambia en la Tierra Quemada
+    const id = o.x + ',' + o.y; let q = enQuemada.get(id); if (q === undefined) { q = zonaDe(o.x, o.y).k === 'quemada'; enQuemada.set(id, q); }
+    const c = q && A.basalto?.[o.k]; if (!c) return false;
+    ctx.drawImage(c, Math.round(o.x - c.width / 2), Math.round(o.y - c.height)); return true;
+  }
+  if (o.k === 'pilar' || o.k === 'agua') return true; // solo choque: la pata del arco y el agua de las pozas no se dibujan
+  if (o.k === 'capilla' || o.k === 'linterna') { // la capilla hundida y las linternas de la ciénaga
+    const x = Math.round(o.x), y = Math.round(o.y), img = A[o.k], [w, h] = o.k === 'capilla' ? [104, 124] : [16, 34];
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y - 1, o.k === 'capilla' ? 46 : 7, o.k === 'capilla' ? 7 : 2.5, 0, 0, 7); ctx.fill();
+    if (img) ctx.drawImage(img, x - w / 2, y - h, w, h);
+    return true;
+  }
+  if (o.k === 'torre' || o.k === 'arco') { // la torre partida y el arco de la entrada
+    const x = Math.round(o.x), y = Math.round(o.y), img = A[o.k], w = o.k === 'torre' ? 64 : 84, h = o.k === 'torre' ? 132 : 70;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y - 1, o.k === 'torre' ? 30 : 40, o.k === 'torre' ? 6 : 4, 0, 0, 7); ctx.fill();
+    if (img) ctx.drawImage(img, x - w / 2, y - h, w, h);
+    return true;
+  }
+  if (RUINA[o.k]) { // ruinas: piedra quieta con su sombra
+    const x = Math.round(o.x), y = Math.round(o.y), [sx, sy, w, h] = RUINA[o.k];
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y - 1, w / 2 + 1, 3, 0, 0, 7); ctx.fill();
+    if (A.rui) ctx.drawImage(A.rui, sx, sy, w, h, x - Math.round(w / 2), y - h, w, h);
+    return true;
+  }
+  if (TUMBA[o.k] || o.k === 'candelabro') { // el cementerio: tumbas quietas y candelabros con la llama que baila
+    const x = Math.round(o.x), y = Math.round(o.y);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y - 1, o.k === 'sarcofago' ? 22 : o.k === 'sarcofagoV' || o.k === 'urnas' ? 14 : 7, 3, 0, 0, 7); ctx.fill();
+    if (!A.cem) return true;
+    if (o.k === 'candelabro') ctx.drawImage(A.cem, 178 + ((Math.floor(t / 140) + x) % 3) * 16, 0, 16, 32, x - 8, y - 32, 16, 32);
+    else { const [sx, sy, w, h] = TUMBA[o.k]; ctx.drawImage(A.cem, sx, sy, w, h, x - Math.round(w / 2), y - h, w, h); }
+    return true;
+  }
+  if (o.k !== 'brasero' && o.k !== 'pilarFuego') return false; // lo demás lo dibuja plaza.js con el atlas
+  const x = Math.round(o.x), y = Math.round(o.y), img = A.inf;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y, o.k === 'brasero' ? 9 : 11, 3, 0, 0, 7); ctx.fill();
+  if (!img) return true;
+  if (o.k === 'brasero') ctx.drawImage(img, BRASERO[(Math.floor(t / 110) + x) % 5], 225, 21, 28, x - 10, y - 27, 21, 28);
+  else ctx.drawImage(img, (Math.floor(t / 170) + x) % 2 ? 39 : 10, 192, 22, 57, x - 11, y - 56, 22, 57);
+  return true;
+}
 function dibujarEntrada(ctx, d, t) {
-  const img = A.puerta?.[d.maz], x = Math.round(d.x), y = Math.round(d.y), col = ZONAS[d.zona].color;
+  const img = A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), col = ZONAS[d.zona].color;
   // escalones y túmulo de piedra
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 40, 10, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#2a2436'; ctx.beginPath(); ctx.ellipse(x, y, 36, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 36, y, 72, 5);
   ctx.fillStyle = '#4a4660'; ctx.fillRect(x - 30, y - 2, 60, 3); ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 24, y + 2, 48, 2);
-  if (img) {
-    // interior que respira con el color de la zona, luego el arco
-    ctx.drawImage(img, 64, 0, 64, 48, x - 32, y - 46, 64, 48);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.12 * Math.sin(t / 500); ctx.fillStyle = col; ctx.fillRect(x - 14, y - 34, 28, 30); ctx.restore();
-    ctx.drawImage(img, 0, 0, 64, 48, x - 32, y - 46, 64, 48);
-  }
+  // el portal gira encima del túmulo, con el color de su zona
+  if (img) { const f = (Math.floor(t / 100) + x) % 7; ctx.drawImage(img, (f % 4) * 64, Math.floor(f / 4) * 64, 64, 64, x - 32, y - 54, 64, 64); }
   // motas que suben de adentro
   for (let i = 0; i < 4; i++) { const k = ((t / 1600) + i / 4) % 1, px = Math.round(x - 8 + ((i * 37) % 16) + Math.sin(t / 400 + i) * 2), py = Math.round(y - 8 - k * 34); ctx.globalAlpha = 1 - k; ctx.fillStyle = col; ctx.fillRect(px, py, 1, 1); }
   ctx.globalAlpha = 1;
@@ -301,7 +414,7 @@ export function dibujarNiebla(ctx, vista, t) {
 }
 // Tinte de pantalla completo (se llama sin transformación). La luna roja tiñe todo; la niebla, solo si estás dentro.
 // Cada zona tiñe apenas el aire con su color; al cruzar de una a otra el tono se funde despacio.
-const TONO_ZONA = {afueras: [255, 255, 255, 0], pradera: [255, 220, 120, 0.05], bruma: [70, 110, 130, 0.1], quemada: [255, 90, 40, 0.07], ruinas: [90, 140, 150, 0.07], cementerio: [90, 80, 140, 0.09]};
+const TONO_ZONA = {afueras: [255, 255, 255, 0], pradera: [255, 220, 120, 0.05], bruma: [70, 130, 80, 0.12], quemada: [255, 90, 40, 0.07], ruinas: [90, 140, 150, 0.07], cementerio: [90, 80, 140, 0.09]};
 const tono = {c: null, t: 0};
 export function tonoZona(ctx, W, H, t, me) {
   const z = TONO_ZONA[me ? zonaDe(me.x, me.y).k : 'afueras'] || TONO_ZONA.afueras, k = tono.c ? 1 - Math.exp(-Math.min(0.1, Math.max(0, (t - tono.t) / 1000)) * 1.2) : 1;
@@ -431,7 +544,7 @@ export {A as arteTierras};
 // Las Tierras se encienden solas: santuarios de su color, obeliscos (más si ya despertaron), arcos de las mazmorras,
 // cristales y el cofre de una estrella. Se pintan en el mapa de luz, así que solo se notan cuando oscurece.
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
-let hongos = null;
+let hongos = null, fuegos = null, velas = null, torres = null, linternas = null, capillas = null;
 export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const [vx, vy, vw, vh] = vista, ve = (x, y, m = 90) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m, pulso = 0.85 + 0.15 * Math.sin(t / 900);
   const cer = (x, y, r) => (yo.me ? Math.max(0, 1 - Math.hypot(yo.me.x - x, yo.me.y - y) / r) : 0); // lo que está cerca de ti se enciende un poco más
@@ -440,8 +553,18 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
   for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
-  hongos ||= MAPA_TIERRAS.objects.filter(([kk, x, y], i) => (kk === 'hongo' || kk === 'hongoRojo') && i % 2 === 0).map(([kk, x, y]) => [x, y, kk === 'hongoRojo' ? '255,120,70' : '120,230,220']);
+  fuegos ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'brasero' || kk === 'pilarFuego').map(([kk, x, y]) => [x, kk === 'brasero' ? y - 20 : y - 10]);
+  for (const [x, y] of fuegos) if (ve(x, y, 40)) glow(x, y, 46 * (0.88 + 0.12 * Math.sin(t / 90 + x) * Math.sin(t / 37 + y)), '255,140,60', 0.5 * k); // el fuego titila
+  velas ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'candelabro').map(([, x, y]) => [x, y - 28]);
+  for (const [x, y] of velas) if (ve(x, y, 30)) glow(x, y, 32 * (0.9 + 0.1 * Math.sin(t / 120 + x)), '255,205,130', 0.45 * k); // velas del cementerio
+  hongos ||= MAPA_TIERRAS.objects.filter(([kk, x, y], i) => (kk === 'hongo' || kk === 'hongoRojo') && i % 2 === 0 && !['quemada', 'cementerio'].includes(zonaDe(x, y).k)).map(([kk, x, y]) => [x, y, kk === 'hongoRojo' ? '255,120,70' : '120,230,220']);
   for (const [x, y, col] of hongos) if (ve(x, y, 20)) glow(x, y - 4, 14 * (0.85 + 0.15 * Math.sin(t / 700 + x)), col, 0.35 * k); // algunos hongos brillan de noche
+  torres ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'torre');
+  for (const [, x, y] of torres) if (ve(x, y - 86, 60)) { const p = 0.7 + 0.3 * Math.sin(t / 1300); glow(x, y - 88, 30 * p, '120,240,220', 0.5 * k); } // los ojos de la ventana de la torre, de noche
+  linternas ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'linterna').map(([, x, y]) => [x, y - 25]);
+  for (const [x, y] of linternas) if (ve(x, y, 40)) glow(x, y, 30 * (0.9 + 0.1 * Math.sin(t / 160 + x) * Math.sin(t / 61 + y)), '170,235,110', 0.5 * k); // fuego verde de las linternas
+  capillas ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'capilla');
+  for (const [, x, y] of capillas) if (ve(x, y - 60, 80)) { const p = 0.75 + 0.25 * Math.sin(t / 1700); glow(x - 13, y - 58, 22 * p, '110,170,255', 0.45 * k); glow(x + 13, y - 58, 22 * p, '110,170,255', 0.45 * k); glow(x, y - 20, 18, '170,235,110', 0.3 * k); } // los vitrales y la puerta
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
   for (const m of yo.sombras?.values() || []) {
@@ -558,7 +681,7 @@ export function lucesBosque(vista) {
 // cementerio, polvo que cae en las ruinas y polen en la pradera. Siempre en los mismos lugares, se mueven en el sitio.
 const AIRE = {
   quemada: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (1800 + (h >> 3) % 900)) + i / 3 + (h % 97) / 97) % 1, px = x + i * 23 + Math.sin(t / 500 + i + h) * 3; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9; ctx.fillStyle = i % 2 ? '#ff8a3a' : '#ffd07a'; ctx.fillRect(Math.round(px), Math.round(y - k * 46), 1, 1); } },
-  bruma: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 9000) + i / 2 + (h % 89) / 89) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.35; ctx.fillStyle = '#e4eaff'; ctx.fillRect(Math.round(x - 20 + k * 60), Math.round(y + i * 26 + Math.sin(t / 1400 + i) * 3), 20, 2); ctx.fillRect(Math.round(x - 16 + k * 60), Math.round(y + i * 26 - 1 + Math.sin(t / 1400 + i) * 3), 8, 1); } },
+  bruma: (ctx, x, y, t, h) => { nieblaVerde(ctx, x, y, t, h); luciernagas(ctx, x, y, t, h, 3); },
   cementerio: (ctx, x, y, t, h) => { const f = Math.sin(t / 700 + h) * 0.5 + 0.5, px = Math.round(x + Math.sin(t / 1900 + h) * 10), py = Math.round(y + Math.sin(t / 1300 + h * 2) * 5); ctx.globalAlpha = 0.18 + 0.2 * f; ctx.fillStyle = '#8affd8'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 0.6 + 0.4 * f; ctx.fillStyle = '#e8fff6'; ctx.fillRect(px - 1, py - 1, 2, 2); },
   ruinas: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (5200 + (h >> 4) % 1500)) + i / 3 + (h % 83) / 83) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.5; ctx.fillStyle = '#e6dcc0'; ctx.fillRect(Math.round(x + i * 19 + Math.sin(t / 900 + i) * 4), Math.round(y - 30 + k * 40), 1, 1); } },
   pradera: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 6400) + i / 2 + (h % 71) / 71) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.55; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(x + k * 40 + i * 15), Math.round(y + Math.sin(t / 600 + i + h) * 6), 1, 1); } },
@@ -568,6 +691,28 @@ function cenizaRoja(ctx, x, y, t, h) {
   for (let i = 0; i < 2; i++) {
     const k = ((t / (7000 + (h >> 5) % 2500)) + i / 2 + (h % 61) / 61) % 1, px = Math.round(x + i * 31 + Math.sin(t / 900 + h + i) * 6), py = Math.round(y - 50 + k * 100);
     ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; ctx.fillStyle = i ? '#ff6a5a' : '#c8283a'; ctx.fillRect(px, py, 2, 1); ctx.fillRect(px + (k > 0.5 ? 1 : 0), py + 1, 1, 1);
+  }
+}
+// La ciénaga: bancos de niebla verdosa que se arrastran despacio, bajos, y luciérnagas que flotan y se prenden y apagan.
+// De día las luciérnagas son pocas y tenues (solo se ven en la sombra); de noche son muchas, sobre todo encima del agua.
+let NIEBLA_V = null;
+function nieblaVerde(ctx, x, y, t, h) {
+  if (!NIEBLA_V) { const c = document.createElement('canvas'); c.width = 96; c.height = 40; const g = c.getContext('2d'), r = g.createRadialGradient(48, 20, 2, 48, 20, 48); r.addColorStop(0, 'rgba(160,215,130,.55)'); r.addColorStop(0.5, 'rgba(130,190,110,.25)'); r.addColorStop(1, 'rgba(110,170,100,0)'); g.setTransform(1, 0, 0, 0.42, 0, 11.6); g.fillStyle = r; g.fillRect(0, 0, 96, 96); NIEBLA_V = c; }
+  const noche = esNoche(Date.now());
+  for (let i = 0; i < 2; i++) {
+    const v = 5200 + (h >> 6) % 3000, k = ((t / (v * 4)) + i / 2 + (h % 97) / 97) % 1, a = Math.sin(k * Math.PI);
+    const px = x - 70 + k * 140 + Math.sin(t / 3100 + h + i) * 8, py = y + 10 + i * 30 + Math.sin(t / 2300 + i * 2 + h) * 4, s = 1 + ((h >> (3 + i)) % 5) * 0.18;
+    ctx.globalAlpha = a * (noche ? 0.5 : 0.62); ctx.drawImage(NIEBLA_V, Math.round(px - 48 * s), Math.round(py - 20 * s), Math.round(96 * s), Math.round(40 * s));
+  }
+}
+function luciernagas(ctx, x, y, t, h, n) {
+  const noche = esNoche(Date.now()), cuantas = noche ? n : (h >> 2) % 3 === 0 ? 1 : 0;
+  for (let i = 0; i < cuantas; i++) {
+    const ph = ((h >> (i * 3)) % 997) / 97 + i * 2.1, px = Math.round(x + 20 + i * 23 + Math.sin(t / 2100 + ph) * 18 + Math.sin(t / 530 + ph * 3) * 3), py = Math.round(y + 10 + i * 17 + Math.sin(t / 1700 + ph * 2) * 12);
+    const prende = Math.max(0, Math.sin(t / (900 + (i * 137 + h) % 700) + ph)); if (prende < 0.1) continue;
+    const a = prende * (noche ? 1 : 0.45);
+    ctx.globalAlpha = a * 0.28; ctx.fillStyle = '#c8ff6a'; ctx.beginPath(); ctx.arc(px + 0.5, py + 0.5, 4, 0, 7); ctx.fill();
+    ctx.globalAlpha = a; ctx.fillStyle = '#eaffa0'; ctx.fillRect(px, py, 1, 1); ctx.globalAlpha = a * 0.7; ctx.fillStyle = '#b8f060'; ctx.fillRect(px - 1, py, 1, 1); ctx.fillRect(px + 1, py, 1, 1); ctx.fillRect(px, py + 1, 1, 1);
   }
 }
 // mariposas de día en la pradera: vuelan en curvas lentas y aletean
@@ -589,6 +734,9 @@ export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now()), noche = 
     if (zonaSegura(x, y)) continue;
     const z = zonaDe(x, y).k, f = AIRE[z]; if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
     f(ctx, x, y, t, h);
+  }
+  for (const P of BRUMA.charcas) if (P.x + P.rx > vx - 30 && P.x - P.rx < vx + vw + 30 && P.y + P.ry > vy - 40 && P.y - P.ry < vy + vh + 30) { // encima del agua de la ciénaga se juntan más luciérnagas
+    const hc = (P.x * 2654435761 ^ P.y * 40503) >>> 0; for (let j = 0; j < Math.max(1, Math.round(P.rx / 22)); j++) luciernagas(ctx, P.x - P.rx * 0.7 + j * 34, P.y - P.ry - 18, t, (hc + j * 7919) >>> 0, 3);
   }
   if (!noche) for (let gy = Math.floor(vy / 120) * 120; gy < vy + vh + 120; gy += 120) for (let gx = Math.floor(vx / 120) * 120; gx < vx + vw + 120; gx += 120) {
     const h = ((gx * 19349663) ^ (gy * 83492791)) >>> 0, x = gx + (h % 90) + 15, y = gy + ((h >>> 10) % 90) + 15;
