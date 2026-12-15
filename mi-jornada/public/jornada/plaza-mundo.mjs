@@ -69,7 +69,8 @@ export function pasoSombra(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), v = s.vel * (obj ? 1 : 0.5) * dt / 1000;
   if (d > (obj ? SOMBRA_ALCANCE - 4 : 2)) {
     const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
-    if (walkable(m.map, nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(m.map, nx, m.y)) m.x = nx; else if (walkable(m.map, m.x, ny)) m.y = ny; else m.vago = now;
+    const pisa = (x, y) => walkable(m.map, x, y) && !m.noPisa?.(x, y); // afuera tampoco entran a la zona segura ni a la luz de un santuario
+    if (pisa(nx, ny)) { m.x = nx; m.y = ny; } else if (pisa(nx, m.y)) m.x = nx; else if (pisa(m.x, ny)) m.y = ny; else m.vago = now;
   }
   if (obj && d <= SOMBRA_ALCANCE && now >= m.atk) { m.atk = now + s.espera; return obj; }
   return null;
@@ -85,7 +86,7 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
     m.prep = 0; m.atk = now + s.espera;
     if (s.embiste) { // se lanza en línea recta y pega a quien toque en el camino
       const n = 10, ca = Math.cos(m.pa), sa = Math.sin(m.pa);
-      for (let i = 1; i <= n; i++) { const nx = m.x + ca * s.embiste / n, ny = m.y + sa * s.embiste / n; if (!walkable(m.map, nx, ny)) break; m.x = nx; m.y = ny;
+      for (let i = 1; i <= n; i++) { const nx = m.x + ca * s.embiste / n, ny = m.y + sa * s.embiste / n; if (!walkable(m.map, nx, ny) || m.noPisa?.(nx, ny)) break; m.x = nx; m.y = ny; // no se lanza dentro de la zona segura ni de la luz de un santuario
         for (const p of jugadores) if (!out.pega.includes(p) && !tranquilo(p) && Math.hypot(p.x - m.x, p.y - m.y) < 12) out.pega.push(p); }
       out.dash = [Math.round(m.x), Math.round(m.y)];
     } else if (s.tiro) { // la flecha sale derecho hasta chocar con algo
