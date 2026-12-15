@@ -64,8 +64,12 @@ const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
 // Una bestia de las Tierras. m viene de plaza.js (x, y, tx, ty, moving, flip, hurtUntil, blanco, atkAt, nace, hp, max, t)
 // y de los avisos del servidor (prepAt, prepMs, pa).
+// Dónde estás tú (lo fija plaza.js cada cuadro): en el Bosque de Bruma las bestias lejanas se pierden en la niebla.
+export const yo = {me: null};
+const enBruma = (m) => { if (!yo.me || zonaDe(m.x, m.y).k !== 'bruma') return 1; const d = Math.hypot(m.x - yo.me.x, m.y - yo.me.y); return d < 70 ? 1 : Math.max(0.2, 1 - (d - 70) / 90); };
 export function dibujarBestia(ctx, m, t, muerta = 0) {
   const s = SOMBRAS[m.k]; if (!s) return false;
+  const vis = muerta ? 1 : enBruma(m);
   const nace = Math.min(1, (t - m.nace) / 450), avisa = m.prepAt && t < m.prepAt + m.prepMs, ataca = t - m.atkAt < 380;
   if (m.lx === undefined) { m.lx = m.x; m.ly = m.y; }
   const vx = m.x - m.lx, vy = m.y - m.ly; if (Math.abs(vx) + Math.abs(vy) > 0.3) m.face = cara(vx, vy); m.lx = m.x; m.ly = m.y;
@@ -87,7 +91,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (m.el && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 300 + fase); ctx.strokeStyle = `rgba(247,197,72,${0.55 + 0.3 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(m.x, m.y, 13 * esc, 4.5 * esc, 0, 0, 7); ctx.stroke(); }
   ctx.save();
   if (m.el) { ctx.translate(m.x, m.y); ctx.scale(1.3, 1.3); ctx.translate(-m.x, -m.y); } // la élite se ve más grande
-  ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace;
+  ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace * vis;
   if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
   const herido = t < m.hurtUntil;
@@ -122,13 +126,14 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (m.cor && !muerta) for (let i = 0; i < 3; i++) { const k = ((t / 1300) + i / 3 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = i % 2 ? '#d8a8ff' : '#9a4ad8'; ctx.fillRect(Math.round(m.x - 6 * esc + ((i * 53 + fase * 7) % (12 * esc)) + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 26 * esc), 2, 2); }
   ctx.globalAlpha = 1;
   if (muerta || nace < 1) return true;
+  ctx.globalAlpha = vis;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
   const barY = Math.round(m.y - (m.el ? (s.spr ? 18 : 26) * 1.3 : 30) * esc - 3);
   if (m.el) { // corona dorada de píxeles y motas que suben: se distingue de lejos
     const cy = barY - 6, cx = Math.round(m.x);
     ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 5, cy - 1, 11, 5); ctx.fillStyle = '#f7c548'; ctx.fillRect(cx - 4, cy + 1, 9, 2); ctx.fillRect(cx - 4, cy - 1, 1, 2); ctx.fillRect(cx, cy - 2, 1, 3); ctx.fillRect(cx + 4, cy - 1, 1, 2); ctx.fillStyle = '#fff3a0'; ctx.fillRect(cx, cy + 1, 1, 1);
     for (let i = 0; i < 2; i++) { const k = ((t / 1200) + i / 2 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.9; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(m.x - 8 + ((i * 37 + fase * 3) % 16)), Math.round(m.y - 6 - k * 26), 1, 1); }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = vis;
   }
   if (m.hp < m.max || m.el) {
     const w = Math.round((m.el ? 22 : 14) * esc), x = Math.round(m.x - w / 2), y = barY;
@@ -137,6 +142,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   }
   // marca de peligro: puntitos sobre la cabeza desde el tier 2
   if ((m.t || 1) >= 2 && !m.el) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
+  ctx.globalAlpha = 1;
   return true;
 }
 

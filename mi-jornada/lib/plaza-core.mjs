@@ -333,7 +333,7 @@ function puntoBestia(room, p) {
 export const ELITE_PROB = 0.07;
 function nuevaBestia(room, x, y, now, fija, elite = false) {
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
-  const k = fija || (esNoche(now) && Math.random() < 0.22 ? 'alma' : pool[Math.floor(Math.random() * pool.length)]);
+  const k = fija || (esNoche(now) && Math.random() < (z.k === 'cementerio' ? 0.45 : 0.22) ? 'alma' : pool[Math.floor(Math.random() * pool.length)]); // en el cementerio, de noche, salen más almas
   const cor = nieblaEn(now) === z.k, t = Math.min(4, Math.max(1, z.tier) + (cor ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; // nació en la niebla corrupta
