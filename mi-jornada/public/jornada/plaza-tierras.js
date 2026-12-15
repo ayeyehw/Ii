@@ -417,6 +417,20 @@ export function guiaFragmento(ctx, me, leidos, t) {
   }
   ctx.globalAlpha = 1;
 }
+// Estrellas fugaces de noche: de vez en cuando una cruza lo alto de la vista (se dibuja encima de la luz, así brilla).
+export function fugaces(ctx, vista, t, noche) {
+  if (noche < 0.5) return;
+  const [vx, vy, vw, vh] = vista, P = 22000, slot = Math.floor(t / P);
+  for (const s of [slot, slot - 1]) {
+    let h = (s * 2654435761) >>> 0; h = (h ^ (h >>> 13)) * 1274126177 >>> 0;
+    if (h % 5 < 2) continue; // no siempre pasa una
+    const t0 = s * P + (h % 14000), dur = 650 + (h >>> 8) % 400, k = (t - t0) / dur; if (k < 0 || k > 1) continue;
+    const izq = (h >>> 4) & 1, x0 = vx + vw * (0.15 + ((h >>> 12) % 70) / 100), y0 = vy + vh * (0.05 + ((h >>> 20) % 25) / 100), dx = izq ? -1 : 1, largo = 70 + (h >>> 6) % 50;
+    const x = x0 + dx * largo * k, y = y0 + largo * 0.45 * k, a = Math.sin(k * Math.PI) * (noche - 0.3);
+    for (let i = 0; i < 12; i++) { ctx.globalAlpha = a * (1 - i / 12); ctx.fillStyle = i < 2 ? '#ffffff' : '#cfe0ff'; ctx.fillRect(Math.round(x - dx * i * 2), Math.round(y - i * 0.9), i ? 1 : 2, 1); }
+  }
+  ctx.globalAlpha = 1;
+}
 // Luciérnagas de noche en la pradera, el bosque de bruma y el cementerio: unas pocas por trozo de mapa, siempre en el mismo sitio.
 export function lucesBosque(vista) {
   const [vx, vy, vw, vh] = vista, P = 170, out = [];
