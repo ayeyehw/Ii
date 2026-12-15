@@ -23,7 +23,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Noche y día**: siguen la hora de Chile. De noche salen almas en pena y todas las bestias ven más lejos y andan más ligero.
 - **Santuarios**: 3, cada uno da una bendición (filo, piel, prisa) por un rato; se puede usar cada cinco minutos. Al rezar sube un pilar de luz y mientras dura llevas un anillo de su color a los pies (parpadea cuando se acaba).
 - **Niebla corrupta**: cada diez minutos cubre una zona distinta y sube un nivel su dificultad. Las bestias que nacen en ella llevan un charco morado y motas que suben; al entrar a la zona se oye un rumor.
-- **Fragmentos de historia**: pergaminos repartidos por el mapa; se guardan en el teléfono.
+- **Fragmentos de historia**: pergaminos repartidos por el mapa; se guardan en el teléfono. Cuando hay uno sin leer a pocos pasos, un fuego fatuo va y vuelve hacia él.
 - **Luna roja**: cada 40 minutos, por 3 minutos. Las bestias que salen aguantan 1,5× y dan 1,5× premio, y se distinguen por un charco rojo y chispas que suben. La luna se asoma en el cielo medio minuto antes; mientras dura caen brasas y suena un tambor lento.
 - **Obeliscos**: 5. Al tocar uno se activa y desde cualquier obelisco activo se viaja a los demás.
 - **Estrella caída**: cada ocho minutos cae una estrella lejos del centro y deja un cofre que vale más que el dorado. Se ve caer, el cofre echa destellos y queda marcado en el minimapa hasta que alguien lo abre. No cae otra mientras siga ahí.

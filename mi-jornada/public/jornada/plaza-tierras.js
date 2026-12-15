@@ -402,6 +402,20 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
 }
+// Un fuego fatuo que va y vuelve hacia el fragmento sin leer más cercano, si hay uno a pocos pasos: no dice qué es, solo invita.
+export function guiaFragmento(ctx, me, leidos, t) {
+  if (!me) return;
+  let f = null, d = 260; for (const g of FRAGMENTOS_TIERRAS) { if (leidos?.has(g.id)) continue; const dd = Math.hypot(g.x - me.x, g.y - me.y); if (dd < d) { d = dd; f = g; } }
+  if (!f || d < 34) return;
+  const ux = (f.x - me.x) / d, uy = (f.y - me.y) / d, cerca = 1 - d / 260;
+  for (let j = 0; j < 4; j++) {
+    const k = ((t / 2200) % 1) - j * 0.025; if (k < 0) continue;
+    const ida = Math.min(1, k * 1.3), x = me.x + ux * (14 + (d - 22) * ida) + Math.sin(t / 240) * 3 * (1 - ida), y = me.y - 12 + uy * (14 + (d - 22) * ida) + Math.cos(t / 310) * 2 - Math.sin(ida * Math.PI) * 10;
+    ctx.globalAlpha = (j ? 0.35 / j : 0.9) * Math.min(1, (1 - k) * 3, k * 8) * (0.5 + 0.5 * cerca);
+    ctx.fillStyle = j ? '#9af5dc' : '#e8fff8'; ctx.fillRect(Math.round(x), Math.round(y), j ? 1 : 2, j ? 1 : 2);
+  }
+  ctx.globalAlpha = 1;
+}
 // Luciérnagas de noche en la pradera, el bosque de bruma y el cementerio: unas pocas por trozo de mapa, siempre en el mismo sitio.
 export function lucesBosque(vista) {
   const [vx, vy, vw, vh] = vista, P = 170, out = [];
