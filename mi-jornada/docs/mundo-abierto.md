@@ -42,6 +42,10 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Llegar e irse**: afuera, quien llega aparece en luz y quien se va (a una mazmorra o de viaje) se deshace en luz.
 - **Procesión de ánimas**: de noche, por cada camino que va a una mazmorra, camina despacio una fila de lucecitas, de ida y vuelta. Va por la hora del mundo, así que todos la ven en el mismo lugar.
 - **¡Te vio!**: cuando una bestia te descubre, salta un signo rojo sobre su cabeza (y suena bajito si eres tú). No repite el aviso enseguida.
+- **Siesta**: de día, en la pradera y las ruinas, algunas bestias duermen con zetas sobre la cabeza. Se despiertan si te acercas mucho, si les pegas o al caer la noche.
+- **Noche y alba**: al caer la noche y al amanecer suena un aliento distinto y suben unas chispas (azules de noche, doradas de día).
+- **Niebla que respira**: dentro de la niebla corrupta algo respira bajito cada tanto.
+- **Las Tierras te recuerdan**: al cerrar el último de los 8 fragmentos sube una columna dorada y aparece esa frase.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
