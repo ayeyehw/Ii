@@ -206,7 +206,7 @@ function onMsg(m) {
       trozos(p.x, p.y - 10, ['#9fe0ff', '#ffffff'], 12, 0.8);
       p.x = p.tx = m.x; p.y = p.ty = m.y; p.path = null;
       if (m.id === S.me) { S.path = null; S.goal = null; S.sentX = m.x; S.sentY = m.y; snapCamera = true; S.flash = {start: t, color: '#bfe3ff', dur: 420}; Audio.play('viaje'); }
-      trozos(m.x, m.y - 10, ['#9fe0ff', '#ffffff'], 12, 0.8);
+      trozos(m.x, m.y - 10, ['#9fe0ff', '#ffffff'], 12, 0.8); addFx('pilar', m.x, m.y, 650, {col: '#9fe0ff'}); // se llega por una columna de luz azul
       break;
     }
     case 'santuario': {
