@@ -365,3 +365,25 @@ function minimapa() {
 export function fragmentosLeidos() { try { return new Set(JSON.parse(localStorage.getItem('pz-fragmentos') || '[]')); } catch { return new Set(); } }
 export function leerFragmento(id) { const s = fragmentosLeidos(); s.add(id); try { localStorage.setItem('pz-fragmentos', JSON.stringify([...s])); } catch {} return s; }
 export {A as arteTierras};
+
+// ---------- de noche ----------
+// Las Tierras se encienden solas: santuarios de su color, obeliscos (más si ya despertaron), arcos de las mazmorras,
+// cristales y el cofre de una estrella. Se pintan en el mapa de luz, así que solo se notan cuando oscurece.
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+export function lucesTierras(glow, k, vista, estado, cosas, t) {
+  const [vx, vy, vw, vh] = vista, ve = (x, y, m = 90) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m, pulso = 0.85 + 0.15 * Math.sin(t / 900);
+  for (const s of SANTUARIOS) if (ve(s.x, s.y)) glow(s.x, s.y - 10, 62 * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), 0.45 * k);
+  for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id); glow(o.x, o.y - 14, vivo ? 56 : 30, '120,200,255', (vivo ? 0.45 : 0.16) * k); }
+  for (const d of DUNGEONS) if (ve(d.x, d.y)) glow(d.x, d.y - 8, 72 * pulso, rgb(ZONAS[d.zona].color), 0.4 * k);
+  for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
+}
+// Luciérnagas de noche en la pradera, el bosque de bruma y el cementerio: unas pocas por trozo de mapa, siempre en el mismo sitio.
+export function lucesBosque(vista) {
+  const [vx, vy, vw, vh] = vista, P = 170, out = [];
+  for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
+    const h = ((gx * 73856093) ^ (gy * 19349663)) >>> 0; if ((h >>> 5) % 5 > 1) continue;
+    const x = gx + (h % 140) + 15, y = gy + ((h >>> 9) % 140) + 15, z = zonaDe(x, y).k;
+    if ((z === 'pradera' || z === 'bruma' || z === 'cementerio') && !zonaSegura(x, y)) out.push([x, y, h % 3000]);
+  }
+  return out;
+}

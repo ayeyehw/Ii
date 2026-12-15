@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=4';
+import * as TZ from './plaza-tierras.js?v=5';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -1343,6 +1343,7 @@ function drawSky(t) {
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rad, rad * 0.8, 0, 0, 7); g.fill();
   };
   if (lamp) for (const [x, y] of LAMPS[S.map]) { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); }
+  if (lamp && S.map === 'tierras') TZ.lucesTierras(glow, lamp, [lx, ly, lw, lh], S.tz, S.cosas, t);
   if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, lx, ly); ctx.restore();
   // el farol en sí: núcleo cálido pequeño, sin halo gigante
@@ -1600,6 +1601,7 @@ function render(t) {
   // ambiente: motas junto al portal y luciérnagas en el bosque de noche
   cargarPv();
   if (S.map === PORTAL.map) dibujarPv(ctx, 'motas', PORTAL.x, PORTAL.y - 18, t, {loop: true, alpha: 0.8});
+  if (S.map === 'tierras') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of TZ.lucesBosque(vista)) dibujarPv(ctx, 'luciernagas', fx2, fy2, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   if (S.map === 'bosque' || S.map === 'huerto' || S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
