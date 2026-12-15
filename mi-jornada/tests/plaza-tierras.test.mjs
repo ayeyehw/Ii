@@ -360,6 +360,24 @@ test('las bestias no pisan la luz de un santuario', () => {
   for (let i = 0; i < 200; i++) { now += 100; p.hp = 5; p.prot = 0; p.x = sa.x; p.y = sa.y + 14; core.tick(room, now); if (room.sombras.has(m.id)) assert.ok(Math.hypot(m.x - sa.x, m.y - sa.y) >= core.SANTUARIO_LUZ - 0.5, 'la bestia entró a la luz'); }
 });
 
+test('una bestia que vuelve a su sitio rodea la luz de un santuario', () => {
+  const {room, p} = entrar(); let now = T0 + 1000; const sa = SANTUARIOS[0];
+  [p.x, p.y] = punto(zonaDe(sa.x, sa.y).k, sa.x + 200, sa.y + 150);
+  for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
+  const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
+  for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
+  // nació 300 px al oeste del santuario y está 45 px al este: el camino derecho a casa cruza la luz por el medio
+  m.hx = sa.x - 300; m.hy = sa.y; m.x = sa.x + 45; m.y = sa.y; m.duerme = 0; m.vuelve = 0; m.sigue = null; m.prep = 0;
+  let llego = false;
+  for (let i = 0; i < 200 && !llego; i++) {
+    now += 100; p.hp = 5; p.prot = 0; p.x = sa.x; p.y = sa.y + 14; core.tick(room, now);
+    assert.ok(room.sombras.has(m.id), 'la bestia sigue en el mundo');
+    assert.ok(Math.hypot(m.x - sa.x, m.y - sa.y) >= core.SANTUARIO_LUZ - 0.5, 'la bestia entró a la luz al volver');
+    llego = !m.vuelve && Math.hypot(m.x - m.hx, m.y - m.hy) < 16;
+  }
+  assert.ok(llego, 'llega a su sitio');
+});
+
 test('al amanecer las almas en pena se deshacen con la luz, y las otras bestias se quedan', () => {
   const noche = Date.UTC(2026, 11, 16, 8, 59, 0), alba = Date.UTC(2026, 11, 16, 9, 0, 0); // 5:59 y 6:00 en Chile
   const {room, p} = entrar(noche); [p.x, p.y] = RUINAS_P(); p.prot = Infinity; p.hp = 99;

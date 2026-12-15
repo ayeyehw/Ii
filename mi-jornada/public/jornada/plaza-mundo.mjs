@@ -28,6 +28,7 @@ export const SOMBRAS = {
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
 export const CORREA = 300; // cuánto se aleja una bestia de donde nació antes de volver
+const GIROS = [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [0, 1], [0, -1]]; // derecho, 45° a un lado y al otro, 90° a un lado y al otro
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
 export const MONEDAS_MUNDO_DIA = 250; // tope diario de monedas que sueltan sombras, cosas y cofres (por quien las rompe)
 export const DROP_VIDA = 60000; // lo que sueltan desaparece al minuto
@@ -107,8 +108,10 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
     const dx = m.hx - m.x, dy = m.hy - m.y, d = Math.hypot(dx, dy), v = s.vel * 1.3 * dt / 1000;
     m.inv = now + 400;
     if (d < 16 || now - m.vuelve > 9000) { if (d >= 16) { m.x = m.hx; m.y = m.hy; } m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; out.casa = true; return out; }
-    const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
-    if (walkable(m.map, nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(m.map, nx, m.y)) m.x = nx; else if (walkable(m.map, m.x, ny)) m.y = ny;
+    // al volver tampoco pisa la zona segura ni la luz de un santuario: si lo de enfrente está tapado, prueba en diagonal y
+    // de lado, siempre primero hacia el mismo lado, y así rodea lo que tapa (si se traba, a los 9 s aparece en su sitio)
+    const k = Math.min(1, v / d), ux = dx * k, uy = dy * k;
+    for (const [c, s2] of GIROS) { const nx = m.x + ux * c - uy * s2, ny = m.y + ux * s2 + uy * c; if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; break; } }
     return out;
   }
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;
