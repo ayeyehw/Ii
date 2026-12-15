@@ -26,6 +26,11 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Fragmentos de historia**: pergaminos repartidos por el mapa; se guardan en el teléfono.
 - **Luna roja**: cada 40 minutos, por 3 minutos. Las bestias que salen aguantan 1,5× y dan 1,5× premio. La luna se asoma en el cielo medio minuto antes; mientras dura caen brasas y suena un tambor lento.
 - **Obeliscos**: 5. Al tocar uno se activa y desde cualquier obelisco activo se viaja a los demás.
+- **Estrella caída**: cada ocho minutos cae una estrella lejos del centro y deja un cofre que vale más que el dorado. Se ve caer, el cofre echa destellos y queda marcado en el minimapa hasta que alguien lo abre. No cae otra mientras siga ahí.
+- **Bestias élite**: una de cada catorce que nacen lejos del centro sale más grande, con corona dorada y barra de vida dorada: triple vida, pega más y siempre deja algo.
+- **Zonas por descubrir**: la primera vez que pisas una zona sale «zona descubierta» sobre su nombre y te da experiencia. En el minimapa las que no has pisado quedan a oscuras (los arcos y caminos se ven igual).
+- **Aire de cada zona**: brasas en la Tierra Quemada, jirones de bruma en el bosque, fuegos fatuos en el cementerio, polvo en las ruinas y polen en la pradera. De noche se encienden santuarios, obeliscos, arcos, cristales y el cofre de estrella, y hay luciérnagas.
+- **Música**: durante la luna roja suena la canción de batalla.
 - **Reaparecer**: si caes, vuelves a Las Afueras, nunca al lado de las bestias.
 
 ## Interfaz
