@@ -202,7 +202,7 @@ function onMsg(m) {
     }
     case 'bdespierta': { const o = S.sombras.get(m.id); if (o) { o.zz = 0; trozos(o.x, o.y - 18, ['#ffffff', '#cfe0ff'], 4, 0.4); } break; } // se despertó de la siesta
     case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t; if (m.a === S.me && !voz(o.k, 'gru', 0.32)) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
-    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
+    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6 && !(S.map === 'tierras' && voz(o.k, 'grita', 0.3 * cerca(o.x, o.y)))) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
       const b = S.sombras.get(m.id); S.sombras.delete(m.id);
       if (m.sol && b) { trozos(b.x, b.y - 14, ['#cfe0ff', '#ffffff'], 10, 0.7); addFx('pilar', b.x, b.y, 700, {col: '#cfe0ff'}); Audio.play('secreto', {vol: 0.08}); } // un alma que se deshace con el sol
@@ -1996,16 +1996,16 @@ const SUSURROS = ['...¿quién anda?...', '...no pises las flores...', '...aquí
 // gotas en las ruinas y un silbido lejano entre las tumbas.
 // Afuera las bestias gruñen y se quejan con las mismas voces de las mazmorras (se cargan la primera vez que sales).
 const GRU = {zombi: 'z', zombiRojo: 'z', zombiPiedra: 'z', orco: 'o', sangre: 'b', demonio: 'd', brasa: 'a', arquero: 'a'};
-const GRU_N = {z: 3, o: 2, b: 2, d: 2, a: 1}, MUERE = {z: ['zmuere1', 'zmuere2'], o: ['omuere'], b: ['bmuere'], d: ['dmuere'], a: ['amuere']};
+const GRU_N = {z: 3, o: 2, b: 2, d: 2, a: 1}, MUERE = {z: ['zmuere1', 'zmuere2'], o: ['omuere'], b: ['bmuere'], d: ['dmuere'], a: ['amuere']}, GRITA = {z: ['zataque1', 'zataque2'], o: ['ogolpe1', 'ogolpe2'], b: ['bchillido'], d: ['dcarga'], a: ['aarco']};
 let voces = false;
 function cargarVoces() {
   if (voces || !Audio.ctx) return; voces = true;
   for (const [g, n] of Object.entries(GRU_N)) for (let i = 1; i <= n; i++) Audio.loadFile('x-' + g + 'gru' + i, `./calabozo/x-${g}gru${i}.mp3?v=4`);
-  for (const n of Object.values(MUERE).flat()) Audio.loadFile('x-' + n, `./calabozo/x-${n}.mp3?v=4`);
+  for (const n of [...Object.values(MUERE), ...Object.values(GRITA)].flat()) Audio.loadFile('x-' + n, `./calabozo/x-${n}.mp3?v=4`);
 }
-function voz(k, cual, vol) { // cual: 'gru' o 'muere'; devuelve false si aún no hay voz para esa bestia
+function voz(k, cual, vol) { // cual: 'gru', 'grita' (al avisar el golpe) o 'muere'; devuelve false si aún no hay voz para esa bestia
   const g = GRU[k]; if (!g || vol <= 0.01) return false;
-  const n = cual === 'gru' ? g + 'gru' + (1 + Math.floor(Math.random() * GRU_N[g])) : MUERE[g][Math.floor(Math.random() * MUERE[g].length)];
+  const L = cual === 'muere' ? MUERE[g] : GRITA[g], n = cual === 'gru' ? g + 'gru' + (1 + Math.floor(Math.random() * GRU_N[g])) : L[Math.floor(Math.random() * L.length)];
   if (!Audio.files['x-' + n]) return false;
   Audio.playFile('x-' + n, {vol}); return true;
 }
