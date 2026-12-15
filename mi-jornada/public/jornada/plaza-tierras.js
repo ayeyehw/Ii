@@ -87,7 +87,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   // charco de sombra (morado y vivo si nació en la niebla corrupta)
   const esc = s.escala || 1;
   if (m.cor && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 260 + fase); ctx.fillStyle = `rgba(110,40,160,${0.35 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, (11 + k) * esc, (4 + k * 0.4) * esc, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(200,140,255,${0.4 + 0.3 * k})`; ctx.lineWidth = 1; ctx.stroke(); }
-  if (m.lu && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 420 + fase); ctx.fillStyle = `rgba(200,30,40,${0.22 + 0.12 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, 10 * esc, 3.4 * esc, 0, 0, 7); ctx.fill(); } // la trajo la luna roja
+  if (m.lu && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 420 + fase); ctx.fillStyle = `rgba(230,40,45,${0.4 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, 12 * esc, 4 * esc, 0, 0, 7); ctx.fill(); } // la trajo la luna roja
   ctx.fillStyle = 'rgba(20,12,30,.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 7 * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
   if (m.el && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 300 + fase); ctx.strokeStyle = `rgba(247,197,72,${0.55 + 0.3 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(m.x, m.y, 13 * esc, 4.5 * esc, 0, 0, 7); ctx.stroke(); }
   ctx.save();
