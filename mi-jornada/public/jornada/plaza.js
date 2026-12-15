@@ -27,7 +27,7 @@ import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueb
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
 import * as TZ from './plaza-tierras.js?v=10';
-import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
+import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -1890,7 +1890,21 @@ function ambienteTierras(t) {
   S.tz.enNiebla = enNiebla;
   const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
   if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
+  // cada zona suena a lo suyo, bajito y de vez en cuando, con los sonidos que ya hay
+  if (t < (S.tz.sonAt || 0)) return;
+  const z = zonaDe(me.x, me.y).k, son = SON_ZONA[z]?.[esNoche(ahora) ? 1 : 0];
+  S.tz.sonAt = t + 5000 + Math.random() * 9000;
+  if (son) Audio.play(son[0], {vol: son[1] * (0.7 + Math.random() * 0.6), rate: son[2] * (0.9 + Math.random() * 0.2)});
 }
+// [sonido, volumen, velocidad] de día y de noche: susurros en la pradera, viento en la bruma, crujidos en la ceniza,
+// gotas en las ruinas y un silbido lejano entre las tumbas.
+const SON_ZONA = {
+  pradera: [['silbido', 0.07, 0.45], ['secreto', 0.08, 0.5]],
+  bruma: [['silbido', 0.09, 0.35], ['silbido', 0.11, 0.3]],
+  quemada: [['fuego', 0.12, 0.8], ['fuego', 0.14, 0.7]],
+  ruinas: [['cloc', 0.09, 0.6], ['cloc2', 0.09, 0.55]],
+  cementerio: [['tranquilo', 0.07, 0.5], ['secreto', 0.1, 0.4]],
+};
 // Mientras dura la luna roja afuera suena la canción de batalla; al pasar, o al entrar a otro mapa, vuelve la de siempre.
 function musicaLuna(on) { S.tz.musLuna = on; Audio.tema(on ? M_BATALLA : $('herrero').hidden ? M_PLAZA : M_TIENDA); }
 function drawFx(f, t) {
