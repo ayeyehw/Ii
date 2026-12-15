@@ -1311,7 +1311,8 @@ function drawSky(t) {
   const rain = w === 'lluvia' ? 1 : 0;
   if (night <= 0.01 && dusk <= 0.01 && !rain) return;
   // la luz cubre solo lo que se ve (el mundo de afuera es enorme)
-  const lw = Math.ceil(cv.width / zoom) + 4, lh = Math.ceil(cv.height / zoom) + 4, lx = Math.floor(camX) - 2, ly = Math.floor(camY) - 2;
+  // con margen: el temblor de pantalla (golpes, K.O.) mueve la vista y sin margen quedaban bordes sin luz, de día
+  const lw = Math.ceil(cv.width / zoom) + 32, lh = Math.ceil(cv.height / zoom) + 32, lx = Math.floor(camX) - 16, ly = Math.floor(camY) - 16;
   if (!lightCv) lightCv = document.createElement('canvas');
   if (lightCv.width !== lw || lightCv.height !== lh) { lightCv.width = lw; lightCv.height = lh; }
   const g = lightCv.getContext('2d'), mix = (a, b, k) => Math.round(a + (b - a) * k);
@@ -1530,6 +1531,8 @@ function render(t) {
   if (S.map === JEFE.map) drawNido();
   if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
   drawOndas(t);
+  // si algo de la escena falla en un cuadro, la luz y la lluvia se dibujan igual (si no, se ve un destello de día)
+  try {
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
   for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if ((s[2] || s[3]) && (!grande || enVista(x, y, 60))) list.push({y, k, x}); }
@@ -1591,6 +1594,7 @@ function render(t) {
   for (const f of S.fx) drawFx(f, t);
   dibujarBrillos(ctx, t);
   drawTrozos(t, Math.min(0.05, (t - (S.trozosT || t)) / 1000)); S.trozosT = t;
+  } catch (err) { if (!render.fallo) { render.fallo = 1; console.error('escena', err); } }
   drawSky(t);
   // mira para lanzar
   if (S.aim !== null && meP()) {
