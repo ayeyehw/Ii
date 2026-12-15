@@ -344,3 +344,16 @@ test('pillar a una bestia dormida es golpe por sorpresa (doble) y la despierta',
   assert.ok(txt.includes('"sorpresa":1'), 'golpe por sorpresa');
   assert.ok(!m.duerme && out.some((o) => o.msg?.t === 'bdespierta'), 'se despierta');
 });
+
+test('cuando una bestia te ve, las de su clase que están cerca se le suman (y despiertan)', () => {
+  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; p.x = 1500; p.y = 1200;
+  for (let i = 0; i < 100 && [...room.sombras.values()].filter((m) => m.map === 'tierras').length < 2; i++) { now += 100; core.tick(room, now); }
+  const [a, b] = [...room.sombras.values()].filter((q) => q.map === 'tierras');
+  for (const q of [...room.sombras.values()]) if (q !== a && q !== b) room.sombras.delete(q.id);
+  a.k = b.k = 'zombi'; a.atk = b.atk = Infinity; a.duerme = 0; b.duerme = 1; a.sigue = b.sigue = null; a.veAt = b.veAt = 0;
+  p.prot = 0; p.x = a.x + 60; p.y = a.y; b.x = a.x - 60; b.y = a.y; // b no te alcanza a ver (120 px), pero está a 60 de a
+  const out = core.tick(room, now + 100);
+  assert.ok(out.some((o) => o.msg?.t === 'bve' && o.msg.id === a.id), 'a te ve');
+  assert.ok(out.some((o) => o.msg?.t === 'bve' && o.msg.id === b.id && o.msg.llamado), 'b se suma');
+  assert.equal(b.sigue, p.id); assert.ok(!b.duerme);
+});

@@ -157,7 +157,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     ctx.fillStyle = m.el ? '#f7c548' : COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
   }
   // ¡te vio!: un signo rojo que salta sobre la cabeza un instante
-  if (m.veAt && t - m.veAt < 750 && !muerta) {
+  if (m.veAt && t >= m.veAt && t - m.veAt < 750 && !muerta) {
     const k = (t - m.veAt) / 750, cx = Math.round(m.x), cy = Math.round(barY - (m.el ? 14 : 6) - Math.sin(Math.min(1, k * 4) * Math.PI) * 3);
     ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1;
     ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 2, cy - 8, 4, 7); ctx.fillRect(cx - 2, cy, 4, 4);

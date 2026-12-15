@@ -332,7 +332,7 @@ function puntoBestia(room, p) {
   return null;
 }
 export const ELITE_PROB = 0.07;
-export const DUERME_PROB = 0.3, DUERME_CERCA = 26; const DUERMEN = ['pradera', 'ruinas'];
+export const DUERME_PROB = 0.3, DUERME_CERCA = 26, LLAMADO = 90; const DUERMEN = ['pradera', 'ruinas'];
 export const ALBA_ALMAS = 15000; // en cuánto rato se deshacen las almas al llegar el día
 export const SANTUARIO_LUZ = 30;
 function nuevaBestia(room, x, y, now, fija, elite = false) {
@@ -445,7 +445,14 @@ function despierta(room, m, now, quieto) {
 function bestiaStep(room, m, now, dt, quieto) {
   const noche = m.map === 'tierras' && esNoche(now); m.ve = noche ? 1.3 : 1; m.prisa = noche ? 1.1 : 1; // de noche ven más lejos y andan más ligero
   const out = [], r = pasoBestia(m, inMap(room, m.map), now, dt, Math.random, quieto);
-  if (r.ve) out.push({to: 'map', map: m.map, msg: {t: 'bve', id: m.id, a: r.ve}});
+  if (r.ve) {
+    out.push({to: 'map', map: m.map, msg: {t: 'bve', id: m.id, a: r.ve}});
+    for (const o of room.sombras.values()) { // avisa a las de su misma clase que estén cerca: se le suman (y despiertan si dormían)
+      if (o === m || o.map !== m.map || o.k !== m.k || o.sigue || Math.hypot(o.x - m.x, o.y - m.y) > LLAMADO) continue;
+      o.sigue = r.ve; o.veAt = now + 4000; if (o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); }
+      out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: r.ve, llamado: 1}});
+    }
+  }
   if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];
