@@ -65,7 +65,7 @@ const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 // Una bestia de las Tierras. m viene de plaza.js (x, y, tx, ty, moving, flip, hurtUntil, blanco, atkAt, nace, hp, max, t)
 // y de los avisos del servidor (prepAt, prepMs, pa).
 // Dónde estás tú (lo fija plaza.js cada cuadro): en el Bosque de Bruma las bestias lejanas se pierden en la niebla.
-export const yo = {me: null};
+export const yo = {me: null, sombras: null};
 const enBruma = (m) => { if (!yo.me || zonaDe(m.x, m.y).k !== 'bruma') return 1; const d = Math.hypot(m.x - yo.me.x, m.y - yo.me.y); return d < 70 ? 1 : Math.max(0.2, 1 - (d - 70) / 90); };
 // Siesta: unas zetas pequeñas que suben y se desvanecen sobre la cabeza de la bestia dormida.
 export function dibujarSueno(ctx, m, t) {
@@ -424,6 +424,12 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140); glow(d.x, d.y - 8, (72 + 26 * c) * pulso, rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
+  // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
+  for (const m of yo.sombras?.values() || []) {
+    const s = SOMBRAS[m.k]; if (!s?.prep || s.alma || m.zz || !ve(m.x, m.y, 30)) continue;
+    const fase = (m.fase ??= Math.random() * 1000); if ((t + fase * 13) % 4200 < 160) continue; // parpadea de vez en cuando
+    glow(m.x, m.y - 15 * (s.escala || 1) * (m.el ? 1.3 : 1), 8, m.lu || m.cor ? '255,70,60' : m.el ? '255,215,90' : '200,255,170', 0.45 * k);
+  }
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
 }
 // Un fuego fatuo que va y vuelve hacia el fragmento sin leer más cercano, si hay uno a pocos pasos: no dice qué es, solo invita.

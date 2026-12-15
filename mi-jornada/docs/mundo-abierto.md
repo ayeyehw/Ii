@@ -46,6 +46,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Noche y alba**: al caer la noche y al amanecer suena un aliento distinto y suben unas chispas (azules de noche, doradas de día).
 - **Niebla que respira**: dentro de la niebla corrupta algo respira bajito cada tanto.
 - **Las Tierras te recuerdan**: al cerrar el último de los 8 fragmentos sube una columna dorada y aparece esa frase.
+- **Ojos en lo oscuro**: de noche, donde hay una bestia despierta se ve un brillo pequeño de ojos (rojo si nació con la luna o en la niebla, dorado si es élite). Parpadea de vez en cuando.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
