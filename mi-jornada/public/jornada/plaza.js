@@ -1896,7 +1896,15 @@ function pisada(p, t) {
   if (S.map !== 'tierras' || t - (p.pisadaAt || 0) < 230) return;
   p.pisadaAt = t; const z = zonaDe(p.x, p.y).k;
   if (z === 'quemada' || z === 'ruinas' || z === 'bruma' || z === 'pradera') addFx('pisada', p.x + (Math.random() - 0.5) * 4, p.y, z === 'bruma' ? 700 : 450, {z, ph: Math.random() * 7, suelo: 1});
+  // al cruzar una mata de pasto o de flores, se le sueltan unas briznas o pétalos (cada mata descansa un rato)
+  MATAS ||= MAPS.tierras.objects.filter(([k]) => MATA_COL[k]).map(([k, x, y]) => ({x, y, cols: MATA_COL[k], at: 0}));
+  for (const m of MATAS) if (Math.abs(m.x - p.x) < 9 && p.y - m.y > -4 && p.y - m.y < 7 && t - m.at > 900) {
+    m.at = t; trozos(m.x + (Math.random() - 0.5) * 6, m.y - 5, m.cols, 3, 0.45);
+    if (p.id === S.me) Audio.play('paso2', {vol: 0.07, rate: 1.7 + Math.random() * 0.3});
+  }
 }
+let MATAS = null;
+const MATA_COL = {pasto: ['#6fbf4a', '#9be06a', '#4e9a3a'], flores: ['#ffe27a', '#ffffff', '#9be06a'], floresRosa: ['#ff9ac8', '#ffd0e6', '#9be06a']};
 // El eco de donde caíste en las Tierras: tu silueta tendida y pálida que se desvanece sola en unos minutos,
 // o se deshace en luz si vuelves a pasar por ahí.
 function drawCaida(t) {
