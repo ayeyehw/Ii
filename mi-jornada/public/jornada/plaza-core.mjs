@@ -480,13 +480,18 @@ function cobrarJefe(room, p, now) {
 // Lo que se puede golpear en el mundo (sombras y cosas) en un mapa.
 const blancosMundo = (room, map) => [...sombrasIn(room, map), ...cosasIn(room, map)];
 // Golpe a una sombra o a una cosa. Si cae, suelta su botín y le paga la experiencia a quien la tumbó.
+// Probabilidad de crítico: la de tus estadísticas, y afuera en las Tierras un 8 % de base para que se sienta.
+const critMundo = (p, cb) => (cb.crit || 0) + (p.map === 'tierras' ? 0.08 : 0);
 function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   const out = [], esSombra = room.sombras.has(o.id);
   if (!forzar && now < (o.inv || 0)) return {hit: null, out};
   if (bendDe(p, now) === 'filo') dmg = Math.floor(dmg * BENDICIONES_MUNDO.filo.dano + Math.random());
+  // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
+  const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
+  if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
@@ -900,7 +905,7 @@ function golpear(room, p, g, now) {
   for (const o of blancosMundo(room, p.map)) {
     const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
     if (!toca) continue;
-    const crit = !!cb.crit && Math.random() < cb.crit, dmg = danoPlaza(g.fam, g.st, {crit});
+    const crit = Math.random() < critMundo(p, cb), dmg = danoPlaza(g.fam, g.st, {crit});
     const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
     const r = golpeMundo(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
     if (r.hit && crit) r.hit.crit = 1;
@@ -971,7 +976,7 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     carga = ms / llena;
   }
   const ang = angulo(a + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
-  const cb = combatOf(st), crit = !!cb.crit && Math.random() < cb.crit, dano = danoPlaza(fam, st, {carga, crit});
+  const cb = combatOf(st), crit = Math.random() < critMundo(p, cb), dano = danoPlaza(fam, st, {carga, crit});
   const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
   room.balas.set(b.id, b); b.base = danoPlaza(fam, st);
   soltarPoderes(room, p, ang, b.base, [], now);
