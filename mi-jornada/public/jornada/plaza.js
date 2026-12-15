@@ -1486,6 +1486,10 @@ function updateCamera(dt, t) {
   if (S.mode === 'menu') { tx = (MAP_W - vw) / 2 + Math.sin(t / 9000) * Math.max(0, MAP_W - vw) / 2; ty = (MAP_H - vh) / 2; }
   else if (S.mago && S.map === 'plaza') { tx = FOUNTAIN.x - vw / 2; ty = FOUNTAIN.y - 75 - vh / 2; } // la cámara mira al mago mientras grita
   else { tx = (me ? me.x : MAP_W / 2) - vw / 2; ty = (me ? me.y - 12 : MAP_H / 2) - vh / 2; }
+  // afuera la cámara se adelanta un poco hacia donde caminas, para ver lo que viene
+  const L = S.lead || (S.lead = {x: 0, y: 0}), va = S.map === 'tierras' && me?.moving && S.mode === 'game' && S.mira != null;
+  const kl = 1 - Math.exp(-dt * (va ? 1.6 : 1.1)); L.x += ((va ? Math.cos(S.mira) * 24 : 0) - L.x) * kl; L.y += ((va ? Math.sin(S.mira) * 14 : 0) - L.y) * kl;
+  if (S.map === 'tierras' && S.mode === 'game') { tx += L.x; ty += L.y; } else { L.x = 0; L.y = 0; }
   tx = vw >= MAP_W ? (MAP_W - vw) / 2 : Math.max(0, Math.min(MAP_W - vw, tx));
   ty = vh >= MAP_H ? (MAP_H - vh) / 2 : Math.max(0, Math.min(MAP_H - vh, ty));
   if (snapCamera) { camX = tx; camY = ty; snapCamera = false; }
