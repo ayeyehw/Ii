@@ -30,6 +30,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Bestias élite**: una de cada catorce que nacen lejos del centro sale más grande, con corona dorada y barra de vida dorada: triple vida, pega más y siempre deja algo.
 - **Zonas por descubrir**: la primera vez que pisas una zona sale «zona descubierta» sobre su nombre y te da experiencia. En el minimapa las que no has pisado quedan a oscuras (los arcos y caminos se ven igual).
 - **Aire de cada zona**: brasas en la Tierra Quemada, jirones de bruma en el bosque, fuegos fatuos en el cementerio, polvo en las ruinas y polen en la pradera. de noche se encienden santuarios, obeliscos, arcos, cristales, el cofre de estrella y los fragmentos que faltan por leer, y hay luciérnagas.
+- **Susurros**: de noche, en la pradera, de vez en cuando aparecen palabras sueltas cerca de ti y se van.
 - **Música y sonido**: durante la luna roja suena la canción de batalla. Cada zona suena bajito a lo suyo de vez en cuando: susurros en la pradera, viento en la bruma, crujidos en la ceniza, gotas en las ruinas y un silbido entre las tumbas.
 - **Géiseres**: en la Tierra Quemada el suelo se pone al rojo un segundo antes de escupir fuego donde estás o cerca. Si te quedas encima, quema.
 - **Bruma que esconde**: en el Bosque de Bruma las bestias se desdibujan a más de unos pasos. En el cementerio, de noche, salen el doble de almas.

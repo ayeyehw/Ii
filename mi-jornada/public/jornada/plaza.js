@@ -1647,6 +1647,11 @@ function render(t) {
   S.floats = S.floats.filter((f) => t < f.until);
   for (const f of S.floats) {
     const k = (t - f.start) / (f.until - f.start);
+    if (f.susurro) { // palabras sueltas de la pradera: aparecen y se van, bajitas
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; const tam = Math.min(zoom * 5.5, cv.height * 0.03);
+      pixelText(ctx, f.text, SX(f.x + Math.sin(k * 3 + f.vx) * 4), SY(f.y - 10 * k), tam, {fill: '#dce8ff', stroke: 'rgba(16,20,26,.55)', px: Math.max(1, tam / 14)});
+      ctx.globalAlpha = 1; continue;
+    }
     ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
     const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.grande ? 0.35 : 0.2) : 1;
     // tamaño con tope según la pantalla: un crítico se nota, pero nunca tapa medio juego
@@ -1902,12 +1907,18 @@ function ambienteTierras(t) {
   S.tz.enNiebla = enNiebla;
   const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
   if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
+  // de noche, la pradera susurra
+  if (esNoche(ahora) && zonaDe(me.x, me.y).k === 'pradera' && t > (S.tz.susAt || 0)) {
+    if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
+    S.tz.susAt = t + 18000 + Math.random() * 17000;
+  }
   // cada zona suena a lo suyo, bajito y de vez en cuando, con los sonidos que ya hay
   if (t < (S.tz.sonAt || 0)) return;
   const z = zonaDe(me.x, me.y).k, son = SON_ZONA[z]?.[esNoche(ahora) ? 1 : 0];
   S.tz.sonAt = t + 5000 + Math.random() * 9000;
   if (son) Audio.play(son[0], {vol: son[1] * (0.7 + Math.random() * 0.6), rate: son[2] * (0.9 + Math.random() * 0.2)});
 }
+const SUSURROS = ['...¿quién anda?...', '...no pises las flores...', '...aquí también caí yo...', '...vuelve antes de la luna...', '...te estaba esperando...', '...shh...', '...más allá, más allá...', '...¿me trajiste algo?...'];
 // [sonido, volumen, velocidad] de día y de noche: susurros en la pradera, viento en la bruma, crujidos en la ceniza,
 // gotas en las ruinas y un silbido lejano entre las tumbas.
 const SON_ZONA = {
