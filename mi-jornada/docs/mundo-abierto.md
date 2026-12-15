@@ -49,7 +49,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Ojos en lo oscuro**: de noche, donde hay una bestia despierta se ve un brillo pequeño de ojos (rojo si nació con la luna o en la niebla, dorado si es élite). Parpadea de vez en cuando.
 - **Voces de las bestias**: afuera gruñen y se quejan al morir con las mismas voces de las mazmorras (zombis, orcos, bestias de sangre, demonios, arqueros). Gruñe la que te ve, cada tanto alguna cercana, y grita su golpe al avisarlo (así se oye venir).
 - **Relámpagos de la luna**: bajo la luna roja, cada 14 a 26 segundos relampaguea a lo lejos (dos destellos rojizos suaves) y el trueno llega un poco después.
-- **Haz del botín**: lo que cae de calidad azul o mejor tiene un haz de luz de su color que sube del suelo, así se ve de lejos (más alto cuanto mejor).
+- **Haz del botín**: lo que cae de calidad azul o mejor tiene un haz de luz de su color que sube del suelo, así se ve de lejos (más alto cuanto mejor), y suena al caer cerca.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

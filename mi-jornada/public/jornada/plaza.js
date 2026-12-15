@@ -156,7 +156,9 @@ function onMsg(m) {
       break;
     }
     case 'roster': S.roster = m.list; $('onlineCount').textContent = m.list.length; if (!$('online').hidden) renderOnline(); break;
-    case 'spawn': S.items.set(m.it.id, {...m.it, t0: m.it.de ? t + Math.random() * 120 : undefined, alto: Math.random() * 10}); break;
+    case 'spawn': S.items.set(m.it.id, {...m.it, t0: m.it.de ? t + Math.random() * 120 : undefined, alto: Math.random() * 10});
+      if (m.it.de && m.it.k !== 'moneda' && (m.it.q ?? 1) >= 3 && cerca(m.it.x, m.it.y) > 0.4) setTimeout(() => Audio.play(m.it.q >= 4 ? 'epico' : 'raro', {vol: 0.35 * cerca(m.it.x, m.it.y)}), 260); // algo bueno cayó cerca
+      break;
     case 'sombra': {
       addSombra(m.m, t, true); Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6});
       if (S.map === 'tierras') { // afuera las bestias salen de algún lado: tierra que se levanta, o bruma pálida si es un alma
