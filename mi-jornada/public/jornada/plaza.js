@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=35';
+import * as TZ from './plaza-tierras.js?v=36';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -1559,7 +1559,7 @@ function render(t) {
   const MAP_W = mapW(S.map), MAP_H = mapH(S.map), vista = [camX - 8, camY - 8, cv.width / zoom + 16, cv.height / zoom + 16], grande = !!MAPS[S.map].mundo;
   TZ.yo.me = S.map === 'tierras' ? meP() : null; TZ.yo.sombras = S.sombras;
   const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
-  if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (G.ground[S.map] && gw > 0 && gh > 0) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); }
+  if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (gw > 0 && gh > 0) { if (G.ground[S.map]) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); else { ctx.fillStyle = '#4f8a3c'; ctx.fillRect(gx, gy, gw, gh); } } }
   else ctx.drawImage(G.ground[S.map], 0, 0);
   if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); } else { ambienteZona(Audio, 0); if (S.tz.musLuna) musicaLuna(false); }
   // salidas: flechas que laten (sin nombres)
@@ -3105,7 +3105,9 @@ if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {p
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=26').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
-  try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
+  try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
+  // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso)
+  for (const m of Object.keys(MAPS)) if (MAPS[m].mundo) { const i = new Image(); i.onload = () => { G.ground[m] = i; }; i.src = `./plaza/suelo-${m}.png?v=7`; }
   renderHud();
   if (DEMO) { S.name = 'Tú'; S.admin = true; }
   else {

@@ -3,6 +3,7 @@
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
 import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
+import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
 import * as SEN from './plaza-senales.js?v=1'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
 
@@ -242,7 +243,7 @@ export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recR
 export function lugares(leidos, obel) {
   const l = [];
   for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
-  for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'chispa', rect: [o.x - 10, o.y - 40, 20, 42]});
+  for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'estrellita', rect: [o.x - 10, o.y - 40, 20, 42]});
   for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Rezar', icon: 'amor', rect: [s.x - 14, s.y - 30, 28, 32]});
   for (const f of FRAGMENTOS_TIERRAS) l.push({kind: 'fragmento', f, x: f.x, y: f.y + 8, label: leidos?.has(f.id) ? 'Releer' : 'Leer', icon: 'letrero', rect: [f.x - 8, f.y - 12, 16, 14]});
   return l;
@@ -528,9 +529,12 @@ function minimapa(zonas) {
   const img = g.createImageData(c.width, c.height), a = img.data;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const cols = {}; for (const [k, z] of Object.entries(ZONAS)) cols[k] = hex(z.color);
+  // el agua, la roca y la lava se ven con su color, encima del de la zona (también bajo la niebla de lo no pisado)
+  const TERRENO_COL = {[SUELO.AGUA]: hex('#3d7fb0'), [SUELO.HONDA]: hex('#2c5f8c'), [SUELO.ROCA]: hex('#6b625a'), [SUELO.LAVA]: hex('#e0602a')};
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-    const wx = x * s, wy = y * s, z = zonaDe(wx, wy), seg = zonaSegura(wx, wy), col = seg ? cols.afueras : cols[z.k] || cols.pradera, o = (y * c.width + x) * 4;
-    const osc = seg || visto(z.k) ? 0.45 - 0.07 * Math.min(3, z.tier) : (x + y) % 3 ? 0.1 : 0.16;
+    const wx = x * s, wy = y * s, z = zonaDe(wx, wy), seg = zonaSegura(wx, wy), ter = TERRENO_COL[sueloEn(wx + s / 2, wy + s / 2)], o = (y * c.width + x) * 4;
+    const col = ter || (seg ? cols.afueras : cols[z.k] || cols.pradera), conoce = seg || visto(z.k);
+    const osc = conoce ? (ter ? 0.85 : 0.45 - 0.07 * Math.min(3, z.tier)) : (x + y) % 3 ? 0.1 : 0.16;
     a[o] = col[0] * osc; a[o + 1] = col[1] * osc; a[o + 2] = col[2] * osc; a[o + 3] = 255;
   }
   g.putImageData(img, 0, 0);
@@ -578,6 +582,10 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   }
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
   SEN.luces(glow, k, vista); // la fogata de los campamentos y las setas de la Bruma
+  // la lava brilla de noche: una luz por cada celda de lava de 24 px que se ve
+  for (let gy = Math.floor(vy / 24) * 24 + 12; gy < vy + vh + 24; gy += 24) for (let gx = Math.floor(vx / 24) * 24 + 12; gx < vx + vw + 24; gx += 24) {
+    if (sueloEn(gx, gy) === SUELO.LAVA) glow(gx, gy, 28, '255,120,40', 0.35 * k);
+  }
 }
 // Un fuego fatuo que va y vuelve hacia el fragmento sin leer más cercano, si hay uno a pocos pasos: no dice qué es, solo invita.
 export function guiaFragmento(ctx, me, leidos, t) {
@@ -748,8 +756,55 @@ function mariposa(ctx, x, y, t, h) {
   else { ctx.fillRect(px - 1, py - 2, 1, 3); ctx.fillRect(px + 1, py - 2, 1, 3); }
   ctx.fillStyle = '#3a2a2a'; ctx.fillRect(px, py - 1, 1, 3);
 }
+// Efectos chicos que solo se dibujan si su lugar está en la vista.
+const hs = (i, j, k) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// La niebla que se arrastra en el borde oeste: un velo que se apaga hacia adentro, con bocanadas más espesas junto al
+// borde, que sube despacio (2 px por segundo). Se pinta una vez en un lienzo de 300 × 256 que se repite hacia abajo.
+let NIEBLA_O = null;
+export function nieblaOeste(ctx, vista, t) {
+  const [vx, vy, vw, vh] = vista;
+  if (vx >= 300) return;
+  if (!NIEBLA_O) {
+    NIEBLA_O = document.createElement('canvas'); NIEBLA_O.width = 300; NIEBLA_O.height = 256;
+    const g = NIEBLA_O.getContext('2d'), velo = g.createLinearGradient(0, 0, 300, 0);
+    velo.addColorStop(0, 'rgba(206,216,220,0.5)'); velo.addColorStop(0.3, 'rgba(206,216,220,0.2)'); velo.addColorStop(0.7, 'rgba(206,216,220,0.04)'); velo.addColorStop(1, 'rgba(206,216,220,0)');
+    g.fillStyle = velo; g.fillRect(0, 0, 300, 256);
+    for (let i = 0; i < 46; i++) { // más bocanadas cerca del borde; cada una se pinta también arriba y abajo, así el corte de la repetición no se ve
+      const u = hs(i, 7, 301), x = 280 * u * u, y = 256 * hs(i, 8, 302), rx = 26 + 34 * hs(i, 9, 303), ry = 10 + 10 * hs(i, 10, 304);
+      g.fillStyle = `rgba(214,222,226,${(0.16 * (1 - x / 300)).toFixed(3)})`;
+      for (const dy of [-256, 0, 256]) { g.beginPath(); g.ellipse(x, y + dy, rx, ry, 0, 0, 7); g.fill(); }
+    }
+  }
+  const sube = Math.floor(t / 500) % 256;
+  for (let y = Math.floor(vy / 256) * 256 - sube; y < vy + vh; y += 256) if (y + 256 > vy) ctx.drawImage(NIEBLA_O, 0, y);
+}
+// El humo que sube del Paso del Humo: seis bocanadas grises que nacen en el piso del paso y se deshacen al subir.
+export function humoPaso(ctx, vista, t) {
+  const [vx, vy, vw, vh] = vista;
+  if (1955 < vx - 80 || 1955 > vx + vw + 80 || 990 < vy - 60 || 990 > vy + vh + 120) return;
+  ctx.save(); ctx.fillStyle = '#9a9490';
+  for (let i = 0; i < 6; i++) {
+    const f = (t / 4000 + i / 6) % 1, x0 = 1955 + (hs(i, 1, 7) - 0.5) * 24, y0 = 990 + (hs(i, 2, 7) - 0.5) * 60;
+    const x = x0 + Math.sin(f * 6.3 + i) * 5, y = y0 - f * 56, r = 3 + f * 9;
+    ctx.globalAlpha = 0.35 * Math.sin(f * Math.PI);
+    ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), r, r * 0.8, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+// Destellos sobre el agua: en cada celda de 8 px de agua de la vista, de vez en cuando, uno o dos pixeles claros.
+export function destellosAgua(ctx, vista, t) {
+  const [vx, vy, vw, vh] = vista, k = Math.floor(t / 700);
+  ctx.fillStyle = '#d8f0f0';
+  for (let j = Math.max(0, Math.floor(vy / 8)); j * 8 < vy + vh && j < TH / 8; j++) for (let i = Math.max(0, Math.floor(vx / 8)); i * 8 < vx + vw && i < TW / 8; i++) {
+    const su = sueloEn(i * 8 + 4, j * 8 + 4);
+    if ((su !== SUELO.AGUA && su !== SUELO.HONDA) || hs(i, j, k) >= 0.03) continue;
+    const h = hs(j, i, k + 77), x = i * 8 + Math.floor(h * 7), y = j * 8 + Math.floor(h * 53) % 8;
+    ctx.fillRect(x, y, h < 0.5 ? 1 : 2, 1);
+  }
+}
 export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now()), noche = esNoche(Date.now())) {
   const [vx, vy, vw, vh] = vista, P = 110;
+  destellosAgua(ctx, vista, t); humoPaso(ctx, vista, t); nieblaOeste(ctx, vista, t);
   ctx.save();
   for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
     const h = ((gx * 2654435761) ^ (gy * 40503)) >>> 0, x = gx + (h % 80) + 15, y = gy + ((h >>> 11) % 80) + 15;
