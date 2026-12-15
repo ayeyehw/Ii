@@ -206,8 +206,8 @@ function onMsg(m) {
     case 'bvuelve': { const o = S.sombras.get(m.id); if (o) { o.vu = 1; o.sigue = null; } break; } // se alejó demasiado de su sitio: vuelve sin pelear
     case 'bcasa': { const o = S.sombras.get(m.id); if (o) { o.vu = 0; o.hp = m.hp; trozos(o.x, o.y - 14, ['#9be7a0', '#ffffff'], 5, 0.4); } break; } // llegó y se curó
     case 'bdespierta': { const o = S.sombras.get(m.id); if (o) { o.zz = 0; trozos(o.x, o.y - 18, ['#ffffff', '#cfe0ff'], 4, 0.4); } break; } // se despertó de la siesta
-    case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t + (m.llamado ? 120 + Math.random() * 200 : 0); if (m.a === S.me && !m.llamado && !voz(o.k, 'gru', 0.32)) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
-    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6 && !(S.map === 'tierras' && voz(o.k, 'grita', 0.3 * cerca(o.x, o.y)))) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
+    case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t + (m.llamado ? 120 + Math.random() * 200 : 0); if (m.a === S.me && !m.llamado) voz(o.k, 'gru', 0.32); } break; } // una bestia te acaba de ver
+    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6 && (S.map === 'tierras' ? (voz(o.k, 'grita', 0.3 * cerca(o.x, o.y)), false) : true)) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
       const b = S.sombras.get(m.id); S.sombras.delete(m.id);
       if (m.sol && b) { trozos(b.x, b.y - 14, ['#cfe0ff', '#ffffff'], 10, 0.7); addFx('pilar', b.x, b.y, 700, {col: '#cfe0ff'}); Audio.play('secreto', {vol: 0.08}); } // un alma que se deshace con el sol
@@ -919,8 +919,8 @@ function renderMercader() {
 // Cae una sombra o se rompe algo: trozos, pausa breve si fuiste tú, y la racha sube.
 function onCae(m, t) {
   if (S.tz.est?.id === m.id) S.tz.est = null;
-  { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); voz(b.k, 'muere', 0.3 * cerca(m.x, m.y)); if (b.el) { Audio.play('legendario', {vol: cerca(m.x, m.y)}); trozos(m.x, m.y - 12, ['#f7c548', '#fff3a0', '#c99a2e'], 22, 1.3); } S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(2, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
-  if (COSAS[m.k]?.recurso) { S.cosas.delete(m.id); trozos(m.x, m.y - 8, TZ.TROZOS_RECURSO[m.k], 14, 1); Audio.play(m.k === 'recHierba' ? 'recoger' : 'crack', {vol: cerca(m.x, m.y), rate: m.k === 'recCristal' ? 1.5 : m.k === 'recRoca' ? 0.7 : 1}); if (m.by === S.me) sumarRacha(1, t); return; }
+  { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); voz(b.k, 'muere', 0.3 * cerca(m.x, m.y)); if (b.el) { Audio.play('legendario', {vol: cerca(m.x, m.y)}); trozos(m.x, m.y - 12, ['#f7c548', '#fff3a0', '#c99a2e'], 22, 1.3); } S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(1, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
+  if (COSAS[m.k]?.recurso) { S.cosas.delete(m.id); trozos(m.x, m.y - 8, TZ.TROZOS_RECURSO[m.k], 14, 1); Audio.play(m.k === 'recHierba' ? 'recoger' : 'crack', {vol: cerca(m.x, m.y), rate: m.k === 'recCristal' ? 1.5 : m.k === 'recRoca' ? 0.7 : 1}); return; }
   S.sombras.delete(m.id); S.cosas.delete(m.id);
   const sombra = !!SOMBRAS[m.k], mio = m.by === S.me, vol = cerca(m.x, m.y);
   const cols = m.k === 'calavera' ? ['#f2ece4', '#c9bfb3', '#6b5a5a', '#2a1c28'] : m.k === 'cacaOro' ? ['#f7c548', '#fff3a0', '#c99a2e'] : m.k === 'caca' ? ['#7a4a2a', '#5a3420', '#a0683c'] : sombra ? ['#22142f', '#4a3468', '#8a6ac0', '#c48bff'] : m.k === 'jarron' ? ['#c8743a', '#8a4a2a', '#f0a868'] : m.k === 'cofre' ? ['#f7c548', '#fff3a0', '#b47a46', '#e0a868'] : ['#b47a46', '#8a5a34', '#e0a868', '#5a3a22'];
@@ -928,7 +928,7 @@ function onCae(m, t) {
   if (sombra && m.k !== 'calavera') { pvFx('explota', m.x, m.y - 10, {esc: m.k === 'grande' ? 0.7 : 0.45}); Audio.play('explosion_chica', {vol: 0.5 * vol, rate: 1.3}); }
   else Audio.play('crack', {vol: vol, rate: m.k === 'jarron' ? 1.3 : 0.9});
   if (!mio) return;
-  sumarRacha(sombra ? 2 : 1, t);
+  sumarRacha(1, t);
   if (sombra) { S.stopUntil = Math.max(S.stopUntil, t + (m.k === 'grande' ? 160 : 70)); S.stopT = t; shake(m.k === 'grande' ? 6 : 3, 220); if (m.k === 'grande') { floatText('¡K.O.!', m.x, m.y - 36, '#fff3a0', true); Audio.play('victoria', {vol: 0.5}); } }
   if (m.k === 'cofre') { S.flash = {start: t, dur: 260, color: '#fff3a0'}; shake(6, 320); floatText('¡Cofre!', m.x, m.y - 30, '#f7c548', true); Audio.play('legendario'); }
 }
@@ -957,7 +957,6 @@ function applyHits(hits, t, by, por) {
       } else if (h.sorpresa) floatText('¡SORPRESA!', o.x, o.y - 40, '#c9b8ff', true); // la pillaste durmiendo
       else if (h.crit) floatText('¡CRIT!', o.x, o.y - 40, '#ff9b2f');
       if (h.crit && !h.contra && por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 160); }
-      if (por === S.me && lost > 0 && S.sombras.has(h.id)) sumarRacha(1, t);
       continue;
     }
     const p = S.players.get(h.id); if (!p) continue;
@@ -1447,7 +1446,6 @@ function colRacha(n, cx, ancho, t) {
 }
 function sumarRacha(n, t) {
   const r = S.racha; r.n = t - r.t < RACHA_MS ? r.n + n : n; r.t = t; r.pop = t; r.max = Math.max(r.max, r.n);
-  if (r.n >= 2) Audio.play('moneda', {vol: 0.25, rate: 1 + Math.min(0.9, (r.n - 2) * 0.07)});
   const hito = RACHA_TXT.find(([k]) => r.n >= k && r.n - n < k), me = meP();
   if (hito && me) { r.pop = t - 1; shake(3, 200); if (r.n >= 12) Audio.play('victoria', {vol: 0.4}); }
 }
@@ -1561,7 +1559,8 @@ function render(t) {
   const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (gw > 0 && gh > 0) { if (G.ground[S.map]) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); else { ctx.fillStyle = '#4f8a3c'; ctx.fillRect(gx, gy, gw, gh); } } }
   else ctx.drawImage(G.ground[S.map], 0, 0);
-  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); } else { ambienteZona(Audio, 0); if (S.tz.musLuna) musicaLuna(false); }
+  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); if (!Audio.callado) { Audio.callar(true); S.tz.mudo = true; } } // afuera no hay música: solo el ambiente
+  else { ambienteZona(Audio, 0); if (S.tz.musLuna) musicaLuna(false); if (S.tz.mudo) { S.tz.mudo = false; Audio.callar(false); } }
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1968,24 +1967,19 @@ function drawChick(c, t) {
 function ambienteTierras(t) {
   const me = meP(); if (!me || S.mode !== 'game') return;
   const ahora = Date.now(), enNiebla = zonaDe(me.x, me.y).k === nieblaEn(ahora);
-  if (enNiebla && !S.tz.enNiebla) { Audio.play('secreto', {vol: 0.45, rate: 0.6}); shake(1, 300); }
+  if (enNiebla && !S.tz.enNiebla) shake(1, 300);
   S.tz.enNiebla = enNiebla;
-  if (enNiebla && t > (S.tz.nieblaSon || 0)) { // dentro de la niebla corrupta algo respira bajito, cada tanto
-    if (S.tz.nieblaSon) Audio.play('secreto', {vol: 0.12, rate: 0.42 + Math.random() * 0.1});
-    S.tz.nieblaSon = t + 8000 + Math.random() * 5000;
-  } else if (!enNiebla) S.tz.nieblaSon = 0;
-  const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
+  const luna = lunaRoja(ahora);
   if (luna && t > (S.tz.rayoAt || 0)) { // bajo la luna roja relampaguea a lo lejos: dos destellos rojizos y el trueno que llega después
     if (S.tz.rayoAt && !S.flash) {
       S.flash = {start: t, dur: 280, color: '#ffd6cf', a: 0.32}; setTimeout(() => { if (!S.flash) S.flash = {start: now0(), dur: 200, color: '#ffd6cf', a: 0.2}; }, 140);
-      setTimeout(() => Audio.play('explosion', {vol: 0.22, rate: 0.35}), 500 + Math.random() * 900);
     }
     S.tz.rayoAt = t + 14000 + Math.random() * 12000;
   } else if (!luna) S.tz.rayoAt = 0;
-  if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
+  if (luna && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.18, rate: 0.7}); } // bajo la luna roja late un tambor lento
   // de noche, la pradera susurra
   if (esNoche(ahora) && zonaDe(me.x, me.y).k === 'pradera' && t > (S.tz.susAt || 0)) {
-    if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
+    if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
   { // el aire propio de cada bioma: entra al cruzar el borde (en las Ruinas y la ciénaga suena más cerca del agua)
@@ -1994,14 +1988,14 @@ function ambienteTierras(t) {
   }
   cargarVoces();
   if (t > (S.tz.gruAt || 0)) { // cada tanto gruñe alguna bestia despierta cercana (más fuerte cuanto más cerca)
-    S.tz.gruAt = t + 4500 + Math.random() * 4000;
+    S.tz.gruAt = t + 9000 + Math.random() * 6000;
     const cerca2 = [...S.sombras.values()].filter((b) => GRU[b.k] && !b.zz && Math.hypot(b.x - me.x, b.y - me.y) < 170);
     if (cerca2.length) { const b = cerca2[Math.floor(Math.random() * cerca2.length)]; voz(b.k, 'gru', 0.22 * (1 - Math.hypot(b.x - me.x, b.y - me.y) / 170)); }
   }
   const noche = esNoche(ahora); // al caer la noche y al amanecer, las Tierras cambian de aliento (solo sonido y luz, sin texto)
   if (S.tz.nocheVista !== undefined && noche !== S.tz.nocheVista && t - (S.tz.ambT || 0) < 2000) { // si recién llegas, no suena
-    if (noche) { Audio.play('secreto', {vol: 0.3, rate: 0.5}); trozos(me.x, me.y - 10, ['#9fc8ff', '#c9b8ff', '#ffffff'], 14, 0.6); }
-    else { Audio.play('brillo', {vol: 0.22, rate: 0.8}); trozos(me.x, me.y - 10, ['#ffd78a', '#ffb36b', '#fff3a0'], 14, 0.6); }
+    if (noche) trozos(me.x, me.y - 10, ['#9fc8ff', '#c9b8ff', '#ffffff'], 14, 0.6);
+    else trozos(me.x, me.y - 10, ['#ffd78a', '#ffb36b', '#fff3a0'], 14, 0.6);
   }
   S.tz.nocheVista = noche; S.tz.ambT = t;
   if (S.tz.recuerdo && $('fragmento').hidden) {
@@ -2010,21 +2004,8 @@ function ambienteTierras(t) {
   }
   // cuando la bendición se acaba, se suelta en motitas de su color (para que sepas que ya no la tienes)
   const bd = S.tz.bend; if (bd && !bd.fin && bd.hasta <= ahora) { bd.fin = 1; const bc = BENDICIONES_MUNDO[bd.k]?.color || '#ffffff'; if (ahora - bd.hasta < 3000) { trozos(me.x, me.y - 10, [bc, '#ffffff'], 8, 0.6); Audio.play('brillo', {vol: 0.18, rate: 0.6}); } }
-  // cerca de la boca de una mazmorra se oye algo que respira adentro
-  const boca = DUNGEONS.find((d) => Math.hypot(d.x - me.x, d.y - me.y) < 80);
-  if (boca && t > (S.tz.bocaAt || 0)) { S.tz.bocaAt = t + 6500 + Math.random() * 3500; Audio.play('hechizo', {vol: 0.07 * (1 - Math.hypot(boca.x - me.x, boca.y - me.y) / 100), rate: 0.35}); }
-  // un santuario listo para bendecir tintinea bajito cuando pasas cerca
-  const si = SANTUARIOS.findIndex((sa) => Math.hypot(sa.x - me.x, sa.y - me.y) < 70);
-  if (si >= 0 && !(S.tz.santuEn?.[si] > ahora) && t > (S.tz.santuSonAt || 0)) { S.tz.santuSonAt = t + 7000 + Math.random() * 4000; Audio.play('brillo', {vol: 0.06, rate: 0.75}); }
-  // cada zona suena a lo suyo, bajito y de vez en cuando, con los sonidos que ya hay
-  if (t < (S.tz.sonAt || 0)) return;
-  const z = zonaDe(me.x, me.y).k, son = SON_ZONA[z]?.[esNoche(ahora) ? 1 : 0];
-  S.tz.sonAt = t + 5000 + Math.random() * 9000;
-  if (son) Audio.play(son[0], {vol: son[1] * (0.7 + Math.random() * 0.6), rate: son[2] * (0.9 + Math.random() * 0.2)});
 }
 const SUSURROS = ['...¿quién anda?...', '...no pises las flores...', '...aquí también caí yo...', '...vuelve antes de la luna...', '...te estaba esperando...', '...shh...', '...más allá, más allá...', '...¿me trajiste algo?...'];
-// [sonido, volumen, velocidad] de día y de noche: susurros en la pradera, viento en la bruma, crujidos en la ceniza,
-// gotas en las ruinas y un silbido lejano entre las tumbas.
 // Afuera las bestias gruñen y se quejan con las mismas voces de las mazmorras (se cargan la primera vez que sales).
 const GRU = {zombi: 'z', zombiRojo: 'z', zombiPiedra: 'z', orco: 'o', sangre: 'b', demonio: 'd', brasa: 'a', arquero: 'a'};
 const GRU_N = {z: 3, o: 2, b: 2, d: 2, a: 1}, MUERE = {z: ['zmuere1', 'zmuere2'], o: ['omuere'], b: ['bmuere'], d: ['dmuere'], a: ['amuere']}, GRITA = {z: ['zataque1', 'zataque2'], o: ['ogolpe1', 'ogolpe2'], b: ['bchillido'], d: ['dcarga'], a: ['aarco']};
@@ -2040,13 +2021,6 @@ function voz(k, cual, vol) { // cual: 'gru', 'grita' (al avisar el golpe) o 'mue
   if (!Audio.files['x-' + n]) return false;
   Audio.playFile('x-' + n, {vol}); return true;
 }
-const SON_ZONA = {
-  pradera: [['silbido', 0.07, 0.45], ['secreto', 0.08, 0.5]],
-  bruma: [['silbido', 0.09, 0.35], ['silbido', 0.11, 0.3]],
-  quemada: [['fuego', 0.12, 0.8], ['fuego', 0.14, 0.7]],
-  ruinas: [['cloc', 0.09, 0.6], ['cloc2', 0.09, 0.55]],
-  cementerio: [['tranquilo', 0.07, 0.5], ['secreto', 0.1, 0.4]],
-};
 // Mientras dura la luna roja afuera suena la canción de batalla; al pasar, o al entrar a otro mapa, vuelve la de siempre.
 function musicaLuna(on) { S.tz.musLuna = on; Audio.tema(on ? M_BATALLA : $('herrero').hidden ? M_PLAZA : M_TIENDA); }
 function drawFx(f, t) {

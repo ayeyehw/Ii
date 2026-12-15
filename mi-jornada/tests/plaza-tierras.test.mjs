@@ -457,6 +457,52 @@ test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sit
   assert.ok(Math.hypot(b.x - hx, b.y - hy) < 16);
 });
 
+test('tierras: una bestia no te sigue lejos de su sitio (a más de 200 px suelta y vuelve)', async () => {
+  const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
+  const [hx, hy] = PRADERA(), now = 1e6;
+  const b = nuevaSombra('c1', 'tierras', 'zombiRojo', hx, hy, now); b.atk = now + 1e9;
+  const p = {id: 'p1', x: hx + 30, y: hy};
+  let lejos = 0, volvio = false;
+  for (let i = 1; i < 200 && !volvio; i++) { // corres siempre 30 px por delante, alejándote de su sitio (de ida y vuelta por la pradera)
+    const r = pasoBestia(b, [p], now + i * 100, 100);
+    lejos = Math.max(lejos, Math.hypot(b.x - hx, b.y - hy)); volvio = !!(r.vuelve || b.vuelve);
+    const d = Math.hypot(p.x - hx, p.y - hy) || 1; p.x = b.x + (p.x - hx) / d * 30; p.y = b.y + (p.y - hy) / d * 30;
+  }
+  assert.ok(volvio, 'se rinde'); assert.ok(lejos <= 205, 'no pasó de 200 px de su sitio: ' + lejos);
+});
+
+test('tierras: una bestia que te persigue mucho rato se cansa y vuelve a su sitio', async () => {
+  const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
+  const [hx, hy] = PRADERA(), now = 1e6;
+  const b = nuevaSombra('c1', 'tierras', 'zombi', hx, hy, now); b.atk = now + 1e9;
+  const p = {id: 'p1', x: hx + 25, y: hy};
+  let volvio = 0;
+  for (let i = 1; i < 200 && !volvio; i++) { // la esquivas en círculos cerca de su sitio: nunca te alcanza, nunca se aleja
+    const r = pasoBestia(b, [p], now + i * 100, 100); if (r.vuelve || b.vuelve) volvio = i;
+    if (b.prep) b.prep = now + i * 100; // que no se quede pegada avisando
+    p.x = b.x + Math.cos(i * 0.3) * 25; p.y = b.y + Math.sin(i * 0.3) * 25;
+  }
+  assert.ok(volvio && volvio <= 110, 'se cansa antes de 11 s: ' + volvio);
+});
+
+test('tierras: las bestias sueltan pocas monedas (un tercio, aunque sean más fuertes)', () => {
+  const {room, p} = entrar(); let now = T0 + 1000;
+  [p.x, p.y] = QUEMADA();
+  const f = room.profiles.get('o1') || [...room.profiles.values()][0];
+  let total = 0;
+  for (let n = 0; n < 12; n++) {
+    room.sombras.clear();
+    const id = 'dm' + n, o = {id, map: 'tierras', k: 'demonio', x: p.x + 12, y: p.y, hp: 1, max: 1, hx: p.x + 12, hy: p.y, tx: p.x, ty: p.y, atk: now + 1e9, vago: now + 1e9, sigue: null, nace: now, premio: 2, prep: 0, duerme: 0};
+    room.sombras.set(id, o);
+    if (f?.mundo) f.mundo.c = 0;
+    let out = [];
+    for (let k = 0; k < 20 && room.sombras.has(id); k++) { now += 700; p.hp = 5; o.x = p.x + 12; o.y = p.y; o.hp = 1; o.prep = 0; out.push(...core.handle(room, 'c1', {t: 'hit', a: 0}, now)); }
+    const cae = out.map((q) => q.msg).find((q) => q?.t === 'cae' && q.id === id);
+    assert.ok(cae, 'cayó'); assert.ok(cae.n >= 1 && cae.n <= 10, 'demonio de premio 2: ' + cae.n + ' monedas'); total += cae.n;
+  }
+  assert.ok(total / 12 <= 8, 'en promedio pocas: ' + total / 12);
+});
+
 // ---------- vegetación, hitos y charcas ----------
 const ARBOLES = new Set(['arbol', 'arbolAncho', 'arbolClaro', 'arbolClaroAncho', 'arbolAlto', 'arbolGrande', 'arbolGrande2', 'rosa', 'rosaAncho', 'rosaAlto', 'rosaGrande',
   ...Object.values(ARBOLES_ZONA).flatMap((z) => Object.values(z))]);

@@ -594,6 +594,7 @@ function botinMundoPara(room, p, o, now) {
   if (!f.mundo || f.mundo.d !== hoy) f.mundo = {d: hoy, c: 0};
   const b = botinMundo(o.k, Math.random, MONEDAS_MUNDO_DIA - f.mundo.c), de = [Math.round(o.x), Math.round(o.y)];
   if (o.premio > 1) { b.monedas = Math.min(MONEDAS_MUNDO_DIA - f.mundo.c, Math.round(b.monedas * o.premio)); b.xp = Math.round(b.xp * o.premio); if (!b.objeto && Math.random() < 0.05 * o.premio) b.objeto = pick(['pocion_roja', 'mineral', 'madera']); }
+  if (o.map === 'tierras' && b.monedas) b.monedas = Math.max(1, Math.round(b.monedas / 3)); // afuera las monedas son de a poco (las bestias abundan)
   if (o.elite && !b.objeto) b.objeto = pick(['pocion_roja', 'pocion_verde', 'mineral', 'hierba_bruma']); // la élite siempre deja algo
   const rec = RECURSOS[o.k];
   if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }

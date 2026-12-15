@@ -27,7 +27,8 @@ export const SOMBRAS = {
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
-export const CORREA = 300; // cuánto se aleja una bestia de donde nació antes de volver
+export const CORREA = 200; // cuánto se aleja una bestia de donde nació antes de volver
+export const PERSIGUE_MS = 8000; // cuánto rato te sigue una bestia sin rendirse; después vuelve a su sitio
 const GIROS = [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [0, 1], [0, -1]]; // derecho, 45° a un lado y al otro, 90° a un lado y al otro
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
 export const MONEDAS_MUNDO_DIA = 250; // tope diario de monedas que sueltan sombras, cosas y cofres (por quien las rompe)
@@ -103,11 +104,12 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
     return out;
   }
   // la correa: si la persecución la aleja mucho de donde nació, suelta y vuelve a su sitio (no la tocan mientras vuelve; llega sana)
-  if (!m.vuelve && m.hx !== undefined && Math.hypot(m.x - m.hx, m.y - m.hy) > CORREA) { m.vuelve = now; m.sigue = null; out.vuelve = true; }
+  // y si lleva mucho rato persiguiendo sin alcanzarte, se cansa y vuelve igual
+  if (!m.vuelve && m.hx !== undefined && (Math.hypot(m.x - m.hx, m.y - m.hy) > CORREA || (m.sigue && m.persigue && now - m.persigue > PERSIGUE_MS))) { m.vuelve = now; m.sigue = null; m.persigue = 0; out.vuelve = true; }
   if (m.vuelve) {
     const dx = m.hx - m.x, dy = m.hy - m.y, d = Math.hypot(dx, dy), v = s.vel * 1.3 * dt / 1000;
     m.inv = now + 400;
-    if (d < 16 || now - m.vuelve > 9000) { if (d >= 16) { m.x = m.hx; m.y = m.hy; } m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; out.casa = true; return out; }
+    if (d < 16 || now - m.vuelve > 9000) { if (d >= 16) { m.x = m.hx; m.y = m.hy; } m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; m.calma = now + 4000; out.casa = true; return out; }
     // al volver tampoco pisa la zona segura ni la luz de un santuario: si lo de enfrente está tapado, prueba en diagonal y
     // de lado, siempre primero hacia el mismo lado, y así rodea lo que tapa (si se traba, a los 9 s aparece en su sitio)
     const k = Math.min(1, v / d), ux = dx * k, uy = dy * k;
@@ -116,8 +118,9 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   }
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;
   if (obj && (tranquilo(obj) || Math.hypot(obj.x - m.x, obj.y - m.y) > SOMBRA_SIGUE * 1.3)) obj = null;
-  if (!obj) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
+  if (!obj && now >= (m.calma || 0)) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
   if (obj && !m.sigue && now >= (m.veAt || 0)) { out.ve = obj.id; m.veAt = now + 4000; } // te acaba de ver (no repite el aviso enseguida)
+  if (obj && !m.sigue) m.persigue = now; else if (!obj) m.persigue = 0;
   m.sigue = obj ? obj.id : null;
   if (obj) { m.tx = obj.x; m.ty = obj.y; } else if (now >= m.vago) {
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 70); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 50); m.vago = now + 2500 + rnd() * 3000;
