@@ -1,7 +1,7 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
-import {ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS} from './plaza-tierras.mjs';
+import {MAPA_TIERRAS, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
@@ -421,6 +421,7 @@ export {A as arteTierras};
 // Las Tierras se encienden solas: santuarios de su color, obeliscos (más si ya despertaron), arcos de las mazmorras,
 // cristales y el cofre de una estrella. Se pintan en el mapa de luz, así que solo se notan cuando oscurece.
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+let hongos = null;
 export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const [vx, vy, vw, vh] = vista, ve = (x, y, m = 90) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m, pulso = 0.85 + 0.15 * Math.sin(t / 900);
   const cer = (x, y, r) => (yo.me ? Math.max(0, 1 - Math.hypot(yo.me.x - x, yo.me.y - y) / r) : 0); // lo que está cerca de ti se enciende un poco más
@@ -429,6 +430,8 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
   for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
+  hongos ||= MAPA_TIERRAS.objects.filter(([kk, x, y], i) => (kk === 'hongo' || kk === 'hongoRojo') && i % 2 === 0).map(([kk, x, y]) => [x, y, kk === 'hongoRojo' ? '255,120,70' : '120,230,220']);
+  for (const [x, y, col] of hongos) if (ve(x, y, 20)) glow(x, y - 4, 14 * (0.85 + 0.15 * Math.sin(t / 700 + x)), col, 0.35 * k); // algunos hongos brillan de noche
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
   for (const m of yo.sombras?.values() || []) {
