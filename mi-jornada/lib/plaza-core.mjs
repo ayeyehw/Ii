@@ -373,10 +373,10 @@ function tierrasStep(room, now) {
     out.push({to: 'map', map: 'tierras', msg: {t: 'geiser', x: g.x, y: g.y, hits}});
   }
   for (const p of gente) {
-    if (zonaSegura(p.x, p.y) || zonaDe(p.x, p.y).k !== 'quemada' || now < (p.geisAt || 0)) continue;
+    if (p.abajo || zonaSegura(p.x, p.y) || zonaDe(p.x, p.y).k !== 'quemada' || now < (p.geisAt || 0)) continue;
     p.geisAt = now + GEISER.cada[0] + Math.random() * (GEISER.cada[1] - GEISER.cada[0]);
     for (let i = 0; i < 6; i++) {
-      const a = Math.random() * 7, d = Math.random() < 0.35 ? Math.random() * 8 : 24 + Math.random() * 70, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.7);
+      const a = Math.random() * 7, d = Math.random() < 0.25 ? Math.random() * 8 : 24 + Math.random() * 70, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.7);
       if (!walkable('tierras', x, y) || zonaSegura(x, y)) continue;
       T.geis.push({x, y, at: now + GEISER.aviso}); out.push({to: 'map', map: 'tierras', msg: {t: 'geiser', x, y, ms: GEISER.aviso}}); break;
     }
@@ -408,7 +408,7 @@ function tierrasStep(room, now) {
   return out;
 }
 export const ZONA_NUEVA_XP = 40;
-export const GEISER = {r: 16, dano: 1, aviso: 1100, cada: [5000, 9000]};
+export const GEISER = {r: 16, dano: 1, aviso: 1300, cada: [8000, 14000]};
 export const ESTRELLA_CADA = 8 * 60000, ESTRELLA_PRIMERA = 2 * 60000;
 function estrellaCae(room, gente) {
   if ([...room.cosas.values()].some((c) => c.est)) return []; // la anterior sigue esperando a alguien

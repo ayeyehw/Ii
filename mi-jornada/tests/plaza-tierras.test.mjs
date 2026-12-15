@@ -257,11 +257,11 @@ test('en la Tierra Quemada el suelo avisa antes de escupir fuego, y quien sigue 
   for (let i = 0; i < 20 && !aviso; i++) { now += 100; aviso = geis(core.tick(room, now)).find((x) => x.msg.ms); room.sombras.clear(); }
   assert.ok(aviso, 'avisa dónde va a salir');
   assert.ok(walkable('tierras', aviso.msg.x, aviso.msg.y));
-  p.x = aviso.msg.x; p.y = aviso.msg.y;
+  p.x = aviso.msg.x; p.y = aviso.msg.y; p.inv = 0; p.hp = 99; // que ningún golpe anterior lo deje intocable
   assert.equal(geis(core.tick(room, now + 500)).filter((x) => x.msg.hits).length, 0, 'todavía no sale');
   room.sombras.clear();
   let golpe = null;
-  for (let t = now + 600; t < now + 1600 && !golpe; t += 100) { golpe = geis(core.tick(room, t)).find((x) => x.msg.hits?.length); room.sombras.clear(); }
+  for (let t = now + 600; t < now + core.GEISER.aviso + 500 && !golpe; t += 100) { golpe = geis(core.tick(room, t)).find((x) => x.msg.hits?.length); room.sombras.clear(); }
   assert.ok(golpe, 'el fuego alcanza a quien se quedó encima');
   assert.equal(golpe.msg.hits[0].id, p.id);
 });
