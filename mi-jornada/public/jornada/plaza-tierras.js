@@ -436,7 +436,14 @@ const AIRE = {
   ruinas: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (5200 + (h >> 4) % 1500)) + i / 3 + (h % 83) / 83) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.5; ctx.fillStyle = '#e6dcc0'; ctx.fillRect(Math.round(x + i * 19 + Math.sin(t / 900 + i) * 4), Math.round(y - 30 + k * 40), 1, 1); } },
   pradera: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 6400) + i / 2 + (h % 71) / 71) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.55; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(x + k * 40 + i * 15), Math.round(y + Math.sin(t / 600 + i + h) * 6), 1, 1); } },
 };
-export function aireTierras(ctx, vista, t) {
+// con la luna roja cae una ceniza roja muy fina sobre todo lo que no es el centro
+function cenizaRoja(ctx, x, y, t, h) {
+  for (let i = 0; i < 2; i++) {
+    const k = ((t / (7000 + (h >> 5) % 2500)) + i / 2 + (h % 61) / 61) % 1, px = Math.round(x + i * 31 + Math.sin(t / 900 + h + i) * 6), py = Math.round(y - 50 + k * 100);
+    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; ctx.fillStyle = i ? '#ff6a5a' : '#c8283a'; ctx.fillRect(px, py, 2, 1); ctx.fillRect(px + (k > 0.5 ? 1 : 0), py + 1, 1, 1);
+  }
+}
+export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now())) {
   const [vx, vy, vw, vh] = vista, P = 110;
   ctx.save();
   for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
@@ -444,6 +451,10 @@ export function aireTierras(ctx, vista, t) {
     if (zonaSegura(x, y)) continue;
     const z = zonaDe(x, y).k, f = AIRE[z]; if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
     f(ctx, x, y, t, h);
+  }
+  if (luna) for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
+    const h = ((gx * 40503) ^ (gy * 2654435761)) >>> 0, x = gx + (h % 70) + 20, y = gy + ((h >>> 9) % 70) + 20;
+    if (!zonaSegura(x, y)) cenizaRoja(ctx, x, y, t, h);
   }
   ctx.restore();
 }
