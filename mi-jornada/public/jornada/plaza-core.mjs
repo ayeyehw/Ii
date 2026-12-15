@@ -367,7 +367,10 @@ function tierrasStep(room, now) {
   }
   // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
   const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
-  if (sale) out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
+  if (sale) {
+    out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
+    for (const m of room.sombras.values()) if (m.map === 'tierras' && m.duerme) { m.duerme = 0; out.push({to: 'map', map: 'tierras', msg: {t: 'bdespierta', id: m.id}}); } // con la luna roja se despierta todo
+  }
   // zonas descubiertas: la primera vez que se pisa una se celebra y da experiencia; el minimapa deja de tenerla a oscuras
   for (const p of gente) {
     const f = prof(room, p), l = f ? (f.zonas = f.zonas || []) : (p.zonas = p.zonas || []), k = zonaSegura(p.x, p.y) ? 'afueras' : zonaDe(p.x, p.y).k;
