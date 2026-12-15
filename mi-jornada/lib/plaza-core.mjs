@@ -331,6 +331,7 @@ function puntoBestia(room, p) {
   return null;
 }
 export const ELITE_PROB = 0.07;
+export const SANTUARIO_LUZ = 30;
 function nuevaBestia(room, x, y, now, fija, elite = false) {
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
   const k = fija || (esNoche(now) && Math.random() < (z.k === 'cementerio' ? 0.45 : 0.22) ? 'alma' : pool[Math.floor(Math.random() * pool.length)]); // en el cementerio, de noche, salen más almas
@@ -338,7 +339,7 @@ function nuevaBestia(room, x, y, now, fija, elite = false) {
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
-  m.noPisa = (px, py) => zonaSegura(px, py);
+  m.noPisa = (px, py) => zonaSegura(px, py) || SANTUARIOS.some((sa) => Math.hypot(px - sa.x, py - sa.y) < SANTUARIO_LUZ); // la luz de los santuarios las espanta
   room.sombras.set(m.id, m);
   return m;
 }

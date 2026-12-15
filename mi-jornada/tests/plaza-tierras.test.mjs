@@ -281,3 +281,14 @@ test('las bestias que nacen bajo la luna roja llegan marcadas; las de antes no',
   const nuevas = []; for (let now = t1 + 1000; now < t1 + 6000; now += 200) nuevas.push(...core.tick(room, now).filter((o) => o.msg?.t === 'sombra').map((o) => o.msg.m));
   assert.ok(nuevas.length && nuevas.every((m) => m.lu === 1));
 });
+
+test('las bestias no pisan la luz de un santuario', () => {
+  const {room, p} = entrar(); let now = T0 + 1000; const sa = SANTUARIOS[0];
+  p.x = sa.x + 200; p.y = sa.y + 200;
+  for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
+  const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
+  assert.ok(m.noPisa(sa.x, sa.y + 10) && !m.noPisa(sa.x + 80, sa.y));
+  for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
+  m.x = sa.x + 45; m.y = sa.y + 14; p.x = sa.x; p.y = sa.y + 14;
+  for (let i = 0; i < 200; i++) { now += 100; p.hp = 5; p.prot = 0; p.x = sa.x; p.y = sa.y + 14; core.tick(room, now); if (room.sombras.has(m.id)) assert.ok(Math.hypot(m.x - sa.x, m.y - sa.y) >= core.SANTUARIO_LUZ - 0.5, 'la bestia entró a la luz'); }
+});
