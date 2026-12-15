@@ -180,7 +180,7 @@ function baldes(mapId) {
 }
 export function walkable(mapId, x, y) {
   if (!MAPS[mapId] || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  if (x < EDGE || x > mapW(mapId) - EDGE || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
+  if (x < EDGE + 4 || x > mapW(mapId) - EDGE - 4 || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
   const lista = MAPS[mapId].w ? baldes(mapId).get(Math.floor(x / BALDE) + ',' + Math.floor(y / BALDE)) || [] : blocks(mapId);
   for (const [bx, by, bw, bh] of lista) {
     if (x > bx - RADIUS && x < bx + bw + RADIUS && y > by - 2 && y < by + bh + 2) return false;

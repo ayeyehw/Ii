@@ -93,3 +93,16 @@ test('la luna roja dura tres minutos cada cuarenta', () => {
   assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA - 1), false);
   assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA + 1), true);
 });
+
+test('con el menú de pausa abierto las bestias no pegan, y moverse suelta la pausa', () => {
+  const {room, p} = entrar(); let now = T0;
+  p.x = 1200; p.y = 1350; p.prot = 0; // en la pradera, lejos de la zona segura
+  core.handle(room, 'c1', {t: 'pausa', on: 1}, now);
+  for (let i = 0; i < 400 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
+  const bestias = [...room.sombras.values()].filter((m) => m.map === 'tierras');
+  assert.ok(bestias.length, 'aparecieron bestias');
+  for (let i = 0; i < 200; i++) { for (const m of bestias) { m.x = p.x + 16; m.y = p.y; } now += 100; core.tick(room, now); p.x = 1200; p.y = 1350; }
+  assert.equal(p.hp, 5);
+  core.handle(room, 'c1', {t: 'move', x: 1202, y: 1350}, now);
+  assert.equal(p.pausa, false);
+});

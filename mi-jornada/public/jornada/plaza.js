@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=25';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=26';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -31,7 +31,7 @@ import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
-const DEMO = new URLSearchParams(location.search).has('demo') || ARMERIA;
+const DEMO = new URLSearchParams(location.search).has('demo') || ARMERIA || !!window.PZ_DEMO;
 // Objetos: la mochila real llega en 'me' (S.bag); la barra rápida muestra lo que se usa o se lanza, más la espada.
 const tplOf = (k) => (k === 'espada' ? 'espada_piedra' : k);
 const kindOf = (tpl) => (tpl === 'espada_piedra' ? 'espada' : tpl);
@@ -114,7 +114,7 @@ function onMsg(m) {
       const p = meP(); if (p) { S.sentX = p.x; S.sentY = p.y; }
       S.tranquiloPedido = !!meP()?.tranquilo; S.balas.clear(); S.golpesFx = [];
       evSync(m.ev, t); raceSync(m.race, t); eggSync(m.eggs, t); if (m.ev?.phase === 'intro' && m.map === 'plaza' && m.ev.in > 600) S.mago = {start: t - (4200 - m.ev.in)};
-      snapCamera = true; if (changed) { Audio.play('viaje'); S.flash = {start: t, color: '#000', dur: 350}; }
+      snapCamera = true; if (changed) { Audio.play('viaje'); S.flash = {start: t, color: '#000', dur: 520, hold: 140}; }
       break;
     }
     case 'me': {
@@ -1289,6 +1289,8 @@ function drawSky(t) {
   if (S.wx.length > want) S.wx.length = want;
   const dt = Math.min(0.05, (t - (S.wxT || t)) / 1000); S.wxT = t;
   for (const p of S.wx) {
+    // la cámara saltó (cambio de zona, viaje, K.O.): la lluvia se reparte de nuevo en lo que se ve, sin hueco
+    if (p.x < camX - 60 || p.x > camX + vw + 60 || p.y < camY - 80 || p.y > camY + vh + 60) { p.x = camX + Math.random() * vw; p.y = camY + Math.random() * vh; }
     if (w === 'lluvia') { p.y += (220 + p.s * 80) * dt; p.x -= 40 * dt; } else { p.y += (14 + p.s * 10) * dt; p.x += Math.sin(t / 700 + p.ph) * 12 * dt + 6 * dt; }
     if (p.y > camY + vh + 4) { p.y = camY - 6; p.x = camX + Math.random() * (vw + 20); }
     if (p.x < camX - 10) p.x += vw + 20; if (p.x > camX + vw + 10) p.x -= vw + 20;
@@ -1610,14 +1612,17 @@ function render(t) {
   for (const f of S.floats) {
     const k = (t - f.start) / (f.until - f.start);
     ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.grande ? 0.8 : 0.45) : 1;
-    pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), zoom * (f.grande ? 9 : 7) * pop, {fill: f.color, stroke: '#10141a', px: zoom / 2});
+    const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.grande ? 0.35 : 0.2) : 1;
+    // tamaño con tope según la pantalla: un crítico se nota, pero nunca tapa medio juego
+    const tam = Math.min(zoom * (f.grande ? 9 : 7), cv.height * (f.grande ? 0.055 : 0.04)) * pop;
+    pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), tam, {fill: f.color, stroke: '#10141a', px: Math.max(1, tam / 14)});
     ctx.globalAlpha = 1;
   }
   if (S.mode === 'game' && grande) { TZ.dibujarCieloTierras(ctx, cv.width, cv.height, t, meP()); TZ.dibujarHudTierras(ctx, cv.width, cv.height, t, meP(), zoom / 2 * Math.max(1, dpr / 1.5), FONT, S.tz); }
   if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
   drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
-  if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
+  if (S.warping && S.warpT && t - S.warpT < 2600) { ctx.globalAlpha = Math.min(1, (t - S.warpT) / 180); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // se funde a negro al cruzar una salida
+  if (S.flash) { const h = S.flash.hold || 0, k = Math.max(0, (t - S.flash.start - h) / (S.flash.dur - h)); if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
 }
@@ -1709,13 +1714,35 @@ function filaArma(tpl, nombre, sub, boton) {
   if (t?.poder && t.txt) { const p = document.createElement('small'); p.className = 'poder'; p.textContent = t.txt.split(':')[0]; p.title = t.txt; txt.append(p); }
   li.append(iconoObj(t?.icon), txt, boton); return li;
 }
+let herreroListo = false;
+// Viste la hoja del herrero con el kit pixel (el mismo tablón aprobado de las novedades).
+function vestirHerrero() {
+  const PX = window.PX; if (!PX) return;
+  const C = PX.C, box = $('herLista');
+  if (!herreroListo) {
+    herreroListo = true;
+    const t = document.querySelector('#herrero .tablon');
+    PX.fondo(t, {r: 9, relleno: C.crema, patron: C.crema2, borde: C.tinta, luz: C.luz, labio: C.labio, alzado: 3});
+    PX.fondo(t.querySelector('.cinta'), boton('oro', 2));
+    const x = t.querySelector('.cerrarNov'), cv = x.querySelector('canvas'); PX.fondo(x, boton('durazno', 2));
+    const f = PX.ICONOS.cerrar; cv.width = f[0].length; cv.height = f.length; PX.icono(cv.getContext('2d'), 'cerrar', 0, 0);
+    for (const b of t.querySelectorAll('[data-tab]')) PX.fondo(b, () => (b.dataset.tab === S.herTab ? boton('oro', 1) : boton('cielo', 2))());
+  }
+  for (const b of document.querySelectorAll('#herrero [data-tab]')) b.__pintar?.();
+  for (const li of box.querySelectorAll('.arma-fila')) {
+    const top = li.classList.contains('f10') || li.classList.contains('leg');
+    PX.fondo(li, top ? {r: 6, relleno: '#fff1c4', rellenoL: '#fffaea', labio: C.oro[2], borde: C.tinta, alzado: 1, corte: 0.5} : li.classList.contains('f5') ? {r: 6, relleno: C.cielo[0], hueco: true, borde: C.cielo[2], alzado: 0} : {r: 6, relleno: C.hueco, hueco: true, borde: C.huecoB, alzado: 0});
+  }
+  for (const b of box.querySelectorAll('.her-btn')) { const s2 = document.createElement('span'); s2.textContent = b.textContent; b.replaceChildren(s2); PX.fondo(b, b.disabled ? {r: 5, relleno: C.huecoD, borde: C.huecoB, alzado: 0} : boton('menta', 2)()); }
+}
 function renderHerrero() {
   const box = $('herLista'); if (!box) return; box.replaceChildren();
+  queueMicrotask(vestirHerrero);
   $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${S.cristales || 0} cristales`;
   for (const b of document.querySelectorAll('#herrero [data-tab]')) b.classList.toggle('sel', b.dataset.tab === S.herTab);
   if (S.herTab === 'armeria') {
     for (const {tpl, precio} of S.armeria?.armas || []) {
-      const t = TEMPLATES[tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary'; b.textContent = precio; b.disabled = (S.coins ?? 0) < precio;
+      const t = TEMPLATES[tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = precio; b.disabled = (S.coins ?? 0) < precio;
       b.onclick = () => { Audio.play('click'); send({t: 'comprarArma', tpl}); };
       const st = Object.keys(t.st || {}).map((k) => STNOM[k]).join(', ');
       box.append(filaArma(tpl, t.name, [FAMNOM[t.fam], ELNOM[t.el], st].filter(Boolean).join(' · '), b));
@@ -1725,7 +1752,7 @@ function renderHerrero() {
   }
   const armas = (S.bag || []).filter((it) => TEMPLATES[it.tpl]?.slot === 'arma' && !TEMPLATES[it.tpl].unico).sort((a, b) => (b.lugar === 'equipo:arma') - (a.lugar === 'equipo:arma') || (b.fo || 0) - (a.fo || 0) || b.q - a.q);
   for (const it of armas) {
-    const t = TEMPLATES[it.tpl], fo = it.fo || 0, c = costoForja(t.q, fo), b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary';
+    const t = TEMPLATES[it.tpl], fo = it.fo || 0, c = costoForja(t.q, fo), b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
     if (!c) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = `+${fo + 1}`; b.disabled = (S.coins ?? 0) < c.monedas || (S.cristales || 0) < c.cristales; }
     b.onclick = () => { Audio.play('click'); send({t: 'forjar', uid: it.uid}); };
     const costo = c ? `${c.monedas} monedas${c.cristales ? ` · ${c.cristales} cristal${c.cristales > 1 ? 'es' : ''}` : ''}` : `+${MAX_FORJA}`;
@@ -1853,6 +1880,12 @@ function emoteBubble(name, x, bottom, age) {
 // Carteles sobre cada jugador: el nombre y, encima, corona, vida y gesto. Si dos carteles se tapan, el de atrás
 // sube encima del de adelante y se desliza a su lugar; los globos de chat van al final y esquivan los carteles.
 let placed = [], tagT = 0;
+const cercaDeNpc = (p) => {
+  const cerca = (x, y) => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 26;
+  if (S.map === HERRERO.map && cerca(HERRERO.x - 8, HERRERO.y)) return true;
+  if (S.map === BARRIO) { if (VECINOS.some((v) => cerca(v.x, v.y))) return true; if (S.mercAqui && cerca(MERCADER.x + 22, MERCADER.y)) return true; }
+  return false;
+};
 function drawTags(t, SX, SY) {
   const nameSize = Math.max(11 * dpr, zoom * 6), o = Math.max(1, Math.round(zoom / 2.5));
   const cs = Math.max(2, Math.round(zoom * 0.7)), es = Math.max(2, Math.round(zoom * 0.9));
@@ -1879,7 +1912,11 @@ function drawTags(t, SX, SY) {
     const {p, x, hp} = g;
     p.tagMeta = metas.get(p); p.tagDy = suavizar(p.tagDy, p.tagMeta, dt);
     const d = Math.round(p.tagDy), top = g.top + d;
+    // tu nombre se aparta (casi transparente) cuando estás pegado a un vecino, el herrero o el comerciante, para no taparlos
+    const tapaNpc = p.id === S.me && cercaDeNpc(p);
+    if (tapaNpc) ctx.globalAlpha = 0.3;
     pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
+    ctx.globalAlpha = 1;
     if (p.tranquilo) { const w2 = ctx.measureText(p.name).width / 2; drawIcon(ctx, 'hoja', x - w2 - 9 * cs * 0.8, top - zoom - nameSize * 0.75, cs * 0.8); }
     let y = top - nameSize - zoom * 2;
     if (p.crown) { drawIcon(ctx, 'corona', x - 4.5 * cs, y - 6 * cs, cs); y -= 8 * cs; }
@@ -1893,7 +1930,8 @@ function drawTags(t, SX, SY) {
     if (g.emote) { emoteBubble(p.emote, x, y, t - p.emoteAt); y -= zoom * 16; }
     g.bottom = y; placed.push({...g.caja, y: g.caja.y + d});
   }
-  for (const g of tags) if (g.p.say && t < g.p.sayUntil) speech(g.p, g.x, g.bottom, t);
+  // un globo de alguien que no está en pantalla no se pega al borde: simplemente no se dibuja
+  for (const g of tags) if (g.p.say && t < g.p.sayUntil && g.x > -10 && g.x < cv.width + 10 && g.top > 0 && g.top < cv.height + 10) speech(g.p, g.x, g.bottom, t);
 }
 function speech(p, x, bottom, t) {
   const fs = Math.max(12 * dpr, zoom * 6.5), shown = Math.floor((t - p.sayAt) / 28);
@@ -1973,7 +2011,7 @@ function menuAction(id) {
 function enterGame(toque = true) {
   closeSheets();
   S.mode = 'game'; S.entered = true; document.body.classList.replace('en-menu', 'en-juego'); Audio.setLevel(0.28);
-  connect();
+  connect(); send({t: 'pausa', on: 0});
   if (toque) pantallaCompleta();
   novedadesAlEntrar();
   snapCamera = true;
@@ -2000,7 +2038,7 @@ function abrirCalabozo(maz, grupo = null) {
   };
   go();
 }
-function openMenu() { S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
+function openMenu() { if (S.entered) send({t: 'pausa', on: 1}); S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
 function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO) netState('ok'); }
 function startFromPress() { Audio.unlock(); S.sub = 'main'; Audio.play('abrir'); if (S.logged) connect(); }
 
@@ -2097,9 +2135,11 @@ function drawGachaDiez(g, t, e, u, W, H, cx) {
 }
 
 // ---------- movimiento e interacción ----------
+// Algo tapa el juego (mochila o una hoja abierta): no se camina ni se ataca debajo.
+const tapado = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])');
 function step(dt, t) {
   for (const p of scenePlayers().values()) {
-    if (p.ko && t >= p.ko.start + 1300) { p.x = p.tx = p.ko.x; p.y = p.ty = p.ko.y; p.ko = null; p.hp = maxOf(p); p.hitAt = t; if (p.id === S.me) { S.sentX = p.x; S.sentY = p.y; S.path = null; Audio.play('revivir'); renderHearts(); snapCamera = true; } addFx('chispas', p.x, p.y - 12, 600); }
+    if (p.ko && t >= p.ko.start + 1300) { p.x = p.tx = p.ko.x; p.y = p.ty = p.ko.y; p.ko = null; p.hp = maxOf(p); p.hitAt = t; if (p.id === S.me) { S.sentX = p.x; S.sentY = p.y; S.path = null; Audio.play('revivir'); renderHearts(); snapCamera = true; S.flash = {start: t, color: '#000', dur: 600, hold: 160}; } addFx('chispas', p.x, p.y - 12, 600); }
     if (p.id === S.me) continue;
     const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
     if (d < 0.5) { p.moving = false; p.x = p.tx; p.y = p.ty; continue; }
@@ -2123,7 +2163,7 @@ function step(dt, t) {
   if (S.ev?.phase === 'live' && t > S.ev.end + 8000) S.ev = null; // por si se perdió el final
   stepChicks(dt, t);
   const me = meP();
-  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start)) { if (me) me.moving = false; return; }
+  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapado()) { if (me) me.moving = false; return; }
   const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1);
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
@@ -2163,7 +2203,7 @@ function step(dt, t) {
     }
   }
   for (const s of SECRETS) if (s.map === S.map && !S.searched.has(s.id) && Math.hypot(s.x - me.x, s.y - me.y) <= s.r && t - S.stillSince > 1500) { S.searched.add(s.id); flushMove(t, true); send({t: 'search'}); }
-  if (exitAt(S.map, me.x, me.y, 0)) { S.warping = true; S.path = null; flushMove(t, true); send({t: 'warp'}); setTimeout(() => { S.warping = false; }, 2500); }
+  if (exitAt(S.map, me.x, me.y, 0)) { S.warping = true; S.warpT = t; S.path = null; flushMove(t, true); send({t: 'warp'}); setTimeout(() => { S.warping = false; }, 2500); }
   if (enPuerta(S.map, me.x, me.y)) { flushMove(t, true); irACasas(); }
   updateActButton(me);
 }
@@ -2553,6 +2593,7 @@ addEventListener('keydown', (e) => {
   }
   if (S.gacha) { if (S.gacha.done && (k === 'enter' || k === ' ' || k === 'escape')) { S.gacha = null; openSheet('fuente'); } return; }
   if (k === 'escape') { if (S.aim !== null) endAim(); else if (document.querySelector('.sheet:not([hidden])')) closeSheets(); else openMenu(); return; }
+  if (tapado()) return; // con la mochila, las novedades o cualquier hoja abierta el personaje no se mueve ni pega
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) { S.keys.add(k); e.preventDefault(); }
   if (e.repeat) return;
   if (k === ' ' || k === 'j' || k === 'e') { actionKey(); e.preventDefault(); }
@@ -2643,7 +2684,7 @@ function endAim() { S.aim = null; S.aimHold = null; $('aim').hidden = true; rend
 $('aimCancel').onclick = endAim;
 
 function openSheet(id, op = {}) {
-  closeSheets(); Audio.play('abrir');
+  closeSheets(); Audio.play('abrir'); S.keys.clear(); S.joy = null;
   if (id === 'coleccion') renderCollection();
   if (id === 'fuente') renderWish();
   if (id === 'herrero') { S.herTab ||= 'armeria'; send({t: 'armeria'}); renderHerrero(); }

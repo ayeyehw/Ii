@@ -231,7 +231,7 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar']);
+const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar']);
 const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -300,7 +300,7 @@ function mundoStep(room, now) {
   if (hay.has('tierras')) out.push(...tierrasStep(room, now));
   const mov = new Map();
   // nadie pega a quien está tranquilo, recién aparecido, en la zona segura de las Tierras o junto a la entrada de un mapa
-  const quieto = (q) => tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
+  const quieto = (q) => q.pausa || tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
@@ -583,7 +583,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   let bonus = 0;
   if (f.day !== today(now)) { bonus = f.day ? 30 : 0; f.coins += bonus; f.day = today(now); }
   const start = MAPS.plaza.spawn;
-  const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 16 - 8), hp: MAX_HP, lastHit: 0};
+  const p = prev ? {...prev} : {id: newId(), owner, map: 'plaza', x: start[0] + Math.round(Math.random() * 40 - 20), y: start[1] + Math.round(Math.random() * 10), hp: MAX_HP, lastHit: 0};
   const prevMap = prev ? prev.map : null;
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
@@ -636,6 +636,8 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   const out = [];
   // rodando, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
   if (now < (target.rodar || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
+  // con el menú de pausa abierto nadie te toca (y al primer gesto la pausa se suelta sola)
+  if (target.pausa && by !== target) return {hit: null, out};
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
   if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
   if (bendDe(target, now) === 'piel' && by !== target) dmg = Math.floor(dmg * BENDICIONES_MUNDO.piel.defensa + Math.random());
@@ -1105,6 +1107,9 @@ export function handle(room, connId, msg, now) {
   const full = (k) => done([{to: 'self', msg: {t: 'full', k}}]);
   const casa = isCasa(p.map) ? room.casas.get(p.map.slice(5)) : null, duena = !!casa && casa.owner === p.owner;
   if (isCasa(p.map) ? !casa || !EN_CASA.has(msg.t) : SOLO_CASA.has(msg.t)) return done([]);
+  // pausa: mientras el menú está abierto no recibe daño; cualquier otra acción la suelta (no sirve para pelear invencible)
+  if (msg.t === 'pausa') { p.pausa = !!msg.on; if (!p.pausa) p.prot = Math.max(p.prot || 0, now + 600); return done([]); }
+  if (p.pausa && msg.t !== 'tic') p.pausa = false;
   switch (msg.t) {
     case 'move': {
       const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
