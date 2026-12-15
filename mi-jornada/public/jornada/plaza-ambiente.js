@@ -10,7 +10,7 @@
 // ambienteZona(Audio, 0) fuera de las Tierras.
 // Encima, el cielo de cada bioma (plaza-vida.js): lluvia que cae en todo, truenos después de cada rayo y la ceniza que
 // sopla en la Tierra Quemada. Y cuando algo se espanta: el aleteo de los pájaros o el chapuzón de la rana.
-import {climaEn, rayoEn, oidos} from './plaza-vida.js?v=1';
+import {climaEn, rayoEn, oidos} from './plaza-vida.js?v=2';
 let ctx = null, red = null, quiere = false, AU = null;
 const ruido = (c) => { // ruido rosado de 3 s, en bucle
   const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
