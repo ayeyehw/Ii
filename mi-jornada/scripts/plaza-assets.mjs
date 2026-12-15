@@ -113,6 +113,7 @@ const C = {sand: hex('f0b541'), line: hex('2a594f'), shadow: hex('bd6a62')};
 const GRASS = {claro: {base: hex('63ab3f'), rim: hex('a4c443'), tile: [7, 11]}, oscuro: {base: hex('3b7d4f'), rim: hex('63ab3f'), tile: [10, 11]}};
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 for (const [id, m] of Object.entries(MAPS)) {
+  if (m.mundo) continue; // las Tierras Calladas tienen su propio pintor: scripts/tierras-suelo.mjs
   const g = GRASS[m.grass], img = blank(MAP_W, MAP_H);
   for (let ty = 0; ty < MAP_H; ty += 16) for (let tx = 0; tx < MAP_W; tx += 16) blit(img, free, g.tile[0] * 16, g.tile[1] * 16, 16, 16, tx, ty);
   const R = 6, rects = m.sand.map(([rx, ry, rw, rh]) => [rx <= 0 ? -20 : rx, ry <= 0 ? -20 : ry, rx + rw >= MAP_W ? MAP_W + 20 : rx + rw, ry + rh >= MAP_H ? MAP_H + 20 : ry + rh]);

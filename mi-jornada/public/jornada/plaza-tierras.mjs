@@ -329,7 +329,7 @@ function armar() {
     // el patio de columnas, con su poza al lado
     const C = buscar(q, 2420, 1330, 74, Z);
     if (C) {
-      const [x, y] = C, Pt = {x, y, rx: 76, ry: 52, ...forma(q)};
+      const [x, y] = C, Pt = {x, y, rx: 76, ry: 52, tipo: 'columnas', ...forma(q)};
       for (const [dx, dy, k] of PATIO) pon(k, x + dx, y + dy, 10, Z);
       pon('pedestal', x, y + 6, 8, Z); pon('jarron', x + 14, y + 12, 6, Z);
       for (const [dx, dy] of [[96, 16], [-96, 16], [0, 90], [96, -40]]) { const P = {x: x + dx, y: y + dy, rx: 34, ry: 22, ...forma(q)}; if (libreCirculo(P.x, P.y, 30, Z)) { poza(P); break; } }
@@ -338,7 +338,7 @@ function armar() {
     // la casa caída: muros en dos filas (con la puerta abajo), columnas en las esquinas y jarrones adentro
     const K = buscar(q, 2230, 2010, 72, Z);
     if (K) {
-      const [x, y] = K, Pt = {x, y: y + 4, rx: 80, ry: 50, ...forma(q)};
+      const [x, y] = K, Pt = {x, y: y + 4, rx: 80, ry: 50, tipo: 'casa', ...forma(q)};
       for (const [k, dx, dy] of [['muro', -48, -26], ['muro', -16, -26], ['muroMedio', 16, -26], ['muroBajo', 48, -26], ['muroBajo', -48, 30], ['muroMedio', -16, 30], ['muroBajo', 48, 30],
         ['columna', -70, -24], ['pedestalRoto', 70, -24], ['pedestalRoto', -70, 32], ['columna', 70, 32], ['jarron', -30, 6], ['jarron', -14, 10], ['jarron', 38, -4]]) pon(k, x + dx, y + dy, 6, Z);
       ruinas.patios.push(Pt); reservado.push(Pt);
@@ -346,7 +346,7 @@ function armar() {
     // el foso: una poza grande con columnas en la orilla, como si el agua se hubiera tragado el resto
     const F = buscar(q, 2760, 2230, 78, Z);
     if (F) {
-      const [x, y] = F, Pt = {x: x - 10, y: y - 30, rx: 50, ry: 26, ...forma(q)};
+      const [x, y] = F, Pt = {x: x - 10, y: y - 30, rx: 50, ry: 26, tipo: 'foso', ...forma(q)};
       poza({x, y, rx: 66, ry: 42, ...forma(q)});
       for (const [dx, dy, k] of [[-80, -4, 'columna'], [78, -14, 'columna'], [-50, 44, 'pedestalRoto'], [42, 46, 'columna']]) pon(k, x + dx, y + dy, 10, Z);
       ruinas.patios.push(Pt); reservado.push(Pt);
@@ -543,7 +543,7 @@ const ARMADO = armar();
 export const RECURSOS_TIERRAS = ARMADO.recursos;
 export const FRAGMENTOS_TIERRAS = ARMADO.fragmentos;
 export const BRUMA = ARMADO.bruma; // la capilla, la puerta, las linternas, los claros y las charcas de la ciénaga (el suelo los pinta)
-export const RUINAS = ARMADO.ruinas; // dónde quedaron la torre, el arco, el borde, los patios de piedra y las pozas (el suelo los pinta)
+export const RUINAS = ARMADO.ruinas; // dónde quedaron la torre, el arco, el borde, los patios de piedra (con su tipo: columnas, casa o foso) y las pozas (el suelo los pinta)
 // El mapa en el formato de plaza-maps.mjs; `terreno` dice qué se pisa (agua, roca, lava, muralla y bosque no).
 export const MAPA_TIERRAS = {
   name: 'Tierras Calladas', grass: 'claro', w: TW, h: TH, mundo: true,
