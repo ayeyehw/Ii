@@ -376,3 +376,11 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 /* el color de rareza de los nombres viene puesto desde el código para el papel crema: acá se aclara */
 .sheet-box [style*="rgb(58, 51, 70)"]{color:#ece5d8!important}.sheet-box [style*="rgb(63, 148, 62)"]{color:#7fd07a!important}
 .sheet-box [style*="rgb(63, 111, 176)"]{color:#86b6ff!important}.sheet-box [style*="rgb(122, 75, 156)"]{color:#cfa2f5!important}.sheet-box [style*="rgb(217, 114, 31)"]{color:#ffb347!important}
+
+/* ventanita del objeto: el mismo panel oscuro; el ícono en una baldosa con borde dorado, el nombre en dorado claro */
+.itempop.px-panel{background:none;border:3px solid transparent;clip-path:none;border-image:var(--tz-panel) 5 fill / 10px / 0 stretch;box-shadow:0 6px 20px rgba(0,0,0,.45);color:var(--tz-txt);text-shadow:0 1px 0 rgba(0,0,0,.55);padding:12px 13px}
+.itempop-head canvas{background:linear-gradient(160deg,#3b3f5a,#22253a);box-shadow:0 0 0 2px rgba(211,188,142,.55);padding:2px;width:36px;height:36px}
+.itempop b{color:#f0dfae}
+.itempop p{color:rgba(236,229,216,.66)}
+.itempop .px-btn{background:none;border:3px solid transparent;clip-path:none;box-shadow:none;color:var(--tz-txt);border-image:var(--tz-btn) 4 fill / 8px / 0 stretch}
+.itempop .px-btn.primary{color:#2a2232;text-shadow:none;border-image-source:var(--tz-btn-claro)}
