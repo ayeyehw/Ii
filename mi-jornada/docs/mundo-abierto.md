@@ -42,5 +42,5 @@ Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruz
 
 ## Siguiente
 - Probar en el teléfono el destello de día al cambiar de zona (no se pudo reproducir sin navegador).
-- Ver por qué a veces se aparece detrás de la fuente en La Plaza.
+- Ver por qué a veces se aparece detrás de la fuente en La Plaza. Mientras tanto, si quedas detrás de la fuente o de algo alto, se vuelve medio transparente y no te pierdes de vista.
 - Equilibrar el daño de cada zona después de jugarlo un rato.

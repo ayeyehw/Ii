@@ -1832,8 +1832,17 @@ function drawPortal(t) {
   const f = Math.floor(t / 100) % 7;
   ctx.drawImage(PORTAL_IMG, (f % 4) * 64, Math.floor(f / 4) * 64, 64, 64, Math.round(x - 32), Math.round(y - 54), 64, 64);
 }
+// Si quedas detrás de algo alto (la fuente, un árbol grande), se vuelve medio transparente para que no te pierdas de vista.
+function tapaAlYo(o, s) {
+  const me = meP(); if (!me || s[1] < 30) return false;
+  return me.y < o.y - 2 && me.y > o.y - s[1] + 10 && Math.abs(me.x - o.x) < s[0] / 2 - 2;
+}
 function drawObject(o, t) {
   const s = SPRITES[o.k];
+  if (tapaAlYo(o, s)) { ctx.globalAlpha = 0.55; drawObject0(o, t, s); ctx.globalAlpha = 1; return; }
+  drawObject0(o, t, s);
+}
+function drawObject0(o, t, s) {
   if (o.k === 'fuente') { drawFrame(ctx, 'fuente' + (Math.floor(t / 120) % 8), o.x - 24, o.y - 64); return; }
   if (o.k === 'espada') {
     const sh = t - S.sword.shakeAt < 200 ? Math.round(Math.sin(t / 15)) : 0;
