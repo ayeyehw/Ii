@@ -84,7 +84,9 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   const esc = s.escala || 1;
   if (m.cor && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 260 + fase); ctx.fillStyle = `rgba(110,40,160,${0.35 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, (11 + k) * esc, (4 + k * 0.4) * esc, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(200,140,255,${0.4 + 0.3 * k})`; ctx.lineWidth = 1; ctx.stroke(); }
   ctx.fillStyle = 'rgba(20,12,30,.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 7 * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
+  if (m.el && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 300 + fase); ctx.strokeStyle = `rgba(247,197,72,${0.55 + 0.3 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(m.x, m.y, 13 * esc, 4.5 * esc, 0, 0, 7); ctx.stroke(); }
   ctx.save();
+  if (m.el) { ctx.translate(m.x, m.y); ctx.scale(1.3, 1.3); ctx.translate(-m.x, -m.y); } // la élite se ve más grande
   ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace;
   if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
@@ -121,13 +123,20 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   ctx.globalAlpha = 1;
   if (muerta || nace < 1) return true;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
-  if (m.hp < m.max) {
-    const w = Math.round(14 * esc), x = Math.round(m.x - w / 2), y = Math.round(m.y - 30 * esc - 3);
+  const alto = m.el ? 1.3 : 1;
+  if (m.el) { // corona dorada de píxeles y motas que suben: se distingue de lejos
+    const cy = Math.round(m.y - 30 * esc * alto - 9), cx = Math.round(m.x);
+    ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 5, cy - 1, 11, 5); ctx.fillStyle = '#f7c548'; ctx.fillRect(cx - 4, cy + 1, 9, 2); ctx.fillRect(cx - 4, cy - 1, 1, 2); ctx.fillRect(cx, cy - 2, 1, 3); ctx.fillRect(cx + 4, cy - 1, 1, 2); ctx.fillStyle = '#fff3a0'; ctx.fillRect(cx, cy + 1, 1, 1);
+    for (let i = 0; i < 2; i++) { const k = ((t / 1200) + i / 2 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.9; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(m.x - 8 + ((i * 37 + fase * 3) % 16)), Math.round(m.y - 6 - k * 26), 1, 1); }
+    ctx.globalAlpha = 1;
+  }
+  if (m.hp < m.max || m.el) {
+    const w = Math.round((m.el ? 22 : 14) * esc), x = Math.round(m.x - w / 2), y = Math.round(m.y - 30 * esc * alto - 3);
     ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(x - 1, y - 1, w + 2, 3);
-    ctx.fillStyle = COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
+    ctx.fillStyle = m.el ? '#f7c548' : COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
   }
   // marca de peligro: puntitos sobre la cabeza desde el tier 2
-  if ((m.t || 1) >= 2) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
+  if ((m.t || 1) >= 2 && !m.el) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
   return true;
 }
 

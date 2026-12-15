@@ -214,3 +214,17 @@ test('cada tanto cae una estrella lejos del centro y deja un cofre que todos ven
   let otra = false; for (let i = 0; i < 120 && !otra; i++) { now += 5000; otra = core.tick(room, now).some((o) => o.msg?.t === 'estrella'); }
   assert.ok(otra, 'abierto el cofre, vuelve a caer otra');
 });
+
+test('de vez en cuando nace una bestia élite lejos del centro: el triple de vida, pega más y siempre deja algo', () => {
+  const {room, p} = entrar(); const now = T0 + 1000, r0 = Math.random;
+  const d = DUNGEONS[0]; p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  let el = null;
+  try {
+    Math.random = () => 0.01; // todo lo que se sortea sale "sí"
+    for (let i = 0; i < 6 && !el; i++) for (const o of core.tick(room, now + i * 2000)) if (o.msg?.t === 'sombra' && o.msg.m.el) el = o.msg.m;
+  } finally { Math.random = r0; }
+  assert.ok(el, 'nació una élite');
+  const m = room.sombras.get(el.id);
+  assert.equal(m.elite, 1); assert.ok(m.max >= 3 * 6, 'el triple de vida'); assert.ok(m.premio > 2);
+  assert.ok(core.ELITE_PROB > 0 && core.ELITE_PROB < 0.15, 'es rara');
+});
