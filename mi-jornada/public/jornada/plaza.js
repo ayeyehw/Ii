@@ -1688,7 +1688,7 @@ function render(t) {
   drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
   if (S.warping && S.warpT && t - S.warpT < 2600) { ctx.globalAlpha = Math.min(1, (t - S.warpT) / 180); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // se funde a negro al cruzar una salida
   if (S.llegaT && t - S.llegaT < 340) { ctx.globalAlpha = 1 - (t - S.llegaT) / 340; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // y al llegar se aclara de a poco
-  if (S.flash) { const h = S.flash.hold || 0, k = Math.max(0, (t - S.flash.start - h) / (S.flash.dur - h)); if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
+  if (S.flash) { const h = S.flash.hold || 0, k = Math.max(0, (t - S.flash.start - h) / (S.flash.dur - h)); if (k >= 1) S.flash = null; else { ctx.globalAlpha = (S.flash.a ?? 1) * (1 - k); ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
 }
@@ -1955,6 +1955,13 @@ function ambienteTierras(t) {
     S.tz.nieblaSon = t + 8000 + Math.random() * 5000;
   } else if (!enNiebla) S.tz.nieblaSon = 0;
   const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
+  if (luna && t > (S.tz.rayoAt || 0)) { // bajo la luna roja relampaguea a lo lejos: dos destellos rojizos y el trueno que llega después
+    if (S.tz.rayoAt && !S.flash) {
+      S.flash = {start: t, dur: 280, color: '#ffd6cf', a: 0.32}; setTimeout(() => { if (!S.flash) S.flash = {start: now0(), dur: 200, color: '#ffd6cf', a: 0.2}; }, 140);
+      setTimeout(() => Audio.play('explosion', {vol: 0.22, rate: 0.35}), 500 + Math.random() * 900);
+    }
+    S.tz.rayoAt = t + 14000 + Math.random() * 12000;
+  } else if (!luna) S.tz.rayoAt = 0;
   if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
   // de noche, la pradera susurra
   if (esNoche(ahora) && zonaDe(me.x, me.y).k === 'pradera' && t > (S.tz.susAt || 0)) {
