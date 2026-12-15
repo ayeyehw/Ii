@@ -101,7 +101,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'hello': {
       const changed = S.map !== m.map && S.joined;
-      S.me = m.you; S.map = m.map; S.players.clear(); S.items.clear(); S.chicks.clear(); S.path = null; S.goal = null; S.warping = false; S.joined = true;
+      S.me = m.you; S.map = m.map; S.players.clear(); S.items.clear(); S.chicks.clear(); S.path = null; S.goal = null; if (S.warping && S.warpT && t - S.warpT < 4000) S.llegaT = t; S.warping = false; S.joined = true;
       for (const p of m.players) addPlayer(p);
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
@@ -1677,6 +1677,7 @@ function render(t) {
   if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
   drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
   if (S.warping && S.warpT && t - S.warpT < 2600) { ctx.globalAlpha = Math.min(1, (t - S.warpT) / 180); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // se funde a negro al cruzar una salida
+  if (S.llegaT && t - S.llegaT < 340) { ctx.globalAlpha = 1 - (t - S.llegaT) / 340; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // y al llegar se aclara de a poco
   if (S.flash) { const h = S.flash.hold || 0, k = Math.max(0, (t - S.flash.start - h) / (S.flash.dur - h)); if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
   if (S.mode === 'menu') drawMenu(t);
   if (S.gacha) drawGacha(t);
