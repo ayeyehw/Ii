@@ -103,6 +103,7 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;
   if (obj && (tranquilo(obj) || Math.hypot(obj.x - m.x, obj.y - m.y) > SOMBRA_SIGUE * 1.3)) obj = null;
   if (!obj) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
+  if (obj && !m.sigue && now >= (m.veAt || 0)) { out.ve = obj.id; m.veAt = now + 4000; } // te acaba de ver (no repite el aviso enseguida)
   m.sigue = obj ? obj.id : null;
   if (obj) { m.tx = obj.x; m.ty = obj.y; } else if (now >= m.vago) {
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 70); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 50); m.vago = now + 2500 + rnd() * 3000;

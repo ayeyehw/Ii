@@ -142,6 +142,14 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(x - 1, y - 1, w + 2, 3);
     ctx.fillStyle = m.el ? '#f7c548' : COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
   }
+  // ¡te vio!: un signo rojo que salta sobre la cabeza un instante
+  if (m.veAt && t - m.veAt < 750 && !muerta) {
+    const k = (t - m.veAt) / 750, cx = Math.round(m.x), cy = Math.round(barY - (m.el ? 14 : 6) - Math.sin(Math.min(1, k * 4) * Math.PI) * 3);
+    ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1;
+    ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 2, cy - 8, 4, 7); ctx.fillRect(cx - 2, cy, 4, 4);
+    ctx.fillStyle = '#ff5a4a'; ctx.fillRect(cx - 1, cy - 7, 2, 5); ctx.fillRect(cx - 1, cy + 1, 2, 2);
+    ctx.globalAlpha = vis;
+  }
   // marca de peligro: puntitos sobre la cabeza desde el tier 2
   if ((m.t || 1) >= 2 && !m.el) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
   ctx.globalAlpha = 1;

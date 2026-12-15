@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=21';
+import * as TZ from './plaza-tierras.js?v=22';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -192,6 +192,7 @@ function onMsg(m) {
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
+    case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t; if (m.a === S.me) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
     case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
       const b = S.sombras.get(m.id); S.sombras.delete(m.id);

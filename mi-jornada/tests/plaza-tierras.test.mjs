@@ -304,3 +304,15 @@ test('al amanecer las almas en pena se deshacen con la luz, y las otras bestias 
   assert.ok(!room.sombras.has(a.id) && fuera.some((o) => o.msg.id === a.id && o.msg.sol === 1));
   assert.ok(!fuera.some((o) => o.msg.id === b.id && o.msg.sol));
 });
+
+test('cuando una bestia te ve, avisa una vez (y no repite el aviso enseguida si te pierde y te vuelve a ver)', async () => {
+  const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
+  const x0 = 1500, y0 = 1200; let now = T0;
+  const z = nuevaSombra('z9', 'tierras', 'zombi', x0, y0, now); z.atk = now + 99999;
+  const cerca = {id: 'c', x: x0 + 60, y: y0}, lejos = {id: 'c', x: x0 + 400, y: y0};
+  assert.equal(pasoBestia(z, [cerca], now, 50).ve, 'c', 'te ve');
+  assert.equal(pasoBestia(z, [cerca], now += 50, 50).ve, undefined, 'mientras te sigue no repite');
+  pasoBestia(z, [lejos], now += 50, 50); assert.equal(z.sigue, null);
+  assert.equal(pasoBestia(z, [cerca], now += 50, 50).ve, undefined, 'al rato no vuelve a avisar');
+  z.sigue = null; assert.equal(pasoBestia(z, [cerca], now += 5000, 50).ve, 'c', 'después de un rato sí');
+});

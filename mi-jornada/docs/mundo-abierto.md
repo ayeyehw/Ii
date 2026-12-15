@@ -41,6 +41,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Clima por zona**: en la Tierra Quemada no llueve ni caen hojas; cuando hay clima, cae ceniza.
 - **Llegar e irse**: afuera, quien llega aparece en luz y quien se va (a una mazmorra o de viaje) se deshace en luz.
 - **Procesión de ánimas**: de noche, por cada camino que va a una mazmorra, camina despacio una fila de lucecitas, de ida y vuelta. Va por la hora del mundo, así que todos la ven en el mismo lugar.
+- **¡Te vio!**: cuando una bestia te descubre, salta un signo rojo sobre su cabeza (y suena bajito si eres tú). No repite el aviso enseguida.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

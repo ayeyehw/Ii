@@ -436,6 +436,7 @@ const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRA
 function bestiaStep(room, m, now, dt, quieto) {
   const noche = m.map === 'tierras' && esNoche(now); m.ve = noche ? 1.3 : 1; m.prisa = noche ? 1.1 : 1; // de noche ven más lejos y andan más ligero
   const out = [], r = pasoBestia(m, inMap(room, m.map), now, dt, Math.random, quieto);
+  if (r.ve) out.push({to: 'map', map: m.map, msg: {t: 'bve', id: m.id, a: r.ve}});
   if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];
