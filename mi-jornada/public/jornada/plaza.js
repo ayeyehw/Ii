@@ -1300,7 +1300,9 @@ function nightLevel(h) { // 0 de día, 1 de noche cerrada
 }
 let lightCv = null, skyCache = {at: 0};
 const LAMPS = {};
-for (const m of Object.keys(MAPS)) LAMPS[m] = MAPS[m].objects.filter((o) => o[0] === 'farol').map(([, x, y]) => [x, y - 38]);
+for (const m of Object.keys(MAPS)) LAMPS[m] = MAPS[m].objects.filter((o) => o[0] === 'farol').map(([, x, y], i) => [x, y - 38, m === 'tierras' && zonaDe(x, y).k === 'cementerio', i * 977]);
+// los faroles del cementerio arden con una llama pálida que nadie prendió, y a ratos titilan
+const llamaFria = (t, ph) => { const s = Math.sin(t / 1700 + ph) + Math.sin(t / 310 + ph * 3) * 0.4; return s > 1.15 ? 0.25 : 0.85 + 0.15 * Math.sin(t / 90 + ph); };
 function drawSky(t) {
   if (t - skyCache.at > 20000 || skyCache.at === 0) skyCache = {at: t, h: chileHour(), w: weatherNow()};
   const night = nightLevel(skyCache.h), w = skyCache.w, dusk = skyCache.h >= 17.5 && skyCache.h < 20 ? Math.min(1, (skyCache.h - 17.5) / 1.5) * (1 - night) : 0;
@@ -1348,20 +1350,22 @@ function drawSky(t) {
     gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.45, `rgba(${col},${a * 0.55})`); gr.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rad, rad * 0.8, 0, 0, 7); g.fill();
   };
-  if (lamp) for (const [x, y] of LAMPS[S.map]) { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); }
+  const enVista = (x, y) => x > lx - 70 && x < lx + lw + 70 && y > ly - 70 && y < ly + lh + 90;
+  if (lamp) for (const [x, y, fria, ph] of LAMPS[S.map]) { if (!enVista(x, y)) continue; if (fria) { const f2 = llamaFria(t, ph); glow(x, y + 20, 54 * f2, '110,220,200', 0.45 * lamp * f2); glow(x, y + 4, 20, '180,255,235', 0.3 * lamp * f2); } else { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); } }
   if (lamp && S.map === 'tierras') TZ.lucesTierras(glow, lamp, [lx, ly, lw, lh], S.tz, S.cosas, t);
   if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, lx, ly); ctx.restore();
   // el farol en sí: núcleo cálido pequeño, sin halo gigante
   if (lamp) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y] of LAMPS[S.map]) {
-      const gr = ctx.createRadialGradient(x + 0.5, y + 0.5, 0, x + 0.5, y + 0.5, 9 * fl);
-      gr.addColorStop(0, `rgba(255,150,80,${0.5 * lamp})`); gr.addColorStop(1, 'rgba(255,110,60,0)');
+    for (const [x, y, fria, ph] of LAMPS[S.map]) {
+      if (!enVista(x, y)) continue;
+      const f2 = fria ? llamaFria(t, ph) : 1, gr = ctx.createRadialGradient(x + 0.5, y + 0.5, 0, x + 0.5, y + 0.5, 9 * (fria ? f2 : fl));
+      gr.addColorStop(0, fria ? `rgba(120,255,220,${0.5 * lamp * f2})` : `rgba(255,150,80,${0.5 * lamp})`); gr.addColorStop(1, fria ? 'rgba(80,200,180,0)' : 'rgba(255,110,60,0)');
       ctx.fillStyle = gr; ctx.fillRect(x - 10, y - 10, 21, 21);
     }
     ctx.restore();
-    for (const [x, y] of LAMPS[S.map]) { ctx.fillStyle = '#ffd08a'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = '#fff1cc'; ctx.fillRect(x, y, 1, 1); }
+    for (const [x, y, fria, ph] of LAMPS[S.map]) { if (!enVista(x, y) || (fria && llamaFria(t, ph) < 0.5)) continue; ctx.fillStyle = fria ? '#9af5dc' : '#ffd08a'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = fria ? '#e8fff8' : '#fff1cc'; ctx.fillRect(x, y, 1, 1); }
   }
 }
 function onThrow(m, t) {
