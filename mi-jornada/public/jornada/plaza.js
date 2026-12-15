@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=3';
+import * as TZ from './plaza-tierras.js?v=4';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -105,7 +105,7 @@ function onMsg(m) {
       for (const p of m.players) addPlayer(p);
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
-      S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
+      S.sombras.clear(); S.cosas.clear(); S.trozos = []; S.tz.est = null; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       if (m.obel) { S.tz.obel = m.obel; INTER.tierras = interactables('tierras'); }
       if (MAPS[m.map]?.mundo) TZ.cargarTierras();
       if (changed || MAPS[m.map]?.mundo) resize(); // el zoom depende del tamaño del mapa: al volver de las Tierras se recalcula (si no, la vista quedaba más ancha que la plaza)
@@ -160,6 +160,7 @@ function onMsg(m) {
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
+    case 'estrella': S.tz.est = {id: m.id, x: m.x, y: m.y}; addFx('estrella', m.x, m.y, 1300); toast('Cayó una estrella en las Tierras. Lo que trae es de quien llegue primero.', true); Audio.play('deseo'); break;
     case 'jefe': if (S.map === JEFE.map) setJefe(m.j, t); break;
     case 'jefePega': onJefePega(m, t); break;
     case 'esp': setEsp(m); break;
@@ -451,7 +452,7 @@ function drawPorton(t) {
   const k = 0.5 + 0.5 * Math.sin(t / 300); ctx.fillStyle = `rgba(255,200,120,${0.5 + k * 0.4})`; ctx.fillRect(x - 1, y - 30, 2, 3);
 }
 function addSombra(m, t, nueva) { S.sombras.set(m.id, {...m, tx: m.x, ty: m.y, nace: nueva ? t : t - 1000, flip: false, hurtUntil: 0, blanco: 0, atkAt: -1e9}); }
-function addCosa(c, t, nueva) { S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
+function addCosa(c, t, nueva) { if (c.est) S.tz.est = {id: c.id, x: c.x, y: c.y}; S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
 function drawSombra(m, t) {
   if (SOMBRAS[m.k]?.arte === 'calavera') return drawCalavera(m, t);
   if (SOMBRAS[m.k]?.prep) { TZ.dibujarBestia(ctx, m, t); return; }
@@ -476,6 +477,10 @@ function drawCosa(c, t) {
   const img = c.k === 'caja' ? P.caja : c.k === 'barril' ? P.barril : c.k === 'cofre' ? A.cofre : null;
   if (c.k === 'cofre') { // brillo dorado que late
     const k = 0.5 + Math.sin(t / 260) * 0.5; ctx.fillStyle = `rgba(247,197,72,${0.18 + k * 0.18})`; ctx.beginPath(); ctx.ellipse(c.x, c.y - 2, 15 + k * 3, 5 + k, 0, 0, 7); ctx.fill();
+    if (c.est) for (let i = 0; i < 3; i++) { // el de una estrella: destellos en cruz que suben y titilan
+      const u = ((t / 900 + i / 3) % 1), x = Math.round(c.x + Math.sin(i * 2.1 + t / 700) * 9), y = Math.round(c.y - 14 - u * 18), r = Math.round(1 + Math.sin(u * Math.PI) * 2);
+      ctx.fillStyle = `rgba(255,246,190,${Math.sin(u * Math.PI)})`; ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1);
+    }
   }
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(c.x - 6, c.y - 1, 12, 2);
   if (!img) {
@@ -880,6 +885,7 @@ function renderMercader() {
 
 // Cae una sombra o se rompe algo: trozos, pausa breve si fuiste tú, y la racha sube.
 function onCae(m, t) {
+  if (S.tz.est?.id === m.id) S.tz.est = null;
   { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(2, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
   if (COSAS[m.k]?.recurso) { S.cosas.delete(m.id); trozos(m.x, m.y - 8, TZ.TROZOS_RECURSO[m.k], 14, 1); Audio.play(m.k === 'recHierba' ? 'recoger' : 'crack', {vol: cerca(m.x, m.y), rate: m.k === 'recCristal' ? 1.5 : m.k === 'recRoca' ? 0.7 : 1}); if (m.by === S.me) sumarRacha(1, t); return; }
   S.sombras.delete(m.id); S.cosas.delete(m.id);
@@ -1890,6 +1896,12 @@ function drawFx(f, t) {
       break;
     }
     case 'llamas': for (let i = 0; i < 4; i++) drawFrame(ctx, 'item_fuego', f.x - 8 + (i - 1.5) * 8, f.y - 16 - Math.sin(k * Math.PI + i) * 4 - k * 6); break;
+    case 'estrella': { // la estrella cae en diagonal con su cola y se aplasta en un destello
+      const v = Math.min(1, k / 0.55), sx = f.x + 130 * (1 - v), sy = f.y - 8 - 230 * (1 - v);
+      if (k < 0.55) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const q = i * 0.06; ctx.globalAlpha = 0.7 - i * 0.11; ctx.fillStyle = i ? '#f7c548' : '#fff8e6'; const s = i ? 2 : 3; ctx.fillRect(Math.round(sx + 130 * q) - s / 2, Math.round(sy - 230 * q) - s / 2, s, s); } ctx.restore(); }
+      else { const w = (k - 0.55) / 0.45, a = 1 - w; ctx.fillStyle = `rgba(255,243,160,${a * 0.6})`; ctx.beginPath(); ctx.ellipse(f.x, f.y - 4, 8 + w * 26, 3 + w * 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,248,230,${a})`; const r = Math.round(3 + w * 10); ctx.fillRect(f.x - r, f.y - 9, r * 2 + 1, 1); ctx.fillRect(f.x, f.y - 9 - r, 1, r * 2 + 1); }
+      break;
+    }
     case 'pilar': { // columna de luz que sube del santuario al rezar
       const a = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8, w = 6 + 6 * (1 - k);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.5; ctx.fillStyle = f.col; ctx.fillRect(Math.round(f.x - w / 2), Math.round(f.y - 90), Math.round(w), 82);

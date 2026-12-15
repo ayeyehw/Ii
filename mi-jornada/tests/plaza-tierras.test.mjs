@@ -199,3 +199,18 @@ test('mientras juega una mazmorra, su cuerpo en la entrada no recibe golpes; al 
   core.handle(room, 'c1', {t: 'move', x: p.x + 2, y: p.y}, now);
   assert.ok(!p.abajo, 'moverse afuera suelta la protección');
 });
+
+test('cada tanto cae una estrella lejos del centro y deja un cofre que todos ven; no cae otra mientras siga ahí', () => {
+  const {room, p} = entrar(); let now = T0;
+  p.x = 1500; p.y = 1200; p.prot = Infinity; // explorando lejos, sin que las bestias lo molesten
+  const estrellas = [];
+  for (let i = 0; i < 40 && !estrellas.length; i++) { now += 5000; for (const o of core.tick(room, now)) if (o.msg?.t === 'estrella') estrellas.push(o.msg); }
+  assert.equal(estrellas.length, 1, 'la primera cae a los pocos minutos');
+  const e = estrellas[0], c = room.cosas.get(e.id);
+  assert.ok(c && c.k === 'cofre' && c.est, 'deja un cofre de estrella');
+  assert.ok(zonaDe(e.x, e.y).tier >= 1 && !zonaSegura(e.x, e.y) && walkable('tierras', e.x, e.y));
+  for (let i = 0; i < 120; i++) { now += 5000; for (const o of core.tick(room, now)) assert.notEqual(o.msg?.t, 'estrella', 'no cae otra con el cofre aún ahí'); }
+  room.cosas.delete(e.id);
+  let otra = false; for (let i = 0; i < 120 && !otra; i++) { now += 5000; otra = core.tick(room, now).some((o) => o.msg?.t === 'estrella'); }
+  assert.ok(otra, 'abierto el cofre, vuelve a caer otra');
+});

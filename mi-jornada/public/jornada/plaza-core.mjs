@@ -247,7 +247,7 @@ function spawnItem(room, map, k, x, y) {
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
 const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {})});
-const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max});
+const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
 const lejosDeTodos = (room, map, pt, r) => pt && inMap(room, map).every((q) => Math.hypot(q.x - pt[0], q.y - pt[1]) > r);
@@ -291,7 +291,7 @@ function mundoStep(room, now) {
   if (now >= room.cofreAt) {
     room.cofreAt = now + COFRE_CADA;
     const donde = SOMBRA_MAPS.filter((m) => hay.has(m)), map = pick(donde.length ? donde : SOMBRA_MAPS);
-    if (![...room.cosas.values()].some((c) => c.k === 'cofre')) {
+    if (![...room.cosas.values()].some((c) => c.k === 'cofre' && !c.est)) {
       const c = nuevaCosa(room, map, 'cofre');
       if (c) out.push({to: 'map', map, msg: {t: 'cosa', c: pubCosa(c)}}, {to: 'all', msg: {t: 'cofre', map, nombre: MAPS[map].name}});
     }
@@ -353,6 +353,11 @@ function tierrasStep(room, now) {
   // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
   const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
   if (sale) out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
+  // estrella caída: cada tanto cae una en algún lugar lejos del centro y deja un cofre; todo el mundo ve dónde
+  if (gente.length) {
+    if (!T.estrellaAt) T.estrellaAt = now + ESTRELLA_PRIMERA;
+    if (now >= T.estrellaAt) { T.estrellaAt = now + ESTRELLA_CADA; out.push(...estrellaCae(room, gente)); }
+  }
   if (now < T.sig && !sale) return out;
   T.sig = now + (luna ? 600 : 1400);
   let total = sombrasIn(room, 'tierras').length;
@@ -373,6 +378,20 @@ function tierrasStep(room, now) {
     }
   }
   return out;
+}
+export const ESTRELLA_CADA = 8 * 60000, ESTRELLA_PRIMERA = 2 * 60000;
+function estrellaCae(room, gente) {
+  if ([...room.cosas.values()].some((c) => c.est)) return []; // la anterior sigue esperando a alguien
+  const W = MAPA_TIERRAS.w, H = MAPA_TIERRAS.h, p = gente[Math.floor(Math.random() * gente.length)];
+  for (let i = 0; i < 20; i++) {
+    const a = Math.random() * Math.PI * 2, d = 300 + Math.random() * 400, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.8);
+    if (x < 40 || y < 100 || x > W - 40 || y > H - 40 || zonaDe(x, y).tier < 1 || zonaSegura(x, y) || !walkable('tierras', x, y)) continue;
+    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 40)) continue;
+    const c = {id: newId(), map: 'tierras', k: 'cofre', x, y, hp: COSAS.cofre.hp, max: COSAS.cofre.hp, est: 1, premio: 1.5}; // lo que trae una estrella vale algo más
+    room.cosas.set(c.id, c);
+    return [{to: 'map', map: 'tierras', msg: {t: 'cosa', c: pubCosa(c)}}, {to: 'map', map: 'tierras', msg: {t: 'estrella', id: c.id, x, y}}];
+  }
+  return [];
 }
 const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRAS.spawn[1]);
 // Un paso de una bestia: si avisa, todos ven el aviso; si suelta el golpe, pega a quien siga ahí.
