@@ -1497,7 +1497,9 @@ function resize() {
   if (scrollX || scrollY) scrollTo(0, 0);
   // sin franjas: la vista nunca es más grande que el mapa
   // cámara cerca: se ven unos 240×170 pixeles del mundo (antes 320×230), siempre con zoom entero
-  zoom = Math.max(1, Math.round(Math.min(cv.width / 240, cv.height / 170)), Math.ceil(cv.width / mapW(S.map)), Math.ceil(cv.height / mapH(S.map)));
+  // en las Tierras la cámara va más cerca: unos 200×135 pixeles del mundo
+  const [vw0, vh0] = MAPS[S.map]?.mundo ? [200, 135] : [240, 170];
+  zoom = Math.max(1, Math.round(Math.min(cv.width / vw0, cv.height / vh0)), Math.ceil(cv.width / mapW(S.map)), Math.ceil(cv.height / mapH(S.map)));
   snapCamera = true;
 }
 const reajustar = () => { resize(); for (const ms of [120, 350, 800]) setTimeout(resize, ms); };
