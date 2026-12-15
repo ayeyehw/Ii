@@ -1942,6 +1942,9 @@ function ambienteTierras(t) {
   // cerca de la boca de una mazmorra se oye algo que respira adentro
   const boca = DUNGEONS.find((d) => Math.hypot(d.x - me.x, d.y - me.y) < 80);
   if (boca && t > (S.tz.bocaAt || 0)) { S.tz.bocaAt = t + 6500 + Math.random() * 3500; Audio.play('hechizo', {vol: 0.07 * (1 - Math.hypot(boca.x - me.x, boca.y - me.y) / 100), rate: 0.35}); }
+  // un santuario listo para bendecir tintinea bajito cuando pasas cerca
+  const si = SANTUARIOS.findIndex((sa) => Math.hypot(sa.x - me.x, sa.y - me.y) < 70);
+  if (si >= 0 && !(S.tz.santuEn?.[si] > ahora) && t > (S.tz.santuSonAt || 0)) { S.tz.santuSonAt = t + 7000 + Math.random() * 4000; Audio.play('brillo', {vol: 0.06, rate: 0.75}); }
   // cada zona suena a lo suyo, bajito y de vez en cuando, con los sonidos que ya hay
   if (t < (S.tz.sonAt || 0)) return;
   const z = zonaDe(me.x, me.y).k, son = SON_ZONA[z]?.[esNoche(ahora) ? 1 : 0];

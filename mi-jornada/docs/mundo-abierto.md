@@ -40,6 +40,8 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
 
+- **Sonidos cerca de lugares**: junto a la boca de una mazmorra se oye algo que respira adentro; un santuario listo tintinea bajito.
+
 ## Siguiente
 - Probar en el teléfono el destello de día al cambiar de zona (no se pudo reproducir sin navegador).
 - Ver por qué a veces se aparece detrás de la fuente en La Plaza. Mientras tanto, si quedas detrás de la fuente o de algo alto, se vuelve medio transparente y no te pierdes de vista.
