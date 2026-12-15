@@ -1517,7 +1517,7 @@ function render(t) {
   const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (G.ground[S.map] && gw > 0 && gh > 0) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); }
   else ctx.drawImage(G.ground[S.map], 0, 0);
-  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); }
+  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); } else if (S.tz.musLuna) musicaLuna(false);
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1880,8 +1880,11 @@ function ambienteTierras(t) {
   const ahora = Date.now(), enNiebla = zonaDe(me.x, me.y).k === nieblaEn(ahora);
   if (enNiebla && !S.tz.enNiebla) { Audio.play('secreto', {vol: 0.45, rate: 0.6}); shake(1, 300); }
   S.tz.enNiebla = enNiebla;
-  if (lunaRoja(ahora) && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); }
+  const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
+  if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
 }
+// Mientras dura la luna roja afuera suena la canción de batalla; al pasar, o al entrar a otro mapa, vuelve la de siempre.
+function musicaLuna(on) { S.tz.musLuna = on; Audio.tema(on ? M_BATALLA : $('herrero').hidden ? M_PLAZA : M_TIENDA); }
 function drawFx(f, t) {
   const k = Math.max(0, (t - f.start) / (f.until - f.start));
   switch (f.kind) {
@@ -2818,8 +2821,8 @@ function renderNovedades() {
 // Novedades sin cartel encima: un puntito que late en el botón del menú (y junto a "Novedades" en el menú) hasta que las leas.
 function hayNovedades() { if (ARMERIA) return false; let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {} return pendientes(visto).length > 0; }
 function novedadesAlEntrar() { $('menuBtn').classList.toggle('con-nuevo', hayNovedades()); }
-const M_PLAZA = './temporal/gt/m-plaza.mp3?v=1', M_TIENDA = './temporal/gt/m-tienda.mp3?v=1';
-new MutationObserver(() => Audio.tema($('herrero').hidden ? M_PLAZA : M_TIENDA)).observe($('herrero'), {attributes: true, attributeFilter: ['hidden']});
+const M_PLAZA = './temporal/gt/m-plaza.mp3?v=1', M_TIENDA = './temporal/gt/m-tienda.mp3?v=1', M_BATALLA = './temporal/gt/m-batalla.mp3?v=1';
+new MutationObserver(() => Audio.tema(!$('herrero').hidden ? M_TIENDA : S.tz.musLuna ? M_BATALLA : M_PLAZA)).observe($('herrero'), {attributes: true, attributeFilter: ['hidden']});
 function closeSheets() { for (const s of document.querySelectorAll('.sheet')) s.hidden = true; }
 for (const s of document.querySelectorAll('.sheet')) s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) { s.hidden = true; Audio.play('cerrar'); } });
 
