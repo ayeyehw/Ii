@@ -347,6 +347,28 @@ export function sueloEn(x, y) {
 }
 export const pisable = (x, y) => pisa(sueloEn(x, y));
 
+// Charcas, pozas, claros y patios: elipses con la orilla ondulada. P = {x, y, rx, ry, c3, s3, c5, s5}, donde (c3, s3) y
+// (c5, s5) son vectores unitarios que giran las dos ondas de la orilla. enc > 0 achica la forma; enc < 0 la agranda.
+// Sin ángulos: el coseno y el seno de 3θ y 5θ salen de los polinomios de Chebyshev de c = dx / r y s = dy / r.
+export function enPoza(P, x, y, enc = 0) {
+  const dx = (x - P.x) / Math.max(1, P.rx - enc), dy = (y - P.y) / Math.max(1, P.ry - enc * 0.7), r2 = dx * dx + dy * dy;
+  if (r2 === 0) return true;
+  const r = Math.sqrt(r2), c = dx / r, s = dy / r, c2 = c * c, s2 = s * s;
+  const cos3 = c * (4 * c2 - 3), sin3 = s * (3 - 4 * s2);
+  const cos5 = c * (16 * c2 * c2 - 20 * c2 + 5), sin5 = s * (16 * s2 * s2 - 20 * s2 + 5);
+  return r2 < 1 + 0.1 * (P.c3 * cos3 + P.s3 * sin3) + 0.06 * (P.c5 * cos5 + P.s5 * sin5);
+}
+// Vuelve agua honda las celdas del terreno que caen dentro de la charca achicada 6 px: la orilla se sigue pisando.
+// Solo toca tierra que se pisa. Se llama al armar las Tierras, antes de que nadie pregunte qué se alcanza a pie.
+export function agregarCharca(P) {
+  const i0 = Math.max(0, Math.floor((P.x - P.rx - 8) / 8)), i1 = Math.min(TW8 - 1, Math.floor((P.x + P.rx + 8) / 8));
+  const j0 = Math.max(0, Math.floor((P.y - P.ry - 8) / 8)), j1 = Math.min(TH8 - 1, Math.floor((P.y + P.ry + 8) / 8));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const k = j * TW8 + i;
+    if (pisa(TERRENO.t[k]) && enPoza(P, i * 8 + 4, j * 8 + 4, 6)) TERRENO.t[k] = SUELO.HONDA;
+  }
+}
+
 // distancia (px) a la línea central del camino o senda más cercana
 const DCAMINO = chaflan(campo([...Object.values(CURVAS.caminos), ...Object.values(CURVAS.sendas)], 32, 8, TW8, TH8),
   TW8, TH8, 8);

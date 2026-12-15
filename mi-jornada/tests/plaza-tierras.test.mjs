@@ -2,9 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as core from '../lib/plaza-core.mjs';
-import {MAPS, walkable, exitAt, alcanzable} from '../lib/plaza-maps.mjs';
-import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, FRAGMENTOS_TIERRAS, LUGARES, SITIOS, PORTON, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
-import {pisable} from '../lib/tierras-geo.mjs';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {MAPS, SPRITES, walkable, exitAt, alcanzable, findPath} from '../lib/plaza-maps.mjs';
+import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, FRAGMENTOS_TIERRAS, LUGARES, SITIOS, PORTON, BRUMA, RUINAS, ARBOLES_ZONA, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
+import {pisable, sueloEn, SUELO, distCamino, PUENTES, TERRENO} from '../lib/tierras-geo.mjs';
 
 const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
 function entrar(now = T0) {
@@ -435,4 +437,66 @@ test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sit
   let r2 = {}; for (let i = 1; i < 400 && !r2.casa; i++) r2 = pasoBestia(b, [p], now + i * 100, 100);
   assert.ok(r2.casa, 'llega'); assert.equal(b.vuelve, 0); assert.equal(b.hp, b.max, 'llega sana');
   assert.ok(Math.hypot(b.x - hx, b.y - hy) < 16);
+});
+
+// ---------- vegetación, hitos y charcas ----------
+const ARBOLES = new Set(['arbol', 'arbolAncho', 'arbolClaro', 'arbolClaroAncho', 'arbolAlto', 'arbolGrande', 'arbolGrande2', 'rosa', 'rosaAncho', 'rosaAlto', 'rosaGrande',
+  ...Object.values(ARBOLES_ZONA).flatMap((z) => Object.values(z))]);
+const choca = (k) => SPRITES[k]?.[2] && SPRITES[k]?.[3];
+
+test('nada que choque queda en agua, roca o lava (salvo la torre hundida)', () => {
+  const malo = [SUELO.AGUA, SUELO.HONDA, SUELO.ROCA, SUELO.LAVA, SUELO.MURO];
+  for (const [k, x, y] of MAPS.tierras.objects) if (choca(k) && k !== 'torre') assert.ok(!malo.includes(sueloEn(x, y)), `${k} ${x},${y}`);
+  assert.ok(MAPS.tierras.objects.some(([k, x, y]) => k === 'torre' && x === 2540 && y === 1515), 'la torre hundida en su lugar');
+});
+
+test('los sitios reservados y los caminos quedan despejados', () => {
+  for (const [k, x, y] of MAPS.tierras.objects) {
+    if (!choca(k)) continue;
+    for (const s of SITIOS) if (s.r) assert.ok(Math.hypot(x - s.x, y - s.y) >= s.r, `${k} ${x},${y} en el sitio ${s.id}`);
+    if (!(k === 'columna' && sueloEn(x, y) === SUELO.CALZADA)) assert.ok(distCamino(x, y) >= 14, `${k} ${x},${y} en un camino`);
+  }
+});
+
+test('el borde oeste es bosque variado, no una fila del mismo árbol', () => {
+  const oeste = MAPS.tierras.objects.filter(([k, x]) => ARBOLES.has(k) && x < 200), n = {};
+  for (const [k] of oeste) n[k] = (n[k] || 0) + 1;
+  assert.ok(oeste.length > 200, 'un bosque, no unos pocos árboles: ' + oeste.length);
+  assert.ok(Object.keys(n).length >= 4, 'especies: ' + Object.keys(n).join(', '));
+  for (const [k, c] of Object.entries(n)) assert.ok(c / oeste.length <= 0.4, k + ' es el ' + Math.round(c / oeste.length * 100) + ' %');
+});
+
+test('la bruma es bosque y la pradera es abierta', () => {
+  const area = {}, arboles = {};
+  for (let j = 0; j < TERRENO.h; j += 2) for (let i = 0; i < TERRENO.w; i += 2) { const x = i * 8 + 4, y = j * 8 + 4; if (pisable(x, y)) { const k = zonaDe(x, y).k; area[k] = (area[k] || 0) + 256; } }
+  for (const [k, x, y] of MAPS.tierras.objects) if (ARBOLES.has(k) && pisable(x, y)) { const z = zonaDe(x, y).k; arboles[z] = (arboles[z] || 0) + 1; }
+  const dens = (z) => (arboles[z] || 0) / area[z] * 100000;
+  assert.ok(dens('pradera') > 0, 'la pradera tiene algún árbol');
+  assert.ok(dens('bruma') >= 3 * dens('pradera'), `bruma ${dens('bruma').toFixed(1)} contra pradera ${dens('pradera').toFixed(1)}`);
+});
+
+test('las charcas y pozas no se pisan por dentro pero sí por la orilla', () => {
+  for (const P of [...BRUMA.charcas, ...RUINAS.pozas]) { assert.ok(!pisable(P.x, P.y)); assert.ok(pisable(P.x + P.rx + 8, P.y) || !pisable(P.x + P.rx + 16, P.y)); }
+  assert.ok(BRUMA.charcas.length >= 6 && RUINAS.pozas.length >= 2);
+  assert.ok(!MAPS.tierras.objects.some(([k]) => k === 'agua'), 'el agua está en el terreno, no en objetos');
+});
+
+test('se cruza cada puente caminando con el dedo', () => {
+  for (const b of PUENTES) { const s = b.largo / 2 + 24; assert.ok(findPath('tierras', b.x - b.dx * s, b.y - b.dy * s, b.x + b.dx * s, b.y + b.dy * s), 'puente en ' + b.x + ',' + b.y); }
+});
+
+test('en las Afueras se camina con el dedo', () => {
+  const o = OBELISCOS[0]; assert.ok(findPath('tierras', 1600, 2300, o.x, o.y + 26));
+});
+
+test('el armado solo usa matemática exacta (igual en el servidor y en el iPhone)', () => {
+  const src = readFileSync(new URL('../lib/plaza-tierras.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /Math\.(sin|cos|tan|atan2?|hypot|exp|log\w*|pow)\b/);
+  assert.doesNotMatch(src, /\*\*/);
+});
+
+test('cargar las Tierras no tarda', () => {
+  const url = new URL('../lib/plaza-tierras.mjs', import.meta.url).href;
+  const ms = Number(execFileSync(process.execPath, ['--input-type=module', '-e', `const t = performance.now(); await import(${JSON.stringify(url)}); console.log(performance.now() - t);`], {encoding: 'utf8'}));
+  assert.ok(ms < 600, 'tardó ' + Math.round(ms) + ' ms');
 });
