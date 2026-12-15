@@ -1,7 +1,7 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
+import {costoForja, MAX_FORJA, RECETAS, cuantoHay} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=26';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
@@ -309,6 +309,7 @@ function onMsg(m) {
     case 'armeria': S.armeria = m; if (!$('herrero').hidden) renderHerrero(); break;
     case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); Audio.play('moneda'); break;
     case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true, 'leg', {icono: iconoDe(m.tpl), q: 5}); Audio.play('legendario'); break; }
+    case 'fabricado': S.tallerFx = {tpl: m.it?.tpl, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Objeto'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); Audio.play('espadazo'); break;
     case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); Audio.play(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
     case 'nivelReq': toast(`Necesitas nivel ${m.n}.`); Audio.play('error'); break;
     case 'kicked': netState('bad'); toast('Un administrador te sacó de la plaza por un rato.'); break;
@@ -1757,6 +1758,20 @@ function renderHerrero() {
       box.append(filaArma(tpl, t.name, [FAMNOM[t.fam], ELNOM[t.el], st].filter(Boolean).join(' · '), b));
     }
     if (!S.armeria) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = '…'; box.append(p); }
+    return;
+  }
+  if (S.herTab === 'taller') {
+    const bag = S.bag || [], mad = cuantoHay(bag, 'madera'), min = cuantoHay(bag, 'mineral');
+    $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${mad} madera · ${min} mineral`;
+    for (const r of RECETAS) {
+      const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
+      b.disabled = mad < r.madera || min < r.mineral || (S.coins ?? 0) < r.monedas;
+      b.onclick = () => { Audio.play('click'); send({t: 'fabricar', tpl: r.tpl}); };
+      const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, `${r.monedas} monedas`].filter(Boolean).join(' · ');
+      const fila = filaArma(r.tpl, t.name, pide, b);
+      if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
+      box.append(fila);
+    }
     return;
   }
   const armas = (S.bag || []).filter((it) => TEMPLATES[it.tpl]?.slot === 'arma' && !TEMPLATES[it.tpl].unico).sort((a, b) => (b.lugar === 'equipo:arma') - (a.lugar === 'equipo:arma') || (b.fo || 0) - (a.fo || 0) || b.q - a.q);

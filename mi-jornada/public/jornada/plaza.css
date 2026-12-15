@@ -204,7 +204,7 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 .wish-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wish-row .px-btn{width:100%}
 
 /* herrero: armería del día y forja */
-.her-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}.her-tabs .px-btn.sel{background:var(--gold)}
+.her-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}.her-tabs .px-btn.sel{background:var(--gold)}
 .arma-lista{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .arma-fila{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;border:3px solid var(--ink);background:var(--paper2);padding:4px 6px}
 .arma-fila canvas:not(.pxfondo){width:40px;height:40px;image-rendering:pixelated}
@@ -306,7 +306,7 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 
 /* herrero con el mismo tablón de las novedades: papel crema, cinta, botones con labio; nada de cajas grises */
 .her-tablon{width:min(92vw,calc(var(--u)*150))}
-.her-tabs{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*3);margin:0 0 calc(var(--u)*2)}
+.her-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*3);margin:0 0 calc(var(--u)*2)}
 .her-tab{position:relative;isolation:isolate;font:inherit;font-size:calc(var(--u)*4.6);font-weight:700;color:#4a3226;background:none;border:0;cursor:pointer;padding:calc(var(--u)*1.6) calc(var(--u)*2) calc(var(--u)*2.8);transition:transform .12s cubic-bezier(.34,1.56,.64,1)}
 .her-tab:active{transform:scale(.95)}.her-tab span{position:relative}
 .her-bolsa{margin:0 0 calc(var(--u)*2);text-align:center;font-size:calc(var(--u)*3.8);font-weight:600;color:#8a5a1e}

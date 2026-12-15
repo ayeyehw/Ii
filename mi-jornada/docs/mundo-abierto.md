@@ -18,7 +18,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo; se entra po
 - **Bestias que avisan**: antes de pegar marcan el golpe en el suelo (cono, línea de embestida o círculo). Rodar lo esquiva.
 - **Contragolpe**: pegarle a una bestia mientras avisa es crítico doble, le corta el ataque y la deja quieta un momento (¡CONTRA!).
 - **Críticos afuera**: +8 % de probabilidad de crítico en las Tierras.
-- **Recolección**: árboles (madera), rocas (piedra y hierro), hierbas y cristales. Reaparecen solos.
+- **Recolección**: árboles (madera), vetas (mineral de hierro), hierbas y cristales. Reaparecen solos. Los cristales van a la forja; la madera y el mineral, al taller del herrero (9 recetas de armas y un yelmo).
 - **Noche y día**: siguen la hora de Chile. De noche salen almas en pena.
 - **Santuarios**: 3, cada uno da una bendición (filo, piel, prisa) por un rato; se puede usar cada cinco minutos.
 - **Niebla corrupta**: cada diez minutos cubre una zona distinta y sube un nivel su dificultad.

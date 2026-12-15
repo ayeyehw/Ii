@@ -130,3 +130,21 @@ test('cada salida de cada mapa se puede pisar (si no, no habría cómo cruzarla)
     assert.ok(ok, `${id} → ${e.to}`);
   }
 });
+
+test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja ganancia al desmontar', async () => {
+  const {RECETAS} = await import('../lib/plaza-forja.mjs');
+  const {TEMPLATES} = await import('../lib/plaza-catalog.mjs');
+  const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
+  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(r.madera + 2 * r.mineral + r.monedas >= TEMPLATES[r.tpl].precio, r.tpl); }
+  const {room, p} = entrar(); const now = T0 + 5000;
+  core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now);
+  const tieneEspada = () => [...bagOf(room, 'o1').values()].some((it) => it.tpl === 'espada_hierro');
+  assert.ok(!tieneEspada(), 'sin material no se fabrica');
+  for (const [k, n] of [['madera', 3], ['mineral', 5]]) { const it = rollItem(k, {now}); it.n = n; assert.ok(addItem(room, 'o1', it)); }
+  const out = core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now + 1000);
+  assert.ok(out.some((o) => o.msg?.t === 'fabricado'));
+  assert.ok(tieneEspada());
+  const quedan = (k) => [...bagOf(room, 'o1').values()].filter((it) => it.tpl === k).reduce((a, it) => a + it.n, 0);
+  assert.equal(quedan('madera'), 1); assert.equal(quedan('mineral'), 0);
+  assert.equal(out.find((o) => o.msg?.t === 'me').msg.coins, 60 - 16); // empieza con 60
+});
