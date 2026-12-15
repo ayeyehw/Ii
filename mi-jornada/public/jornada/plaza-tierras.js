@@ -397,6 +397,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const s of SANTUARIOS) if (ve(s.x, s.y)) glow(s.x, s.y - 10, 62 * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), 0.45 * k);
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id); glow(o.x, o.y - 14, vivo ? 56 : 30, '120,200,255', (vivo ? 0.45 : 0.16) * k); }
   for (const d of DUNGEONS) if (ve(d.x, d.y)) glow(d.x, d.y - 8, 72 * pulso, rgb(ZONAS[d.zona].color), 0.4 * k);
+  for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
 }
 // Luciérnagas de noche en la pradera, el bosque de bruma y el cementerio: unas pocas por trozo de mapa, siempre en el mismo sitio.
