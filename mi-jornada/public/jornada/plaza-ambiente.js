@@ -8,6 +8,9 @@
 // Pradera: brisa suave en el pasto, pájaros de día y grillos de noche.
 // Uso, en cada cuadro: ambienteZona(Audio, {zona: 'ruinas'|'bruma'|'quemada'|'cementerio'|'pradera'|..., aguaR: 0..1, aguaB: 0..1, noche});
 // ambienteZona(Audio, 0) fuera de las Tierras.
+// Encima, el cielo de cada bioma (plaza-vida.js): lluvia que cae en todo, truenos después de cada rayo y la ceniza que
+// sopla en la Tierra Quemada. Y cuando algo se espanta: el aleteo de los pájaros o el chapuzón de la rana.
+import {climaEn, rayoEn, oidos} from './plaza-vida.js?v=2';
 let ctx = null, red = null, quiere = false, AU = null;
 const ruido = (c) => { // ruido rosado de 3 s, en bucle
   const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -175,9 +178,61 @@ function pajaro(c, capa) { // un pajarito: 2 a 6 notas agudas que suben y bajan 
     o.connect(g).connect(sal); o.start(a); o.stop(a + 0.08);
   }
 }
+function capaLluvia(c, rosa) {
+  const sal = c.createGain(); sal.gain.value = 0; sal.connect(c.destination);
+  // el siseo de la lluvia sobre el pasto: ruido agudo, sin graves
+  const fino = c.createBufferSource(); fino.buffer = rosa; fino.loop = true; fino.playbackRate.value = 1.3;
+  const sinGraves = c.createBiquadFilter(); sinGraves.type = 'highpass'; sinGraves.frequency.value = 900;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+  const g = c.createGain(); g.gain.value = 0.07; fino.connect(sinGraves).connect(lp).connect(g).connect(sal);
+  // y el golpeteo grueso de las gotas grandes, abajo
+  const grueso = c.createBufferSource(); grueso.buffer = rosa; grueso.loop = true; grueso.playbackRate.value = 0.6;
+  const opaco = c.createBiquadFilter(); opaco.type = 'lowpass'; opaco.frequency.value = 420; const g2 = c.createGain(); g2.gain.value = 0.05;
+  grueso.connect(opaco).connect(g2).connect(sal);
+  const voz = c.createGain(); voz.gain.value = 1; voz.connect(c.destination); // truenos, alas y chapuzones (no siguen al nivel de la lluvia)
+  fino.start(); grueso.start();
+  return {sal, lp, voz, rayo: 0, tipo: null};
+}
+function trueno(c, capa, fuerza) { // un retumbo largo que se va apagando hacia lo grave
+  const t = c.currentTime + 0.02, n = Math.floor(c.sampleRate * 3), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2) * (0.6 + 0.4 * Math.sin(i / c.sampleRate * 7));
+  const s = c.createBufferSource(); s.buffer = b; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(80, t + 2.6);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32 * fuerza, t + 0.07); g.gain.exponentialRampToValueAtTime(0.0001, t + 3);
+  s.connect(lp).connect(g).connect(capa.voz); s.start(t); s.stop(t + 3.05);
+}
+function aleteo(c, capa, rosa, n, grande) { // las alas de una bandada que sale de golpe
+  for (let i = 0; i < n; i++) {
+    const t = c.currentTime + 0.02 + i * 0.045 + Math.random() * 0.03, s = c.createBufferSource(); s.buffer = rosa; s.playbackRate.value = grande ? 0.8 : 1.4;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = grande ? 900 : 1700; bp.Q.value = 0.9;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t);
+    for (let k = 0; k < 6; k++) { const a = t + k * (grande ? 0.07 : 0.045); g.gain.linearRampToValueAtTime(0.05 * (1 - k / 7), a + 0.012); g.gain.linearRampToValueAtTime(0.004, a + (grande ? 0.055 : 0.035)); }
+    g.gain.linearRampToValueAtTime(0, t + 0.5);
+    s.connect(bp).connect(g).connect(paneo(c, capa.voz)); s.start(t, Math.random() * 2); s.stop(t + 0.55);
+  }
+}
+function chapuzon(c, capa) { // la rana cae al agua: un plop que baja y unas gotitas
+  const t = c.currentTime + 0.3, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.09);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  o.connect(g).connect(paneo(c, capa.voz)); o.start(t); o.stop(t + 0.18);
+}
+function hojita(c, capa) { // un secreto encontrado: tres notitas que suben y un brillo al final
+  const t = c.currentTime + 0.05, sal = paneo(c, capa.voz);
+  [1318.5, 1661.2, 1975.5, 2637].forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain(), a = t + i * 0.075; o.type = i === 3 ? 'sine' : 'triangle'; o.frequency.setValueAtTime(f, a);
+    g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(i === 3 ? 0.025 : 0.05, a + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, a + (i === 3 ? 0.5 : 0.22));
+    o.connect(g).connect(sal); o.start(a); o.stop(a + 0.55);
+  });
+}
+function seta(c, capa) { // la seta se mete en la tierra: un pup bajito
+  const t = c.currentTime + 0.02, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.07);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.04, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  o.connect(g).connect(paneo(c, capa.voz)); o.start(t); o.stop(t + 0.12);
+}
 function despertar() {
   removeEventListener('pointerdown', despertar); removeEventListener('keydown', despertar);
-  setTimeout(() => { try { ctx = AU?.ctx || ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); const rosa = ruido(ctx); red = {ruinas: capaRuinas(ctx, rosa), cienaga: capaCienaga(ctx, rosa), quemada: capaQuemada(ctx, rosa), cementerio: capaCementerio(ctx, rosa), pradera: capaPradera(ctx, rosa)}; } catch { ctx = null; } }, 0);
+  setTimeout(() => { try { ctx = AU?.ctx || ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); const rosa = ruido(ctx); red = {ruinas: capaRuinas(ctx, rosa), cienaga: capaCienaga(ctx, rosa), quemada: capaQuemada(ctx, rosa), cementerio: capaCementerio(ctx, rosa), pradera: capaPradera(ctx, rosa), lluvia: capaLluvia(ctx, rosa), rosa}; } catch { ctx = null; } }, 0);
 }
 const nivel = (capa, meta, c) => { const m = Math.round(meta * 20) / 20; if (m !== capa.m) { capa.sal.gain.setTargetAtTime(m * 0.9, c.currentTime, m > (capa.m || 0) ? 1.4 : 0.8); capa.m = m; } return m; }; // solo se agenda cuando cambia
 export function ambienteZona(Audio, z) {
@@ -195,8 +250,16 @@ export function ambienteZona(Audio, z) {
     if (ahora > M.campana) { if (M.campana) campana(ctx, M); M.campana = ahora + 22 + Math.random() * 26; }
     if (noche && ahora > M.buho) { if (M.buho) buho(ctx, M); M.buho = ahora + 9 + Math.random() * 14; }
   }
+  // el cielo de donde estás: lluvia, llovizna, tormenta o ceniza
+  const L = red.lluvia, cielo = zona ? climaEn(Date.now(), zona) : {k: null, f: 0}, moja = cielo.k === 'lluvia' || cielo.k === 'tormenta' ? cielo.f : cielo.k === 'llovizna' ? cielo.f * 0.5 : 0;
+  nivel(L, cielo.k === 'tormenta' ? cielo.f : cielo.k === 'lluvia' ? cielo.f * 0.85 : cielo.k === 'llovizna' ? cielo.f * 0.45 : cielo.k === 'ceniza' ? cielo.f * 0.3 : 0, ctx);
+  if (cielo.k !== L.tipo) { L.lp.frequency.setTargetAtTime(cielo.k === 'ceniza' ? 650 : cielo.k === 'llovizna' ? 4000 : 7000, ahora, 0.5); L.tipo = cielo.k; } // la ceniza es un soplido opaco
+  const rayo = cielo.k === 'tormenta' ? rayoEn(Date.now()) : 0;
+  if (rayo > 0 && !L.rayo) setTimeout(() => red && trueno(ctx, L, 0.5 + cielo.f * 0.5), 600 + Math.random() * 1300); // primero el destello, después el trueno
+  L.rayo = rayo;
+  if (!red.oye) { red.oye = (k) => { if (!red || !ctx || (AU?.ctx && AU.sfxOn === false)) return; if (k === 'rana') chapuzon(ctx, L); else if (k === 'hojita') hojita(ctx, L); else if (k === 'seta') seta(ctx, L); else if (k !== 'conejo' && k !== 'lagartija') aleteo(ctx, L, red.rosa, k === 'cuervos' ? 2 : 4, k === 'cuervos' || k === 'palomas'); }; oidos.add(red.oye); }
   if (mP >= 0.05) {
-    if (!noche && ahora > P.pajaro) { if (P.pajaro) { pajaro(ctx, P); if (Math.random() < 0.35) setTimeout(() => red && pajaro(ctx, P), 400 + Math.random() * 900); } P.pajaro = ahora + 2.5 + Math.random() * 6; }
+    if (!noche && moja < 0.4 && ahora > P.pajaro) { if (P.pajaro) { pajaro(ctx, P); if (Math.random() < 0.35) setTimeout(() => red && pajaro(ctx, P), 400 + Math.random() * 900); } P.pajaro = ahora + 2.5 + Math.random() * 6; }
     if (noche && ahora > P.grillo) { if (P.grillo) grillo(ctx, P, 0.5 + Math.random() * 0.4); P.grillo = ahora + 0.6 + Math.random() * 1.6; }
   }
   if (mR >= 0.05 && ahora > R.prox) { // cerca del agua gotea más seguido y más fuerte

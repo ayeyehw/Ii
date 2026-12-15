@@ -3,6 +3,8 @@
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
 import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
+import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
+import * as SEN from './plaza-senales.js?v=1'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};
@@ -252,6 +254,8 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   for (const o of OBELISCOS) if (dentro(o.x, o.y, 40)) lista.push({y: o.y, fn: () => dibujarObelisco(ctx, o, t, estado.obel?.includes(o.id))});
   for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
   for (const f of FRAGMENTOS_TIERRAS) if (dentro(f.x, f.y, 20)) lista.push({y: f.y, fn: () => dibujarFragmento(ctx, f, t, estado.leidos?.has(f.id))});
+  VIDA.bichos(lista, vista, t, ctx, yo.me);
+  SEN.objetos(lista, vista, t, ctx, estado, yo.me);
 }
 // Adornos de la Tierra Quemada que chocan (los pone el mapa como objetos): braseros que crepitan y pilares con fuego adentro.
 const BRASERO = [71, 102, 134, 165, 197];
@@ -573,6 +577,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
     glow(m.x, m.y - 15 * (s.escala || 1) * (m.el ? 1.3 : 1), 8, m.lu || m.cor ? '255,70,60' : m.el ? '255,215,90' : '200,255,170', 0.45 * k);
   }
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
+  SEN.luces(glow, k, vista); // la fogata de los campamentos y las setas de la Bruma
 }
 // Un fuego fatuo que va y vuelve hacia el fragmento sin leer más cercano, si hay uno a pocos pasos: no dice qué es, solo invita.
 export function guiaFragmento(ctx, me, leidos, t) {
@@ -639,7 +644,9 @@ export function polillas(ctx, vista, t, noche, faroles) {
 // Estrellas fugaces de noche: de vez en cuando una cruza lo alto de la vista (se dibuja encima de la luz, así brilla).
 // De día, sobre la pradera y las afueras pasan bandadas: solo se ve su sombra cruzando el suelo (todos la ven igual).
 export function pajaros(ctx, vista, ahora, noche) {
-  if (noche > 0.3) return;
+  SEN.encima(ctx, vista, ahora, noche, yo.me); // rayos de luz, humo, cuervos y las hojitas que saltan
+  VIDA.dibujarClima(ctx, vista, ahora, yo.me); // lluvia, ceniza y rayos encima de todo
+  if (noche > 0.3 || VIDA.climaEn(ahora, 'pradera').f > 0.5) return; // con lluvia no pasan bandadas
   const [vx, vy, vw, vh] = vista, C = 700, P = 26000;
   ctx.save(); ctx.fillStyle = `rgba(20,12,30,${0.22 * (1 - noche / 0.3)})`;
   for (let cy = Math.floor((vy - 300) / C); cy <= Math.floor((vy + vh + 300) / C); cy++) for (let cx = Math.floor((vx - 300) / C); cx <= Math.floor((vx + vw + 300) / C); cx++) {
