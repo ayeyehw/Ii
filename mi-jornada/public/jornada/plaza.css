@@ -384,3 +384,7 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 .itempop p{color:rgba(236,229,216,.66)}
 .itempop .px-btn{background:none;border:3px solid transparent;clip-path:none;box-shadow:none;color:var(--tz-txt);border-image:var(--tz-btn) 4 fill / 8px / 0 stretch}
 .itempop .px-btn.primary{color:#2a2232;text-shadow:none;border-image-source:var(--tz-btn-claro)}
+/* HUD: las monedas y la barra de experiencia con aire dentro del marco */
+.hud .hud-stats{border-image-width:8px;padding-right:16px}
+.hud .xp{bottom:7px}
+@media (max-height:500px){.hud .xp{bottom:6px}}
