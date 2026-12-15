@@ -13,14 +13,16 @@ export const SOMBRAS = {
   grande: {hp: 14, vel: 22, dano: 2, espera: 1600, look: 46, escala: 1.4, xp: 20, monedas: [8, 12], nombre: 'Sombra grande'},
   calavera: {hp: 3, vel: 34, dano: 1, espera: 1100, look: 21, escala: 1, xp: 5, monedas: [1, 2], nombre: 'Calavera', arte: 'calavera'}, // la invoca el Pollo de Hule
   // ---- bestias de las Tierras Calladas: las del calabozo, sueltas (arte: hojas del calabozo) ----
-  // prep: ms que avisa antes de pegar (se puede esquivar rodando); alcance: hasta dónde llega el golpe; area: golpe en círculo; embiste: se lanza en línea.
+  // prep: ms que avisa antes de pegar (se puede esquivar rodando); alcance: hasta dónde llega el golpe; area: golpe en círculo; embiste: se lanza en línea;
+  // tiro: dispara una flecha en línea desde lejos; manada: aparecen de a varias.
   zombi: {hp: 6, vel: 28, dano: 1, espera: 1200, escala: 1, xp: 6, monedas: [1, 3], nombre: 'Zombi', zarte: 'z', prep: 380, alcance: 18},
-  zombiRojo: {hp: 5, vel: 50, dano: 1, espera: 1000, escala: 1, xp: 8, monedas: [2, 3], nombre: 'Zombi rabioso', zarte: 'r', prep: 300, alcance: 18},
+  zombiRojo: {hp: 5, vel: 50, dano: 1, espera: 1000, escala: 1, xp: 8, monedas: [2, 3], nombre: 'Zombi rabioso', zarte: 'r', prep: 300, alcance: 18, manada: [2, 3]},
   zombiPiedra: {hp: 22, vel: 20, dano: 2, espera: 1700, escala: 1.5, xp: 22, monedas: [6, 10], nombre: 'Zombi de piedra', zarte: 'G', prep: 600, alcance: 24},
   orco: {hp: 14, vel: 26, dano: 2, espera: 1500, escala: 1, xp: 16, monedas: [4, 7], nombre: 'Orco', spr: 'orco', prep: 520, alcance: 24},
   sangre: {hp: 7, vel: 38, dano: 1, espera: 1400, escala: 1, xp: 10, monedas: [2, 4], nombre: 'Bestia de sangre', spr: 'sangre', prep: 560, alcance: 16, embiste: 70},
   demonio: {hp: 26, vel: 24, dano: 2, espera: 1800, escala: 1, xp: 30, monedas: [8, 14], nombre: 'Demonio', spr: 'demonio', prep: 700, alcance: 30, area: 32},
   brasa: {hp: 9, vel: 30, dano: 1, espera: 1300, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Brujo de brasa', spr: 'brujo', prep: 650, alcance: 20, area: 26},
+  arquero: {hp: 6, vel: 30, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero hundido', spr: 'soldado', prep: 700, alcance: 18, tiro: 120}, // guarda distancia y dispara en línea
   alma: {hp: 8, vel: 36, dano: 1, espera: 1300, look: 39, escala: 1.1, xp: 18, monedas: [5, 9], nombre: 'Alma en pena', prep: 450, alcance: 18, alma: 1}, // solo de noche
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
@@ -75,7 +77,7 @@ export function pasoSombra(m, jugadores, now, dt, rnd = Math.random, tranquilo =
 
 // Paso de una bestia de las Tierras: igual que una sombra, pero avisa antes de pegar (prep) y el golpe sale
 // al terminar el aviso, hacia donde miraba: si rodaste o te alejaste, falla. tier sube vida y daño (lo pone el servidor).
-// Devuelve {pega: [jugadores], prepara: ms|0, a, dash}.
+// Devuelve {pega: [jugadores], prepara: ms|0, a, dash, tiro}. m.ve y m.prisa (los pone el servidor de noche) estiran la vista y el paso.
 export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo = () => false) {
   const s = SOMBRAS[m.k], out = {pega: [], prepara: 0, a: 0, dash: null};
   if (m.prep) { // está avisando: quieto hasta que suelta el golpe
@@ -86,6 +88,11 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
       for (let i = 1; i <= n; i++) { const nx = m.x + ca * s.embiste / n, ny = m.y + sa * s.embiste / n; if (!walkable(m.map, nx, ny)) break; m.x = nx; m.y = ny;
         for (const p of jugadores) if (!out.pega.includes(p) && !tranquilo(p) && Math.hypot(p.x - m.x, p.y - m.y) < 12) out.pega.push(p); }
       out.dash = [Math.round(m.x), Math.round(m.y)];
+    } else if (s.tiro) { // la flecha sale derecho hasta chocar con algo
+      const ca = Math.cos(m.pa), sa = Math.sin(m.pa); let largo = s.tiro;
+      for (let i = 8; i <= s.tiro; i += 8) if (!walkable(m.map, m.x + ca * i, m.y + sa * i)) { largo = i; break; }
+      for (const p of jugadores) { if (tranquilo(p)) continue; const t = (p.x - m.x) * ca + (p.y - m.y) * sa; if (t > 0 && t < largo && Math.abs((p.y - m.y) * ca - (p.x - m.x) * sa) < 7) out.pega.push(p); }
+      out.tiro = Math.round(largo);
     } else if (s.area) { for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - m.x, p.y - m.y) < s.area) out.pega.push(p); }
     else { const cx = m.x + Math.cos(m.pa) * s.alcance * 0.6, cy = m.y + Math.sin(m.pa) * s.alcance * 0.6;
       for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - cx, p.y - cy) < s.alcance * 0.75) out.pega.push(p); }
@@ -94,15 +101,18 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   }
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;
   if (obj && (tranquilo(obj) || Math.hypot(obj.x - m.x, obj.y - m.y) > SOMBRA_SIGUE * 1.3)) obj = null;
-  if (!obj) { let mejor = SOMBRA_VE * 1.2; for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
+  if (!obj) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
   m.sigue = obj ? obj.id : null;
   if (obj) { m.tx = obj.x; m.ty = obj.y; } else if (now >= m.vago) {
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 70); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 50); m.vago = now + 2500 + rnd() * 3000;
   }
-  const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), lejos = s.embiste ? s.embiste * 0.8 : s.alcance - 4;
+  const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), lejos = s.tiro ? s.tiro * 0.8 : s.embiste ? s.embiste * 0.8 : s.alcance - 4;
   if (obj && d <= lejos + 2 && now >= m.atk) { m.prep = now + s.prep; m.pa = Math.atan2(dy, dx); out.prepara = s.prep; out.a = m.pa; return out; }
-  const v = s.vel * (obj ? 1 : 0.5) * dt / 1000;
-  if (d > (obj ? lejos : 2)) {
+  const v = s.vel * (obj ? 1 : 0.5) * (m.prisa || 1) * dt / 1000;
+  if (obj && s.tiro && d < 46) { // el arquero no deja que te le acerques: retrocede
+    const k = -Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
+    if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; }
+  } else if (d > (obj ? lejos : 2)) {
     const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
     if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(m.map, nx, m.y) && !m.noPisa?.(nx, m.y)) m.x = nx; else if (walkable(m.map, m.x, ny) && !m.noPisa?.(m.x, ny)) m.y = ny; else m.vago = now;
   }

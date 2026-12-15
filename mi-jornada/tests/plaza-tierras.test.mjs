@@ -162,3 +162,23 @@ test('las hierbas curan un poco y en el taller se vuelven pociones', async () =>
   assert.ok(bag.some((it) => it.tpl === 'pocion_roja'));
   assert.ok(!bag.some((it) => it.tpl === 'hierba_bruma'), 'se gastaron las tres que quedaban');
 });
+
+test('el arquero dispara en línea desde lejos y retrocede si te le acercas; de noche las bestias ven más lejos', async () => {
+  const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
+  const x0 = 1500, y0 = 1200; let now = T0;
+  assert.ok(walkable('tierras', x0, y0) && walkable('tierras', x0 + 80, y0));
+  const a = nuevaSombra('a1', 'tierras', 'arquero', x0, y0, now - 2000); a.atk = 0;
+  const p = {id: 'p', x: x0 + 80, y: y0};
+  const r1 = pasoBestia(a, [p], now, 100);
+  assert.ok(r1.prepara > 0, 'avisa desde 80 de distancia');
+  now += r1.prepara + 1;
+  const r2 = pasoBestia(a, [p], now, 100);
+  assert.ok(r2.suelta && r2.tiro > 0 && r2.pega.includes(p), 'la flecha llega');
+  const b = nuevaSombra('a2', 'tierras', 'arquero', x0, y0, now); b.atk = now + 99999;
+  const q = {id: 'q', x: x0 + 20, y: y0};
+  pasoBestia(b, [q], now, 200);
+  assert.ok(b.x < x0, 'retrocede');
+  const z = nuevaSombra('z1', 'tierras', 'zombi', x0, y0, now); const lejos = {id: 'l', x: x0 + 150, y: y0};
+  pasoBestia(z, [lejos], now, 100); assert.equal(z.sigue, null, 'de día no la ve');
+  z.ve = 1.3; pasoBestia(z, [lejos], now, 100); assert.equal(z.sigue, 'l', 'de noche sí');
+});

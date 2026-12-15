@@ -328,9 +328,9 @@ function puntoBestia(room, p) {
   }
   return null;
 }
-function nuevaBestia(room, x, y, now) {
+function nuevaBestia(room, x, y, now, fija) {
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
-  const k = esNoche(now) && Math.random() < 0.22 ? 'alma' : pool[Math.floor(Math.random() * pool.length)];
+  const k = fija || (esNoche(now) && Math.random() < 0.22 ? 'alma' : pool[Math.floor(Math.random() * pool.length)]);
   const t = Math.min(4, Math.max(1, z.tier) + (nieblaEn(now) === z.k ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1);
@@ -363,6 +363,13 @@ function tierrasStep(room, now) {
       const pt = puntoBestia(room, p); if (!pt) break;
       const m = nuevaBestia(room, pt[0], pt[1], now); total++; cerca++;
       out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}});
+      const man = SOMBRAS[m.k].manada; // las que andan en manada traen compañía
+      if (man) for (let j = 1, n = man[0] + Math.floor(Math.random() * (man[1] - man[0] + 1)); j < n && total < BESTIAS_TIERRAS; j++) {
+        const a = Math.random() * 7, x = Math.round(m.x + Math.cos(a) * 22), y = Math.round(m.y + Math.sin(a) * 16);
+        if (!walkable('tierras', x, y) || zonaSegura(x, y)) continue;
+        const c = nuevaBestia(room, x, y, now, m.k); total++; cerca++;
+        out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(c)}});
+      }
     }
   }
   return out;
@@ -370,16 +377,17 @@ function tierrasStep(room, now) {
 const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRAS.spawn[1]);
 // Un paso de una bestia: si avisa, todos ven el aviso; si suelta el golpe, pega a quien siga ahí.
 function bestiaStep(room, m, now, dt, quieto) {
+  const noche = m.map === 'tierras' && esNoche(now); m.ve = noche ? 1.3 : 1; m.prisa = noche ? 1.1 : 1; // de noche ven más lejos y andan más ligero
   const out = [], r = pasoBestia(m, inMap(room, m.map), now, dt, Math.random, quieto);
   if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];
     for (const v of r.pega) {
-      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area ? 14 : 10;
+      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area ? 14 : s.tiro ? 8 : 10;
       const h = damage(room, m, v, m.dano || s.dano, now, [(v.x - m.x) / d * emp, (v.y - m.y) / d * emp]);
       if (h.hit) hits.push(h.hit); out.push(...h.out);
     }
-    out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {})}});
+    out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {}), ...(r.tiro ? {tiro: r.tiro} : {})}});
   }
   return out;
 }

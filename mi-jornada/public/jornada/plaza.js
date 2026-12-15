@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=1';
+import * as TZ from './plaza-tierras.js?v=2';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -178,9 +178,10 @@ function onMsg(m) {
       if (o && SOMBRAS[o.k]?.prep) { // bestia de las Tierras: el golpe sale donde avisó
         o.atkAt = t; o.pa = m.a; o.prepAt = 0; o.flip = Math.cos(m.a) < 0;
         if (m.dash) { o.x = o.tx = m.dash[0]; o.y = o.ty = m.dash[1]; trozos(o.x, o.y - 4, ['#c8b89a', '#8a7a5a'], 6, 0.6); }
-        if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); Audio.play('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
+        if (m.tiro) { addFx('flecha', o.x, o.y - 12, 160, {a: m.a, largo: m.tiro}); Audio.play('silbido', {vol: 0.5 * cerca(o.x, o.y), rate: 1.6}); }
+        else if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); Audio.play('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
         else addFx('tajo', o.x + Math.cos(m.a) * 10, o.y - 8, 220, {flip: o.flip});
-        Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
+        if (!m.tiro) Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
@@ -1881,6 +1882,12 @@ function drawFx(f, t) {
       break;
     }
     case 'llamas': for (let i = 0; i < 4; i++) drawFrame(ctx, 'item_fuego', f.x - 8 + (i - 1.5) * 8, f.y - 16 - Math.sin(k * Math.PI + i) * 4 - k * 6); break;
+    case 'flecha': { // la flecha cruza la línea que avisó, con una estela que se apaga
+      const ca = Math.cos(f.a), sa = Math.sin(f.a), hx = f.x + ca * f.largo * Math.min(1, k * 1.6), hy = f.y + sa * f.largo * Math.min(1, k * 1.6);
+      ctx.strokeStyle = `rgba(255,236,190,${0.55 * (1 - k)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.x + ca * 6, f.y + sa * 6); ctx.lineTo(hx, hy); ctx.stroke();
+      if (k < 0.62) { ctx.strokeStyle = '#5a3a24'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - ca * 7, hy - sa * 7); ctx.lineTo(hx, hy); ctx.stroke(); ctx.fillStyle = '#e8e2d0'; ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2); }
+      ctx.lineWidth = 1; break;
+    }
     case 'tajo': {
       ctx.strokeStyle = 'rgba(255,248,230,' + (1 - k) + ')'; ctx.lineWidth = 2; ctx.beginPath();
       const s = f.flip ? -1 : 1; ctx.arc(f.x - s * 10, f.y, 14, s > 0 ? -1.2 : Math.PI - 0.6, s > 0 ? 0.6 + k : Math.PI + 1.2 - k); ctx.stroke();

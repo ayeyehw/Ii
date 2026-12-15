@@ -81,7 +81,7 @@ export const BESTIAS_ZONA = {
   pradera: ['sombrita', 'zombi', 'zombi'],
   bruma: ['zombiRojo', 'sangre', 'sombra', 'zombiRojo'],
   quemada: ['demonio', 'orco', 'sangre', 'brasa'],
-  ruinas: ['orco', 'zombiPiedra', 'zombi', 'orco'],
+  ruinas: ['orco', 'zombiPiedra', 'arquero', 'orco', 'arquero'],
   cementerio: ['zombi', 'zombiPiedra', 'calavera', 'zombi'],
 };
 export const BESTIAS_TIERRAS = 34; // cuántos monstruos hay a la vez en todo el mapa

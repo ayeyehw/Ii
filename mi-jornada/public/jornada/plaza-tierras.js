@@ -76,7 +76,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     const k = (t - m.prepAt) / m.prepMs, al = 0.25 + 0.35 * k;
     ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al + 0.2 * Math.sin(t / 40)})`; ctx.fillStyle = `rgba(255,60,70,${al * 0.35})`; ctx.lineWidth = 1;
     if (s.area) { ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area * k, s.area * 0.55 * k, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area, s.area * 0.55, 0, 0, 7); ctx.stroke(); }
-    else if (s.embiste) { ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 4); ctx.lineTo(m.x + Math.cos(m.pa) * s.embiste, m.y - 4 + Math.sin(m.pa) * s.embiste); ctx.stroke(); ctx.setLineDash([]); }
+    else if (s.embiste || s.tiro) { const L = s.embiste || s.tiro * k; ctx.setLineDash(s.tiro ? [2, 4] : [3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 4); ctx.lineTo(m.x + Math.cos(m.pa) * L, m.y - 4 + Math.sin(m.pa) * L); ctx.stroke(); ctx.setLineDash([]); }
     else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
@@ -106,6 +106,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
       let an = m.moving ? 'walk' : 'idle', col = Math.floor((t + fase) / (m.moving ? 100 : 140)) % M[an][1];
       if (muerta) { an = 'death'; col = prog(t - muerta, 480, 4); }
       else if (herido) { an = 'hurt'; col = prog(t - (m.hurtUntil - 180), 180, 4); }
+      else if (s.tiro && M.attack03 && (avisa || ataca)) { an = 'attack03'; col = avisa ? prog(t - m.prepAt, m.prepMs, M.attack03[1] - 3) : Math.min(M.attack03[1] - 1, M.attack03[1] - 3 + prog(t - m.atkAt, 380, 3)); } // tensa el arco y suelta
       else if (ataca) { an = 'attack02'; col = prog(t - m.atkAt, 380, M.attack02[1]); }
       else if (avisa) { an = 'attack01'; col = prog(t - m.prepAt, m.prepMs + 150, M.attack01[1]); }
       const izq = m.face === 3 || (m.face !== 1 && m.flip);
