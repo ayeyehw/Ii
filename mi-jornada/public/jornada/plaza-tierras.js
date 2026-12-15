@@ -31,7 +31,7 @@ function blanco(img) {
 // Hojas de 72×46 del calabozo (orco, sangre, demonio, soldado).
 const SPR = {
   orco: {cx: 35, fy: 35, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [4, 4], death: [5, 4]},
-  soldado: {cx: 30, fy: 38, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [5, 4], death: [6, 4]},
+  soldado: {cx: 30, fy: 38, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], attack03: [4, 9], hurt: [5, 4], death: [6, 4]},
   sangre: {cx: 32, fy: 36, idle: [0, 6], walk: [1, 8], attack01: [2, 8], attack02: [3, 8], hurt: [4, 4], death: [5, 4]},
   demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
 };
@@ -80,8 +80,9 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
-  // charco de sombra
+  // charco de sombra (morado y vivo si nació en la niebla corrupta)
   const esc = s.escala || 1;
+  if (m.cor && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 260 + fase); ctx.fillStyle = `rgba(110,40,160,${0.35 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, (11 + k) * esc, (4 + k * 0.4) * esc, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(200,140,255,${0.4 + 0.3 * k})`; ctx.lineWidth = 1; ctx.stroke(); }
   ctx.fillStyle = 'rgba(20,12,30,.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 7 * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
   ctx.save();
   ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace;
@@ -116,6 +117,8 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     }
   }
   ctx.restore();
+  if (m.cor && !muerta) for (let i = 0; i < 3; i++) { const k = ((t / 1300) + i / 3 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = i % 2 ? '#d8a8ff' : '#9a4ad8'; ctx.fillRect(Math.round(m.x - 6 * esc + ((i * 53 + fase * 7) % (12 * esc)) + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 26 * esc), 2, 2); }
+  ctx.globalAlpha = 1;
   if (muerta || nace < 1) return true;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
   if (m.hp < m.max) {
@@ -256,7 +259,31 @@ export function dibujarNiebla(ctx, vista, t) {
 export function dibujarCieloTierras(ctx, W, H, t, me) {
   const ahora = Date.now();
   if (lunaRoja(ahora)) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(255,150,150)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.fillStyle = `rgba(160,20,30,${0.06 + 0.03 * Math.sin(t / 700)})`; ctx.fillRect(0, 0, W, H); }
+  const falta = lunaFalta(ahora); if (lunaRoja(ahora) || falta < 30000) dibujarLuna(ctx, W, H, t, lunaRoja(ahora) ? 1 : 1 - falta / 30000);
   if (me && zonaDe(me.x, me.y).k === nieblaEn(ahora)) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); g.addColorStop(0, 'rgba(40,10,60,0)'); g.addColorStop(1, 'rgba(40,10,60,.45)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+}
+
+// La luna roja: un disco de píxeles arriba a la derecha que se asoma medio minuto antes, y brasas que caen mientras dura.
+function dibujarLuna(ctx, W, H, t, k) {
+  const u = Math.max(2, Math.round(Math.min(W, H) / 180)), r = 9, cx = Math.round(W - u * 26), cy = Math.round(u * 30 + (1 - k) * u * 10);
+  ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.2);
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(200,30,40,${0.12 + 0.05 * Math.sin(t / 700)})`; ctx.beginPath(); ctx.arc(cx, cy, u * r * 2.2, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (d > r + 0.3) continue;
+    const crater = (x === -3 && y === -2) || (x === 2 && y === 3) || (x === 3 && y === -4) || (x === -2 && y === 4) || (x === 4 && y === 0);
+    ctx.fillStyle = crater ? '#7a1420' : d > r - 1.2 ? '#a81c2a' : x + y < -4 ? '#ff6a5a' : '#d9343c'; ctx.fillRect(cx + x * u, cy + y * u, u, u); }
+  if (k >= 1) for (let i = 0; i < 18; i++) { const sp = 0.04 + (i % 5) * 0.012, ph = ((t * sp / 100) + i * 0.137) % 1, x = ((i * 97.3) % 1) * W + Math.sin(t / 900 + i) * u * 6, y = ph * H;
+    ctx.globalAlpha = 0.7 * (1 - ph * 0.6); ctx.fillStyle = i % 3 ? '#ff5a4a' : '#ffb070'; ctx.fillRect(Math.round(x), Math.round(y), u, u); }
+  ctx.restore();
+}
+// Aura de la bendición: un anillo del color de la piedra a tus pies y motas que suben mientras dura.
+export function dibujarAura(ctx, me, t, bend) {
+  const b = BENDICIONES_MUNDO[bend?.k]; if (!b || !me || bend.hasta < Date.now()) return;
+  const queda = bend.hasta - Date.now(), parpa = queda < 15000 && Math.floor(t / 200) % 2; if (parpa) return; // avisa que se acaba
+  ctx.save(); ctx.strokeStyle = b.color; ctx.globalAlpha = 0.6 + 0.25 * Math.sin(t / 300); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(Math.round(me.x), Math.round(me.y), 10, 3.5, 0, 0, 7); ctx.stroke(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) { const k = ((t / 1100) + i / 4) % 1, a = i * 1.7 + t / 900; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = b.color; ctx.fillRect(Math.round(me.x + Math.cos(a) * 9), Math.round(me.y + Math.sin(a) * 3 - k * 22), 1, 1); }
+  ctx.restore();
 }
 
 // ---------- interfaz: nombre de la zona y minimapa ----------

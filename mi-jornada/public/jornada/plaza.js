@@ -26,8 +26,8 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=2';
-import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO} from './plaza-tierras.mjs';
+import * as TZ from './plaza-tierras.js?v=3';
+import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -178,7 +178,7 @@ function onMsg(m) {
       if (o && SOMBRAS[o.k]?.prep) { // bestia de las Tierras: el golpe sale donde avisó
         o.atkAt = t; o.pa = m.a; o.prepAt = 0; o.flip = Math.cos(m.a) < 0;
         if (m.dash) { o.x = o.tx = m.dash[0]; o.y = o.ty = m.dash[1]; trozos(o.x, o.y - 4, ['#c8b89a', '#8a7a5a'], 6, 0.6); }
-        if (m.tiro) { addFx('flecha', o.x, o.y - 12, 160, {a: m.a, largo: m.tiro}); Audio.play('silbido', {vol: 0.5 * cerca(o.x, o.y), rate: 1.6}); }
+        if (m.tiro) { addFx('flecha', o.x, o.y - 12, 160, {a: m.a, largo: m.tiro}); Audio.play('flecha', {vol: 0.6 * cerca(o.x, o.y)}); }
         else if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); Audio.play('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
         else addFx('tajo', o.x + Math.cos(m.a) * 10, o.y - 8, 220, {flip: o.flip});
         if (!m.tiro) Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
@@ -205,7 +205,7 @@ function onMsg(m) {
     case 'santuario': {
       if (m.falta) { toast(`La piedra todavía descansa. Vuelve en ${Math.ceil(m.falta / 60000)} min.`); break; }
       const sa = SANTUARIOS[m.i], b = BENDICIONES_MUNDO[m.k], p = S.players.get(m.id);
-      if (sa) { trozos(sa.x, sa.y - 12, [b.color, '#fffbe8'], 18, 1); S.tz.santuEn[m.i] = Date.now() + 300000; }
+      if (sa) { trozos(sa.x, sa.y - 12, [b.color, '#fffbe8'], 18, 1); addFx('pilar', sa.x, sa.y, 1100, {col: b.color}); S.tz.santuEn[m.i] = Date.now() + 300000; }
       if (m.id === S.me) { S.tz.bend = {k: m.k, hasta: Date.now() + m.ms}; floatText(b.nombre, p?.x ?? sa.x, (p?.y ?? sa.y) - 34, b.color, true); toast(b.txt); Audio.play('curar'); }
       break;
     }
@@ -1510,7 +1510,7 @@ function render(t) {
   const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (G.ground[S.map] && gw > 0 && gh > 0) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); }
   else ctx.drawImage(G.ground[S.map], 0, 0);
-  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); }
+  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); }
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1866,6 +1866,14 @@ function drawChick(c, t) {
   drawFrame(ctx, gold + (c.moving ? 2 + Math.floor(t / 110) % 4 : Math.floor(t / 500) % 2), c.x - 8, c.y - 15 - hop, c.flip);
   if (c.gold && Math.floor(t / 200) % 4 === 0) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(c.x + 5), Math.round(c.y - 14), 1, 1); }
 }
+// Lo que se oye afuera: un rumor al entrar a la niebla corrupta y un tambor lento mientras la luna está roja.
+function ambienteTierras(t) {
+  const me = meP(); if (!me || S.mode !== 'game') return;
+  const ahora = Date.now(), enNiebla = zonaDe(me.x, me.y).k === nieblaEn(ahora);
+  if (enNiebla && !S.tz.enNiebla) { Audio.play('secreto', {vol: 0.45, rate: 0.6}); shake(1, 300); }
+  S.tz.enNiebla = enNiebla;
+  if (lunaRoja(ahora) && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); }
+}
 function drawFx(f, t) {
   const k = Math.max(0, (t - f.start) / (f.until - f.start));
   switch (f.kind) {
@@ -1882,6 +1890,11 @@ function drawFx(f, t) {
       break;
     }
     case 'llamas': for (let i = 0; i < 4; i++) drawFrame(ctx, 'item_fuego', f.x - 8 + (i - 1.5) * 8, f.y - 16 - Math.sin(k * Math.PI + i) * 4 - k * 6); break;
+    case 'pilar': { // columna de luz que sube del santuario al rezar
+      const a = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8, w = 6 + 6 * (1 - k);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.5; ctx.fillStyle = f.col; ctx.fillRect(Math.round(f.x - w / 2), Math.round(f.y - 90), Math.round(w), 82);
+      ctx.globalAlpha = a * 0.8; ctx.fillRect(Math.round(f.x - 1), Math.round(f.y - 96), 2, 90); ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.ellipse(f.x, f.y - 4, 16 * (0.5 + k), 5 * (0.5 + k), 0, 0, 7); ctx.fill(); ctx.restore(); break;
+    }
     case 'flecha': { // la flecha cruza la línea que avisó, con una estela que se apaga
       const ca = Math.cos(f.a), sa = Math.sin(f.a), hx = f.x + ca * f.largo * Math.min(1, k * 1.6), hy = f.y + sa * f.largo * Math.min(1, k * 1.6);
       ctx.strokeStyle = `rgba(255,236,190,${0.55 * (1 - k)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.x + ca * 6, f.y + sa * 6); ctx.lineTo(hx, hy); ctx.stroke();
