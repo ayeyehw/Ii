@@ -300,8 +300,18 @@ export function dibujarNiebla(ctx, vista, t) {
   ctx.restore();
 }
 // Tinte de pantalla completo (se llama sin transformación). La luna roja tiñe todo; la niebla, solo si estás dentro.
+// Cada zona tiñe apenas el aire con su color; al cruzar de una a otra el tono se funde despacio.
+const TONO_ZONA = {afueras: [255, 255, 255, 0], pradera: [255, 220, 120, 0.05], bruma: [70, 110, 130, 0.1], quemada: [255, 90, 40, 0.07], ruinas: [90, 140, 150, 0.07], cementerio: [90, 80, 140, 0.09]};
+const tono = {c: null, t: 0};
+export function tonoZona(ctx, W, H, t, me) {
+  const z = TONO_ZONA[me ? zonaDe(me.x, me.y).k : 'afueras'] || TONO_ZONA.afueras, k = tono.c ? 1 - Math.exp(-Math.min(0.1, Math.max(0, (t - tono.t) / 1000)) * 1.2) : 1;
+  tono.c = (tono.c || z).map((v, i) => v + (z[i] - v) * k); tono.t = t;
+  const [r, g, b] = tono.c, a = tono.c[3] * (esNoche(Date.now()) ? 0.5 : 1); if (a < 0.004) return; // de noche, más tenue (la oscuridad manda)
+  ctx.fillStyle = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+}
 export function dibujarCieloTierras(ctx, W, H, t, me) {
   const ahora = Date.now();
+  tonoZona(ctx, W, H, t, me);
   if (lunaRoja(ahora)) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(255,150,150)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.fillStyle = `rgba(160,20,30,${0.06 + 0.03 * Math.sin(t / 700)})`; ctx.fillRect(0, 0, W, H); }
   const falta = lunaFalta(ahora); if (lunaRoja(ahora) || falta < 30000) dibujarLuna(ctx, W, H, t, lunaRoja(ahora) ? 1 : 1 - falta / 30000);
   if (me && zonaDe(me.x, me.y).k === nieblaEn(ahora)) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); g.addColorStop(0, 'rgba(40,10,60,0)'); g.addColorStop(1, 'rgba(40,10,60,.45)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }

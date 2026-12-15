@@ -57,6 +57,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Matas que se rozan**: al cruzar una mata de pasto o de flores en las Tierras se le sueltan unas briznas o pétalos, con un roce muy bajito.
 - **Otra vez, en su etapa**: «otra vez» al salir de una mazmorra de las Tierras vuelve a empezar en la etapa de ese arco (antes volvía a la primera).
 - **Polillas**: de noche revolotean dos o tres polillas pálidas alrededor de cada farol.
+- **El aire de cada zona**: cada zona tiñe apenas la pantalla con su color (dorado en la pradera, gris azulado en la bruma, rojizo en la ceniza, verde agua en las ruinas, violeta en el cementerio); al cruzar, el tono se funde despacio. De noche, más tenue.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
