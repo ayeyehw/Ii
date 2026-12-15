@@ -107,7 +107,8 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       if (m.obel) { S.tz.obel = m.obel; INTER.tierras = interactables('tierras'); }
-      if (MAPS[m.map]?.mundo) { TZ.cargarTierras(); resize(); }
+      if (MAPS[m.map]?.mundo) TZ.cargarTierras();
+      if (changed || MAPS[m.map]?.mundo) resize(); // el zoom depende del tamaño del mapa: al volver de las Tierras se recalcula (si no, la vista quedaba más ancha que la plaza)
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
       if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en su nido, al fondo del bosque.'), 1200); } }
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
