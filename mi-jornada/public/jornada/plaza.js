@@ -138,7 +138,7 @@ function onMsg(m) {
       break;
     }
     case 'bonus': toast(`Regalo del día: +${m.coins} monedas`, true, '', {icono: monedaIcono(), q: 4, rotulo: 'Obtenido'}); break;
-    case 'join': addPlayer(m.p); break;
+    case 'join': { const nuevo = !S.players.has(m.p?.id); addPlayer(m.p); if (nuevo && S.map === 'tierras' && m.p?.id !== S.me && m.p?.x != null) { trozos(m.p.x, m.p.y - 10, ['#ffffff', '#9fe0ff'], 8, 0.6); addFx('pilar', m.p.x, m.p.y, 500, {col: '#9fe0ff'}); } break; } // y quien llega aparece en luz
     case 'leave': { const q = S.players.get(m.id); S.players.delete(m.id); if (q && S.map === 'tierras' && m.id !== S.me) { trozos(q.x, q.y - 10, ['#ffffff', '#9fe0ff'], 8, 0.6); addFx('pilar', q.x, q.y, 500, {col: '#9fe0ff'}); } break; } // afuera, quien se va (a una mazmorra, de viaje) se deshace en luz
     case 'move': {
       const p = S.players.get(m.id); if (!p || m.id === S.me) return;
