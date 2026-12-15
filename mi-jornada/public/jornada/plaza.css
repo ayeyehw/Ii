@@ -52,10 +52,38 @@ body.en-juego .hud>*{pointer-events:auto}
 .aim{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:6px 8px 6px 14px;display:flex;gap:10px;align-items:center;font-weight:700}
 .aim .px-btn{padding:2px 10px}
 
-body:has(#novedades:not([hidden])) .toast{z-index:24}
-.toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-10px);background:var(--ink);color:var(--paper);border:3px solid var(--gold);padding:8px 14px;max-width:80vw;text-align:center;font-weight:700;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:30}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.gold{background:#5a3a10;color:#ffe7a0}
+body.inv-abierto .avisos{z-index:31}
+#menuBtn{position:relative}
+#menuBtn.con-nuevo::after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 1.5px #fff,0 1px 2px rgba(0,0,0,.4);animation:puntoLate 1.4s ease-in-out infinite}
+@keyframes puntoLate{50%{transform:scale(.75);opacity:.8}}
+
+/* avisos: franjas oscuras que se desvanecen hacia la derecha, sin cajas; la rareza va en la baldosa del ícono */
+body:has(#novedades:not([hidden])) .avisos{z-index:24}
+.avisos{position:fixed;left:env(safe-area-inset-left);top:max(110px,34vh);display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:min(330px,60vw);pointer-events:none;z-index:30}
+.aviso{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:3px 40px 3px 12px;color:#fff;font-size:14px;line-height:1.2;text-shadow:0 1px 2px rgba(0,0,0,.75);background:linear-gradient(90deg,rgba(12,10,18,.62),rgba(12,10,18,.42) 55%,rgba(12,10,18,0));animation:avisoEntra .28s cubic-bezier(.2,.8,.3,1) both}
+.aviso[data-r]{margin-top:18px}
+.aviso[data-r] + .aviso[data-r]{margin-top:0}
+.aviso[data-r] + .aviso[data-r] .rotulo{display:none}
+.aviso .rotulo{position:absolute;left:12px;top:-17px;font-size:12px;color:rgba(255,255,255,.82);text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.aviso .ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:3px;background:linear-gradient(160deg,#7d7f8f,#4f5162)}
+.aviso .ic canvas{width:20px;height:20px;image-rendering:pixelated}
+.aviso .ic.q2{background:linear-gradient(160deg,#5fa36a,#386b45)}
+.aviso .ic.q3{background:linear-gradient(160deg,#5a87c7,#36548d)}
+.aviso .ic.q4{background:linear-gradient(160deg,#a57ad0,#6a4b93)}
+.aviso .ic.q5{background:linear-gradient(160deg,#e8a64e,#b0632a)}
+.aviso .ic.punto{width:6px;height:6px;border-radius:0;transform:rotate(45deg);margin:0 4px;background:rgba(255,255,255,.85)}
+.aviso .ic.punto.q4,.aviso .ic.punto.q5{background:#ffd877}
+.aviso.gold span{color:#ffe7a0}
+.aviso i{font-style:normal;color:#ffd877}
+.aviso i:empty{display:none}
+.aviso.leg span{color:#ffd877;background:linear-gradient(90deg,#ffd877,#fff6cf,#ffb347,#ffd877);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:avisoLeg 1.4s linear infinite;text-shadow:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+.aviso.pulso{animation:avisoPulso .25s ease}
+.aviso.sale{animation:avisoSale .4s ease forwards}
+@keyframes avisoEntra{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@keyframes avisoSale{to{opacity:0;transform:translateX(-8px)}}
+@keyframes avisoPulso{40%{transform:translateX(5px)}}
+@keyframes avisoLeg{from{background-position:0 0}to{background-position:200% 0}}
+@media (prefers-reduced-motion:reduce){#menuBtn.con-nuevo::after{animation:none}.aviso,.aviso.pulso,.aviso.sale,.aviso.leg span{animation-duration:.01s}}
 
 .itempop{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(72px + env(safe-area-inset-bottom));width:270px;padding:10px;z-index:20}
 .itempop-head{display:flex;gap:8px;align-items:flex-start}
@@ -186,8 +214,6 @@ body:has(#novedades:not([hidden])) .toast{z-index:24}
 .arma-fila.golpe{animation:golpe-forja .5s steps(4)}
 @keyframes golpe-forja{0%{transform:translateX(-3px);background:#fff}50%{transform:translateX(3px)}100%{transform:none}}
 
-.toast.leg{background:linear-gradient(90deg,#5a3a10,#8a5a14,#5a3a10);background-size:200% 100%;animation:toastLeg 1.2s linear infinite;border-color:#ffd84a;color:#fff3c0;text-shadow:0 0 6px #ffb347}
-@keyframes toastLeg{from{background-position:0 0}to{background-position:200% 0}}
 .arma-fila small.poder{display:block;color:#e6a83a;font-weight:700}
 .arma-fila.leg{box-shadow:inset 0 0 0 2px #e6a83a,0 0 10px rgba(255,190,60,.35)}
 /* nivel y experiencia en el HUD */

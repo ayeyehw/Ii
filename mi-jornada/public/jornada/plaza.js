@@ -130,7 +130,7 @@ function onMsg(m) {
       renderHud(); if (!$('coleccion').hidden) renderCollection(); if (!$('fuente').hidden) renderWish(); if (!$('herrero').hidden) renderHerrero();
       break;
     }
-    case 'bonus': toast(`Regalo del día: +${m.coins} monedas`, true); break;
+    case 'bonus': toast(`Regalo del día: +${m.coins} monedas`, true, '', {icono: monedaIcono(), q: 4, rotulo: 'Obtenido'}); break;
     case 'join': addPlayer(m.p); break;
     case 'leave': S.players.delete(m.id); break;
     case 'move': {
@@ -171,7 +171,7 @@ function onMsg(m) {
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
     case 'encargos': { const antes = S.encargos; S.encargos = m.l; if (!$('encargos').hidden) renderEncargos(); if (antes.length && m.l.some((e, i) => antes[i] && e.h > antes[i].h && e.h < e.n)) { const e = m.l.find((x, i) => antes[i] && x.h > antes[i].h); if (e && e.k !== 'golpes' && e.k !== 'monedas') toast(`${e.txt}: ${e.h} / ${e.n}`); } break; }
     case 'encargoListo': { const v = VECINOS.find((x) => x.id === m.v); toast(`¡Encargo listo! Ve al Mercadillo donde ${v?.nombre || 'el vecino'} a cobrar.`, true); Audio.play('p-logro'); break; }
-    case 'encargoPago': { const me2 = meP(), v = VECINOS.find((x) => x.id === m.v); Audio.play('victoria'); S.flash = {start: t, dur: 220, color: '#fff3a0'}; shake(4, 260); if (me2) { floatText('¡Gracias!', me2.x, me2.y - 46, '#fff3a0', true); trozos(me2.x, me2.y - 20, ['#f7c548', '#fff3a0', '#e6a83a'], 24, 1.2); } if (v) toast(`${v.nombre} te pagó ${m.monedas} monedas.`, true); break; }
+    case 'encargoPago': { const me2 = meP(), v = VECINOS.find((x) => x.id === m.v); Audio.play('victoria'); S.flash = {start: t, dur: 220, color: '#fff3a0'}; shake(4, 260); if (me2) { floatText('¡Gracias!', me2.x, me2.y - 46, '#fff3a0', true); trozos(me2.x, me2.y - 20, ['#f7c548', '#fff3a0', '#e6a83a'], 24, 1.2); } if (v) toast(`${v.nombre} te pagó ${m.monedas} monedas.`, true, '', {icono: monedaIcono(), q: 4, rotulo: 'Obtenido'}); break; }
     case 'cofre': toast(`¡Apareció un cofre dorado en el ${m.nombre}!`, true); Audio.play('secreto'); break;
     case 'pueblo': onPueblo(m); break;
     case 'grupos': S.grupos = m.list || []; if (!$('grupo').hidden) renderGrupo(); break;
@@ -265,11 +265,11 @@ function onMsg(m) {
     case 'gift': toast(`${m.from} te regaló una rosa` + (m.n > 1 ? ` · llevas ${m.n}` : ''), true); Audio.play('brillo'); Audio.play('curar', {vol: 0.6}); renderHearts(); break;
     case 'full': toast('Tu mochila está llena.'); Audio.play('error'); break;
     case 'aviso': if (m.txt) toast(m.txt); Audio.play('error'); break;
-    case 'desmontado': { const me2 = meP(); toast(`Desmontaste ${TEMPLATES[m.tpl]?.name || 'el objeto'}${m.n > 1 ? ' x' + m.n : ''}: +${m.monedas} monedas.`); if (me2) trozos(me2.x, me2.y - 18, ['#c9a26a', '#8a5a34', '#f7c548'], 10, 0.8); break; }
+    case 'desmontado': { const me2 = meP(); toast(`Desmontaste ${TEMPLATES[m.tpl]?.name || 'el objeto'}${m.n > 1 ? ' x' + m.n : ''}: +${m.monedas} monedas.`, false, '', {icono: monedaIcono(), q: 1, rotulo: 'Obtenido'}); if (me2) trozos(me2.x, me2.y - 18, ['#c9a26a', '#8a5a34', '#f7c548'], 10, 0.8); break; }
     case 'armeria': S.armeria = m; if (!$('herrero').hidden) renderHerrero(); break;
-    case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true); Audio.play('moneda'); break;
-    case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true); $('toast').classList.add('leg'); Audio.play('legendario'); break; }
-    case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5); Audio.play(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
+    case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); Audio.play('moneda'); break;
+    case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true, 'leg', {icono: iconoDe(m.tpl), q: 5}); Audio.play('legendario'); break; }
+    case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); Audio.play(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
     case 'nivelReq': toast(`Necesitas nivel ${m.n}.`); Audio.play('error'); break;
     case 'kicked': netState('bad'); toast('Un administrador te sacó de la plaza por un rato.'); break;
   }
@@ -1894,6 +1894,7 @@ function drawMenu(t) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(Math.round(bx + u), Math.round(by + u * 2), Math.round(bw), Math.round(bh));
       pixelBox(ctx, bx, by, bw, bh, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'});
       pixelText(ctx, it.label, W / 2, by + bh * 0.7, u * 6, {fill: '#2a1c28', stroke: null});
+      if (it.id === 'novedades' && hayNovedades()) { const pu = Math.sin(t / 260) > 0 ? u * 3 : u * 2.5; ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(bx + bw - u * 7 - u), Math.round(by + u * 2 - u), Math.round(pu + u * 2), Math.round(pu + u * 2)); ctx.fillStyle = '#e0464f'; ctx.fillRect(Math.round(bx + bw - u * 7), Math.round(by + u * 2), Math.round(pu), Math.round(pu)); }
       if (sel) drawIcon(ctx, 'flecha', bx - u * 8 + Math.round(Math.sin(t / 150) * u), by + bh / 2 - u * 3.5, u);
       return {id: it.id, x: bx / dpr, y: by / dpr, w: bw / dpr, h: bh / dpr};
     });
@@ -2481,8 +2482,29 @@ addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); S.keys.delete(
 addEventListener('blur', () => { S.keys.clear(); S.carga = null; S.mantiene = false; });
 
 // ---------- interfaz ----------
-let toastT = 0;
-function toast(text, gold = false) { const el = $('toast'); el.textContent = text; el.className = 'toast show' + (gold ? ' gold' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200); }
+// Avisos: franjas oscuras casi transparentes a media altura a la izquierda, que entran deslizando y se apagan solas.
+// Sin cajas ni bordes. La rareza se ve en la baldosa del ícono. o.icono: canvas del objeto; o.q: calidad 0-5; o.rotulo: 'Obtenido'.
+// El mismo aviso repetido suma ×2 en vez de apilarse.
+const AVISOS_MAX = 4;
+const iconoDe = (tpl) => { const t = TEMPLATES[tpl]; return t ? (t.icon ? iconoObj(t.icon, 32) : frameCanvas(t.atlas || 'item_' + tpl, 2)) : null; };
+const monedaIcono = () => frameCanvas('item_moneda', 2);
+function toast(text, gold = false, extra = '', o = {}) {
+  const box = $('toasts'); if (!box) return null;
+  const vida = (el) => { clearTimeout(el._t); el._t = setTimeout(() => quitarAviso(el), Math.min(6500, 2600 + text.length * 40)); };
+  for (const el of box.children) if (el.dataset.t === text && !el.classList.contains('sale')) {
+    const n = (+el.dataset.n || 1) + 1; el.dataset.n = n; el.querySelector('i').textContent = '×' + n;
+    el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso'); vida(el); return el;
+  }
+  const el = document.createElement('div'), sp = document.createElement('span'), n = document.createElement('i'), q = o.q ?? (gold ? 4 : -1);
+  el.className = 'aviso' + (gold ? ' gold' : '') + (extra ? ' ' + extra : ''); el.dataset.t = text; sp.textContent = text;
+  if (o.rotulo) { el.dataset.r = o.rotulo; const r = document.createElement('small'); r.className = 'rotulo'; r.textContent = o.rotulo; el.append(r); }
+  const ic = document.createElement('b'); ic.className = 'ic' + (o.icono ? ' q' + Math.max(0, q) : ' punto q' + Math.max(0, q)); if (o.icono) ic.append(o.icono);
+  el.append(ic, sp, n); box.append(el); vida(el);
+  const vivos = [...box.children].filter((x) => !x.classList.contains('sale'));
+  for (const x of vivos.slice(0, Math.max(0, vivos.length - AVISOS_MAX))) quitarAviso(x);
+  return el;
+}
+function quitarAviso(el) { if (el.classList.contains('sale')) return; clearTimeout(el._t); el.classList.add('sale'); setTimeout(() => el.remove(), 260); }
 function netState(cls) { $('netDot').className = 'dot ' + cls; }
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceChildren(iconCanvas(el.dataset.icon, el.tagName === 'I' ? 2 : 3));
 const CORAZONES = new Image(); CORAZONES.onload = () => { const b = $('hearts'); if (b) b.dataset.hp = ''; renderHearts(); }; CORAZONES.src = './calabozo/corazones.png?v=1';
@@ -2603,12 +2625,11 @@ function renderNovedades() {
     caja.append(a);
   }
   try { localStorage.setItem(NOV_VISTO, ULTIMA); } catch {}
+  novedadesAlEntrar();
 }
-function novedadesAlEntrar() {
-  if (ARMERIA) return;
-  let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {}
-  if (pendientes(visto).length) setTimeout(() => { if (S.mode === 'game') openSheet('novedades'); }, 700);
-}
+// Novedades sin cartel encima: un puntito que late en el botón del menú (y junto a "Novedades" en el menú) hasta que las leas.
+function hayNovedades() { if (ARMERIA) return false; let visto = null; try { visto = localStorage.getItem(NOV_VISTO); } catch {} return pendientes(visto).length > 0; }
+function novedadesAlEntrar() { $('menuBtn').classList.toggle('con-nuevo', hayNovedades()); }
 const M_PLAZA = './temporal/gt/m-plaza.mp3?v=1', M_TIENDA = './temporal/gt/m-tienda.mp3?v=1';
 new MutationObserver(() => Audio.tema($('herrero').hidden ? M_PLAZA : M_TIENDA)).observe($('herrero'), {attributes: true, attributeFilter: ['hidden']});
 function closeSheets() { for (const s of document.querySelectorAll('.sheet')) s.hidden = true; }
@@ -2707,7 +2728,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=24').then((m) => { invMod = m; m.initInv({S, send, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=25').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

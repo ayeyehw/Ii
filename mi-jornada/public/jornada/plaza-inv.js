@@ -258,7 +258,7 @@ function pick(item, key = null) {
 function act(msg) { CTX.send(msg); sel = null; confirma = null; draw(); }
 function equip(item, key) { act({t: 'equip', uid: item.uid, slot: key}); }
 function unequip(item) { if (BAG.length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
-function note(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.className = 'toast show'; clearTimeout(note.t); note.t = setTimeout(() => (t.className = 'toast'), 1800); }
+function note(msg) { CTX?.toast?.(msg); }
 
 function onDown(e) {
   e.preventDefault(); e.stopPropagation();
