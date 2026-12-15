@@ -28,7 +28,7 @@ export const MAPS = {
     sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60], [132, 0, 36, 70]],
     spawn: [240, 224],
     exits: [
-      {x: 132, y: 0, w: 36, h: 14, to: 'tierras', tx: 1200, ty: 728, label: 'Tierras Calladas'},
+      {x: 132, y: 0, w: 36, h: 22, to: 'tierras', tx: 1200, ty: 728, label: 'Tierras Calladas'},
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
       {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
       {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
@@ -180,7 +180,7 @@ function baldes(mapId) {
 }
 export function walkable(mapId, x, y) {
   if (!MAPS[mapId] || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  if (x < EDGE + 4 || x > mapW(mapId) - EDGE - 4 || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
+  if (x < EDGE || x > mapW(mapId) - EDGE || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
   const lista = MAPS[mapId].w ? baldes(mapId).get(Math.floor(x / BALDE) + ',' + Math.floor(y / BALDE)) || [] : blocks(mapId);
   for (const [bx, by, bw, bh] of lista) {
     if (x > bx - RADIUS && x < bx + bw + RADIUS && y > by - 2 && y < by + bh + 2) return false;

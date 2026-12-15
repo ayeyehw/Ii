@@ -122,3 +122,11 @@ test('pegarle a una bestia mientras avisa su golpe es un contragolpe: crítico, 
   assert.equal(m.prep, 0, 'se le cortó el ataque');
   assert.ok(m.atk >= now + 900, 'queda quieta un momento');
 });
+
+test('cada salida de cada mapa se puede pisar (si no, no habría cómo cruzarla)', () => {
+  for (const [id, m] of Object.entries(MAPS)) for (const e of m.exits || []) {
+    let ok = false;
+    for (let x = Math.ceil(e.x); x <= e.x + e.w && !ok; x++) for (let y = Math.ceil(e.y); y <= e.y + e.h && !ok; y++) ok = walkable(id, x, y);
+    assert.ok(ok, `${id} → ${e.to}`);
+  }
+});
