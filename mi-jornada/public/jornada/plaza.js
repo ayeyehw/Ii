@@ -1,7 +1,7 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
-import {costoForja, MAX_FORJA, RECETAS, cuantoHay} from './plaza-forja.mjs';
+import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=26';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=18';
@@ -1764,13 +1764,13 @@ function renderHerrero() {
     return;
   }
   if (S.herTab === 'taller') {
-    const bag = S.bag || [], mad = cuantoHay(bag, 'madera'), min = cuantoHay(bag, 'mineral');
-    $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${mad} madera · ${min} mineral`;
+    const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
+    $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${hay.madera} madera · ${hay.mineral} mineral · ${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`;
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
-      b.disabled = mad < r.madera || min < r.mineral || (S.coins ?? 0) < r.monedas;
+      b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
       b.onclick = () => { Audio.play('click'); send({t: 'fabricar', tpl: r.tpl}); };
-      const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, `${r.monedas} monedas`].filter(Boolean).join(' · ');
+      const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
       const fila = filaArma(r.tpl, t.name, pide, b);
       if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
       box.append(fila);

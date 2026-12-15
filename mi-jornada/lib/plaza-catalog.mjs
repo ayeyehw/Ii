@@ -93,7 +93,7 @@ pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 
 pila('trigo', 'Trigo', 'material', 'cultivos', 1, 'trigo');
 pila('madera', 'Madera', 'material', 'naturaleza', 1, 'madera');
 pila('mineral', 'Mineral de hierro', 'material', 'naturaleza', 1, 'mineral', {precio: 2});
-pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
+pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
 pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
 pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});
 // ── Semillas, coleccionables, llaves, recetas, basura ──

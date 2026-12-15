@@ -17,14 +17,16 @@ export const multForja = (f) => Math.round((1 + nivel(f) * 0.08) * 100) / 100;
 // Cómo se ve: 0 normal, 1 con brillo (+5), 2 forja maestra (+10).
 export const brilloForja = (f) => (nivel(f) >= 10 ? 2 : nivel(f) >= 5 ? 1 : 0);
 
-// Taller del herrero: con la madera y el mineral que se juntan en las Tierras se arman cosas del catálogo.
+// Taller del herrero: con la madera, el mineral y las hierbas que se juntan en las Tierras se arman cosas del catálogo.
 // Las monedas completan lo que vale el objeto, así fabricar y desmontar nunca deja ganancia.
-const MAT = {madera: 1, mineral: 2}; // lo que paga el desmontaje por cada uno
-const receta = (tpl, madera, mineral, precio) => ({tpl, madera, mineral, monedas: Math.max(1, precio - madera * MAT.madera - mineral * MAT.mineral)});
+export const MATERIALES = [['madera', 'madera'], ['mineral', 'mineral'], ['hierba', 'hierba_bruma']]; // campo de la receta, objeto que se gasta
+const MAT = {madera: 1, mineral: 2, hierba: 1}; // lo que paga el desmontaje por cada uno
+const receta = (tpl, madera, mineral, precio, hierba = 0) => ({tpl, madera, mineral, hierba, monedas: Math.max(1, precio - madera * MAT.madera - mineral * MAT.mineral - hierba * MAT.hierba)});
 export const RECETAS = [
   receta('honda', 2, 0, 4), receta('espada_palo', 3, 0, 4), receta('lanza_cana', 4, 0, 10), receta('arco_rama', 5, 0, 10),
   receta('baston_aprendiz', 5, 0, 10), receta('hacha_lenador', 4, 1, 10), receta('espada_hierro', 2, 5, 28),
   receta('ballesta', 5, 4, 28), receta('yelmo_hierro', 0, 6, 28),
+  receta('pocion_roja', 0, 0, 3, 3), receta('pocion_verde', 0, 0, 3, 3), receta('pocion_azul', 0, 1, 8, 4),
 ];
 // Cuánto de un material hay en la mochila (sumando pilas).
 export const cuantoHay = (items, tpl) => items.reduce((a, it) => a + (it.tpl === tpl && it.lugar === 'mochila' ? it.n || 1 : 0), 0);

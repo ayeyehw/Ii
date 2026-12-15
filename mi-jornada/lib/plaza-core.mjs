@@ -9,7 +9,7 @@ import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas,
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
-import {costoForja, RECETAS, cuantoHay} from './plaza-forja.mjs';
+import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA} from './plaza-descenso.mjs';
@@ -1305,12 +1305,12 @@ export function handle(room, connId, msg, now) {
       const r = RECETAS.find((x) => x.tpl === msg.tpl), no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}]);
       if (!r || !TEMPLATES[r.tpl]) return done([]);
       const bag = bagOf(room, p.owner), items = [...bag.values()];
-      if (cuantoHay(items, 'madera') < r.madera || cuantoHay(items, 'mineral') < r.mineral) return no('material', 'Te falta material.');
+      if (MATERIALES.some(([k, tpl]) => cuantoHay(items, tpl) < r[k])) return no('material', 'Te falta material.');
       if (f.coins < r.monedas) return no('falta', 'Te faltan monedas.');
       if (!canAdd(room, p.owner, r.tpl)) return full(r.tpl);
       const it = rollItem(r.tpl, {now, por: p.name, serials: room.serials});
       if (!it) return done([]);
-      for (const [mat, n] of [['madera', r.madera], ['mineral', r.mineral]]) for (let i = 0; i < n; i++) { const x = [...bag.values()].find((o) => o.tpl === mat && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); }
+      for (const [k, mat] of MATERIALES) for (let i = 0; i < r[k]; i++) { const x = [...bag.values()].find((o) => o.tpl === mat && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); }
       f.coins -= r.monedas; hist(it, 'Hecha en el taller del herrero');
       if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
       return done([{to: 'self', msg: {t: 'fabricado', it: pubInst(it)}}, meMsg(room, p)]);
@@ -1403,7 +1403,7 @@ export function handle(room, connId, msg, now) {
         return done([fx({gold}), {to: 'map', map: p.map, msg: {t: 'chick', c: pubChick(c, now)}}, meMsg(room, p)]);
       }
       if (it.tpl === 'diamante') { takeOne(room, p.owner, it.uid); f.coins += tp.precio; return done([fx(), meMsg(room, p)]); }
-      if (tp.uso === 'curar') { takeOne(room, p.owner, it.uid); p.hp = maxOf(p); p.lastHit = 0; return done([fx({hp: p.hp}), meMsg(room, p)]); }
+      if (tp.uso === 'curar') { takeOne(room, p.owner, it.uid); p.hp = tp.cura ? Math.min(maxOf(p), p.hp + tp.cura) : maxOf(p); p.lastHit = 0; return done([fx({hp: p.hp}), meMsg(room, p)]); }
       if (tp.uso === 'rapido' || tp.uso === 'gigante') { takeOne(room, p.owner, it.uid); return done([fx(), meMsg(room, p)]); } // efecto en el navegador
       return done([]);
     }

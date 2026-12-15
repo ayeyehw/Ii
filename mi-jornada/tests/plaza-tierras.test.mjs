@@ -135,7 +135,7 @@ test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja 
   const {RECETAS} = await import('../lib/plaza-forja.mjs');
   const {TEMPLATES} = await import('../lib/plaza-catalog.mjs');
   const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
-  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(r.madera + 2 * r.mineral + r.monedas >= TEMPLATES[r.tpl].precio, r.tpl); }
+  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(r.madera + 2 * r.mineral + r.hierba + r.monedas >= TEMPLATES[r.tpl].precio, r.tpl); }
   const {room, p} = entrar(); const now = T0 + 5000;
   core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now);
   const tieneEspada = () => [...bagOf(room, 'o1').values()].some((it) => it.tpl === 'espada_hierro');
@@ -147,4 +147,18 @@ test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja 
   const quedan = (k) => [...bagOf(room, 'o1').values()].filter((it) => it.tpl === k).reduce((a, it) => a + it.n, 0);
   assert.equal(quedan('madera'), 1); assert.equal(quedan('mineral'), 0);
   assert.equal(out.find((o) => o.msg?.t === 'me').msg.coins, 60 - 16); // empieza con 60
+});
+
+test('las hierbas curan un poco y en el taller se vuelven pociones', async () => {
+  const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
+  const {room, p} = entrar(); const now = T0 + 5000;
+  const h = rollItem('hierba_bruma', {now}); h.n = 4; assert.ok(addItem(room, 'o1', h));
+  p.hp = 1;
+  core.handle(room, 'c1', {t: 'use', uid: h.uid}, now);
+  assert.equal(p.hp, 3, 'una hierba cura dos');
+  const out = core.handle(room, 'c1', {t: 'fabricar', tpl: 'pocion_roja'}, now + 1000);
+  assert.ok(out.some((o) => o.msg?.t === 'fabricado'));
+  const bag = [...bagOf(room, 'o1').values()];
+  assert.ok(bag.some((it) => it.tpl === 'pocion_roja'));
+  assert.ok(!bag.some((it) => it.tpl === 'hierba_bruma'), 'se gastaron las tres que quedaban');
 });
