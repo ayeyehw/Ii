@@ -269,6 +269,11 @@ function dibujarSantuario(ctx, s, t, gastado) {
   if (!gastado) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col; ctx.globalAlpha = 0.15 + k * 0.15; ctx.beginPath(); ctx.ellipse(x, fy, 9, 11, 0, 0, 7); ctx.fill(); ctx.restore(); }
   ctx.fillStyle = gastado ? '#3a3448' : col; ctx.fillRect(x - 2, fy - 3, 4, 6); ctx.fillRect(x - 1, fy - 5, 2, 2);
   ctx.fillStyle = gastado ? '#2a2436' : '#fffbe8'; ctx.fillRect(x - 1, fy, 2, 2);
+  if (!gastado) for (let i = 0; i < 4; i++) { // chispas de su color que suben despacio desde la llama
+    const q = ((t / 2200) + i / 4 + s.x * 0.001) % 1; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.8; ctx.fillStyle = i % 2 ? col : '#fffbe8';
+    ctx.fillRect(Math.round(x + Math.sin(q * 7 + i * 2) * (3 + i)), Math.round(fy - 6 - q * 20), 1, 1);
+  }
+  ctx.globalAlpha = 1;
 }
 function dibujarFragmento(ctx, f, t, leido) {
   const x = Math.round(f.x), y = Math.round(f.y), b = Math.round(Math.sin(t / 500 + f.id) * 1.5);
