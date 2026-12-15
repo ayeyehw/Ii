@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=7';
+import * as TZ from './plaza-tierras.js?v=8';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -1601,6 +1601,7 @@ function render(t) {
   // ambiente: motas junto al portal y luciérnagas en el bosque de noche
   cargarPv();
   if (S.map === PORTAL.map) dibujarPv(ctx, 'motas', PORTAL.x, PORTAL.y - 18, t, {loop: true, alpha: 0.8});
+  if (S.map === 'tierras') TZ.aireTierras(ctx, vista, t);
   if (S.map === 'tierras') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of TZ.lucesBosque(vista)) dibujarPv(ctx, 'luciernagas', fx2, fy2, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   if (S.map === 'bosque' || S.map === 'huerto' || S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos

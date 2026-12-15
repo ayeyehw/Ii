@@ -396,3 +396,23 @@ export function lucesBosque(vista) {
   }
   return out;
 }
+// El aire de cada zona: brasas que suben en la Tierra Quemada, jirones de bruma en el bosque, fuegos fatuos en el
+// cementerio, polvo que cae en las ruinas y polen en la pradera. Siempre en los mismos lugares, se mueven en el sitio.
+const AIRE = {
+  quemada: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (1800 + (h >> 3) % 900)) + i / 3 + (h % 97) / 97) % 1, px = x + i * 23 + Math.sin(t / 500 + i + h) * 3; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9; ctx.fillStyle = i % 2 ? '#ff8a3a' : '#ffd07a'; ctx.fillRect(Math.round(px), Math.round(y - k * 46), 1, 1); } },
+  bruma: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 9000) + i / 2 + (h % 89) / 89) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.35; ctx.fillStyle = '#e4eaff'; ctx.fillRect(Math.round(x - 20 + k * 60), Math.round(y + i * 26 + Math.sin(t / 1400 + i) * 3), 20, 2); ctx.fillRect(Math.round(x - 16 + k * 60), Math.round(y + i * 26 - 1 + Math.sin(t / 1400 + i) * 3), 8, 1); } },
+  cementerio: (ctx, x, y, t, h) => { const f = Math.sin(t / 700 + h) * 0.5 + 0.5, px = Math.round(x + Math.sin(t / 1900 + h) * 10), py = Math.round(y + Math.sin(t / 1300 + h * 2) * 5); ctx.globalAlpha = 0.18 + 0.2 * f; ctx.fillStyle = '#8affd8'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 0.6 + 0.4 * f; ctx.fillStyle = '#e8fff6'; ctx.fillRect(px - 1, py - 1, 2, 2); },
+  ruinas: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (5200 + (h >> 4) % 1500)) + i / 3 + (h % 83) / 83) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.5; ctx.fillStyle = '#e6dcc0'; ctx.fillRect(Math.round(x + i * 19 + Math.sin(t / 900 + i) * 4), Math.round(y - 30 + k * 40), 1, 1); } },
+  pradera: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 6400) + i / 2 + (h % 71) / 71) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.55; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(x + k * 40 + i * 15), Math.round(y + Math.sin(t / 600 + i + h) * 6), 1, 1); } },
+};
+export function aireTierras(ctx, vista, t) {
+  const [vx, vy, vw, vh] = vista, P = 110;
+  ctx.save();
+  for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
+    const h = ((gx * 2654435761) ^ (gy * 40503)) >>> 0, x = gx + (h % 80) + 15, y = gy + ((h >>> 11) % 80) + 15;
+    if (zonaSegura(x, y)) continue;
+    const z = zonaDe(x, y).k, f = AIRE[z]; if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
+    f(ctx, x, y, t, h);
+  }
+  ctx.restore();
+}
