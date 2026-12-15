@@ -20,7 +20,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Críticos afuera**: +8 % de probabilidad de crítico en las Tierras.
 - **Recolección**: árboles (madera), vetas (mineral de hierro), hierbas y cristales. Reaparecen solos. Los cristales van a la forja; la madera, el mineral y las hierbas, al taller del herrero (armas, un yelmo y tres pociones). Una hierba sola cura dos corazones.
 - **Bestias por zona**: el arquero hundido de las Ruinas dispara en línea desde lejos y retrocede si te acercas; los zombis rabiosos del Bosque de Bruma andan en manada de dos o tres.
-- **Noche y día**: siguen la hora de Chile. De noche salen almas en pena y todas las bestias ven más lejos y andan más ligero. Al amanecer, las almas que quedan se deshacen en luz. De noche, de vez en cuando, cruza una estrella fugaz.
+- **Noche y día**: siguen la hora de Chile. De noche salen almas en pena y todas las bestias ven más lejos y andan más ligero. Al amanecer, las almas que quedan se deshacen en luz. De noche, de vez en cuando, cruza una estrella fugaz. De día vuelan mariposas por la pradera.
 - **Santuarios**: 3, cada uno da una bendición (filo, piel, prisa) por un rato; se puede usar cada cinco minutos. Al rezar sube un pilar de luz y mientras dura llevas un anillo de su color a los pies (parpadea cuando se acaba). Las bestias no pisan la luz de un santuario.
 - **Niebla corrupta**: cada diez minutos cubre una zona distinta y sube un nivel su dificultad. Las bestias que nacen en ella llevan un charco morado y motas que suben; al entrar a la zona se oye un rumor.
 - **Fragmentos de historia**: pergaminos repartidos por el mapa; se guardan en el teléfono. Cuando hay uno sin leer a pocos pasos, un fuego fatuo va y vuelve hacia él.

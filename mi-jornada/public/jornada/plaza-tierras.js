@@ -457,7 +457,18 @@ function cenizaRoja(ctx, x, y, t, h) {
     ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; ctx.fillStyle = i ? '#ff6a5a' : '#c8283a'; ctx.fillRect(px, py, 2, 1); ctx.fillRect(px + (k > 0.5 ? 1 : 0), py + 1, 1, 1);
   }
 }
-export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now())) {
+// mariposas de día en la pradera: vuelan en curvas lentas y aletean
+function mariposa(ctx, x, y, t, h) {
+  const ph = (h % 1000) / 160, px = Math.round(x + Math.sin(t / 2300 + ph) * 26 + Math.sin(t / 700 + ph) * 5), py = Math.round(y + Math.sin(t / 1700 + ph * 2) * 12 - Math.abs(Math.sin(t / 380 + ph)) * 4);
+  const abre = Math.sin(t / 70 + ph) > 0, col = ['#f7a8d0', '#fff6e0', '#a8d8ff'][h % 3];
+  ctx.globalAlpha = 0.9; ctx.fillStyle = col;
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(px - 1, Math.round(y + 14), 3, 1); // su sombrita en el pasto
+  ctx.fillStyle = col;
+  if (abre) { ctx.fillRect(px - 3, py - 1, 3, 2); ctx.fillRect(px + 1, py - 1, 3, 2); ctx.fillRect(px - 2, py + 1, 2, 1); ctx.fillRect(px + 1, py + 1, 2, 1); }
+  else { ctx.fillRect(px - 1, py - 2, 1, 3); ctx.fillRect(px + 1, py - 2, 1, 3); }
+  ctx.fillStyle = '#3a2a2a'; ctx.fillRect(px, py - 1, 1, 3);
+}
+export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now()), noche = esNoche(Date.now())) {
   const [vx, vy, vw, vh] = vista, P = 110;
   ctx.save();
   for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
@@ -465,6 +476,10 @@ export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now())) {
     if (zonaSegura(x, y)) continue;
     const z = zonaDe(x, y).k, f = AIRE[z]; if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
     f(ctx, x, y, t, h);
+  }
+  if (!noche) for (let gy = Math.floor(vy / 120) * 120; gy < vy + vh + 120; gy += 120) for (let gx = Math.floor(vx / 120) * 120; gx < vx + vw + 120; gx += 120) {
+    const h = ((gx * 19349663) ^ (gy * 83492791)) >>> 0, x = gx + (h % 90) + 15, y = gy + ((h >>> 10) % 90) + 15;
+    if ((h >>> 4) % 3 !== 0 && zonaDe(x, y).k === 'pradera') mariposa(ctx, x, y, t, h);
   }
   if (luna) for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
     const h = ((gx * 40503) ^ (gy * 2654435761)) >>> 0, x = gx + (h % 70) + 20, y = gy + ((h >>> 9) % 70) + 20;
