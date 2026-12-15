@@ -36,11 +36,10 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Bruma que esconde**: en el Bosque de Bruma las bestias se desdibujan a más de unos pasos. En el cementerio, de noche, salen el doble de almas.
 - **Botín que se acerca**: afuera, lo que suelta una bestia se te viene encima cuando pasas cerca.
 - **Reaparecer**: si caes, vuelves a Las Afueras, nunca al lado de las bestias. Donde caíste queda tu eco pálido unos minutos; si vuelves a pasar por ahí, se deshace en luz.
+- **Sonidos cerca de lugares**: junto a la boca de una mazmorra se oye algo que respira adentro; un santuario listo tintinea bajito.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
-
-- **Sonidos cerca de lugares**: junto a la boca de una mazmorra se oye algo que respira adentro; un santuario listo tintinea bajito.
 
 ## Siguiente
 - Probar en el teléfono el destello de día al cambiar de zona (no se pudo reproducir sin navegador).
