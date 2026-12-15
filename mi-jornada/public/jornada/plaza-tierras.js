@@ -484,6 +484,23 @@ export function dibujarAnimas(ctx, vista, ahora, noche) {
   ctx.globalAlpha = 1;
 }
 // Estrellas fugaces de noche: de vez en cuando una cruza lo alto de la vista (se dibuja encima de la luz, así brilla).
+// De día, sobre la pradera y las afueras pasan bandadas: solo se ve su sombra cruzando el suelo (todos la ven igual).
+export function pajaros(ctx, vista, ahora, noche) {
+  if (noche > 0.3) return;
+  const [vx, vy, vw, vh] = vista, C = 700, P = 26000;
+  ctx.save(); ctx.fillStyle = `rgba(20,12,30,${0.22 * (1 - noche / 0.3)})`;
+  for (let cy = Math.floor((vy - 300) / C); cy <= Math.floor((vy + vh + 300) / C); cy++) for (let cx = Math.floor((vx - 300) / C); cx <= Math.floor((vx + vw + 300) / C); cx++) {
+    const sd = (Math.sin(cx * 12.9898 + cy * 78.233) * 43758.5453) % 1, h = Math.abs(sd), f = ((ahora / P) + h) % 1;
+    const x0 = cx * C - 150 + f * (C + 300), y0 = cy * C + C * 0.8 - f * C * 0.6 + h * 120;
+    if (!['pradera', 'afueras'].includes(zonaDe(x0, y0).k)) continue;
+    for (let i = 0; i < 3 + Math.floor(h * 3); i++) {
+      const bx = Math.round(x0 - i * 9 + (i % 2) * 3), by = Math.round(y0 + i * 6 * (i % 2 ? 1 : -1) + i * 2), ala = Math.sin(ahora / 110 + i) > 0 ? 1 : 0;
+      if (bx < vx - 10 || bx > vx + vw + 10 || by < vy - 10 || by > vy + vh + 10) continue;
+      ctx.fillRect(bx - 3, by - ala, 3, 1); ctx.fillRect(bx + 1, by - ala, 3, 1); ctx.fillRect(bx - 1, by + 1 - ala, 3, 1); ctx.fillRect(bx, by, 1, 1);
+    }
+  }
+  ctx.restore();
+}
 export function fugaces(ctx, vista, t, noche) {
   if (noche < 0.5) return;
   const [vx, vy, vw, vh] = vista, P = 22000, slot = Math.floor(t / P);
