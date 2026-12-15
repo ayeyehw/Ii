@@ -908,6 +908,9 @@ function applyHits(hits, t, by, por) {
       const lost = o.hp - h.hp; o.hp = h.hp; o.blanco = t + 80; o.hurtUntil = t + 260;
       if (S.sombras.has(h.id)) { o.tx = h.x; o.ty = h.y; }
       if (lost > 0) floatText('-' + lost, o.x, o.y - 26, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
+      // cada golpe deja algo: astillas, piedritas u hojas en los recursos; chispas en las bestias (más en un crítico)
+      if (lost > 0 && TZ.TROZOS_RECURSO[o.k]) { trozos(o.x, o.y - 10, TZ.TROZOS_RECURSO[o.k], 4, 0.7); if (por === S.me) Audio.play(o.k === 'recHierba' ? 'recoger' : 'crack', {vol: 0.35, rate: (o.k === 'recCristal' ? 1.8 : o.k === 'recRoca' ? 0.9 : 1.2) + Math.random() * 0.2}); }
+      else if (lost > 0 && S.sombras.has(h.id)) trozos(o.x, o.y - 12, h.crit ? ['#ffd84a', '#ff9b2f', '#fff3a0'] : ['#fff3a0', '#ffffff'], h.crit ? 7 : 3, h.crit ? 1 : 0.6);
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
         o.prepAt = 0; floatText('¡CONTRA!', o.x, o.y - 40, '#8fe6ff', true);
         if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 120); S.stopT = t; shake(5, 260); Audio.play('corte_fuerte', {vol: 0.7}); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
