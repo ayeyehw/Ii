@@ -8,7 +8,7 @@ import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
-import {ambienteZona} from './plaza-ambiente.js?v=1';
+import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=34';
+import * as TZ from './plaza-tierras.js?v=35';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -1986,9 +1986,9 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
-  { // el aire propio de las Ruinas y de la ciénaga: entra al cruzar el borde, suena más cerca del agua
+  { // el aire propio de cada bioma: entra al cruzar el borde (en las Ruinas y la ciénaga suena más cerca del agua)
     const zk = zonaDe(me.x, me.y).k, cerca = (L) => L.reduce((m, p) => Math.max(m, 1 - Math.hypot(p.x - me.x, (p.y - me.y) * 1.4) / 220), 0);
-    ambienteZona(Audio, {ruinas: zk === 'ruinas' ? 1 : 0, bruma: zk === 'bruma' ? 1 : 0, aguaR: cerca(RUINAS.pozas), aguaB: cerca(BRUMA.charcas), noche: esNoche(ahora)}); // y el de la ciénaga: ranas, grillos y burbujas
+    ambienteZona(Audio, {zona: zk, aguaR: cerca(RUINAS.pozas), aguaB: cerca(BRUMA.charcas), noche: esNoche(ahora)}); // y el de la ciénaga: ranas, grillos y burbujas
   }
   cargarVoces();
   if (t > (S.tz.gruAt || 0)) { // cada tanto gruñe alguna bestia despierta cercana (más fuerte cuanto más cerca)

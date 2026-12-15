@@ -681,7 +681,7 @@ export function lucesBosque(vista) {
 // cementerio, polvo que cae en las ruinas y polen en la pradera. Siempre en los mismos lugares, se mueven en el sitio.
 const AIRE = {
   quemada: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (1800 + (h >> 3) % 900)) + i / 3 + (h % 97) / 97) % 1, px = x + i * 23 + Math.sin(t / 500 + i + h) * 3; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9; ctx.fillStyle = i % 2 ? '#ff8a3a' : '#ffd07a'; ctx.fillRect(Math.round(px), Math.round(y - k * 46), 1, 1); } },
-  bruma: (ctx, x, y, t, h) => { nieblaVerde(ctx, x, y, t, h); luciernagas(ctx, x, y, t, h, 3); },
+  bruma: (ctx, x, y, t, h) => luciernagas(ctx, x, y, t, h, 3),
   cementerio: (ctx, x, y, t, h) => { const f = Math.sin(t / 700 + h) * 0.5 + 0.5, px = Math.round(x + Math.sin(t / 1900 + h) * 10), py = Math.round(y + Math.sin(t / 1300 + h * 2) * 5); ctx.globalAlpha = 0.18 + 0.2 * f; ctx.fillStyle = '#8affd8'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 0.6 + 0.4 * f; ctx.fillStyle = '#e8fff6'; ctx.fillRect(px - 1, py - 1, 2, 2); },
   ruinas: (ctx, x, y, t, h) => { for (let i = 0; i < 3; i++) { const k = ((t / (5200 + (h >> 4) % 1500)) + i / 3 + (h % 83) / 83) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.5; ctx.fillStyle = '#e6dcc0'; ctx.fillRect(Math.round(x + i * 19 + Math.sin(t / 900 + i) * 4), Math.round(y - 30 + k * 40), 1, 1); } },
   pradera: (ctx, x, y, t, h) => { for (let i = 0; i < 2; i++) { const k = ((t / 6400) + i / 2 + (h % 71) / 71) % 1; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.55; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(x + k * 40 + i * 15), Math.round(y + Math.sin(t / 600 + i + h) * 6), 1, 1); } },
@@ -693,18 +693,33 @@ function cenizaRoja(ctx, x, y, t, h) {
     ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; ctx.fillStyle = i ? '#ff6a5a' : '#c8283a'; ctx.fillRect(px, py, 2, 1); ctx.fillRect(px + (k > 0.5 ? 1 : 0), py + 1, 1, 1);
   }
 }
-// La ciénaga: bancos de niebla verdosa que se arrastran despacio, bajos, y luciérnagas que flotan y se prenden y apagan.
 // De día las luciérnagas son pocas y tenues (solo se ven en la sombra); de noche son muchas, sobre todo encima del agua.
-let NIEBLA_V = null;
-function nieblaVerde(ctx, x, y, t, h) {
-  if (!NIEBLA_V) { const c = document.createElement('canvas'); c.width = 96; c.height = 40; const g = c.getContext('2d'), r = g.createRadialGradient(48, 20, 2, 48, 20, 48); r.addColorStop(0, 'rgba(160,215,130,.55)'); r.addColorStop(0.5, 'rgba(130,190,110,.25)'); r.addColorStop(1, 'rgba(110,170,100,0)'); g.setTransform(1, 0, 0, 0.42, 0, 11.6); g.fillStyle = r; g.fillRect(0, 0, 96, 96); NIEBLA_V = c; }
-  const noche = esNoche(Date.now());
+// Cada bioma con su aire bajo: niebla verdosa en la ciénaga, calima rojiza de calor en la Tierra Quemada (tiembla y sube),
+// y en el Cementerio una niebla lila, fría y baja, que se arrastra entre las tumbas. Un banco se dibuja con un degradado
+// guardado por color; se mueve despacio en su sitio.
+const NIEBLA = {
+  bruma: {col: [150, 205, 125], dia: 0.62, noche: 0.5, v: 4, dx: 140},
+  quemada: {col: [255, 120, 60], dia: 0.22, noche: 0.3, v: 2.2, dx: 50, sube: 1},
+  cementerio: {col: [175, 165, 225], dia: 0.4, noche: 0.55, v: 5, dx: 110},
+};
+const BANCO = {};
+function banco([r, g, b]) {
+  const k = r + ',' + g + ',' + b; if (BANCO[k]) return BANCO[k];
+  const c = document.createElement('canvas'); c.width = 96; c.height = 40; const x = c.getContext('2d'), d = x.createRadialGradient(48, 20, 2, 48, 20, 48);
+  d.addColorStop(0, `rgba(${k},.55)`); d.addColorStop(0.5, `rgba(${k},.25)`); d.addColorStop(1, `rgba(${k},0)`); x.setTransform(1, 0, 0, 0.42, 0, 11.6); x.fillStyle = d; x.fillRect(0, 0, 96, 96);
+  return (BANCO[k] = c);
+}
+function nieblaBaja(ctx, z, x, y, t, h) {
+  const N = NIEBLA[z]; if (!N) return;
+  const img = banco(N.col), noche = esNoche(Date.now());
   for (let i = 0; i < 2; i++) {
-    const v = 5200 + (h >> 6) % 3000, k = ((t / (v * 4)) + i / 2 + (h % 97) / 97) % 1, a = Math.sin(k * Math.PI);
-    const px = x - 70 + k * 140 + Math.sin(t / 3100 + h + i) * 8, py = y + 10 + i * 30 + Math.sin(t / 2300 + i * 2 + h) * 4, s = 1 + ((h >> (3 + i)) % 5) * 0.18;
-    ctx.globalAlpha = a * (noche ? 0.5 : 0.62); ctx.drawImage(NIEBLA_V, Math.round(px - 48 * s), Math.round(py - 20 * s), Math.round(96 * s), Math.round(40 * s));
+    const v = 5200 + (h >> 6) % 3000, k = ((t / (v * N.v)) + i / 2 + (h % 97) / 97) % 1, a = Math.sin(k * Math.PI);
+    const px = x - N.dx / 2 + k * N.dx + Math.sin(t / 3100 + h + i) * 8, py = y + 10 + i * 30 + Math.sin(t / 2300 + i * 2 + h) * 4 - (N.sube ? k * 26 : 0), s = 1 + ((h >> (3 + i)) % 5) * 0.18;
+    const tiembla = N.sube ? 1 + Math.sin(t / 140 + i + h) * 0.04 : 1; // el calor hace temblar el aire
+    ctx.globalAlpha = a * (noche ? N.noche : N.dia); ctx.drawImage(img, Math.round(px - 48 * s * tiembla), Math.round(py - 20 * s), Math.round(96 * s * tiembla), Math.round(40 * s));
   }
 }
+// La ciénaga: luciérnagas que flotan y se prenden y apagan.
 function luciernagas(ctx, x, y, t, h, n) {
   const noche = esNoche(Date.now()), cuantas = noche ? n : (h >> 2) % 3 === 0 ? 1 : 0;
   for (let i = 0; i < cuantas; i++) {
@@ -732,7 +747,8 @@ export function aireTierras(ctx, vista, t, luna = lunaRoja(Date.now()), noche = 
   for (let gy = Math.floor(vy / P) * P; gy < vy + vh + P; gy += P) for (let gx = Math.floor(vx / P) * P; gx < vx + vw + P; gx += P) {
     const h = ((gx * 2654435761) ^ (gy * 40503)) >>> 0, x = gx + (h % 80) + 15, y = gy + ((h >>> 11) % 80) + 15;
     if (zonaSegura(x, y)) continue;
-    const z = zonaDe(x, y).k, f = AIRE[z]; if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
+    const z = zonaDe(x, y).k, f = AIRE[z]; nieblaBaja(ctx, z, x, y, t, h);
+    if (!f || (z === 'cementerio' && (h >>> 3) % 3)) continue; // fuegos fatuos: pocos
     f(ctx, x, y, t, h);
   }
   for (const P of BRUMA.charcas) if (P.x + P.rx > vx - 30 && P.x - P.rx < vx + vw + 30 && P.y + P.ry > vy - 40 && P.y - P.ry < vy + vh + 30) { // encima del agua de la ciénaga se juntan más luciérnagas
