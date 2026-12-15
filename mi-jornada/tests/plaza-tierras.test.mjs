@@ -289,7 +289,7 @@ test('las bestias no pisan la luz de un santuario', () => {
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
   assert.ok(m.noPisa(sa.x, sa.y + 10) && !m.noPisa(sa.x + 80, sa.y));
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
-  m.x = sa.x + 45; m.y = sa.y + 14; p.x = sa.x; p.y = sa.y + 14;
+  m.duerme = 0; m.x = sa.x + 45; m.y = sa.y + 14; p.x = sa.x; p.y = sa.y + 14;
   for (let i = 0; i < 200; i++) { now += 100; p.hp = 5; p.prot = 0; p.x = sa.x; p.y = sa.y + 14; core.tick(room, now); if (room.sombras.has(m.id)) assert.ok(Math.hypot(m.x - sa.x, m.y - sa.y) >= core.SANTUARIO_LUZ - 0.5, 'la bestia entró a la luz'); }
 });
 
@@ -315,4 +315,20 @@ test('cuando una bestia te ve, avisa una vez (y no repite el aviso enseguida si 
   pasoBestia(z, [lejos], now += 50, 50); assert.equal(z.sigue, null);
   assert.equal(pasoBestia(z, [cerca], now += 50, 50).ve, undefined, 'al rato no vuelve a avisar');
   z.sigue = null; assert.equal(pasoBestia(z, [cerca], now += 5000, 50).ve, 'c', 'después de un rato sí');
+});
+
+test('de día algunas bestias duermen: no se mueven hasta que alguien se acerca mucho, un golpe o la noche', () => {
+  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99;
+  p.x = 1500; p.y = 1200;
+  for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
+  const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
+  for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
+  m.duerme = 1; p.prot = 0; p.x = m.x + 50; p.y = m.y; const x0 = m.x, y0 = m.y;
+  for (let i = 0; i < 20; i++) { now += 100; p.hp = 99; p.x = m.x + 50; p.y = m.y; core.tick(room, now); }
+  assert.ok(m.duerme && m.x === x0 && m.y === y0, 'dormida no se mueve aunque estés a 50 px');
+  p.prot = 0; p.x = m.x + core.DUERME_CERCA - 6; let out = [];
+  for (let i = 0; i < 3; i++) { now += 100; out.push(...core.tick(room, now)); }
+  assert.ok(!m.duerme && out.some((o) => o.msg?.t === 'bdespierta' && o.msg.id === m.id), 'muy cerca se despierta');
+  const noche = Date.UTC(2026, 11, 16, 3, 0, 0); m.duerme = 1; p.x = m.x + 300;
+  out = core.tick(room, noche); assert.ok(!m.duerme && out.some((o) => o.msg?.t === 'bdespierta'), 'de noche se despierta');
 });

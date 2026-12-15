@@ -67,6 +67,20 @@ const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 // Dónde estás tú (lo fija plaza.js cada cuadro): en el Bosque de Bruma las bestias lejanas se pierden en la niebla.
 export const yo = {me: null};
 const enBruma = (m) => { if (!yo.me || zonaDe(m.x, m.y).k !== 'bruma') return 1; const d = Math.hypot(m.x - yo.me.x, m.y - yo.me.y); return d < 70 ? 1 : Math.max(0.2, 1 - (d - 70) / 90); };
+// Siesta: unas zetas pequeñas que suben y se desvanecen sobre la cabeza de la bestia dormida.
+export function dibujarSueno(ctx, m, t) {
+  const fase = (m.fase ??= Math.random() * 1000), esc = (SOMBRAS[m.k]?.escala || 1) * (m.el ? 1.3 : 1);
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const k = ((t + fase * 7) / 1800 + i / 3) % 1, tam = k < 0.45 ? 4 : 5;
+    const x = Math.round(m.x + 4 * esc + k * 6 + Math.sin(k * 6 + i) * 1.5), y = Math.round(m.y - 20 * esc - k * 12);
+    ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+    ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 1, y - 1, tam + 2, tam + 2);
+    ctx.fillStyle = '#e8eeff'; ctx.fillRect(x, y, tam, 1); ctx.fillRect(x, y + tam - 1, tam, 1); // una zeta de píxeles: arriba, abajo y la diagonal
+    for (let d = 1; d < tam - 1; d++) ctx.fillRect(x + tam - 1 - d, y + d, 1, 1);
+  }
+  ctx.restore();
+}
 export function dibujarBestia(ctx, m, t, muerta = 0) {
   const s = SOMBRAS[m.k]; if (!s) return false;
   const vis = muerta ? 1 : enBruma(m);

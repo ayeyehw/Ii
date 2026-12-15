@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=23';
+import * as TZ from './plaza-tierras.js?v=24';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -200,6 +200,7 @@ function onMsg(m) {
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
+    case 'bdespierta': { const o = S.sombras.get(m.id); if (o) { o.zz = 0; trozos(o.x, o.y - 18, ['#ffffff', '#cfe0ff'], 4, 0.4); } break; } // se despertó de la siesta
     case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t; if (m.a === S.me) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
     case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
@@ -1601,7 +1602,7 @@ function render(t) {
     else if (o.herrero) drawHerrero(t);
     else if (o.p) drawPlayer(o.p, t);
     else if (o.c) drawChick(o.c, t);
-    else if (o.sm) drawSombra(o.sm, t);
+    else if (o.sm) { drawSombra(o.sm, t); if (o.sm.zz) TZ.dibujarSueno(ctx, o.sm, t); }
     else if (o.cs) drawCosa(o.cs, t);
     else if (o.jefe) drawJefe(t);
     else if (o.an) drawAnimal(o.an, t);

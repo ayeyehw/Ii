@@ -248,7 +248,7 @@ function spawnItem(room, map, k, x, y) {
 // ---------- el mundo: sombras, cosas que se rompen y el cofre dorado ----------
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
-const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.elite ? {el: 1} : {})});
+const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.elite ? {el: 1} : {})});
 const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
@@ -306,6 +306,7 @@ function mundoStep(room, now) {
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
+    if (m.duerme) { const d = despierta(room, m, now, quieto); if (!d) continue; out.push(d); }
     if (esBestia(m.k)) { out.push(...bestiaStep(room, m, now, dt, quieto)); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
     const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, quieto);
     if (v) {
@@ -331,6 +332,7 @@ function puntoBestia(room, p) {
   return null;
 }
 export const ELITE_PROB = 0.07;
+export const DUERME_PROB = 0.3, DUERME_CERCA = 26; const DUERMEN = ['pradera', 'ruinas'];
 export const ALBA_ALMAS = 15000; // en cuánto rato se deshacen las almas al llegar el día
 export const SANTUARIO_LUZ = 30;
 function nuevaBestia(room, x, y, now, fija, elite = false) {
@@ -340,6 +342,7 @@ function nuevaBestia(room, x, y, now, fija, elite = false) {
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
+  if (!fija && !m.elite && k !== 'alma' && !cor && luna === 1 && !esNoche(now) && DUERMEN.includes(z.k) && Math.random() < DUERME_PROB) m.duerme = 1; // de día, algunas duermen la siesta
   m.noPisa = (px, py) => zonaSegura(px, py) || SANTUARIOS.some((sa) => Math.hypot(px - sa.x, py - sa.y) < SANTUARIO_LUZ); // la luz de los santuarios las espanta
   room.sombras.set(m.id, m);
   return m;
@@ -433,6 +436,12 @@ function estrellaCae(room, gente) {
 }
 const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRAS.spawn[1]);
 // Un paso de una bestia: si avisa, todos ven el aviso; si suelta el golpe, pega a quien siga ahí.
+// Dormida: no ve ni se mueve hasta que cae la noche o alguien se le acerca mucho. Devuelve el aviso si se despierta.
+function despierta(room, m, now, quieto) {
+  if (!esNoche(now) && !inMap(room, m.map).some((p) => !quieto(p) && Math.hypot(p.x - m.x, p.y - m.y) < DUERME_CERCA)) return null;
+  m.duerme = 0; m.veAt = 0;
+  return {to: 'map', map: m.map, msg: {t: 'bdespierta', id: m.id}};
+}
 function bestiaStep(room, m, now, dt, quieto) {
   const noche = m.map === 'tierras' && esNoche(now); m.ve = noche ? 1.3 : 1; m.prisa = noche ? 1.1 : 1; // de noche ven más lejos y andan más ligero
   const out = [], r = pasoBestia(m, inMap(room, m.map), now, dt, Math.random, quieto);
@@ -557,6 +566,7 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
+  if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
