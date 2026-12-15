@@ -399,6 +399,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 10, (dormido ? 34 : 62) * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), (dormido ? 0.18 : 0.45) * k); } // recién usado, se apaga hasta poder rezar otra vez
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id); glow(o.x, o.y - 14, vivo ? 56 : 30, '120,200,255', (vivo ? 0.45 : 0.16) * k); }
   for (const d of DUNGEONS) if (ve(d.x, d.y)) glow(d.x, d.y - 8, 72 * pulso, rgb(ZONAS[d.zona].color), 0.4 * k);
+  for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
 }
@@ -414,6 +415,37 @@ export function guiaFragmento(ctx, me, leidos, t) {
     const al = (j ? 0.4 / j : 0.95) * Math.min(1, (1 - k) * 3, k * 8) * (0.65 + 0.35 * cerca);
     if (!j) { ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#9af5dc'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 4, 4); }
     ctx.globalAlpha = al; ctx.fillStyle = j ? '#9af5dc' : '#e8fff8'; ctx.fillRect(Math.round(x), Math.round(y), j ? 1 : 2, j ? 1 : 2);
+  }
+  ctx.globalAlpha = 1;
+}
+// Procesión de ánimas: de noche, por cada camino que va a una mazmorra, una fila de lucecitas camina despacio
+// de ida y vuelta. Va por la hora del mundo, así que todos la ven en el mismo lugar.
+const PROC_VEL = 13, PROC_N = 5;
+const PROC = CAMINOS.slice(0, 4).map((c) => { const largo = []; let L = 0; for (let i = 1; i < c.length; i++) { L += Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]); largo.push(L); } return {c, largo, L}; });
+function enRuta(r, d) {
+  d = Math.max(0, Math.min(r.L, d)); let i = 0; while (i < r.largo.length - 1 && r.largo[i] < d) i++;
+  const a = r.c[i], b = r.c[i + 1], d0 = i ? r.largo[i - 1] : 0, k = (d - d0) / (r.largo[i] - d0 || 1);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+export function animas(vista, ahora) {
+  const [vx, vy, vw, vh] = vista, out = [];
+  for (const [j, r] of PROC.entries()) {
+    const vuelta = 2 * (r.L - 120), s = ((ahora / 1000) * PROC_VEL + j * 517) % vuelta, d = 60 + (s < vuelta / 2 ? s : vuelta - s); // de la mazmorra al centro y de vuelta
+    for (let i = 0; i < PROC_N; i++) {
+      const [x, y] = enRuta(r, r.L - d + (s < vuelta / 2 ? 1 : -1) * i * 13), b = Math.sin(ahora / 420 + i * 1.3) * 2;
+      if (x > vx - 30 && x < vx + vw + 30 && y > vy - 30 && y < vy + vh + 40) out.push([x + Math.sin(ahora / 900 + i) * 3, y - 12 + b, i]);
+    }
+  }
+  return out;
+}
+export function dibujarAnimas(ctx, vista, ahora, noche) {
+  if (noche < 0.4) return;
+  const a = Math.min(1, (noche - 0.4) / 0.4);
+  for (const [x, y, i] of animas(vista, ahora)) {
+    const px = Math.round(x), py = Math.round(y), f = 0.75 + 0.25 * Math.sin(ahora / 260 + i * 2);
+    ctx.globalAlpha = 0.25 * a * f; ctx.fillStyle = '#9fd8ff'; ctx.fillRect(px - 2, py - 2, 5, 5);
+    ctx.globalAlpha = 0.9 * a * f; ctx.fillStyle = i ? '#cfeaff' : '#ffffff'; ctx.fillRect(px - 1, py - 1, 3, 3);
+    ctx.globalAlpha = 0.5 * a; ctx.fillStyle = '#9fd8ff'; ctx.fillRect(px, py + 3 + (Math.floor(ahora / 300 + i) % 2), 1, 2); // una colita que tiembla
   }
   ctx.globalAlpha = 1;
 }
