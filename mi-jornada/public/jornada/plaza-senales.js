@@ -251,6 +251,9 @@ function apartado(x, y, m) { // lejos de caminos, piedras importantes y adornos 
     for (const [ox, oy] of objetosEn.get(i + ',' + j) || []) if (Math.abs(ox - x) < m && Math.abs(oy - y) < m * 0.8) return false;
   return true;
 }
+// bajo la copa del Árbol Viejo no se esconde nada: no se vería
+let VIEJO;
+const bajoArbol = (x, y) => { if (VIEJO === undefined) { const o = M.MAPS?.tierras?.objects?.find((o) => o[0] === 'arbolViejo'); VIEJO = o ? {x: o[1], y: o[2]} : null; } return !!VIEJO && Math.abs(x - VIEJO.x) < 84 && y > VIEJO.y - 172 && y < VIEJO.y + 14; };
 let hallados = null;
 function encontrados() { if (!hallados) { try { hallados = new Set(JSON.parse(localStorage.getItem('pz-hojitas') || '[]')); } catch { hallados = new Set(); } } return hallados; }
 function guardar(key) { encontrados().add(key); try { localStorage.setItem('pz-hojitas', JSON.stringify([...hallados])); } catch {} }
@@ -267,7 +270,7 @@ function secreto(cx, cy) {
     let r = ((h >>> 12) % 1000) / 1000, k = null;
     if (lista) for (const [kk, p] of lista) { if (r < p) { k = kk; break; } r -= p; }
     const m = k === 'flores' ? 14 : 10;
-    if (k && pisable(x, y) && pisable(x - m, y) && pisable(x + m, y) && pisable(x, y - 6) && pisable(x, y + 6) && apartado(x, y, m + 4)) {
+    if (k && !bajoArbol(x, y) && pisable(x, y) && pisable(x - m, y) && pisable(x + m, y) && pisable(x, y - 6) && pisable(x, y + 6) && apartado(x, y, m + 4)) {
       s = {key: 'h' + key, k, x, y, z: bioma(z), h};
       if (encontrados().has(s.key)) s.listo = 1; // ya lo encontraste antes
     }
@@ -378,6 +381,23 @@ function dibujarSaltos(ctx, ahora) {
   }
 }
 
+// ---------- el susurro: cerca de un secreto que no has encontrado, se oyen hojas y cae una ----------
+let cercano = null, proxSusurro = 0;
+const revuelo = [];
+function susurro(ctx, ahora) {
+  if (cercano && !cercano.s.listo && cercano.d < 70 && cercano.d > 16 && ahora > proxSusurro) {
+    const s = cercano.s; proxSusurro = ahora + 4200 + (mezcla(ahora | 0, 3) % 3000);
+    oir('susurro', s.x, s.y); revuelo.push({at: ahora, x: s.x + ((s.h >>> 3) % 9) - 4, y: s.y - 22, s: s.h & 1 ? 1 : -1, suelo: s.y + 2});
+  }
+  for (let i = revuelo.length - 1; i >= 0; i--) { // una hoja que baja dando vueltas hasta el suelo, justo donde está el secreto
+    const r = revuelo[i], e = (ahora - r.at) / 1000, y = Math.min(r.suelo, r.y + e * 11), quieta = y >= r.suelo ? (ahora - r.at) - (r.suelo - r.y) / 11 * 1000 : 0;
+    if (quieta > 900) { revuelo.splice(i, 1); continue; }
+    ctx.save(); ctx.globalAlpha *= Math.min(1, e * 4) * (1 - quieta / 900);
+    pinta(ctx, 'hoja', 'hoja', Math.round(r.x + Math.sin(e * 3) * 4 * r.s), Math.round(y) + 4, Math.sin(e * 3) > 0 ? r.s : -r.s);
+    ctx.restore();
+  }
+}
+
 // ---------- lo que llama plaza-tierras.js ----------
 // Lo que va ordenado por profundidad con lo demás: fogatas y secretos.
 export function objetos(lista, vista, t, ctx, estado, me) {
@@ -387,8 +407,10 @@ export function objetos(lista, vista, t, ctx, estado, me) {
     lista.push({y: c.y, fn: () => dibujarFogata(ctx, c, ahora, noche)});
     lista.push({y: c.y - 10, fn: () => { sombra(ctx, c.x + 34, c.y - 9, 15, 0.2); pinta(ctx, 'tienda', 'tienda', c.x + 34, c.y - 8); }}); // la carpa, detrás y al lado del fuego
   }
+  let best = 9999; cercano = null;
   for (let cy = Math.floor((vy - 20) / CELDA); cy <= Math.floor((vy + vh + 20) / CELDA); cy++) for (let cx = Math.floor((vx - 20) / CELDA); cx <= Math.floor((vx + vw + 20) / CELDA); cx++) {
     const s = secreto(cx, cy);
+    if (s && !s.listo && me) { const d = lejos(me, s.x, s.y); if (d < best) { best = d; cercano = {s, d}; } }
     if (s && s.x > vx - 20 && s.x < vx + vw + 20 && s.y > vy - 4 && s.y < vy + vh + 14) lista.push({y: s.y, fn: () => dibujarSecreto(ctx, s, ahora, me)});
   }
 }
@@ -406,6 +428,7 @@ export function encima(ctx, vista, ahora, noche, me) {
   ctx.restore();
   for (const c of campamentos()) humo(ctx, c, vista, ahora, n);
   cuervos(ctx, vista, ahora, n, me);
+  susurro(ctx, ahora);
   dibujarSaltos(ctx, ahora);
 }
 // De noche, la fogata y las setas de la Bruma alumbran.
@@ -417,3 +440,6 @@ export function luces(glow, k, vista) {
     else if (s.k === 'piedra' && s.z === 'quemada') glow(s.x, s.y - 4, 10, '255,120,50', 0.3 * k);
   }
 }
+// lo que usa el Árbol Viejo (plaza-arbol.js)
+export {mezcla, numero, sombra, pinta};
+export const _p = {secretos, revuelo}; // para las pruebas

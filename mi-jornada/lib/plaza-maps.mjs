@@ -23,6 +23,7 @@ export const SPRITES = {
   otonoArbol: [31, 43, 22, 10], otonoAncho: [44, 43, 34, 10], otonoAlto: [24, 54, 16, 9], otonoGrande: [46, 76, 30, 12], otonoGrande2: [47, 76, 30, 12],
   brumaArbol: [31, 43, 22, 10], brumaAncho: [44, 43, 34, 10], brumaAlto: [24, 54, 16, 9], brumaGrande: [46, 76, 30, 12], brumaGrande2: [47, 76, 30, 12],
   capilla: [104, 124, 84, 14], linterna: [16, 34, 10, 6],
+  arbolViejo: [160, 160, 36, 10], // el Árbol Viejo de la Pradera: choca solo el tronco (lo dibuja plaza-arbol.js)
   seco: [46, 76, 10, 6], secoAlto: [24, 54, 8, 5],
   hongo: [16, 16, 0, 0], hongoRojo: [16, 16, 0, 0], pasto: [16, 16, 0, 0], flores: [16, 16, 0, 0], floresRosa: [16, 16, 0, 0],
 };

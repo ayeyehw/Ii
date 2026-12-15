@@ -537,6 +537,7 @@ function armar() {
       banda.pon(x, y); final.push([lista[Math.floor(w * lista.length)], x, y]);
     }
   }
+  final.push(['arbolViejo', 1384, 1850]); // el Árbol Viejo, hito de la Pradera, con el santuario a sus pies (lo dibuja plaza-arbol.js)
   return {objects: final, recursos, fragmentos, ruinas, bruma};
 }
 const ARMADO = armar();
