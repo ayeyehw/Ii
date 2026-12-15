@@ -1,6 +1,7 @@
 // Mapas de la Plaza: piso, objetos con colisión, salidas entre mapas y lugares donde aparecen ítems.
 // Lo usan el servidor (validar movimientos y cambios de mapa) y el navegador (dibujar, caminar, evitar choques).
 // Coordenadas en píxeles del mundo. La posición de un personaje es la de sus pies.
+import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
 
@@ -24,9 +25,10 @@ const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 export const MAPS = {
   plaza: {
     name: 'Plaza', grass: 'claro',
-    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60]],
+    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60], [132, 0, 36, 70]],
     spawn: [240, 224],
     exits: [
+      {x: 132, y: 0, w: 36, h: 14, to: 'tierras', tx: 1200, ty: 728, label: 'Tierras Calladas'},
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
       {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
       {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
@@ -127,8 +129,11 @@ export const MAPS = {
     ],
     itemSpots: [[100, 116], [380, 96], [96, 240], [400, 236], [240, 252], [170, 120], [310, 120], [300, 200]],
   },
+  tierras: MAPA_TIERRAS,
 };
 export const MAP_IDS = Object.keys(MAPS);
+// Tamaño de cada mapa: los de siempre miden 480×320; las Tierras, mucho más.
+export const mapW = (id) => MAPS[id]?.w || MAP_W, mapH = (id) => MAPS[id]?.h || MAP_H;
 
 // Cosas con las que se puede interactuar.
 export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
@@ -157,11 +162,27 @@ export function blocks(mapId) {
   blockCache.set(mapId, b);
   return b;
 }
-const RADIUS = 4;
+const RADIUS = 4, BALDE = 64;
+// En los mapas grandes, los choques se buscan por baldes de 64 px (si no, cada paso revisaría cientos de árboles).
+const baldeCache = new Map();
+function baldes(mapId) {
+  let b = baldeCache.get(mapId);
+  if (b) return b;
+  b = new Map();
+  for (const r of blocks(mapId)) {
+    const [bx, by, bw, bh] = r;
+    for (let j = Math.floor((by - 4) / BALDE); j <= Math.floor((by + bh + 4) / BALDE); j++) for (let i = Math.floor((bx - 6) / BALDE); i <= Math.floor((bx + bw + 6) / BALDE); i++) {
+      const k = i + ',' + j; if (!b.has(k)) b.set(k, []); b.get(k).push(r);
+    }
+  }
+  baldeCache.set(mapId, b);
+  return b;
+}
 export function walkable(mapId, x, y) {
   if (!MAPS[mapId] || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  if (x < EDGE || x > MAP_W - EDGE || y < EDGE + 10 || y > MAP_H - EDGE) return false;
-  for (const [bx, by, bw, bh] of blocks(mapId)) {
+  if (x < EDGE || x > mapW(mapId) - EDGE || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
+  const lista = MAPS[mapId].w ? baldes(mapId).get(Math.floor(x / BALDE) + ',' + Math.floor(y / BALDE)) || [] : blocks(mapId);
+  for (const [bx, by, bw, bh] of lista) {
     if (x > bx - RADIUS && x < bx + bw + RADIUS && y > by - 2 && y < by + bh + 2) return false;
   }
   return true;
@@ -174,10 +195,11 @@ export function exitAt(mapId, x, y, margin = 0) {
 }
 
 // Camino más corto en una grilla de 8 px (A*), sin cortar esquinas. Devuelve puntos (pies) o null.
-const CELL = 8, GW = MAP_W / CELL, GH = MAP_H / CELL;
+const CELL = 8;
 const gridCache = new Map();
 function grid(mapId) {
   let g = gridCache.get(mapId);
+  const GW = mapW(mapId) / CELL, GH = mapH(mapId) / CELL;
   if (!g) {
     g = new Uint8Array(GW * GH);
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) g[j * GW + i] = walkable(mapId, i * CELL + CELL / 2, j * CELL + CELL / 2) ? 1 : 0;
@@ -185,7 +207,7 @@ function grid(mapId) {
   }
   return g;
 }
-function nearestOpen(g, ci, cj) {
+function nearestOpen(g, ci, cj, GW, GH) {
   if (g[cj * GW + ci]) return [ci, cj];
   for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
     const i = ci + di, j = cj + dj;
@@ -195,9 +217,9 @@ function nearestOpen(g, ci, cj) {
 }
 export function findPath(mapId, x0, y0, x1, y1) {
   if (!MAPS[mapId]) return null;
-  const g = grid(mapId);
+  const g = grid(mapId), GW = mapW(mapId) / CELL, GH = mapH(mapId) / CELL;
   const clampI = (v) => Math.max(0, Math.min(GW - 1, Math.floor(v / CELL))), clampJ = (v) => Math.max(0, Math.min(GH - 1, Math.floor(v / CELL)));
-  const s = nearestOpen(g, clampI(x0), clampJ(y0)), t = nearestOpen(g, clampI(x1), clampJ(y1));
+  const s = nearestOpen(g, clampI(x0), clampJ(y0), GW, GH), t = nearestOpen(g, clampI(x1), clampJ(y1), GW, GH);
   if (!s || !t) return null;
   const key = (i, j) => j * GW + i, start = key(...s), goal = key(...t);
   const gs = new Float64Array(GW * GH).fill(Infinity), from = new Int32Array(GW * GH).fill(-1), closed = new Uint8Array(GW * GH);

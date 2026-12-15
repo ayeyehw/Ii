@@ -1,0 +1,338 @@
+// Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
+// entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
+// Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
+import {ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS} from './plaza-tierras.mjs';
+import {SOMBRAS} from './plaza-mundo.mjs';
+
+const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const A = {listo: false};
+// Recolorea solo los verdes (igual que en el calabozo: el zombi rabioso es rojizo, el de piedra gris).
+function teñir(img, fn) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3] && a[i + 1] > a[i] + 12 && a[i + 1] > a[i + 2]) { const [r, gg, b] = fn(a[i], a[i + 1], a[i + 2]); a[i] = r; a[i + 1] = gg; a[i + 2] = b; }
+  g.putImageData(d, 0, 0); return c;
+}
+function todo(img, fn) { // recolorea todo el sprite (brasa, alma en pena)
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3]) { const [r, gg, b, al] = fn(a[i], a[i + 1], a[i + 2], a[i + 3]); a[i] = r; a[i + 1] = gg; a[i + 2] = b; if (al !== undefined) a[i + 3] = al; }
+  g.putImageData(d, 0, 0); return c;
+}
+const BLANCOS = new WeakMap();
+function blanco(img) {
+  let c = BLANCOS.get(img); if (c) return c;
+  c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  BLANCOS.set(img, c); return c;
+}
+// Hojas de 72×46 del calabozo (orco, sangre, demonio, soldado).
+const SPR = {
+  orco: {cx: 35, fy: 35, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [4, 4], death: [5, 4]},
+  soldado: {cx: 30, fy: 38, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [5, 4], death: [6, 4]},
+  sangre: {cx: 32, fy: 36, idle: [0, 6], walk: [1, 8], attack01: [2, 8], attack02: [3, 8], hurt: [4, 4], death: [5, 4]},
+  demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
+};
+SPR.brujo = SPR.soldado;
+const PUERTA = {cripta: 'door_01_mausoleumdoor', catedral: 'door_07_holyroomdoor', infierno: 'door_10_bossroomdoor', fortaleza: 'door_01_normaldoor'};
+
+export function cargarTierras() {
+  if (A.pide) return A.pide;
+  A.pide = (async () => {
+    const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
+    if (zq && zc) {
+      const rojo = (r, g, b) => [Math.min(255, g * 1.05 + 30), r * 0.55, b * 0.45], piedra = (r, g, b) => [g * 0.62, g * 0.68, g * 0.82];
+      A.z = {q: zq, c: zc, g: zg, m: zm}; A.r = {q: teñir(zq, rojo), c: teñir(zc, rojo), g: zg, m: zm}; A.G = {q: teñir(zq, piedra), c: teñir(zc, piedra), g: zg, m: zm};
+    }
+    A.spr = {};
+    await Promise.all(['orco', 'sangre', 'demonio', 'soldado'].map(async (n) => { A.spr[n] = await cargar(`./calabozo/e-${n}.png?v=1`); }));
+    if (A.spr.soldado) A.spr.brujo = todo(A.spr.soldado, (r, g, b) => { const l = (r + g + b) / 3; return [Math.min(255, l * 1.35 + 30), l * 0.55, l * 0.4]; });
+    A.puerta = {};
+    await Promise.all(Object.entries(PUERTA).map(async ([maz, f]) => { A.puerta[maz] = await cargar(`./calabozo/temporal/isaac/${f}.png?v=1`); }));
+    A.portal = await cargar('./plaza/portal.png?v=1');
+    A.listo = true;
+  })();
+  return A.pide;
+}
+
+const esBestia = (k) => !!SOMBRAS[k]?.prep;
+export {esBestia};
+const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
+const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
+
+// Una bestia de las Tierras. m viene de plaza.js (x, y, tx, ty, moving, flip, hurtUntil, blanco, atkAt, nace, hp, max, t)
+// y de los avisos del servidor (prepAt, prepMs, pa).
+export function dibujarBestia(ctx, m, t, muerta = 0) {
+  const s = SOMBRAS[m.k]; if (!s) return false;
+  const nace = Math.min(1, (t - m.nace) / 450), avisa = m.prepAt && t < m.prepAt + m.prepMs, ataca = t - m.atkAt < 380;
+  if (m.lx === undefined) { m.lx = m.x; m.ly = m.y; }
+  const vx = m.x - m.lx, vy = m.y - m.ly; if (Math.abs(vx) + Math.abs(vy) > 0.3) m.face = cara(vx, vy); m.lx = m.x; m.ly = m.y;
+  if (avisa || ataca) m.face = cara(Math.cos(m.pa || 0), Math.sin(m.pa || 0));
+  const fase = (m.fase ??= Math.random() * 1000);
+  // aviso en el suelo: el golpe que viene (círculo, línea de embestida o media luna)
+  if (avisa && !muerta) {
+    const k = (t - m.prepAt) / m.prepMs, al = 0.25 + 0.35 * k;
+    ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al + 0.2 * Math.sin(t / 40)})`; ctx.fillStyle = `rgba(255,60,70,${al * 0.35})`; ctx.lineWidth = 1;
+    if (s.area) { ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area * k, s.area * 0.55 * k, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area, s.area * 0.55, 0, 0, 7); ctx.stroke(); }
+    else if (s.embiste) { ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 4); ctx.lineTo(m.x + Math.cos(m.pa) * s.embiste, m.y - 4 + Math.sin(m.pa) * s.embiste); ctx.stroke(); ctx.setLineDash([]); }
+    else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  // charco de sombra
+  const esc = s.escala || 1;
+  ctx.fillStyle = 'rgba(20,12,30,.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 7 * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
+  ctx.save();
+  ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace;
+  if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
+  if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
+  const herido = t < m.hurtUntil;
+  if (s.zarte || s.alma) {
+    const S2 = s.alma ? (A.alma || (A.z && (A.alma = {q: todo(A.z.q, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), c: todo(A.z.c, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), g: A.z.g, m: A.z.m}))) : A[s.zarte];
+    if (S2) {
+      let img = m.moving ? S2.c : S2.q, col = Math.floor((t + fase) / (m.moving ? 90 : 140)) % 8;
+      if (muerta) { img = S2.m; col = Math.min(7, Math.floor((t - muerta) / 85)); }
+      else if (herido) { img = S2.g; col = 0; }
+      else if (avisa) { img = S2.q; col = Math.floor(t / 70) % 8; }
+      const sz = 32 * esc, row = m.face ?? 0, dx = Math.round(m.x - sz / 2 + (herido ? Math.sin(t / 20) : 0)), dy = Math.round(m.y - sz * 0.87 + (s.alma ? Math.sin(t / 260 + fase) * 2 - 3 : 0));
+      ctx.drawImage(img, col * 32, row * 32, 32, 32, dx, dy, sz, sz);
+      if (!muerta && t < m.blanco) { ctx.globalAlpha = 0.85; ctx.drawImage(blanco(img), col * 32, row * 32, 32, 32, dx, dy, sz, sz); }
+    }
+  } else if (s.spr) {
+    const M = SPR[s.spr], img = A.spr?.[s.spr];
+    if (img) {
+      const prog = (d, dur, n) => Math.min(n - 1, Math.floor(Math.max(0, Math.min(0.999, d / dur)) * n));
+      let an = m.moving ? 'walk' : 'idle', col = Math.floor((t + fase) / (m.moving ? 100 : 140)) % M[an][1];
+      if (muerta) { an = 'death'; col = prog(t - muerta, 480, 4); }
+      else if (herido) { an = 'hurt'; col = prog(t - (m.hurtUntil - 180), 180, 4); }
+      else if (ataca) { an = 'attack02'; col = prog(t - m.atkAt, 380, M.attack02[1]); }
+      else if (avisa) { an = 'attack01'; col = prog(t - m.prepAt, m.prepMs + 150, M.attack01[1]); }
+      const izq = m.face === 3 || (m.face !== 1 && m.flip);
+      ctx.translate(Math.round(m.x + (herido ? Math.sin(t / 20) : 0)), Math.round(m.y - M.fy)); if (izq) ctx.scale(-1, 1);
+      ctx.drawImage(img, col * 72, M[an][0] * 46, 72, 46, -M.cx, 0, 72, 46);
+      if (!muerta && t < m.blanco) { ctx.globalAlpha = 0.85; ctx.drawImage(blanco(img), col * 72, M[an][0] * 46, 72, 46, -M.cx, 0, 72, 46); }
+    }
+  }
+  ctx.restore();
+  if (muerta || nace < 1) return true;
+  // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
+  if (m.hp < m.max) {
+    const w = Math.round(14 * esc), x = Math.round(m.x - w / 2), y = Math.round(m.y - 30 * esc - 3);
+    ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(x - 1, y - 1, w + 2, 3);
+    ctx.fillStyle = COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
+  }
+  // marca de peligro: puntitos sobre la cabeza desde el tier 2
+  if ((m.t || 1) >= 2) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
+  return true;
+}
+
+// Cuerpos que caen (la animación de muerte sigue unos instantes después de que el servidor la saca).
+const cuerpos = [];
+export function bestiaCae(m, t) { if (SOMBRAS[m.k]?.prep) cuerpos.push({...m, muerta: t}); }
+export function dibujarCuerpos(ctx, t, lista) {
+  for (let i = cuerpos.length - 1; i >= 0; i--) { if (t - cuerpos[i].muerta > 700) { cuerpos.splice(i, 1); continue; } lista.push({y: cuerpos[i].y, fn: () => dibujarBestia(ctx, cuerpos[i] || cuerpos[0], t, cuerpos[i]?.muerta || t)}); }
+}
+
+// ---------- recursos ----------
+// Árboles y rocas se dibujan con el atlas de la plaza (quien llama pasa drawFrame); hierbas y cristales a mano.
+export function dibujarRecurso(ctx, c, t, drawFrame) {
+  const r = RECURSOS[c.k]; if (!r) return false;
+  const pop = Math.min(1, (t - c.nace) / 400), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0, x = Math.round(c.x) + sh, y = Math.round(c.y);
+  ctx.save(); if (pop < 1) ctx.globalAlpha = pop;
+  if (c.k === 'recArbol') {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 11, 3, 0, 0, 7); ctx.fill();
+    drawFrame(ctx, 'arbol', x - 16, y - 44);
+  } else if (c.k === 'recRoca') {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 9, y - 11, 18, 11); ctx.fillRect(x - 7, y - 13, 14, 2);
+    ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 8, y - 10, 16, 9); ctx.fillRect(x - 6, y - 12, 12, 2);
+    ctx.fillStyle = '#9e99b8'; ctx.fillRect(x - 6, y - 11, 6, 3); ctx.fillRect(x - 7, y - 8, 3, 2);
+    ctx.fillStyle = '#4a4660'; ctx.fillRect(x + 2, y - 5, 6, 4);
+    ctx.fillStyle = '#d8894a'; ctx.fillRect(x - 3, y - 6, 2, 2); ctx.fillRect(x + 3, y - 9, 2, 1); ctx.fillRect(x + 1, y - 3, 1, 1); // vetas de hierro
+    if ((t + c.x * 7) % 3000 < 160) { ctx.fillStyle = '#fff3d0'; ctx.fillRect(x - 3, y - 7, 1, 1); }
+  } else if (c.k === 'recHierba') {
+    const v = Math.sin(t / 500 + c.x) * 1.2;
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 5, y - 1, 10, 2);
+    for (const [dx, h, col] of [[-4, 7, '#3a7a5a'], [-2, 10, '#5ab08a'], [0, 12, '#7ad8a8'], [2, 9, '#5ab08a'], [4, 6, '#3a7a5a']]) { ctx.fillStyle = col; ctx.fillRect(Math.round(x + dx + v * h / 12), y - h, 1, h); }
+    ctx.fillStyle = '#d8f8ff'; ctx.fillRect(Math.round(x + v), y - 13, 1, 1); ctx.fillStyle = 'rgba(180,240,255,.5)'; ctx.fillRect(Math.round(x + v) - 1, y - 14, 3, 3);
+  } else if (c.k === 'recCristal') {
+    const k = 0.5 + 0.5 * Math.sin(t / 400 + c.x);
+    ctx.fillStyle = `rgba(160,200,255,${0.12 + k * 0.12})`; ctx.beginPath(); ctx.ellipse(x, y - 2, 12 + k * 2, 5, 0, 0, 7); ctx.fill();
+    const pin = (px, h, w, a, b) => { ctx.fillStyle = '#1d1724'; ctx.fillRect(px - w / 2 - 1, y - h - 1, w + 2, h + 1); ctx.fillStyle = a; ctx.fillRect(px - w / 2, y - h, w, h); ctx.fillStyle = b; ctx.fillRect(px - w / 2, y - h, 1, h); ctx.fillRect(px - w / 2 + 1, y - h - 1, w - 2, 1); };
+    pin(x - 5, 8, 4, '#5a8ac8', '#bfe3ff'); pin(x + 5, 10, 4, '#5a8ac8', '#bfe3ff'); pin(x, 15, 5, '#7ab8f0', '#e8f8ff');
+    if (k > 0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y - 18, 1, 3); ctx.fillRect(x - 1, y - 17, 3, 1); }
+  }
+  if (t < c.blanco) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 10, y - (c.k === 'recArbol' ? 44 : 16), 20, c.k === 'recArbol' ? 44 : 16); }
+  ctx.restore();
+  if (c.hp < c.max) { const w = 14, bx = Math.round(c.x - w / 2), by = Math.round(c.y - (c.k === 'recArbol' ? 48 : 21)); ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(bx - 1, by - 1, w + 2, 3); ctx.fillStyle = '#b8f0a0'; ctx.fillRect(bx, by, Math.round(w * c.hp / c.max), 1); }
+  return true;
+}
+// Partículas al golpear un recurso (astillas, chispas, pétalos o esquirlas).
+export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff']};
+
+// ---------- lugares: entradas, obeliscos, santuarios, fragmentos ----------
+export function lugares(leidos, obel) {
+  const l = [];
+  for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
+  for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'chispa', rect: [o.x - 10, o.y - 40, 20, 42]});
+  for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Rezar', icon: 'amor', rect: [s.x - 14, s.y - 30, 28, 32]});
+  for (const f of FRAGMENTOS_TIERRAS) l.push({kind: 'fragmento', f, x: f.x, y: f.y + 8, label: leidos?.has(f.id) ? 'Releer' : 'Leer', icon: 'letrero', rect: [f.x - 8, f.y - 12, 16, 14]});
+  return l;
+}
+// Objetos con profundidad que no son del atlas: se agregan a la lista ordenada de plaza.js.
+export function objetosTierras(lista, vista, t, ctx, estado) {
+  const [vx, vy, vw, vh] = vista, dentro = (x, y, m) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m + 40;
+  for (const d of DUNGEONS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarEntrada(ctx, d, t)});
+  for (const o of OBELISCOS) if (dentro(o.x, o.y, 40)) lista.push({y: o.y, fn: () => dibujarObelisco(ctx, o, t, estado.obel?.includes(o.id))});
+  for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
+  for (const f of FRAGMENTOS_TIERRAS) if (dentro(f.x, f.y, 20)) lista.push({y: f.y, fn: () => dibujarFragmento(ctx, f, t, estado.leidos?.has(f.id))});
+}
+function dibujarEntrada(ctx, d, t) {
+  const img = A.puerta?.[d.maz], x = Math.round(d.x), y = Math.round(d.y), col = ZONAS[d.zona].color;
+  // escalones y túmulo de piedra
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 40, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a2436'; ctx.beginPath(); ctx.ellipse(x, y, 36, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 36, y, 72, 5);
+  ctx.fillStyle = '#4a4660'; ctx.fillRect(x - 30, y - 2, 60, 3); ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 24, y + 2, 48, 2);
+  if (img) {
+    // interior que respira con el color de la zona, luego el arco
+    ctx.drawImage(img, 64, 0, 64, 48, x - 32, y - 46, 64, 48);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.12 * Math.sin(t / 500); ctx.fillStyle = col; ctx.fillRect(x - 14, y - 34, 28, 30); ctx.restore();
+    ctx.drawImage(img, 0, 0, 64, 48, x - 32, y - 46, 64, 48);
+  }
+  // motas que suben de adentro
+  for (let i = 0; i < 4; i++) { const k = ((t / 1600) + i / 4) % 1, px = Math.round(x - 8 + ((i * 37) % 16) + Math.sin(t / 400 + i) * 2), py = Math.round(y - 8 - k * 34); ctx.globalAlpha = 1 - k; ctx.fillStyle = col; ctx.fillRect(px, py, 1, 1); }
+  ctx.globalAlpha = 1;
+}
+function dibujarObelisco(ctx, o, t, activo) {
+  const x = Math.round(o.x), y = Math.round(o.y), k = 0.5 + 0.5 * Math.sin(t / 600 + o.id);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 6, y - 36, 12, 37); ctx.fillRect(x - 8, y - 6, 16, 7); ctx.fillRect(x - 4, y - 40, 8, 4);
+  ctx.fillStyle = '#4a4660'; ctx.fillRect(x - 5, y - 35, 10, 30); ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 5, y - 35, 3, 30); ctx.fillRect(x - 3, y - 39, 6, 4);
+  ctx.fillStyle = '#5a5470'; ctx.fillRect(x - 7, y - 5, 14, 5);
+  // runas: apagadas hasta que lo tocas; después laten en celeste
+  const run = activo ? `rgba(150,230,255,${0.6 + k * 0.4})` : '#2a2436';
+  ctx.fillStyle = run; ctx.fillRect(x - 1, y - 31, 2, 2); ctx.fillRect(x - 2, y - 25, 4, 1); ctx.fillRect(x, y - 21, 1, 3); ctx.fillRect(x - 2, y - 15, 2, 2); ctx.fillRect(x + 1, y - 12, 1, 2);
+  if (activo) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${0.08 + k * 0.08})`; ctx.beginPath(); ctx.ellipse(x, y - 20, 12, 24, 0, 0, 7); ctx.fill(); ctx.restore(); }
+}
+function dibujarSantuario(ctx, s, t, gastado) {
+  const x = Math.round(s.x), y = Math.round(s.y), b = BENDICIONES_MUNDO[s.bend], col = b.color, k = 0.5 + 0.5 * Math.sin(t / 450);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 14, 4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 12, y - 6, 24, 7); ctx.fillRect(x - 9, y - 24, 4, 19); ctx.fillRect(x + 5, y - 24, 4, 19); ctx.fillRect(x - 11, y - 27, 22, 4);
+  ctx.fillStyle = '#8a8470'; ctx.fillRect(x - 11, y - 5, 22, 5); ctx.fillRect(x - 8, y - 23, 2, 18); ctx.fillRect(x + 6, y - 23, 2, 18); ctx.fillRect(x - 10, y - 26, 20, 2);
+  ctx.fillStyle = '#b8b098'; ctx.fillRect(x - 11, y - 5, 22, 1); ctx.fillRect(x - 10, y - 26, 20, 1);
+  // la llama de la bendición (apagada mientras espera)
+  const fy = y - 12 - Math.round(Math.sin(t / 180) * 1);
+  if (!gastado) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col; ctx.globalAlpha = 0.15 + k * 0.15; ctx.beginPath(); ctx.ellipse(x, fy, 9, 11, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  ctx.fillStyle = gastado ? '#3a3448' : col; ctx.fillRect(x - 2, fy - 3, 4, 6); ctx.fillRect(x - 1, fy - 5, 2, 2);
+  ctx.fillStyle = gastado ? '#2a2436' : '#fffbe8'; ctx.fillRect(x - 1, fy, 2, 2);
+}
+function dibujarFragmento(ctx, f, t, leido) {
+  const x = Math.round(f.x), y = Math.round(f.y), b = Math.round(Math.sin(t / 500 + f.id) * 1.5);
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x - 5, y - 1, 10, 2);
+  ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 5, y - 9 + b, 10, 8); ctx.fillStyle = leido ? '#b8a888' : '#f2ead8'; ctx.fillRect(x - 4, y - 8 + b, 8, 6);
+  ctx.fillStyle = '#a8743a'; ctx.fillRect(x - 5, y - 9 + b, 2, 8); ctx.fillRect(x + 3, y - 9 + b, 2, 8);
+  ctx.fillStyle = '#6a5a4a'; ctx.fillRect(x - 2, y - 6 + b, 4, 1); ctx.fillRect(x - 2, y - 4 + b, 3, 1);
+  if (!leido && Math.floor(t / 900 + f.id) % 3 === 0) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x + 4, y - 12 + b, 1, 3); ctx.fillRect(x + 3, y - 11 + b, 3, 1); }
+}
+
+// ---------- el cielo raro: niebla corrupta y luna roja ----------
+// Niebla: manchas moradas que se arrastran por la zona podrida (en coordenadas del mundo, dentro de la vista).
+export function dibujarNiebla(ctx, vista, t) {
+  const z = nieblaEn(Date.now()), [vx, vy, vw, vh] = vista;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over';
+  const paso = 40;
+  for (let gy = Math.floor(vy / paso) * paso; gy < vy + vh + paso; gy += paso) for (let gx = Math.floor(vx / paso) * paso; gx < vx + vw + paso; gx += paso) {
+    const zz = zonaDe(gx, gy); if (zz.k !== z) continue;
+    const n = Math.sin(gx * 0.013 + t / 3000) + Math.sin(gy * 0.017 - t / 4100) + Math.sin((gx + gy) * 0.009 + t / 5300);
+    if (n < 0.2) continue;
+    ctx.fillStyle = `rgba(70,30,90,${Math.min(0.22, (n - 0.2) * 0.12)})`;
+    ctx.beginPath(); ctx.ellipse(gx + Math.sin(t / 2000 + gy) * 10, gy, 34, 18, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+// Tinte de pantalla completo (se llama sin transformación). La luna roja tiñe todo; la niebla, solo si estás dentro.
+export function dibujarCieloTierras(ctx, W, H, t, me) {
+  const ahora = Date.now();
+  if (lunaRoja(ahora)) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(255,150,150)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.fillStyle = `rgba(160,20,30,${0.06 + 0.03 * Math.sin(t / 700)})`; ctx.fillRect(0, 0, W, H); }
+  if (me && zonaDe(me.x, me.y).k === nieblaEn(ahora)) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7); g.addColorStop(0, 'rgba(40,10,60,0)'); g.addColorStop(1, 'rgba(40,10,60,.45)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- interfaz: nombre de la zona y minimapa ----------
+// Al cruzar a otra zona aparece su nombre arriba al centro, grande y sin caja, con su frase debajo; se desvanece solo.
+const banner = {k: null, at: -1e9};
+export function zonaActual(me, t) {
+  if (!me) return null;
+  const z = zonaDe(me.x, me.y), k = zonaSegura(me.x, me.y) ? 'afueras' : z.k;
+  if (k !== banner.k) { banner.k = k; banner.at = t; banner.tier = z.tier; }
+  return k;
+}
+function textoBorde(ctx, txt, x, y, col, borde = 'rgba(16,10,24,.85)') {
+  ctx.fillStyle = borde; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctx.fillText(txt, x + dx, y + dy);
+  ctx.fillStyle = col; ctx.fillText(txt, x, y);
+}
+export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
+  if (!me) return;
+  zonaActual(me, t);
+  // nombre de zona
+  const el = t - banner.at;
+  if (el < 4200 && banner.k) {
+    const z = ZONAS[banner.k], a = el < 400 ? el / 400 : el > 3200 ? 1 - (el - 3200) / 1000 : 1;
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const y = Math.round(H * 0.2), sz = Math.round(16 * px);
+    ctx.font = `${sz}px ${font}`; textoBorde(ctx, z.nombre, W / 2, y, '#fff8e6');
+    ctx.fillStyle = z.color; const lw = Math.min(W * 0.5, ctx.measureText(z.nombre).width * (0.4 + 0.6 * Math.min(1, el / 700))); ctx.fillRect(Math.round(W / 2 - lw / 2), Math.round(y + sz * 0.7), Math.round(lw), Math.max(1, Math.round(px)));
+    ctx.font = `${Math.round(8 * px)}px ${font}`; textoBorde(ctx, z.sub, W / 2, Math.round(y + sz * 1.4), 'rgba(255,248,230,.8)');
+    if (banner.tier >= 2 && banner.k !== 'afueras') { ctx.font = `${Math.round(7 * px)}px ${font}`; textoBorde(ctx, '·'.repeat(banner.tier) + '  peligro  ' + '·'.repeat(banner.tier), W / 2, Math.round(y + sz * 2.15), COLOR_TIER[Math.min(4, banner.tier + 1)]); }
+    ctx.restore();
+  }
+  // minimapa: círculo translúcido arriba a la derecha, el mundo gira alrededor tuyo (norte arriba)
+  const R = Math.round(Math.min(W, H) * 0.11), cx = Math.round(W - R - 12 * px), cy = Math.round(R + 12 * px + (estado.topPad || 0)), esc = R / 520;
+  estado.mini = {x: cx, y: cy, r: R};
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = 'rgba(16,12,28,.55)'; ctx.fill(); ctx.clip();
+  const mapa = minimapa();
+  if (mapa) { const s = R * 2 / 520 * (TW / mapa.width); ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = true; ctx.drawImage(mapa, cx - me.x * esc, cy - me.y * esc, TW * esc, TH * esc); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; void s; }
+  const punto = (x, y) => [cx + (x - me.x) * esc, cy + (y - me.y) * esc];
+  const enBorde = (x, y) => { const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); return d > R - 5 * px ? [cx + dx / d * (R - 5 * px), cy + dy / d * (R - 5 * px), true] : [x, y, false]; };
+  ctx.restore();
+  ctx.save();
+  // mazmorras (siempre visibles, pegadas al borde si están lejos), obeliscos descubiertos y santuarios
+  const marca = (x, y, dib) => { const [ax, ay] = punto(x, y), [bx, by, borde] = enBorde(ax, ay); ctx.globalAlpha = borde ? 0.7 : 1; dib(Math.round(bx), Math.round(by)); ctx.globalAlpha = 1; };
+  for (const d of DUNGEONS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
+  for (const o of OBELISCOS) if (estado.obel?.includes(o.id)) marca(o.x, o.y, (x, y) => { const s = Math.round(2 * px); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(x - s / 2, y - s * 2, s, s * 3); });
+  for (const s2 of SANTUARIOS) { const [ax, ay] = punto(s2.x, s2.y); if (Math.hypot(ax - cx, ay - cy) < R - 4) { ctx.fillStyle = BENDICIONES_MUNDO[s2.bend].color; ctx.fillRect(Math.round(ax - px), Math.round(ay - px), Math.round(2 * px), Math.round(2 * px)); } }
+  // tú: flechita blanca al centro
+  ctx.fillStyle = '#fff8e6'; const p = Math.round(2 * px); ctx.fillRect(cx - p, cy - p, p * 2, p * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - Math.round(px / 2), cy - Math.round(px / 2), Math.max(1, Math.round(px)), Math.max(1, Math.round(px)));
+  // aro fino y la hora del mundo (luna roja que se acerca)
+  ctx.strokeStyle = lunaRoja(Date.now()) ? 'rgba(255,90,100,.9)' : 'rgba(255,248,230,.55)'; ctx.lineWidth = Math.max(1, Math.round(px)); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+  ctx.font = `${Math.round(7 * px)}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const falta = lunaFalta(Date.now()), luna = lunaRoja(Date.now());
+  const linea = luna ? 'luna roja' : falta < 300000 ? `luna roja en ${Math.ceil(falta / 60000)} min` : esNoche(Date.now()) ? 'noche' : '';
+  if (linea) textoBorde(ctx, linea, cx, Math.round(cy + R + 4 * px), luna || falta < 300000 ? '#ff8a90' : 'rgba(255,248,230,.75)');
+  // bendición activa: una línea de color debajo
+  if (estado.bend && estado.bend.hasta > Date.now()) { const b = BENDICIONES_MUNDO[estado.bend.k], s = Math.ceil((estado.bend.hasta - Date.now()) / 1000); textoBorde(ctx, `${b.nombre} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, cx, Math.round(cy + R + (linea ? 13 : 4) * px), b.color); }
+  ctx.restore();
+}
+// El minimapa: un dibujo chico del mundo (zonas y caminos), una sola vez.
+let MINI = null;
+function minimapa() {
+  if (MINI) return MINI;
+  const s = 4, c = document.createElement('canvas'); c.width = TW / s; c.height = TH / s; const g = c.getContext('2d');
+  const img = g.createImageData(c.width, c.height), a = img.data;
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const cols = {}; for (const [k, z] of Object.entries(ZONAS)) cols[k] = hex(z.color);
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const wx = x * s, wy = y * s, z = zonaDe(wx, wy), seg = zonaSegura(wx, wy), col = seg ? cols.afueras : cols[z.k] || cols.pradera, o = (y * c.width + x) * 4, osc = 0.45 - 0.07 * Math.min(3, z.tier);
+    a[o] = col[0] * osc; a[o + 1] = col[1] * osc; a[o + 2] = col[2] * osc; a[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = 'rgba(232,210,160,.7)'; g.lineWidth = 2;
+  for (const cam of CAMINOS) { g.beginPath(); cam.forEach(([x, y], i) => (i ? g.lineTo(x / s, y / s) : g.moveTo(x / s, y / s))); g.stroke(); }
+  MINI = c; return c;
+}
+
+// Fragmentos leídos: se guardan en el teléfono.
+export function fragmentosLeidos() { try { return new Set(JSON.parse(localStorage.getItem('pz-fragmentos') || '[]')); } catch { return new Set(); } }
+export function leerFragmento(id) { const s = fragmentosLeidos(); s.add(id); try { localStorage.setItem('pz-fragmentos', JSON.stringify([...s])); } catch {} return s; }
+export {A as arteTierras};

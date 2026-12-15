@@ -14,7 +14,8 @@ import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
-import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
+import {MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
@@ -92,6 +93,7 @@ export function cleanProfile(x, seedLook) {
     mundo: p.mundo && typeof p.mundo.d === 'string' && Number.isInteger(p.mundo.c) ? {d: p.mundo.d, c: p.mundo.c} : null,
     desm: p.desm && typeof p.desm.d === 'string' && Number.isInteger(p.desm.c) ? {d: p.desm.d, c: p.desm.c} : null, // monedas sacadas hoy desmontando
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
+    obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
   };
 }
 
@@ -192,6 +194,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
+  obel: p.map === 'tierras' ? [...((prof(room, p)?.obel) || p.obel || [])] : undefined,
   jefeVivo: !jefeAhora(room, now).muerto,
   esp: {n: p.esp || 0, max: espMax(p)},
 }});
@@ -243,7 +246,7 @@ function spawnItem(room, map, k, x, y) {
 // ---------- el mundo: sombras, cosas que se rompen y el cofre dorado ----------
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
-const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max});
+const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {})});
 const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
@@ -294,19 +297,115 @@ function mundoStep(room, now) {
     }
   }
   if (hay.has(JEFE.map)) out.push(...jefeStep(room, now, dt));
+  if (hay.has('tierras')) out.push(...tierrasStep(room, now));
   const mov = new Map();
+  // nadie pega a quien está tranquilo, recién aparecido, en la zona segura de las Tierras o junto a la entrada de un mapa
+  const quieto = (q) => tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
-    const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, (q) => tranqOn(q, now) || now < (q.prot || 0));
+    if (esBestia(m.k)) { out.push(...bestiaStep(room, m, now, dt, quieto)); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
+    const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, quieto);
     if (v) {
-      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, r = damage(room, m, v, SOMBRAS[m.k].dano, now, [(v.x - m.x) / d * 10, (v.y - m.y) / d * 10]);
+      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, r = damage(room, m, v, m.dano || SOMBRAS[m.k].dano, now, [(v.x - m.x) / d * 10, (v.y - m.y) / d * 10]);
       out.push({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: Math.atan2(v.y - m.y, v.x - m.x), hits: r.hit ? [r.hit] : []}}, ...r.out);
     }
     if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); }
   }
   for (const [map, l] of mov) out.push({to: 'map', map, msg: {t: 'sombras', l}});
   return out;
+}
+// ---------- las Tierras Calladas: bestias por zona, recursos que vuelven a crecer ----------
+// Las bestias aparecen alrededor de quien explora (nunca en la zona segura ni encima de alguien) y se van cuando nadie anda cerca.
+// Más lejos de La Plaza, más duras (tier); en la zona con niebla corrupta, un tier más; con luna roja, más vida.
+function puntoBestia(room, p) {
+  const W = MAPA_TIERRAS.w, H = MAPA_TIERRAS.h;
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, d = 260 + Math.random() * 320, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.8);
+    if (x < 30 || y < 90 || x > W - 30 || y > H - 30 || zonaSegura(x, y) || !walkable('tierras', x, y) || !walkable('tierras', x - 8, y) || !walkable('tierras', x + 8, y)) continue;
+    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 220)) continue;
+    return [x, y];
+  }
+  return null;
+}
+function nuevaBestia(room, x, y, now) {
+  const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
+  const k = esNoche(now) && Math.random() < 0.22 ? 'alma' : pool[Math.floor(Math.random() * pool.length)];
+  const t = Math.min(4, Math.max(1, z.tier) + (nieblaEn(now) === z.k ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
+  const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
+  m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1);
+  m.noPisa = (px, py) => zonaSegura(px, py);
+  room.sombras.set(m.id, m);
+  return m;
+}
+function tierrasStep(room, now) {
+  const out = [], gente = inMap(room, 'tierras'), T = room.tierras || (room.tierras = {rec: new Map(), luna: false, sig: 0});
+  // recursos: todos en su lugar salvo los que alguien sacó y aún no vuelven a crecer
+  for (const n of RECURSOS_TIERRAS) {
+    if (room.cosas.has(n.id) || now < (T.rec.get(n.id) || 0)) continue;
+    const c = {id: n.id, map: 'tierras', k: n.k, x: n.x, y: n.y, hp: RECURSOS[n.k].hp, max: RECURSOS[n.k].hp};
+    room.cosas.set(c.id, c); T.rec.delete(n.id);
+    out.push({to: 'map', map: 'tierras', msg: {t: 'cosa', c: pubCosa(c)}});
+  }
+  const bestias = sombrasIn(room, 'tierras');
+  // se van las que quedaron lejos de todos (sin aviso de botín: solo se esfuman)
+  for (const m of bestias) if (!m.sigue && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
+  // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
+  const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
+  if (sale) out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
+  if (now < T.sig && !sale) return out;
+  T.sig = now + (luna ? 600 : 1400);
+  let total = sombrasIn(room, 'tierras').length;
+  for (const p of gente) {
+    if (zonaSegura(p.x, p.y) && lejania(p) < 120) continue; // en pleno centro no se llena el mundo de gente quieta
+    let cerca = sombrasIn(room, 'tierras').filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 650).length;
+    for (let i = 0; i < (sale ? 6 : 1) && total < BESTIAS_TIERRAS && cerca < (luna ? 12 : 8); i++) {
+      const pt = puntoBestia(room, p); if (!pt) break;
+      const m = nuevaBestia(room, pt[0], pt[1], now); total++; cerca++;
+      out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}});
+    }
+  }
+  return out;
+}
+const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRAS.spawn[1]);
+// Un paso de una bestia: si avisa, todos ven el aviso; si suelta el golpe, pega a quien siga ahí.
+function bestiaStep(room, m, now, dt, quieto) {
+  const out = [], r = pasoBestia(m, inMap(room, m.map), now, dt, Math.random, quieto);
+  if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
+  if (r.suelta) {
+    const hits = [], s = SOMBRAS[m.k];
+    for (const v of r.pega) {
+      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area ? 14 : 10;
+      const h = damage(room, m, v, m.dano || s.dano, now, [(v.x - m.x) / d * emp, (v.y - m.y) / d * emp]);
+      if (h.hit) hits.push(h.hit); out.push(...h.out);
+    }
+    out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {})}});
+  }
+  return out;
+}
+// Santuarios, obeliscos y viajes (los mensajes del jugador).
+const bendDe = (p, now) => (p.bend && now < p.bend.hasta ? p.bend.k : null);
+function santuario(room, p, i, now) {
+  const s = SANTUARIOS[i]; if (p.map !== 'tierras' || !s || Math.hypot(p.x - s.x, p.y - s.y) > 44) return [];
+  room.santu = room.santu || new Map(); const llave = p.owner || p.id, usado = room.santu.get(llave) || {};
+  if (now < (usado[i] || 0)) return [{to: 'self', msg: {t: 'santuario', i, falta: usado[i] - now}}];
+  usado[i] = now + SANTUARIO_ESPERA; room.santu.set(llave, usado);
+  const ms = BENDICIONES_MUNDO[s.bend].ms; p.bend = {k: s.bend, hasta: now + ms};
+  return [{to: 'map', map: p.map, msg: {t: 'santuario', i, id: p.id, k: s.bend, ms}}];
+}
+function obelisco(room, p, i, now) {
+  const o = OBELISCOS[i], f = prof(room, p); if (p.map !== 'tierras' || !o || Math.hypot(p.x - o.x, p.y - o.y) > 44) return [];
+  const lista = f ? (f.obel = f.obel || []) : (p.obel = p.obel || []);
+  const nuevo = !lista.includes(i); if (nuevo) lista.push(i);
+  return [{to: 'self', msg: {t: 'obelisco', i, nuevo: nuevo ? 1 : 0, l: [...lista]}}];
+}
+function viaje(room, p, i, now) {
+  const o = OBELISCOS[i], f = prof(room, p), lista = (f ? f.obel : p.obel) || [];
+  if (p.map !== 'tierras' || !o || !lista.includes(i) || now < (p.viajeEn || 0)) return [];
+  // se viaja desde la zona segura o junto a un obelisco ya descubierto
+  if (!zonaSegura(p.x, p.y) && !lista.some((j) => Math.hypot(p.x - OBELISCOS[j].x, p.y - OBELISCOS[j].y) < 50)) return [];
+  p.viajeEn = now + 3000; p.x = o.x; p.y = o.y + 26; p.sit = false; p.prot = now + 1500;
+  return [{to: 'map', map: p.map, msg: {t: 'viaje', id: p.id, x: p.x, y: p.y}}];
 }
 // ---------- el jefe semanal: el Pollo de Hule ----------
 function jefeAhora(room, now) {
@@ -384,12 +483,15 @@ const blancosMundo = (room, map) => [...sombrasIn(room, map), ...cosasIn(room, m
 function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   const out = [], esSombra = room.sombras.has(o.id);
   if (!forzar && now < (o.inv || 0)) return {hit: null, out};
+  if (bendDe(p, now) === 'filo') dmg = Math.floor(dmg * BENDICIONES_MUNDO.filo.dano + Math.random());
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
+  if (COSAS[o.k]?.recurso) room.tierras?.rec.set(o.id, now + RECURSOS[o.k].vuelve);
+  if (COSAS[o.k]?.recurso && !(p.owner && prof(room, p))) out.push({to: 'map', map: o.map, msg: {t: 'cae', id: o.id, k: o.k, by: p.id, x: Math.round(o.x), y: Math.round(o.y), n: 0}});
   if (p.owner && prof(room, p)) out.push(...botinMundoPara(room, p, o, now));
   return {hit, out};
 }
@@ -397,13 +499,18 @@ function botinMundoPara(room, p, o, now) {
   const f = prof(room, p), hoy = today(now);
   if (!f.mundo || f.mundo.d !== hoy) f.mundo = {d: hoy, c: 0};
   const b = botinMundo(o.k, Math.random, MONEDAS_MUNDO_DIA - f.mundo.c), de = [Math.round(o.x), Math.round(o.y)];
+  if (o.premio > 1) { b.monedas = Math.min(MONEDAS_MUNDO_DIA - f.mundo.c, Math.round(b.monedas * o.premio)); b.xp = Math.round(b.xp * o.premio); if (!b.objeto && Math.random() < 0.05 * o.premio) b.objeto = pick(['pocion_roja', 'mineral', 'madera']); }
+  const rec = RECURSOS[o.k];
+  if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }
   f.mundo.c += b.monedas;
   const out = [{to: 'map', map: o.map, msg: {t: 'cae', id: o.id, k: o.k, by: p.id, x: de[0], y: de[1], n: b.monedas}}];
   const suelta = (k, x, y) => { const sp = spawnItem(room, o.map, k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + DROP_VIDA; it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
   for (const [x, y] of abanico(o.map, o.x, o.y, b.monedas)) suelta('moneda', x, y);
   if (b.objeto && TEMPLATES[b.objeto]) { const [[x, y]] = abanico(o.map, o.x, o.y, 1); suelta(b.objeto, x, y); }
+  if (rec && rec.suelta === 'cristal') { f.cristales = Math.min(9999, (f.cristales || 0) + 1); out.push(aEl(room, p, {t: 'cristal', n: 1, x: de[0], y: de[1]}), meMsg(room, p, 'conn')); }
+  else if (rec && TEMPLATES[rec.suelta]) { const n = rec.n[0] + Math.floor(Math.random() * (rec.n[1] - rec.n[0] + 1)); for (const [x, y] of abanico(o.map, o.x, o.y, n)) suelta(rec.suelta, x, y); }
   out.push(...darXp(room, p, b.xp, now));
-  const k = room.sombras.has(o.id) || SOMBRAS[o.k] ? 'sombras' : o.k === 'cofre' ? 'cofre' : 'romper';
+  const k = room.sombras.has(o.id) || SOMBRAS[o.k] ? 'sombras' : o.k === 'cofre' ? 'cofre' : rec ? 'recoger' : 'romper';
   out.push(...progreso(room, p, k, 1, now));
   if (o.k === 'grande') out.push(...progreso(room, p, 'grande', 1, now));
   return out;
@@ -531,7 +638,9 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   if (now < (target.rodar || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
   if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
+  if (bendDe(target, now) === 'piel' && by !== target) dmg = Math.floor(dmg * BENDICIONES_MUNDO.piel.defensa + Math.random());
   target.inv = now + INVULN_GOLPE;
+  if (dmg <= 0) return {hit: {id: target.id, hp: target.hp, x: target.x, y: target.y, para: 1}, out};
   target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.sit = false;
   if (push) { const nx = target.x + push[0], ny = target.y + push[1]; if (walkable(target.map, nx, ny)) { target.x = Math.round(nx); target.y = Math.round(ny); } }
   const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
@@ -1199,6 +1308,9 @@ export function handle(room, connId, msg, now) {
       return done([meMsg(room, p), gearMsg(p), espMsg(room, p)]);
     }
     case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []);
+    case 'santuario': return done(slow(p, 'santuario', 500, now) ? [] : santuario(room, p, Number(msg.i), now));
+    case 'obelisco': return done(slow(p, 'obelisco', 500, now) ? [] : obelisco(room, p, Number(msg.i), now));
+    case 'viaje': return done(slow(p, 'viaje', 500, now) ? [] : viaje(room, p, Number(msg.i), now));
     case 'especial': {
       const a = angulo(msg.a);
       if (a === null || isCasa(p.map) || (p.esp || 0) < espMax(p) || slow(p, 'especial', 400, now)) return done([]);

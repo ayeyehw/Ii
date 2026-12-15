@@ -289,3 +289,17 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 /* sala de espera del calabozo: solo o en grupo */
 .grupo-acciones{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 2px}.grupo-acciones .px-btn{flex:1;min-width:120px}
 .arma-fila.yo{background:var(--paper)}
+
+/* Tierras Calladas: velo oscuro con texto pixel, sin caja (fragmentos y viaje entre obeliscos) */
+.tz-velo{background:radial-gradient(ellipse at center,rgba(10,6,18,.78),rgba(6,4,12,.94))}
+.tz-txt{max-width:min(560px,92vw);text-align:center;color:#f2ead8;text-shadow:2px 2px 0 #10141a}
+.tz-txt p{font-size:22px;line-height:1.45;margin:0 0 18px;min-height:3em;white-space:pre-wrap}
+.tz-txt small{display:block;font-size:14px;color:#9a8e78;letter-spacing:2px;margin-bottom:22px}
+.tz-txt h3{font-size:22px;margin:0 0 14px;font-weight:normal;color:#9fe0ff}
+.tz-seguir{background:none;border:0;color:#fff8e6;font:inherit;font-size:18px;cursor:pointer;padding:8px 14px;animation:tzLate 1.2s steps(2) infinite}
+.tz-seguir:hover,.tz-seguir:focus-visible{color:#f7c548;outline:none}
+@keyframes tzLate{50%{opacity:.55}}
+.tz-lista{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.tz-op{background:none;border:0;border-left:3px solid transparent;color:#f2ead8;font:inherit;font-size:19px;padding:6px 12px;text-align:left;cursor:pointer;text-shadow:2px 2px 0 #10141a}
+.tz-op:hover:not(:disabled),.tz-op:focus-visible{border-left-color:#9fe0ff;color:#9fe0ff;outline:none}
+.tz-op:disabled{color:#6a6078;cursor:default}

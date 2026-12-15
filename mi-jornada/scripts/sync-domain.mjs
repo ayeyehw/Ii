@@ -14,6 +14,7 @@ copyFileSync('lib/plaza-salas.mjs','public/jornada/plaza-salas.mjs');
 copyFileSync('lib/plaza-stats.mjs','public/jornada/plaza-stats.mjs');
 copyFileSync('lib/plaza-nivel.mjs','public/jornada/plaza-nivel.mjs');
 copyFileSync('lib/plaza-mundo.mjs','public/jornada/plaza-mundo.mjs');
+copyFileSync('lib/plaza-tierras.mjs','public/jornada/plaza-tierras.mjs');
 copyFileSync('lib/plaza-jefe.mjs','public/jornada/plaza-jefe.mjs');
 copyFileSync('lib/plaza-especial.mjs','public/jornada/plaza-especial.mjs');
 copyFileSync('lib/plaza-pueblo.mjs','public/jornada/plaza-pueblo.mjs');

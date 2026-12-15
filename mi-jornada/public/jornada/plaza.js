@@ -1,6 +1,6 @@
 // La Plaza: menú animado, mundo en vivo (WebSocket), pelea, objetos con uso, gallinas, secretos y la fuente de los deseos.
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
-import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
+import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=25';
@@ -26,6 +26,8 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
+import * as TZ from './plaza-tierras.js?v=1';
+import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -67,6 +69,7 @@ const SIGNS = {
 
 // ---------- estado ----------
 const S = {
+  tz: {obel: [], leidos: TZ.fragmentosLeidos(), bend: null, santuEn: {}}, // las Tierras Calladas: obeliscos, fragmentos leídos, bendición
   mode: 'menu', sub: 'press', joined: false, me: null, map: 'plaza', players: new Map(), items: new Map(), chicks: new Map(),
   fx: [], floats: [], proj: [], stampede: null, sword: {pulls: 0, empty: false, shakeAt: 0, at: 0},
   inv: [], invUid: [], invN: [], bag: [], bagUsed: 0, stats: null, combat: null, coins: 0, own: [], look: null, weapon: null, pity: 40, roster: [], admin: false, name: '', logged: !!DEMO,
@@ -103,6 +106,8 @@ function onMsg(m) {
       for (const it of m.items) S.items.set(it.id, it);
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
+      if (m.obel) { S.tz.obel = m.obel; INTER.tierras = interactables('tierras'); }
+      if (MAPS[m.map]?.mundo) { TZ.cargarTierras(); resize(); }
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
       if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en su nido, al fondo del bosque.'), 1200); } }
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
@@ -167,7 +172,41 @@ function onMsg(m) {
       if (m.nuevo) { if (m.name !== S.players.get(S.me)?.name) toast(m.tipo === 'hondo' ? `${m.name} llegó más hondo que nadie: ${v}` : `${m.name} hizo el récord de la mazmorra: ${v}`, true); }
       else toast(m.puesto === 1 ? `¡Récord de la semana! ${v}` : `Quedaste ${m.puesto}.º en los récords: ${v}`, true); break; }
     case 'jefePremio': toast(`El Pollo de Hule cayó. Quedaste en el puesto ${m.puesto} con ${m.d} de daño: +${m.monedas} monedas y +${m.xp} de experiencia${m.puesto <= 3 ? ', y un objeto de premio' : ''}.`, true); Audio.play('victoria'); break;
-    case 'zarpazo': { const o = S.sombras.get(m.id); if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); } applyHits(m.hits, t, '', m.id); break; }
+    case 'zarpazo': {
+      const o = S.sombras.get(m.id);
+      if (o && SOMBRAS[o.k]?.prep) { // bestia de las Tierras: el golpe sale donde avisó
+        o.atkAt = t; o.pa = m.a; o.prepAt = 0; o.flip = Math.cos(m.a) < 0;
+        if (m.dash) { o.x = o.tx = m.dash[0]; o.y = o.ty = m.dash[1]; trozos(o.x, o.y - 4, ['#c8b89a', '#8a7a5a'], 6, 0.6); }
+        if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); Audio.play('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
+        else addFx('tajo', o.x + Math.cos(m.a) * 10, o.y - 8, 220, {flip: o.flip});
+        Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
+      } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
+      applyHits(m.hits, t, '', m.id); break;
+    }
+    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
+    case 'bfuera': S.sombras.delete(m.id); break;
+    case 'luna': toast('La luna se puso roja. Todo lo que duerme afuera se despertó.', false, '', {rojo: 1}); Audio.play('alarma', {vol: 0.5}); break;
+    case 'cristal': floatText('+1 cristal', m.x, m.y - 20, '#bfe3ff', true); Audio.play('brillo'); break;
+    case 'obelisco': {
+      S.tz.obel = m.l; INTER.tierras = interactables('tierras');
+      const o = OBELISCOS[m.i]; if (m.nuevo && o) { const me = meP(); floatText('Obelisco despierto', o.x, o.y - 44, '#9fe0ff', true); trozos(o.x, o.y - 20, ['#9fe0ff', '#ffffff', '#5a8ac8'], 16, 0.9); Audio.play('secreto'); if (me) shake(2, 200); }
+      break;
+    }
+    case 'viaje': {
+      const p = S.players.get(m.id); if (!p) break;
+      trozos(p.x, p.y - 10, ['#9fe0ff', '#ffffff'], 12, 0.8);
+      p.x = p.tx = m.x; p.y = p.ty = m.y; p.path = null;
+      if (m.id === S.me) { S.path = null; S.goal = null; S.sentX = m.x; S.sentY = m.y; snapCamera = true; S.flash = {start: t, color: '#bfe3ff', dur: 420}; Audio.play('viaje'); }
+      trozos(m.x, m.y - 10, ['#9fe0ff', '#ffffff'], 12, 0.8);
+      break;
+    }
+    case 'santuario': {
+      if (m.falta) { toast(`La piedra todavía descansa. Vuelve en ${Math.ceil(m.falta / 60000)} min.`); break; }
+      const sa = SANTUARIOS[m.i], b = BENDICIONES_MUNDO[m.k], p = S.players.get(m.id);
+      if (sa) { trozos(sa.x, sa.y - 12, [b.color, '#fffbe8'], 18, 1); S.tz.santuEn[m.i] = Date.now() + 300000; }
+      if (m.id === S.me) { S.tz.bend = {k: m.k, hasta: Date.now() + m.ms}; floatText(b.nombre, p?.x ?? sa.x, (p?.y ?? sa.y) - 34, b.color, true); toast(b.txt); Audio.play('curar'); }
+      break;
+    }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
     case 'encargos': { const antes = S.encargos; S.encargos = m.l; if (!$('encargos').hidden) renderEncargos(); if (antes.length && m.l.some((e, i) => antes[i] && e.h > antes[i].h && e.h < e.n)) { const e = m.l.find((x, i) => antes[i] && x.h > antes[i].h); if (e && e.k !== 'golpes' && e.k !== 'monedas') toast(`${e.txt}: ${e.h} / ${e.n}`); } break; }
     case 'encargoListo': { const v = VECINOS.find((x) => x.id === m.v); toast(`¡Encargo listo! Ve al Mercadillo donde ${v?.nombre || 'el vecino'} a cobrar.`, true); Audio.play('p-logro'); break; }
@@ -361,7 +400,7 @@ function demoNet() {
       const r = Math.random(), m = MAPS[p.map];
       const loot = [...room.items.values()].filter((i) => i.map === p.map && Math.hypot(i.x - p.x, i.y - p.y) < 160);
       if (r < 0.3 && loot.length) { const it = loot[Math.floor(Math.random() * loot.length)], path = findPath(p.map, p.x, p.y, it.x, it.y); if (path) { b.path = densify(p.x, p.y, path, 14); b.take = it.id; } }
-      else if (r < 0.55) { const path = findPath(p.map, p.x, p.y, 30 + Math.random() * (MAP_W - 60), 40 + Math.random() * (MAP_H - 70)); if (path) b.path = densify(p.x, p.y, path, 14); }
+      else if (r < 0.55) { const path = findPath(p.map, p.x, p.y, 30 + Math.random() * (mapW(p.map) - 60), 40 + Math.random() * (mapH(p.map) - 70)); if (path) b.path = densify(p.x, p.y, path, 14); }
       else if (r < 0.66) deliver(b.id, handle(room, b.id, {t: 'say', text: lines[Math.floor(Math.random() * lines.length)]}, now));
       else if (r < 0.8) deliver(b.id, handle(room, b.id, {t: 'emote', e: ['saludo', 'baile', 'risa', 'amor', 'enojo'][Math.floor(Math.random() * 5)]}, now));
       else if (r < 0.88) { const me = room.players.get(ME); if (me && me.map === p.map && Math.hypot(me.x - p.x, me.y - p.y) < 30) deliver(b.id, handle(room, b.id, {t: 'hit', a: Math.atan2(me.y - p.y, me.x - p.x)}, now)); }
@@ -399,10 +438,20 @@ function blancoDe(img) {
   if (!b) { b = document.createElement('canvas'); b.width = img.width; b.height = img.height; const g = b.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, b.width, b.height); blancos.set(img, b); }
   return b;
 }
+// El portón de las Tierras: vuelve a La Plaza. Dos pilares de piedra, un arco de madera y su farolito.
+function drawPorton(t) {
+  const e = MAPS[S.map].exits[0]; if (!e) return;
+  const x = Math.round(e.x + e.w / 2), y = Math.round(e.y + e.h);
+  for (const dx of [-24, 18]) { ctx.fillStyle = '#1d1724'; ctx.fillRect(x + dx - 1, y - 33, 8, 34); ctx.fillStyle = '#7d7898'; ctx.fillRect(x + dx, y - 32, 6, 32); ctx.fillStyle = '#a8a4c0'; ctx.fillRect(x + dx, y - 32, 2, 32); ctx.fillStyle = '#5a5470'; for (let k = 0; k < 4; k++) ctx.fillRect(x + dx, y - 26 + k * 7, 6, 1); }
+  ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 27, y - 40, 54, 8); ctx.fillStyle = '#8a5a34'; ctx.fillRect(x - 26, y - 39, 52, 6); ctx.fillStyle = '#b07a48'; ctx.fillRect(x - 26, y - 39, 52, 2);
+  ctx.fillStyle = '#e8b77a'; ctx.fillRect(x - 13, y - 37, 26, 3);
+  const k = 0.5 + 0.5 * Math.sin(t / 300); ctx.fillStyle = `rgba(255,200,120,${0.5 + k * 0.4})`; ctx.fillRect(x - 1, y - 30, 2, 3);
+}
 function addSombra(m, t, nueva) { S.sombras.set(m.id, {...m, tx: m.x, ty: m.y, nace: nueva ? t : t - 1000, flip: false, hurtUntil: 0, blanco: 0, atkAt: -1e9}); }
 function addCosa(c, t, nueva) { S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
 function drawSombra(m, t) {
   if (SOMBRAS[m.k]?.arte === 'calavera') return drawCalavera(m, t);
+  if (SOMBRAS[m.k]?.prep) { TZ.dibujarBestia(ctx, m, t); return; }
   const d = SOMBRAS[m.k] || SOMBRAS.sombra, e = d.escala, nace = Math.min(1, (t - m.nace) / 500), ataca = t - m.atkAt < 260;
   const row = t < m.hurtUntil ? 3 : ataca || m.moving ? 1 : 0, col = row === 3 ? 0 : ataca ? 2 : m.moving ? Math.floor(t / 110) % 4 : Math.floor(t / 160) % 8;
   ctx.fillStyle = 'rgba(34,20,52,.45)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8 * e * (0.4 + nace * 0.6), 2.5 * e, 0, 0, 7); ctx.fill(); // charco
@@ -419,6 +468,7 @@ function drawSombra(m, t) {
 }
 function drawCosa(c, t) {
   if (COSAS[c.k]?.caca) return drawCaca(c, t);
+  if (COSAS[c.k]?.recurso) { TZ.dibujarRecurso(ctx, c, t, drawFrame); return; }
   const P = propsCalabozo(), A = arteMundo(), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
   const img = c.k === 'caja' ? P.caja : c.k === 'barril' ? P.barril : c.k === 'cofre' ? A.cofre : null;
   if (c.k === 'cofre') { // brillo dorado que late
@@ -827,6 +877,8 @@ function renderMercader() {
 
 // Cae una sombra o se rompe algo: trozos, pausa breve si fuiste tú, y la racha sube.
 function onCae(m, t) {
+  { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(2, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
+  if (COSAS[m.k]?.recurso) { S.cosas.delete(m.id); trozos(m.x, m.y - 8, TZ.TROZOS_RECURSO[m.k], 14, 1); Audio.play(m.k === 'recHierba' ? 'recoger' : 'crack', {vol: cerca(m.x, m.y), rate: m.k === 'recCristal' ? 1.5 : m.k === 'recRoca' ? 0.7 : 1}); if (m.by === S.me) sumarRacha(1, t); return; }
   S.sombras.delete(m.id); S.cosas.delete(m.id);
   const sombra = !!SOMBRAS[m.k], mio = m.by === S.me, vol = cerca(m.x, m.y);
   const cols = m.k === 'calavera' ? ['#f2ece4', '#c9bfb3', '#6b5a5a', '#2a1c28'] : m.k === 'cacaOro' ? ['#f7c548', '#fff3a0', '#c99a2e'] : m.k === 'caca' ? ['#7a4a2a', '#5a3420', '#a0683c'] : sombra ? ['#22142f', '#4a3468', '#8a6ac0', '#c48bff'] : m.k === 'jarron' ? ['#c8743a', '#8a4a2a', '#f0a868'] : m.k === 'cofre' ? ['#f7c548', '#fff3a0', '#b47a46', '#e0a868'] : ['#b47a46', '#8a5a34', '#e0a868', '#5a3a22'];
@@ -1252,14 +1304,17 @@ function drawSky(t) {
   // tiñen el suelo de naranjo suave. Multiplicar nunca aclara, así que nada se quema.
   const rain = w === 'lluvia' ? 1 : 0;
   if (night <= 0.01 && dusk <= 0.01 && !rain) return;
-  if (!lightCv) { lightCv = document.createElement('canvas'); lightCv.width = MAP_W; lightCv.height = MAP_H; }
+  // la luz cubre solo lo que se ve (el mundo de afuera es enorme)
+  const lw = Math.ceil(cv.width / zoom) + 4, lh = Math.ceil(cv.height / zoom) + 4, lx = Math.floor(camX) - 2, ly = Math.floor(camY) - 2;
+  if (!lightCv) lightCv = document.createElement('canvas');
+  if (lightCv.width !== lw || lightCv.height !== lh) { lightCv.width = lw; lightCv.height = lh; }
   const g = lightCv.getContext('2d'), mix = (a, b, k) => Math.round(a + (b - a) * k);
   // ambiente: día (blanco) → atardecer (durazno) → noche (azul-violeta); la lluvia lo apaga un poco
   let r = 255, gg = 255, bb = 255;
   if (dusk > 0) { r = 255; gg = mix(255, 228, dusk); bb = mix(255, 222, dusk); }
   if (night > 0) { r = mix(r, 92, night); gg = mix(gg, 98, night); bb = mix(bb, 168, night); }
   if (rain) { r = Math.round(r * 0.86); gg = Math.round(gg * 0.88); bb = Math.round(bb * 0.94); }
-  g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${r},${gg},${bb})`; g.fillRect(0, 0, MAP_W, MAP_H);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${r},${gg},${bb})`; g.fillRect(0, 0, lw, lh); g.setTransform(1, 0, 0, 1, -lx, -ly);
   const fl = 1 + Math.sin(t / 130) * 0.025 + Math.sin(t / 47) * 0.015;
   const lamp = night > 0.15 ? Math.min(1, (night - 0.15) / 0.5) : 0;
   g.globalCompositeOperation = 'lighter';
@@ -1270,7 +1325,7 @@ function drawSky(t) {
   };
   if (lamp) for (const [x, y] of LAMPS[S.map]) { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); }
   if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, 0, 0); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, lx, ly); ctx.restore();
   // el farol en sí: núcleo cálido pequeño, sin halo gigante
   if (lamp) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1382,7 +1437,7 @@ function resize() {
   if (scrollX || scrollY) scrollTo(0, 0);
   // sin franjas: la vista nunca es más grande que el mapa
   // cámara cerca: se ven unos 240×170 pixeles del mundo (antes 320×230), siempre con zoom entero
-  zoom = Math.max(1, Math.round(Math.min(cv.width / 240, cv.height / 170)), Math.ceil(cv.width / MAP_W), Math.ceil(cv.height / MAP_H));
+  zoom = Math.max(1, Math.round(Math.min(cv.width / 240, cv.height / 170)), Math.ceil(cv.width / mapW(S.map)), Math.ceil(cv.height / mapH(S.map)));
   snapCamera = true;
 }
 const reajustar = () => { resize(); for (const ms of [120, 350, 800]) setTimeout(resize, ms); };
@@ -1391,7 +1446,7 @@ document.addEventListener('fullscreenchange', reajustar);
 const toWorld = (cx, cy) => [(cx * dpr + Math.round(camX * zoom)) / zoom, (cy * dpr + Math.round(camY * zoom)) / zoom];
 
 function updateCamera(dt, t) {
-  const vw = cv.width / zoom, vh = cv.height / zoom, me = meP();
+  const vw = cv.width / zoom, vh = cv.height / zoom, me = meP(), MAP_W = mapW(S.map), MAP_H = mapH(S.map);
   let tx, ty;
   if (S.mode === 'menu') { tx = (MAP_W - vw) / 2 + Math.sin(t / 9000) * Math.max(0, MAP_W - vw) / 2; ty = (MAP_H - vh) / 2; }
   else if (S.mago && S.map === 'plaza') { tx = FOUNTAIN.x - vw / 2; ty = FOUNTAIN.y - 75 - vh / 2; } // la cámara mira al mago mientras grita
@@ -1418,6 +1473,7 @@ function interactables(map) {
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
   if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
+  if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel));
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
   return list;
 }
@@ -1437,7 +1493,11 @@ function render(t) {
   if (t < S.shakeUntil) { sx = (Math.random() - 0.5) * S.shakeMag * 2; sy = (Math.random() - 0.5) * S.shakeMag * 2; }
   const ox = -Math.round((camX + sx) * zoom), oy = -Math.round((camY + sy) * zoom);
   ctx.setTransform(zoom, 0, 0, zoom, ox, oy);
-  ctx.drawImage(G.ground[S.map], 0, 0);
+  const MAP_W = mapW(S.map), MAP_H = mapH(S.map), vista = [camX - 8, camY - 8, cv.width / zoom + 16, cv.height / zoom + 16], grande = !!MAPS[S.map].mundo;
+  const enVista = (x, y, m = 40) => x > vista[0] - m && x < vista[0] + vista[2] + m && y > vista[1] - m && y < vista[1] + vista[3] + m + 30;
+  if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (G.ground[S.map] && gw > 0 && gh > 0) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); }
+  else ctx.drawImage(G.ground[S.map], 0, 0);
+  if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); }
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1466,15 +1526,16 @@ function render(t) {
   drawOndas(t);
   // todo lo que tiene profundidad, ordenado por los pies
   const list = [];
-  for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if (s[2] || s[3]) list.push({y, k, x}); }
+  for (const [k, x, y] of MAPS[S.map].objects) { const s = SPRITES[k]; if ((s[2] || s[3]) && (!grande || enVista(x, y, 60))) list.push({y, k, x}); }
+  if (grande) { TZ.objetosTierras(list, vista, t, ctx, S.tz); TZ.dibujarCuerpos(ctx, t, list); }
   for (const it of S.items.values()) list.push({y: it.y, it});
   if (S.map === PORTAL.map) list.push({y: PORTAL.y, portal: 1});
   if (S.map === HERRERO.map) list.push({y: HERRERO.y, herrero: 1});
   // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
   for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
   for (const c of S.chicks.values()) list.push({y: c.y, c});
-  for (const m of S.sombras.values()) list.push({y: m.y, sm: m});
-  for (const c of S.cosas.values()) list.push({y: c.y, cs: c});
+  for (const m of S.sombras.values()) if (!grande || enVista(m.x, m.y)) list.push({y: m.y, sm: m});
+  for (const c of S.cosas.values()) if (!grande || enVista(c.x, c.y)) list.push({y: c.y, cs: c});
   if (S.jefe && S.map === JEFE.map) list.push({y: S.jefe.y, jefe: 1});
   for (const a of S.animales) list.push({y: a.y, an: a});
   if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
@@ -1491,6 +1552,7 @@ function render(t) {
     else if (o.an) drawAnimal(o.an, t);
     else if (o.ve) drawVecino(o.ve, t);
     else if (o.merc) drawMercader(t);
+    else if (o.fn) o.fn();
     else if (o.it) drawItem(o.it, t);
     else drawObject(o, t);
   }
@@ -1552,6 +1614,7 @@ function render(t) {
     pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), zoom * (f.grande ? 9 : 7) * pop, {fill: f.color, stroke: '#10141a', px: zoom / 2});
     ctx.globalAlpha = 1;
   }
+  if (S.mode === 'game' && grande) { TZ.dibujarCieloTierras(ctx, cv.width, cv.height, t, meP()); TZ.dibujarHudTierras(ctx, cv.width, cv.height, t, meP(), zoom / 2 * Math.max(1, dpr / 1.5), FONT, S.tz); }
   if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
   drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
   if (S.flash) { const k = (t - S.flash.start) / S.flash.dur; if (k >= 1) S.flash = null; else { ctx.globalAlpha = 1 - k; ctx.fillStyle = S.flash.color; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } }
@@ -2061,7 +2124,7 @@ function step(dt, t) {
   stepChicks(dt, t);
   const me = meP();
   if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start)) { if (me) me.moving = false; return; }
-  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1);
+  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1);
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
   if (S.keys.has('arrowup') || S.keys.has('w')) ky--; if (S.keys.has('arrowdown') || S.keys.has('s')) ky++;
@@ -2169,6 +2232,24 @@ function arrive() {
   if (Math.hypot(g.act.x - me.x, g.act.y - me.y) < 26) interact(g.act);
   S.goal = null;
 }
+// Viajar entre obeliscos: lista de los que ya despertaste (el más cercano primero queda marcado como "aquí").
+// Fragmento de historia: pantalla oscura y el texto que se escribe letra por letra (sin caja).
+let fragT = null;
+function escribirFragmento(txt, pie) {
+  openSheet('fragmento'); const p = $('fragText'); p.textContent = ''; $('fragN').textContent = pie; clearInterval(fragT);
+  let i = 0; fragT = setInterval(() => { i++; p.textContent = txt.slice(0, i); if (i % 3 === 0 && txt[i - 1] !== ' ') Audio.play('click', {vol: 0.15, rate: 1.6 + Math.random() * 0.3}); if (i >= txt.length) clearInterval(fragT); }, 34);
+  $('fragmento').onclick = (e) => { if (i < txt.length) { e.stopPropagation(); i = txt.length - 1; } };
+}
+function renderViaje() {
+  const l = $('viajeLista'); l.textContent = ''; const me = meP();
+  for (const o of OBELISCOS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tz-op';
+    const tiene = S.tz.obel.includes(o.id), aqui = me && Math.hypot(me.x - o.x, me.y - o.y) < 50;
+    b.textContent = tiene ? o.nombre + (aqui ? '  · aquí' : '') : '· · ·'; b.disabled = !tiene || aqui;
+    b.onclick = () => { send({t: 'viaje', i: o.id}); $('viaje').hidden = true; };
+    l.append(b);
+  }
+}
 function interact(it) {
   flushMove(now0(), true); // que el servidor sepa dónde estás antes de pedir sentarte o tirar de la espada
   if (it.kind === 'sit') send({t: 'sit', o: it.o});
@@ -2185,6 +2266,10 @@ function interact(it) {
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();
   else if (it.kind === 'portal') { if (!S.logged) toast('Entra con tu cuenta para bajar al calabozo.'); else abrirPortal(); }
+  else if (it.kind === 'dungeon') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para bajar.'); else { Audio.play('viaje'); S.flash = {start: now0(), color: '#000', dur: 500}; setTimeout(() => abrirCalabozo(it.d.maz), 320); } }
+  else if (it.kind === 'obelisco') { if (!S.tz.obel.includes(it.o.id)) send({t: 'obelisco', i: it.o.id}); else openSheet('viaje'); }
+  else if (it.kind === 'santuario') send({t: 'santuario', i: it.i});
+  else if (it.kind === 'fragmento') { S.tz.leidos = TZ.leerFragmento(it.f.id); INTER.tierras = interactables('tierras'); escribirFragmento(it.f.txt, `fragmento ${S.tz.leidos.size} de 8`); }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 // Hacia dónde apunta: en PC el mouse; si no, al enemigo más cercano a tu alcance (sombras y el Pollo de Hule, como en
@@ -2573,6 +2658,7 @@ function openSheet(id, op = {}) {
   if (id === 'online') renderOnline();
   if (id === 'opciones') renderOptions();
   if (id === 'novedades') renderNovedades();
+  if (id === 'viaje') renderViaje();
   $(id).hidden = false;
 }
 // ---------- tablón de novedades ----------

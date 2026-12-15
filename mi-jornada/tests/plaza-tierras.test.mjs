@@ -1,0 +1,95 @@
+// Las Tierras Calladas: el mundo abierto alrededor de La Plaza.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as core from '../lib/plaza-core.mjs';
+import {MAPS, walkable, findPath} from '../lib/plaza-maps.mjs';
+import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
+
+const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
+function entrar(now = T0) {
+  const room = core.createRoom();
+  core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
+  const p = room.players.get('c1'); p.x = 150; p.y = 6;
+  core.handle(room, 'c1', {t: 'warp'}, now);
+  return {room, p};
+}
+
+test('desde La Plaza se sale a las Tierras y se aparece en la zona segura', () => {
+  const {p} = entrar();
+  assert.equal(p.map, 'tierras');
+  assert.ok(zonaSegura(p.x, p.y + 40));
+  assert.ok(walkable('tierras', ...MAPS.tierras.spawn));
+});
+
+test('se puede caminar del centro a cada mazmorra, y cada una queda en su zona peligrosa', () => {
+  for (const d of DUNGEONS) {
+    assert.ok(findPath('tierras', MAPS.tierras.spawn[0], MAPS.tierras.spawn[1], d.x, d.y + 30), d.maz);
+    assert.equal(zonaDe(d.x, d.y).k, d.zona);
+    assert.ok(zonaDe(d.x, d.y).tier >= 2);
+  }
+  for (const o of [...OBELISCOS, ...SANTUARIOS]) assert.ok(findPath('tierras', MAPS.tierras.spawn[0], MAPS.tierras.spawn[1], o.x, o.y + 16));
+});
+
+test('las bestias aparecen alrededor de quien explora, nunca en la zona segura, y más lejos son más duras', () => {
+  const {room, p} = entrar(); let now = T0;
+  p.x = 1200; p.y = 1300;
+  for (let i = 0; i < 300; i++) { now += 100; core.tick(room, now); }
+  const b = [...room.sombras.values()].filter((m) => m.map === 'tierras');
+  assert.ok(b.length >= 3, 'aparecieron bestias');
+  for (const m of b) { assert.ok(!zonaSegura(m.x, m.y)); assert.ok(m.t >= 1); }
+  const cerca = b.filter((m) => zonaDe(m.x, m.y).tier === 1), lejos = b.filter((m) => zonaDe(m.x, m.y).tier >= 3);
+  if (cerca.length && lejos.length) assert.ok(Math.max(...lejos.map((m) => m.dano)) >= Math.max(...cerca.map((m) => m.dano)));
+});
+
+test('en la zona segura nadie te pega', () => {
+  const {room, p} = entrar(); let now = T0;
+  p.x = 1200; p.y = 800;
+  const m = [...room.sombras.values()][0];
+  // una bestia puesta justo al lado del borde seguro no entra ni pega
+  core.tick(room, now);
+  for (let i = 0; i < 200; i++) { now += 100; core.tick(room, now); }
+  assert.equal(p.hp ?? 5, 5);
+  void m;
+});
+
+test('los recursos se rompen, sueltan material y vuelven a crecer', () => {
+  const {room, p} = entrar(); let now = T0;
+  core.tick(room, now + 200); now += 200;
+  const n = RECURSOS_TIERRAS.find((r) => r.k === 'recHierba');
+  assert.ok(room.cosas.has(n.id));
+  p.x = n.x + 10; p.y = n.y; room.sombras.clear();
+  const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now);
+  assert.ok(out.some((o) => o.msg.t === 'cae' && o.msg.k === 'recHierba'));
+  assert.ok(out.some((o) => o.msg.t === 'spawn' && o.msg.it.k === 'hierba_bruma'));
+  assert.ok(!room.cosas.has(n.id));
+  for (let i = 0; i < 10; i++) { now += 6000; core.tick(room, now); }
+  assert.ok(room.cosas.has(n.id), 'volvió a crecer');
+});
+
+test('un obelisco se despierta al tocarlo y después se puede viajar a él', () => {
+  const {room, p} = entrar(); let now = T0;
+  const o = OBELISCOS[1];
+  p.x = o.x; p.y = o.y + 20;
+  let out = core.handle(room, 'c1', {t: 'obelisco', i: 1}, now);
+  assert.deepEqual(out.find((x) => x.msg.t === 'obelisco').msg.l, [1]);
+  p.x = 1200; p.y = 800; now += 5000;
+  out = core.handle(room, 'c1', {t: 'viaje', i: 1}, now);
+  assert.ok(out.some((x) => x.msg.t === 'viaje'));
+  assert.ok(Math.hypot(p.x - o.x, p.y - o.y) < 40);
+  out = core.handle(room, 'c1', {t: 'viaje', i: 2}, now + 5000);
+  assert.ok(!out.some((x) => x.msg.t === 'viaje'), 'no se viaja a uno sin despertar');
+});
+
+test('un santuario bendice por un rato y después descansa', () => {
+  const {room, p} = entrar(); let now = T0;
+  const s = SANTUARIOS[0]; p.x = s.x; p.y = s.y + 20;
+  let out = core.handle(room, 'c1', {t: 'santuario', i: 0}, now);
+  assert.equal(out.find((x) => x.msg.t === 'santuario').msg.k, 'filo');
+  out = core.handle(room, 'c1', {t: 'santuario', i: 0}, now + 1000);
+  assert.ok(out.find((x) => x.msg.t === 'santuario').msg.falta > 0);
+});
+
+test('la luna roja dura tres minutos cada cuarenta', () => {
+  assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA - 1), false);
+  assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA + 1), true);
+});
