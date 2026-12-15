@@ -1955,6 +1955,10 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
+  if (S.tz.recuerdo && $('fragmento').hidden) {
+    S.tz.recuerdo = 0; addFx('pilar', me.x, me.y, 1600, {col: '#ffd78a'}); trozos(me.x, me.y - 16, ['#ffd78a', '#fff3a0', '#ffffff'], 26, 1.1); shake(3, 400); Audio.play('epico', {vol: 0.5});
+    floatText('Las Tierras te recuerdan', me.x, me.y - 46, '#ffd78a', true);
+  }
   // cuando la bendición se acaba, se suelta en motitas de su color (para que sepas que ya no la tienes)
   const bd = S.tz.bend; if (bd && !bd.fin && bd.hasta <= ahora) { bd.fin = 1; const bc = BENDICIONES_MUNDO[bd.k]?.color || '#ffffff'; if (ahora - bd.hasta < 3000) { trozos(me.x, me.y - 10, [bc, '#ffffff'], 8, 0.6); Audio.play('brillo', {vol: 0.18, rate: 0.6}); } }
   // cerca de la boca de una mazmorra se oye algo que respira adentro
@@ -2485,7 +2489,10 @@ function interact(it) {
   else if (it.kind === 'dungeon') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para bajar.'); else { Audio.play('viaje'); S.flash = {start: now0(), color: '#000', dur: 500}; setTimeout(() => abrirCalabozo(it.d.maz), 320); } }
   else if (it.kind === 'obelisco') { if (!S.tz.obel.includes(it.o.id)) send({t: 'obelisco', i: it.o.id}); else openSheet('viaje'); }
   else if (it.kind === 'santuario') send({t: 'santuario', i: it.i});
-  else if (it.kind === 'fragmento') { S.tz.leidos = TZ.leerFragmento(it.f.id); INTER.tierras = interactables('tierras'); escribirFragmento(it.f.txt, `fragmento ${S.tz.leidos.size} de 8`); }
+  else if (it.kind === 'fragmento') {
+    const antes = S.tz.leidos.size; S.tz.leidos = TZ.leerFragmento(it.f.id); INTER.tierras = interactables('tierras'); escribirFragmento(it.f.txt, `fragmento ${S.tz.leidos.size} de 8`);
+    if (antes === 7 && S.tz.leidos.size === 8) S.tz.recuerdo = 1; // el último: al cerrar el pergamino, las Tierras se acuerdan de ti
+  }
   else if (it.kind === 'read') { const list = SIGNS[it.k]; $('leerText').textContent = list[Math.floor(Math.random() * list.length)]; openSheet('leer'); }
 }
 // Hacia dónde apunta: en PC el mouse; si no, al enemigo más cercano a tu alcance (sombras y el Pollo de Hule, como en
