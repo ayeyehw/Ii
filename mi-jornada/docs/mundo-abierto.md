@@ -47,6 +47,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Niebla que respira**: dentro de la niebla corrupta algo respira bajito cada tanto.
 - **Las Tierras te recuerdan**: al cerrar el último de los 8 fragmentos sube una columna dorada y aparece esa frase.
 - **Ojos en lo oscuro**: de noche, donde hay una bestia despierta se ve un brillo pequeño de ojos (rojo si nació con la luna o en la niebla, dorado si es élite). Parpadea de vez en cuando.
+- **Voces de las bestias**: afuera gruñen y se quejan al morir con las mismas voces de las mazmorras (zombis, orcos, bestias de sangre, demonios, arqueros). Gruñe la que te ve, y cada tanto alguna cercana.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

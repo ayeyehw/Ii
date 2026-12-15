@@ -201,7 +201,7 @@ function onMsg(m) {
       applyHits(m.hits, t, '', m.id); break;
     }
     case 'bdespierta': { const o = S.sombras.get(m.id); if (o) { o.zz = 0; trozos(o.x, o.y - 18, ['#ffffff', '#cfe0ff'], 4, 0.4); } break; } // se despertó de la siesta
-    case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t; if (m.a === S.me) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
+    case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t; if (m.a === S.me && !voz(o.k, 'gru', 0.32)) Audio.play('gesto', {vol: 0.18, rate: 1.4}); } break; } // una bestia te acaba de ver
     case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
       const b = S.sombras.get(m.id); S.sombras.delete(m.id);
@@ -907,7 +907,7 @@ function renderMercader() {
 // Cae una sombra o se rompe algo: trozos, pausa breve si fuiste tú, y la racha sube.
 function onCae(m, t) {
   if (S.tz.est?.id === m.id) S.tz.est = null;
-  { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); if (b.el) { Audio.play('legendario', {vol: cerca(m.x, m.y)}); trozos(m.x, m.y - 12, ['#f7c548', '#fff3a0', '#c99a2e'], 22, 1.3); } S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(2, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
+  { const b = S.sombras.get(m.id); if (b && SOMBRAS[b.k]?.prep) { TZ.bestiaCae(b, t); voz(b.k, 'muere', 0.3 * cerca(m.x, m.y)); if (b.el) { Audio.play('legendario', {vol: cerca(m.x, m.y)}); trozos(m.x, m.y - 12, ['#f7c548', '#fff3a0', '#c99a2e'], 22, 1.3); } S.sombras.delete(m.id); if (m.by === S.me) { sumarRacha(2, t); S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 200); } Audio.play('explosion_chica', {vol: 0.4 * cerca(m.x, m.y), rate: 1.2}); return; } }
   if (COSAS[m.k]?.recurso) { S.cosas.delete(m.id); trozos(m.x, m.y - 8, TZ.TROZOS_RECURSO[m.k], 14, 1); Audio.play(m.k === 'recHierba' ? 'recoger' : 'crack', {vol: cerca(m.x, m.y), rate: m.k === 'recCristal' ? 1.5 : m.k === 'recRoca' ? 0.7 : 1}); if (m.by === S.me) sumarRacha(1, t); return; }
   S.sombras.delete(m.id); S.cosas.delete(m.id);
   const sombra = !!SOMBRAS[m.k], mio = m.by === S.me, vol = cerca(m.x, m.y);
@@ -1961,6 +1961,12 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
+  cargarVoces();
+  if (t > (S.tz.gruAt || 0)) { // cada tanto gruñe alguna bestia despierta cercana (más fuerte cuanto más cerca)
+    S.tz.gruAt = t + 4500 + Math.random() * 4000;
+    const cerca2 = [...S.sombras.values()].filter((b) => GRU[b.k] && !b.zz && Math.hypot(b.x - me.x, b.y - me.y) < 170);
+    if (cerca2.length) { const b = cerca2[Math.floor(Math.random() * cerca2.length)]; voz(b.k, 'gru', 0.22 * (1 - Math.hypot(b.x - me.x, b.y - me.y) / 170)); }
+  }
   const noche = esNoche(ahora); // al caer la noche y al amanecer, las Tierras cambian de aliento (solo sonido y luz, sin texto)
   if (S.tz.nocheVista !== undefined && noche !== S.tz.nocheVista && t - (S.tz.ambT || 0) < 2000) { // si recién llegas, no suena
     if (noche) { Audio.play('secreto', {vol: 0.3, rate: 0.5}); trozos(me.x, me.y - 10, ['#9fc8ff', '#c9b8ff', '#ffffff'], 14, 0.6); }
@@ -1988,6 +1994,21 @@ function ambienteTierras(t) {
 const SUSURROS = ['...¿quién anda?...', '...no pises las flores...', '...aquí también caí yo...', '...vuelve antes de la luna...', '...te estaba esperando...', '...shh...', '...más allá, más allá...', '...¿me trajiste algo?...'];
 // [sonido, volumen, velocidad] de día y de noche: susurros en la pradera, viento en la bruma, crujidos en la ceniza,
 // gotas en las ruinas y un silbido lejano entre las tumbas.
+// Afuera las bestias gruñen y se quejan con las mismas voces de las mazmorras (se cargan la primera vez que sales).
+const GRU = {zombi: 'z', zombiRojo: 'z', zombiPiedra: 'z', orco: 'o', sangre: 'b', demonio: 'd', brasa: 'a', arquero: 'a'};
+const GRU_N = {z: 3, o: 2, b: 2, d: 2, a: 1}, MUERE = {z: ['zmuere1', 'zmuere2'], o: ['omuere'], b: ['bmuere'], d: ['dmuere'], a: ['amuere']};
+let voces = false;
+function cargarVoces() {
+  if (voces || !Audio.ctx) return; voces = true;
+  for (const [g, n] of Object.entries(GRU_N)) for (let i = 1; i <= n; i++) Audio.loadFile('x-' + g + 'gru' + i, `./calabozo/x-${g}gru${i}.mp3?v=4`);
+  for (const n of Object.values(MUERE).flat()) Audio.loadFile('x-' + n, `./calabozo/x-${n}.mp3?v=4`);
+}
+function voz(k, cual, vol) { // cual: 'gru' o 'muere'; devuelve false si aún no hay voz para esa bestia
+  const g = GRU[k]; if (!g || vol <= 0.01) return false;
+  const n = cual === 'gru' ? g + 'gru' + (1 + Math.floor(Math.random() * GRU_N[g])) : MUERE[g][Math.floor(Math.random() * MUERE[g].length)];
+  if (!Audio.files['x-' + n]) return false;
+  Audio.playFile('x-' + n, {vol}); return true;
+}
 const SON_ZONA = {
   pradera: [['silbido', 0.07, 0.45], ['secreto', 0.08, 0.5]],
   bruma: [['silbido', 0.09, 0.35], ['silbido', 0.11, 0.3]],
