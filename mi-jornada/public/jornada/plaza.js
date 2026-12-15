@@ -1948,6 +1948,10 @@ function ambienteTierras(t) {
   const ahora = Date.now(), enNiebla = zonaDe(me.x, me.y).k === nieblaEn(ahora);
   if (enNiebla && !S.tz.enNiebla) { Audio.play('secreto', {vol: 0.45, rate: 0.6}); shake(1, 300); }
   S.tz.enNiebla = enNiebla;
+  if (enNiebla && t > (S.tz.nieblaSon || 0)) { // dentro de la niebla corrupta algo respira bajito, cada tanto
+    if (S.tz.nieblaSon) Audio.play('secreto', {vol: 0.12, rate: 0.42 + Math.random() * 0.1});
+    S.tz.nieblaSon = t + 8000 + Math.random() * 5000;
+  } else if (!enNiebla) S.tz.nieblaSon = 0;
   const luna = lunaRoja(ahora); if (luna !== !!S.tz.musLuna) musicaLuna(luna);
   if (luna && !Audio.musicOn && t - (S.tz.latido || 0) > 1700) { S.tz.latido = t; Audio.play('tambor', {vol: 0.22, rate: 0.7}); } // sin música, el tambor lento hace de pulso
   // de noche, la pradera susurra
