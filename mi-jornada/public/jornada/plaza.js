@@ -1955,6 +1955,12 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
+  const noche = esNoche(ahora); // al caer la noche y al amanecer, las Tierras cambian de aliento (solo sonido y luz, sin texto)
+  if (S.tz.nocheVista !== undefined && noche !== S.tz.nocheVista && t - (S.tz.ambT || 0) < 2000) { // si recién llegas, no suena
+    if (noche) { Audio.play('secreto', {vol: 0.3, rate: 0.5}); trozos(me.x, me.y - 10, ['#9fc8ff', '#c9b8ff', '#ffffff'], 14, 0.6); }
+    else { Audio.play('brillo', {vol: 0.22, rate: 0.8}); trozos(me.x, me.y - 10, ['#ffd78a', '#ffb36b', '#fff3a0'], 14, 0.6); }
+  }
+  S.tz.nocheVista = noche; S.tz.ambT = t;
   if (S.tz.recuerdo && $('fragmento').hidden) {
     S.tz.recuerdo = 0; addFx('pilar', me.x, me.y, 1600, {col: '#ffd78a'}); trozos(me.x, me.y - 16, ['#ffd78a', '#fff3a0', '#ffffff'], 26, 1.1); shake(3, 400); Audio.play('epico', {vol: 0.5});
     floatText('Las Tierras te recuerdan', me.x, me.y - 46, '#ffd78a', true);
