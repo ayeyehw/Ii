@@ -4,6 +4,7 @@
 import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
+const LADO = 13; // ni el cuerpo a los bordes de los costados (salvo en una salida)
 
 // Sprites de objetos: [ancho, alto, ancho de la base que choca, alto de la base que choca]. El ancla es el centro de abajo.
 export const SPRITES = {
@@ -181,6 +182,9 @@ function baldes(mapId) {
 export function walkable(mapId, x, y) {
   if (!MAPS[mapId] || !Number.isFinite(x) || !Number.isFinite(y)) return false;
   if (x < EDGE || x > mapW(mapId) - EDGE || y < EDGE + 10 || y > mapH(mapId) - EDGE) return false;
+  // a los costados el cuerpo mide 12 px de cada lado: sin este margen la cámara (que no pasa del borde) lo deja medio afuera.
+  // En una salida sí se puede llegar al borde, para cruzarla.
+  if ((x < LADO || x > mapW(mapId) - LADO) && !MAPS[mapId].exits?.some((e) => y >= e.y - 4 && y <= e.y + e.h + 4 && x >= e.x - LADO && x <= e.x + e.w + LADO)) return false;
   const lista = MAPS[mapId].w ? baldes(mapId).get(Math.floor(x / BALDE) + ',' + Math.floor(y / BALDE)) || [] : blocks(mapId);
   for (const [bx, by, bw, bh] of lista) {
     if (x > bx - RADIUS && x < bx + bw + RADIUS && y > by - 2 && y < by + bh + 2) return false;
