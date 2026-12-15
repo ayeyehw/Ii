@@ -39,7 +39,7 @@ export const MAPS = {
     sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60], [132, 0, 36, 70]],
     spawn: [240, 224],
     exits: [
-      {x: 132, y: 0, w: 36, h: 22, to: 'tierras', tx: 1200, ty: 728, label: 'Tierras Calladas'},
+      {x: 132, y: 0, w: 36, h: 22, to: 'tierras', tx: 1600, ty: 2300, label: 'Tierras Calladas'},
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
       {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
       {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
@@ -195,6 +195,8 @@ export function walkable(mapId, x, y) {
   // a los costados el cuerpo mide 12 px de cada lado: sin este margen la cámara (que no pasa del borde) lo deja medio afuera.
   // En una salida sí se puede llegar al borde, para cruzarla.
   if ((x < LADO || x > mapW(mapId) - LADO) && !MAPS[mapId].exits?.some((e) => y >= e.y - 4 && y <= e.y + e.h + 4 && x >= e.x - LADO && x <= e.x + e.w + LADO)) return false;
+  // en los mapas con terreno (las Tierras) el agua, la roca, la lava y la muralla no se pisan
+  const ter = MAPS[mapId].terreno; if (ter && !ter(x, y)) return false;
   const lista = MAPS[mapId].w ? baldes(mapId).get(Math.floor(x / BALDE) + ',' + Math.floor(y / BALDE)) || [] : blocks(mapId);
   for (const [bx, by, bw, bh] of lista) {
     if (x > bx - RADIUS && x < bx + bw + RADIUS && y > by - 2 && y < by + bh + 2) return false;
@@ -228,6 +230,36 @@ function nearestOpen(g, ci, cj, GW, GH) {
     if (i >= 0 && j >= 0 && i < GW && j < GH && g[j * GW + i]) return [i, j];
   }
   return null;
+}
+// ¿Se llega caminando desde el inicio del mapa? Búsqueda en anchura sobre la grilla de 8 px, una vez por mapa.
+// Vale si el punto se pisa y su celda, o una de sus 8 vecinas, está en la región del inicio.
+const compCache = new Map();
+function region(mapId) {
+  let c = compCache.get(mapId);
+  if (c) return c;
+  const g = grid(mapId), GW = mapW(mapId) / CELL, GH = mapH(mapId) / CELL, [sx, sy] = MAPS[mapId].spawn;
+  c = new Uint8Array(GW * GH);
+  const s = nearestOpen(g, Math.floor(sx / CELL), Math.floor(sy / CELL), GW, GH), cola = new Int32Array(GW * GH);
+  let n = 0, fin = 0;
+  if (s) { c[s[1] * GW + s[0]] = 1; cola[fin++] = s[1] * GW + s[0]; }
+  while (n < fin) {
+    const k = cola[n++], i = k % GW;
+    if (i > 0 && g[k - 1] && !c[k - 1]) { c[k - 1] = 1; cola[fin++] = k - 1; }
+    if (i < GW - 1 && g[k + 1] && !c[k + 1]) { c[k + 1] = 1; cola[fin++] = k + 1; }
+    if (k >= GW && g[k - GW] && !c[k - GW]) { c[k - GW] = 1; cola[fin++] = k - GW; }
+    if (k < GW * (GH - 1) && g[k + GW] && !c[k + GW]) { c[k + GW] = 1; cola[fin++] = k + GW; }
+  }
+  compCache.set(mapId, c);
+  return c;
+}
+export function alcanzable(mapId, x, y) {
+  if (!walkable(mapId, x, y)) return false;
+  const c = region(mapId), GW = mapW(mapId) / CELL, GH = mapH(mapId) / CELL, i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const ni = i + di, nj = j + dj;
+    if (ni >= 0 && nj >= 0 && ni < GW && nj < GH && c[nj * GW + ni]) return true;
+  }
+  return false;
 }
 export function findPath(mapId, x0, y0, x1, y1) {
   if (!MAPS[mapId]) return null;

@@ -2,7 +2,7 @@
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
 // Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
 // El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
-import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, alcanzable, exitAt, seatsOf} from './plaza-maps.mjs';
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
@@ -319,14 +319,14 @@ function mundoStep(room, now) {
   return out;
 }
 // ---------- las Tierras Calladas: bestias por zona, recursos que vuelven a crecer ----------
-// Las bestias aparecen alrededor de quien explora (nunca en la zona segura ni encima de alguien) y se van cuando nadie anda cerca.
+// Las bestias aparecen alrededor de quien explora (nunca en la zona segura, encima de alguien ni donde no se llega caminando) y se van cuando nadie anda cerca.
 // Más lejos de La Plaza, más duras (tier); en la zona con niebla corrupta, un tier más; con luna roja, más vida.
 function puntoBestia(room, p) {
   const W = MAPA_TIERRAS.w, H = MAPA_TIERRAS.h;
   for (let i = 0; i < 14; i++) {
     const a = Math.random() * Math.PI * 2, d = 260 + Math.random() * 320, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.8);
     if (x < 30 || y < 90 || x > W - 30 || y > H - 30 || zonaSegura(x, y) || !walkable('tierras', x, y) || !walkable('tierras', x - 8, y) || !walkable('tierras', x + 8, y)) continue;
-    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 220)) continue;
+    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 220) || !alcanzable('tierras', x, y)) continue;
     return [x, y];
   }
   return null;
@@ -430,7 +430,7 @@ function estrellaCae(room, gente) {
   for (let i = 0; i < 20; i++) {
     const a = Math.random() * Math.PI * 2, d = 300 + Math.random() * 400, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.8);
     if (x < 40 || y < 100 || x > W - 40 || y > H - 40 || zonaDe(x, y).tier < 1 || zonaSegura(x, y) || !walkable('tierras', x, y)) continue;
-    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 40)) continue;
+    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 40) || !alcanzable('tierras', x, y)) continue;
     const c = {id: newId(), map: 'tierras', k: 'cofre', x, y, hp: COSAS.cofre.hp, max: COSAS.cofre.hp, est: 1, premio: 1.5}; // lo que trae una estrella vale algo más
     room.cosas.set(c.id, c);
     return [{to: 'map', map: 'tierras', msg: {t: 'cosa', c: pubCosa(c)}}, {to: 'map', map: 'tierras', msg: {t: 'estrella', id: c.id, x, y}}];

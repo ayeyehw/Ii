@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as core from '../lib/plaza-core.mjs';
-import {MAPS, walkable, findPath} from '../lib/plaza-maps.mjs';
-import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
+import {MAPS, walkable, exitAt, alcanzable} from '../lib/plaza-maps.mjs';
+import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, FRAGMENTOS_TIERRAS, LUGARES, SITIOS, PORTON, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
+import {pisable} from '../lib/tierras-geo.mjs';
 
 const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
 function entrar(now = T0) {
@@ -12,6 +13,30 @@ function entrar(now = T0) {
   const p = room.players.get('c1'); p.x = 150; p.y = 6;
   core.handle(room, 'c1', {t: 'warp'}, now);
   return {room, p};
+}
+// el primer punto, en espiral desde (x0, y0) cada 8 px y hasta 400 px, que se pisa, es de esa zona, no es seguro y se alcanza a pie
+function punto(zona, x0, y0) {
+  for (let r = 0; r <= 400; r += 8) {
+    const anillo = r ? [] : [[x0, y0]];
+    for (let t = -r; t < r; t += 8) anillo.push([x0 + t, y0 - r], [x0 + r, y0 + t], [x0 - t, y0 + r], [x0 - r, y0 - t]);
+    for (const [x, y] of anillo) if (walkable('tierras', x, y) && zonaDe(x, y).k === zona && !zonaSegura(x, y) && alcanzable('tierras', x, y)) return [x, y];
+  }
+  throw new Error('no hay un punto de ' + zona + ' cerca de ' + x0 + ',' + y0);
+}
+const PRADERA = () => punto('pradera', 1760, 1420), RUINAS_P = () => punto('ruinas', 2280, 1560);
+const QUEMADA = () => { const d = DUNGEONS.find((g) => g.zona === 'quemada'); return punto('quemada', d.x, d.y + 90); };
+// ¿se llega caminando de un punto a otro? Búsqueda en anchura en celdas de 8 px, sin pasar por las celdas tapadas.
+function llega([x0, y0], [x1, y1], tapado) {
+  const W = MAPS.tierras.w / 8, H = MAPS.tierras.h / 8, visto = new Uint8Array(W * H), cola = [];
+  const abre = (i, j) => { if (i < 0 || j < 0 || i >= W || j >= H || visto[j * W + i]) return; visto[j * W + i] = 1; const x = i * 8 + 4, y = j * 8 + 4; if (walkable('tierras', x, y) && !tapado(x, y)) cola.push(i, j); };
+  abre(Math.floor(x0 / 8), Math.floor(y0 / 8));
+  const fi = Math.floor(x1 / 8), fj = Math.floor(y1 / 8);
+  for (let n = 0; n < cola.length; n += 2) {
+    const i = cola[n], j = cola[n + 1];
+    if (Math.abs(i - fi) <= 1 && Math.abs(j - fj) <= 1) return true;
+    abre(i + 1, j); abre(i - 1, j); abre(i, j + 1); abre(i, j - 1);
+  }
+  return false;
 }
 
 test('desde La Plaza se sale a las Tierras y se aparece en la zona segura', () => {
@@ -23,16 +48,56 @@ test('desde La Plaza se sale a las Tierras y se aparece en la zona segura', () =
 
 test('se puede caminar del centro a cada mazmorra, y cada una queda en su zona peligrosa', () => {
   for (const d of DUNGEONS) {
-    assert.ok(findPath('tierras', MAPS.tierras.spawn[0], MAPS.tierras.spawn[1], d.x, d.y + 30), d.maz);
+    assert.ok(alcanzable('tierras', d.x, d.y + 30), d.maz);
     assert.equal(zonaDe(d.x, d.y).k, d.zona);
     assert.ok(zonaDe(d.x, d.y).tier >= 2);
   }
-  for (const o of [...OBELISCOS, ...SANTUARIOS]) assert.ok(findPath('tierras', MAPS.tierras.spawn[0], MAPS.tierras.spawn[1], o.x, o.y + 16));
+  for (const o of OBELISCOS) assert.ok(alcanzable('tierras', o.x, o.y + 26), o.nombre);
+  for (const s of SANTUARIOS) assert.ok(alcanzable('tierras', s.x, s.y + 16), s.bend);
+});
+
+test('llegar desde La Plaza deja al lado del portón, a salvo y fuera de la salida', () => {
+  const {p} = entrar(); assert.deepEqual([p.x, p.y], [1600, 2300]);
+  assert.equal(exitAt('tierras', p.x, p.y, 8), null); assert.ok(zonaSegura(p.x, p.y + 40));
+  assert.ok(alcanzable('tierras', PORTON.x + 18, PORTON.y + 8));
+});
+
+test('viajar a cada obelisco deja en tierra firme desde la que se vuelve a pie', () => {
+  assert.equal(OBELISCOS.length, 6);
+  for (const o of OBELISCOS) { assert.ok(walkable('tierras', o.x, o.y + 26), o.nombre); assert.ok(alcanzable('tierras', o.x, o.y + 26), o.nombre); }
+});
+
+test('al infierno se llega a pie, pero solo por el Paso del Humo', () => {
+  const inf = DUNGEONS.find((d) => d.zona === 'quemada'), paso = (x, y) => x > 1870 && x < 2040 && y > 930 && y < 1050;
+  assert.ok(llega(MAPS.tierras.spawn, [inf.x, inf.y + 30], () => false), 'se llega');
+  assert.ok(!llega(MAPS.tierras.spawn, [inf.x, inf.y + 30], paso), 'con el paso tapado no se llega');
+});
+
+test('cada lugar se alcanza a pie y nada cae en agua, roca o lava', () => {
+  const ok = (x, y, que) => assert.ok(alcanzable('tierras', x, y), que + ' en ' + Math.round(x) + ',' + Math.round(y));
+  for (const d of DUNGEONS) ok(d.x, d.y + 30, d.maz);
+  for (const s of SANTUARIOS) ok(s.x, s.y + 16, 'santuario ' + s.bend);
+  assert.equal(FRAGMENTOS_TIERRAS.length, 8);
+  for (const f of FRAGMENTOS_TIERRAS) { ok(f.x, f.y, 'fragmento ' + f.id); assert.equal(zonaDe(f.x, f.y).k, f.zona, 'fragmento ' + f.id + ' en su zona'); }
+  assert.ok(RECURSOS_TIERRAS.length >= 110, 'unos 130 recursos');
+  for (const n of RECURSOS_TIERRAS) ok(n.x, n.y, n.id);
+  for (const l of LUGARES) if (l.agua) assert.ok(!pisable(l.x, l.y), l.nombre); else ok(l.x, l.y, l.nombre);
+  for (const s of SITIOS) if (s.agua) assert.ok(!pisable(s.x, s.y), s.id); else ok(s.x, s.y, s.id);
+});
+
+test('las bestias y las estrellas nacen donde se llega caminando', () => {
+  const {room, p} = entrar(); let now = T0;
+  [p.x, p.y] = PRADERA(); p.prot = Infinity;
+  const nacen = [];
+  for (let i = 0; i < 300; i++) { now += 100; for (const o of core.tick(room, now)) if (o.msg?.t === 'sombra' && o.map === 'tierras') nacen.push(o.msg.m); }
+  const aqui = [...room.sombras.values()].filter((m) => m.map === 'tierras');
+  assert.ok(nacen.length >= 3 && aqui.length >= 3, 'aparecieron bestias');
+  for (const m of [...nacen, ...aqui]) assert.ok(alcanzable('tierras', m.x, m.y), 'bestia en ' + Math.round(m.x) + ',' + Math.round(m.y));
 });
 
 test('las bestias aparecen alrededor de quien explora, nunca en la zona segura, y más lejos son más duras', () => {
   const {room, p} = entrar(); let now = T0;
-  p.x = 1200; p.y = 1300;
+  [p.x, p.y] = PRADERA();
   for (let i = 0; i < 300; i++) { now += 100; core.tick(room, now); }
   const b = [...room.sombras.values()].filter((m) => m.map === 'tierras');
   assert.ok(b.length >= 3, 'aparecieron bestias');
@@ -43,7 +108,7 @@ test('las bestias aparecen alrededor de quien explora, nunca en la zona segura, 
 
 test('en la zona segura nadie te pega', () => {
   const {room, p} = entrar(); let now = T0;
-  p.x = 1200; p.y = 800;
+  [p.x, p.y] = MAPS.tierras.spawn;
   const m = [...room.sombras.values()][0];
   // una bestia puesta justo al lado del borde seguro no entra ni pega
   core.tick(room, now);
@@ -72,7 +137,7 @@ test('un obelisco se despierta al tocarlo y después se puede viajar a él', () 
   p.x = o.x; p.y = o.y + 20;
   let out = core.handle(room, 'c1', {t: 'obelisco', i: 1}, now);
   assert.deepEqual(out.find((x) => x.msg.t === 'obelisco').msg.l, [1]);
-  p.x = 1200; p.y = 800; now += 5000;
+  [p.x, p.y] = MAPS.tierras.spawn; now += 5000;
   out = core.handle(room, 'c1', {t: 'viaje', i: 1}, now);
   assert.ok(out.some((x) => x.msg.t === 'viaje'));
   assert.ok(Math.hypot(p.x - o.x, p.y - o.y) < 40);
@@ -96,20 +161,20 @@ test('la luna roja dura tres minutos cada cuarenta', () => {
 
 test('con el menú de pausa abierto las bestias no pegan, y moverse suelta la pausa', () => {
   const {room, p} = entrar(); let now = T0;
-  p.x = 1200; p.y = 1350; p.prot = 0; // en la pradera, lejos de la zona segura
+  const [px, py] = PRADERA(); p.x = px; p.y = py; p.prot = 0; // en la pradera, lejos de la zona segura
   core.handle(room, 'c1', {t: 'pausa', on: 1}, now);
   for (let i = 0; i < 400 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const bestias = [...room.sombras.values()].filter((m) => m.map === 'tierras');
   assert.ok(bestias.length, 'aparecieron bestias');
-  for (let i = 0; i < 200; i++) { for (const m of bestias) { m.x = p.x + 16; m.y = p.y; } now += 100; core.tick(room, now); p.x = 1200; p.y = 1350; }
+  for (let i = 0; i < 200; i++) { for (const m of bestias) { m.x = p.x + 16; m.y = p.y; } now += 100; core.tick(room, now); p.x = px; p.y = py; }
   assert.equal(p.hp, 5);
-  core.handle(room, 'c1', {t: 'move', x: 1202, y: 1350}, now);
+  core.handle(room, 'c1', {t: 'move', x: px + 2, y: py}, now);
   assert.equal(p.pausa, false);
 });
 
 test('pegarle a una bestia mientras avisa su golpe es un contragolpe: crítico, le corta el ataque y la deja quieta', () => {
   const {room, p} = entrar(); let now = T0;
-  p.x = 1200; p.y = 1350; p.prot = 0;
+  [p.x, p.y] = PRADERA(); p.prot = 0;
   for (let i = 0; i < 400 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((o) => o.map === 'tierras');
   assert.ok(m, 'apareció una bestia');
@@ -165,7 +230,7 @@ test('las hierbas curan un poco y en el taller se vuelven pociones', async () =>
 
 test('el arquero dispara en línea desde lejos y retrocede si te le acercas; de noche las bestias ven más lejos', async () => {
   const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
-  const x0 = 1500, y0 = 1200; let now = T0;
+  const [x0, y0] = PRADERA(); let now = T0;
   assert.ok(walkable('tierras', x0, y0) && walkable('tierras', x0 + 80, y0));
   const a = nuevaSombra('a1', 'tierras', 'arquero', x0, y0, now - 2000); a.atk = 0;
   const p = {id: 'p', x: x0 + 80, y: y0};
@@ -202,13 +267,13 @@ test('mientras juega una mazmorra, su cuerpo en la entrada no recibe golpes; al 
 
 test('cada tanto cae una estrella lejos del centro y deja un cofre que todos ven; no cae otra mientras siga ahí', () => {
   const {room, p} = entrar(); let now = T0;
-  p.x = 1500; p.y = 1200; p.prot = Infinity; // explorando lejos, sin que las bestias lo molesten
+  [p.x, p.y] = PRADERA(); p.prot = Infinity; // explorando lejos, sin que las bestias lo molesten
   const estrellas = [];
   for (let i = 0; i < 40 && !estrellas.length; i++) { now += 5000; for (const o of core.tick(room, now)) if (o.msg?.t === 'estrella') estrellas.push(o.msg); }
   assert.equal(estrellas.length, 1, 'la primera cae a los pocos minutos');
   const e = estrellas[0], c = room.cosas.get(e.id);
   assert.ok(c && c.k === 'cofre' && c.est, 'deja un cofre de estrella');
-  assert.ok(zonaDe(e.x, e.y).tier >= 1 && !zonaSegura(e.x, e.y) && walkable('tierras', e.x, e.y));
+  assert.ok(zonaDe(e.x, e.y).tier >= 1 && !zonaSegura(e.x, e.y) && walkable('tierras', e.x, e.y) && alcanzable('tierras', e.x, e.y));
   for (let i = 0; i < 120; i++) { now += 5000; for (const o of core.tick(room, now)) assert.notEqual(o.msg?.t, 'estrella', 'no cae otra con el cofre aún ahí'); }
   room.cosas.delete(e.id);
   let otra = false; for (let i = 0; i < 120 && !otra; i++) { now += 5000; otra = core.tick(room, now).some((o) => o.msg?.t === 'estrella'); }
@@ -231,7 +296,7 @@ test('de vez en cuando nace una bestia élite lejos del centro: el triple de vid
 
 test('la primera vez que se pisa una zona se avisa una sola vez, da experiencia y queda guardada', () => {
   const {room, p} = entrar(); let now = T0 + 1000;
-  const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  [p.x, p.y] = RUINAS_P(); p.prot = Infinity;
   const avisos = (o) => o.filter((x) => x.msg?.t === 'zonaNueva');
   const o1 = core.tick(room, now), a = avisos(o1);
   assert.ok(a.some((x) => x.msg.k === 'ruinas'), 'avisa las ruinas');
@@ -242,7 +307,7 @@ test('la primera vez que se pisa una zona se avisa una sola vez, da experiencia 
 
 test('cuando sale la luna roja, entre las que aparecen alrededor de quien explora viene una élite', () => {
   let t1 = T0; while (lunaRoja(t1)) t1 += 1000; while (!lunaRoja(t1 + 1000)) t1 += 1000;
-  const {room, p} = entrar(t1 - 5000); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  const {room, p} = entrar(t1 - 5000); [p.x, p.y] = RUINAS_P(); p.prot = Infinity;
   core.tick(room, t1); room.sombras.clear();
   let el = false; for (let now = t1 + 1000; now < t1 + 4000 && !el; now += 100) el = core.tick(room, now).some((o) => o.msg?.t === 'sombra' && o.msg.m.el);
   assert.ok(el);
@@ -250,7 +315,7 @@ test('cuando sale la luna roja, entre las que aparecen alrededor de quien explor
 
 test('en la Tierra Quemada el suelo avisa antes de escupir fuego, y quien sigue encima recibe el golpe', () => {
   const {room, p} = entrar(); let now = T0 + 1000;
-  const d = DUNGEONS.find((g) => g.zona === 'quemada'); p.x = d.x; p.y = d.y + 90;
+  [p.x, p.y] = QUEMADA();
   assert.equal(zonaDe(p.x, p.y).k, 'quemada');
   const geis = (o) => o.filter((x) => x.msg?.t === 'geiser');
   let aviso = null;
@@ -268,13 +333,13 @@ test('en la Tierra Quemada el suelo avisa antes de escupir fuego, y quien sigue 
 
 test('fuera de la Tierra Quemada el suelo no escupe fuego', () => {
   const {room, p} = entrar(); let now = T0 + 1000;
-  const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90;
+  [p.x, p.y] = RUINAS_P();
   for (let i = 0; i < 100; i++) { now += 100; assert.equal(core.tick(room, now).filter((x) => x.msg?.t === 'geiser').length, 0); room.sombras.clear(); }
 });
 
 test('las bestias que nacen bajo la luna roja llegan marcadas; las de antes no', () => {
   let t1 = T0; while (lunaRoja(t1)) t1 += 1000; while (!lunaRoja(t1 + 1000)) t1 += 1000;
-  const {room, p} = entrar(t1 - 60000); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  const {room, p} = entrar(t1 - 60000); [p.x, p.y] = RUINAS_P(); p.prot = Infinity;
   for (let now = t1 - 50000; now < t1 - 1000; now += 200) core.tick(room, now);
   const antes = [...room.sombras.values()].filter((m) => m.map === 'tierras');
   assert.ok(antes.length && antes.every((m) => !m.lu));
@@ -284,7 +349,7 @@ test('las bestias que nacen bajo la luna roja llegan marcadas; las de antes no',
 
 test('las bestias no pisan la luz de un santuario', () => {
   const {room, p} = entrar(); let now = T0 + 1000; const sa = SANTUARIOS[0];
-  p.x = sa.x + 200; p.y = sa.y + 200;
+  [p.x, p.y] = punto(zonaDe(sa.x, sa.y).k, sa.x + 200, sa.y + 150);
   for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
   assert.ok(m.noPisa(sa.x, sa.y + 10) && !m.noPisa(sa.x + 80, sa.y));
@@ -295,7 +360,7 @@ test('las bestias no pisan la luz de un santuario', () => {
 
 test('al amanecer las almas en pena se deshacen con la luz, y las otras bestias se quedan', () => {
   const noche = Date.UTC(2026, 11, 16, 8, 59, 0), alba = Date.UTC(2026, 11, 16, 9, 0, 0); // 5:59 y 6:00 en Chile
-  const {room, p} = entrar(noche); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity; p.hp = 99;
+  const {room, p} = entrar(noche); [p.x, p.y] = RUINAS_P(); p.prot = Infinity; p.hp = 99;
   let now = noche; while (now < alba - 1000 && [...room.sombras.values()].filter((m) => m.map === 'tierras').length < 2) { now += 200; core.tick(room, now); }
   const [a, b] = [...room.sombras.values()].filter((m) => m.map === 'tierras'); assert.ok(a && b);
   a.k = 'alma'; b.k = 'zombi'; core.tick(room, alba - 500);
@@ -307,7 +372,7 @@ test('al amanecer las almas en pena se deshacen con la luz, y las otras bestias 
 
 test('cuando una bestia te ve, avisa una vez (y no repite el aviso enseguida si te pierde y te vuelve a ver)', async () => {
   const {nuevaSombra, pasoBestia} = await import('../lib/plaza-mundo.mjs');
-  const x0 = 1500, y0 = 1200; let now = T0;
+  const [x0, y0] = PRADERA(); let now = T0;
   const z = nuevaSombra('z9', 'tierras', 'zombi', x0, y0, now); z.atk = now + 99999;
   const cerca = {id: 'c', x: x0 + 60, y: y0}, lejos = {id: 'c', x: x0 + 400, y: y0};
   assert.equal(pasoBestia(z, [cerca], now, 50).ve, 'c', 'te ve');
@@ -319,7 +384,7 @@ test('cuando una bestia te ve, avisa una vez (y no repite el aviso enseguida si 
 
 test('de día algunas bestias duermen: no se mueven hasta que alguien se acerca mucho, un golpe o la noche', () => {
   const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99;
-  p.x = 1500; p.y = 1200;
+  [p.x, p.y] = PRADERA();
   for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
@@ -334,7 +399,7 @@ test('de día algunas bestias duermen: no se mueven hasta que alguien se acerca 
 });
 
 test('pillar a una bestia dormida es golpe por sorpresa (doble) y la despierta', () => {
-  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; p.x = 1500; p.y = 1200;
+  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; [p.x, p.y] = PRADERA();
   for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras');
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
@@ -346,7 +411,7 @@ test('pillar a una bestia dormida es golpe por sorpresa (doble) y la despierta',
 });
 
 test('cuando una bestia te ve, las de su clase que están cerca se le suman (y despiertan)', () => {
-  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; p.x = 1500; p.y = 1200;
+  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; [p.x, p.y] = PRADERA();
   for (let i = 0; i < 100 && [...room.sombras.values()].filter((m) => m.map === 'tierras').length < 2; i++) { now += 100; core.tick(room, now); }
   const [a, b] = [...room.sombras.values()].filter((q) => q.map === 'tierras');
   for (const q of [...room.sombras.values()]) if (q !== a && q !== b) room.sombras.delete(q.id);
@@ -360,7 +425,7 @@ test('cuando una bestia te ve, las de su clase que están cerca se le suman (y d
 
 test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sitio, intocable, y llegue sana', async () => {
   const {nuevaSombra, pasoBestia, CORREA} = await import('../lib/plaza-mundo.mjs');
-  const [hx, hy] = [1200, 1000], now = 1e6;
+  const [hx, hy] = PRADERA(), now = 1e6;
   const b = nuevaSombra('c1', 'tierras', 'zombi', hx, hy, now);
   b.x = hx + CORREA + 20; b.y = hy; b.hp = 1; b.sigue = 'p1';
   const p = {id: 'p1', x: b.x + 10, y: b.y};
