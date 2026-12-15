@@ -487,6 +487,22 @@ export function dibujarAnimas(ctx, vista, ahora, noche) {
   }
   ctx.globalAlpha = 1;
 }
+// De noche, alrededor de cada farol revolotean dos o tres polillas pálidas (se dibujan encima de la luz).
+export function polillas(ctx, vista, t, noche, faroles) {
+  if (noche < 0.4 || !faroles) return;
+  const [vx, vy, vw, vh] = vista, a = Math.min(1, (noche - 0.4) / 0.4);
+  ctx.fillStyle = '#f4ecd8';
+  for (const [x, y, , sd] of faroles) {
+    if (x < vx - 30 || x > vx + vw + 30 || y < vy - 30 || y > vy + vh + 30) continue;
+    for (let i = 0; i < 2 + (sd % 2); i++) {
+      const ang = t / (380 + i * 140) * (i % 2 ? 1 : -1) + sd + i * 2.1, r = 6 + i * 3 + Math.sin(t / 300 + i + sd) * 2;
+      const mx = Math.round(x + Math.cos(ang) * r), my = Math.round(y + Math.sin(ang) * r * 0.6 + Math.sin(t / 170 + i) * 1.5);
+      ctx.globalAlpha = 0.85 * a; ctx.fillRect(mx, my, 1, 1);
+      if (Math.floor(t / 70 + i) % 2) { ctx.globalAlpha = 0.55 * a; ctx.fillRect(mx - 1, my, 1, 1); ctx.fillRect(mx + 1, my, 1, 1); } // alas que aletean
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 // Estrellas fugaces de noche: de vez en cuando una cruza lo alto de la vista (se dibuja encima de la luz, así brilla).
 // De día, sobre la pradera y las afueras pasan bandadas: solo se ve su sombra cruzando el suelo (todos la ven igual).
 export function pajaros(ctx, vista, ahora, noche) {

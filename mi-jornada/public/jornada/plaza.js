@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=30';
+import * as TZ from './plaza-tierras.js?v=31';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -1656,7 +1656,7 @@ function render(t) {
   drawTrozos(t, Math.min(0.05, (t - (S.trozosT || t)) / 1000)); S.trozosT = t;
   } catch (err) { if (!render.fallo) { render.fallo = 1; console.error('escena', err); } }
   drawSky(t);
-  if (S.map === 'tierras') { TZ.pajaros(ctx, vista, Date.now(), nightLevel(skyCache.h)); TZ.fugaces(ctx, vista, t, nightLevel(skyCache.h)); TZ.dibujarAnimas(ctx, vista, Date.now(), nightLevel(skyCache.h)); }
+  if (S.map === 'tierras') { TZ.pajaros(ctx, vista, Date.now(), nightLevel(skyCache.h)); TZ.fugaces(ctx, vista, t, nightLevel(skyCache.h)); TZ.dibujarAnimas(ctx, vista, Date.now(), nightLevel(skyCache.h)); TZ.polillas(ctx, vista, t, nightLevel(skyCache.h), LAMPS.tierras); }
   // mira para lanzar
   if (S.aim !== null && meP()) {
     const me = meP(), [tx, ty] = aimTarget(), r = TEMPLATES[S.inv[S.aim]]?.r || 26, live = !S.aimTouch || S.aimHold !== null || S.slotDrag?.on;

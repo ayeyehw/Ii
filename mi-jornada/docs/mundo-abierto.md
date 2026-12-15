@@ -56,6 +56,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Hongos que brillan**: de noche, la mitad de los hongos brillan bajito (turquesa los del bosque y el cementerio, brasa los rojos de la Tierra Quemada).
 - **Matas que se rozan**: al cruzar una mata de pasto o de flores en las Tierras se le sueltan unas briznas o pétalos, con un roce muy bajito.
 - **Otra vez, en su etapa**: «otra vez» al salir de una mazmorra de las Tierras vuelve a empezar en la etapa de ese arco (antes volvía a la primera).
+- **Polillas**: de noche revolotean dos o tres polillas pálidas alrededor de cada farol.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
