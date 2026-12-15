@@ -1310,10 +1310,11 @@ for (const m of Object.keys(MAPS)) LAMPS[m] = MAPS[m].objects.filter((o) => o[0]
 const llamaFria = (t, ph) => { const s = Math.sin(t / 1700 + ph) + Math.sin(t / 310 + ph * 3) * 0.4; return s > 1.15 ? 0.25 : 0.85 + 0.15 * Math.sin(t / 90 + ph); };
 function drawSky(t) {
   if (t - skyCache.at > 20000 || skyCache.at === 0) skyCache = {at: t, h: chileHour(), w: weatherNow()};
-  const night = nightLevel(skyCache.h), w = skyCache.w, dusk = skyCache.h >= 17.5 && skyCache.h < 20 ? Math.min(1, (skyCache.h - 17.5) / 1.5) * (1 - night) : 0;
+  const meQ = S.map === 'tierras' && meP(), ceniza = meQ && zonaDe(meQ.x, meQ.y).k === 'quemada' && skyCache.w !== 'sol'; // en la Tierra Quemada no llueve ni caen hojas: cae ceniza
+  const night = nightLevel(skyCache.h), w = ceniza ? 'ceniza' : skyCache.w, dusk = skyCache.h >= 17.5 && skyCache.h < 20 ? Math.min(1, (skyCache.h - 17.5) / 1.5) * (1 - night) : 0;
   // clima: lluvia u hojas que caen (en coordenadas del mundo, así quedan pixeladas)
   const vw = cv.width / zoom, vh = cv.height / zoom;
-  const want = w === 'lluvia' ? Math.round(vw * vh / 260) : w === 'hojas' ? Math.round(vw * vh / 3000) : 0;
+  const want = w === 'lluvia' ? Math.round(vw * vh / 260) : w === 'hojas' ? Math.round(vw * vh / 3000) : w === 'ceniza' ? Math.round(vw * vh / 1400) : 0;
   while (S.wx.length < want) S.wx.push({x: camX + Math.random() * vw, y: camY + Math.random() * vh, s: Math.random(), ph: Math.random() * 6});
   if (S.wx.length > want) S.wx.length = want;
   const dt = Math.min(0.05, (t - (S.wxT || t)) / 1000); S.wxT = t;
@@ -1324,6 +1325,7 @@ function drawSky(t) {
     if (p.y > camY + vh + 4) { p.y = camY - 6; p.x = camX + Math.random() * (vw + 20); }
     if (p.x < camX - 10) p.x += vw + 20; if (p.x > camX + vw + 10) p.x -= vw + 20;
     if (w === 'lluvia') { ctx.fillStyle = 'rgba(190,220,255,.55)'; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 4); if (p.s > 0.93) { ctx.fillStyle = 'rgba(220,235,255,.5)'; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 5, 3, 1); } }
+    else if (w === 'ceniza') { ctx.fillStyle = p.s > 0.85 ? 'rgba(255,140,80,.7)' : p.s > 0.4 ? 'rgba(200,190,185,.6)' : 'rgba(120,110,115,.6)'; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s > 0.6 ? 2 : 1, 1); }
     else { const fl = Math.sin(t / 300 + p.ph) > 0; ctx.fillStyle = p.s > 0.5 ? '#f28fb5' : '#7cc45a'; ctx.fillRect(Math.round(p.x), Math.round(p.y), fl ? 2 : 1, 1); ctx.fillRect(Math.round(p.x) + (fl ? 0 : 1), Math.round(p.y) + 1, 1, 1); }
   }
   // sonido de lluvia

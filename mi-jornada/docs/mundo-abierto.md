@@ -38,6 +38,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Reaparecer**: si caes, vuelves a Las Afueras, nunca al lado de las bestias. Donde caíste queda tu eco pálido unos minutos; si vuelves a pasar por ahí, se deshace en luz.
 - **Sonidos cerca de lugares**: junto a la boca de una mazmorra se oye algo que respira adentro; un santuario listo tintinea bajito.
 - **Cámara que mira adelante**: afuera la cámara se adelanta un poco hacia donde caminas, para ver lo que viene.
+- **Clima por zona**: en la Tierra Quemada no llueve ni caen hojas; cuando hay clima, cae ceniza.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.
