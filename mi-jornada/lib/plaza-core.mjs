@@ -331,13 +331,13 @@ function puntoBestia(room, p) {
   return null;
 }
 export const ELITE_PROB = 0.07;
-function nuevaBestia(room, x, y, now, fija) {
+function nuevaBestia(room, x, y, now, fija, elite = false) {
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
   const k = fija || (esNoche(now) && Math.random() < 0.22 ? 'alma' : pool[Math.floor(Math.random() * pool.length)]);
   const cor = nieblaEn(now) === z.k, t = Math.min(4, Math.max(1, z.tier) + (cor ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; // nació en la niebla corrupta
-  if (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
+  if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
   m.noPisa = (px, py) => zonaSegura(px, py);
   room.sombras.set(m.id, m);
   return m;
@@ -377,7 +377,7 @@ function tierrasStep(room, now) {
     let cerca = sombrasIn(room, 'tierras').filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 650).length;
     for (let i = 0; i < (sale ? 6 : 1) && total < BESTIAS_TIERRAS && cerca < (luna ? 12 : 8); i++) {
       const pt = puntoBestia(room, p); if (!pt) break;
-      const m = nuevaBestia(room, pt[0], pt[1], now); total++; cerca++;
+      const m = nuevaBestia(room, pt[0], pt[1], now, null, sale && i === 0); total++; cerca++; // con la luna sale una élite para cada quien
       out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}});
       const man = SOMBRAS[m.k].manada; // las que andan en manada traen compañía
       if (man) for (let j = 1, n = man[0] + Math.floor(Math.random() * (man[1] - man[0] + 1)); j < n && total < BESTIAS_TIERRAS; j++) {

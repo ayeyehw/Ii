@@ -239,3 +239,11 @@ test('la primera vez que se pisa una zona se avisa una sola vez, da experiencia 
   assert.ok(a[a.length - 1].msg.l.includes('ruinas'), 'manda la lista para el minimapa');
   now += 2000; assert.equal(avisos(core.tick(room, now)).filter((x) => x.msg.k === 'ruinas').length, 0, 'no avisa dos veces');
 });
+
+test('cuando sale la luna roja, entre las que aparecen alrededor de quien explora viene una élite', () => {
+  let t1 = T0; while (lunaRoja(t1)) t1 += 1000; while (!lunaRoja(t1 + 1000)) t1 += 1000;
+  const {room, p} = entrar(t1 - 5000); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  core.tick(room, t1); room.sombras.clear();
+  let el = false; for (let now = t1 + 1000; now < t1 + 4000 && !el; now += 100) el = core.tick(room, now).some((o) => o.msg?.t === 'sombra' && o.msg.m.el);
+  assert.ok(el);
+});
