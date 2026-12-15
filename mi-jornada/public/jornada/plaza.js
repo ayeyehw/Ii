@@ -2264,7 +2264,7 @@ function step(dt, t) {
     if (t - S.stepAt > (t < S.speedUntil ? 170 : 260)) { S.stepAt = t; Audio.play(Math.random() < 0.5 ? 'paso' : 'paso2', {vol: 0.5}); }
   }
   for (const it of S.items.values()) {
-    const d = Math.hypot(it.x - me.x, it.y - me.y), iman = it.k === 'moneda' && d < 40 && (!it.de || t - it.t0 > 520); // las monedas vuelan solas hacia ti
+    const d = Math.hypot(it.x - me.x, it.y - me.y), iman = (it.k === 'moneda' ? d < 40 : S.map === 'tierras' && it.de && d < 24) && (!it.de || t - it.t0 > 520); // las monedas vuelan solas hacia ti; afuera, también lo que suelta un golpe si pasas al lado
     if ((d < 10 || iman || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.bagUsed < BAG_SIZE)) {
       it.asked = true; if (iman) it.tira = t; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; it.tira = 0; }, 1500);
     }
