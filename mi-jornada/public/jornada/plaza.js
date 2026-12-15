@@ -3106,8 +3106,10 @@ $('bagBtn').hidden = false; import('./plaza-inv.js?v=26').then((m) => { invMod =
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
-  // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso)
-  for (const m of Object.keys(MAPS)) if (MAPS[m].mundo) { const i = new Image(); i.onload = () => { G.ground[m] = i; }; i.src = `./plaza/suelo-${m}.png?v=7`; }
+  // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso).
+  // Si no llega (mala señal), se vuelve a pedir a los 2, 4, 8, 16 y 32 s; si aún así no llega, se avisa.
+  const cargarSuelo = (m, n = 0) => { const i = new Image(); i.onload = () => { G.ground[m] = i; }; i.onerror = () => { if (n < 5) setTimeout(() => cargarSuelo(m, n + 1), 2000 * 2 ** n); else toast('No cargó el suelo de las Tierras. Revisa tu conexión.'); }; i.src = `./plaza/suelo-${m}.png?v=7`; };
+  for (const m of Object.keys(MAPS)) if (MAPS[m].mundo) cargarSuelo(m);
   renderHud();
   if (DEMO) { S.name = 'Tú'; S.admin = true; }
   else {
