@@ -297,7 +297,9 @@ export function dibujarAura(ctx, me, t, bend) {
 
 // ---------- interfaz: nombre de la zona y minimapa ----------
 // Al cruzar a otra zona aparece su nombre arriba al centro, grande y sin caja, con su frase debajo; se desvanece solo.
-const banner = {k: null, at: -1e9};
+const banner = {k: null, at: -1e9, nueva: null};
+// El servidor avisa que es la primera vez en esta zona: el nombre sale de nuevo, con la línea dorada encima.
+export function zonaDescubierta(k, t) { banner.nueva = k; if (banner.k !== k) { banner.k = k; banner.tier = ZONAS[k]?.tier ?? 0; } banner.at = t; }
 export function zonaActual(me, t) {
   if (!me) return null;
   const z = zonaDe(me.x, me.y), k = zonaSegura(me.x, me.y) ? 'afueras' : z.k;
@@ -320,6 +322,7 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
     ctx.font = `${sz}px ${font}`; textoBorde(ctx, z.nombre, W / 2, y, '#fff8e6');
     ctx.fillStyle = z.color; const lw = Math.min(W * 0.5, ctx.measureText(z.nombre).width * (0.4 + 0.6 * Math.min(1, el / 700))); ctx.fillRect(Math.round(W / 2 - lw / 2), Math.round(y + sz * 0.7), Math.round(lw), Math.max(1, Math.round(px)));
     ctx.font = `${Math.round(8 * px)}px ${font}`; textoBorde(ctx, z.sub, W / 2, Math.round(y + sz * 1.4), 'rgba(255,248,230,.8)');
+    if (banner.nueva === banner.k) { ctx.font = `${Math.round(7 * px)}px ${font}`; textoBorde(ctx, '·  zona descubierta  ·', W / 2, Math.round(y - sz * 1.05), '#f7c548'); }
     if (banner.tier >= 2 && banner.k !== 'afueras') { ctx.font = `${Math.round(7 * px)}px ${font}`; textoBorde(ctx, '·'.repeat(banner.tier) + '  peligro  ' + '·'.repeat(banner.tier), W / 2, Math.round(y + sz * 2.15), COLOR_TIER[Math.min(4, banner.tier + 1)]); }
     ctx.restore();
   }
@@ -328,7 +331,7 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
   estado.mini = {x: cx, y: cy, r: R};
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = 'rgba(16,12,28,.55)'; ctx.fill(); ctx.clip();
-  const mapa = minimapa();
+  const mapa = minimapa(estado.zonas);
   if (mapa) { const s = R * 2 / 520 * (TW / mapa.width); ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = true; ctx.drawImage(mapa, cx - me.x * esc, cy - me.y * esc, TW * esc, TH * esc); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; void s; }
   const punto = (x, y) => [cx + (x - me.x) * esc, cy + (y - me.y) * esc];
   const enBorde = (x, y) => { const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); return d > R - 5 * px ? [cx + dx / d * (R - 5 * px), cy + dy / d * (R - 5 * px), true] : [x, y, false]; };
@@ -353,15 +356,19 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
   ctx.restore();
 }
 // El minimapa: un dibujo chico del mundo (zonas y caminos), una sola vez.
-let MINI = null;
-function minimapa() {
-  if (MINI) return MINI;
+// Las zonas que aún no pisas quedan a oscuras, con una trama de niebla; los caminos y los arcos se ven igual, para guiar.
+let MINI = null, MINI_K = null;
+function minimapa(zonas) {
+  const clave = zonas ? [...zonas].sort().join(',') : '*';
+  if (MINI && MINI_K === clave) return MINI;
+  MINI_K = clave; const visto = (k) => !zonas || zonas.includes(k);
   const s = 4, c = document.createElement('canvas'); c.width = TW / s; c.height = TH / s; const g = c.getContext('2d');
   const img = g.createImageData(c.width, c.height), a = img.data;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const cols = {}; for (const [k, z] of Object.entries(ZONAS)) cols[k] = hex(z.color);
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-    const wx = x * s, wy = y * s, z = zonaDe(wx, wy), seg = zonaSegura(wx, wy), col = seg ? cols.afueras : cols[z.k] || cols.pradera, o = (y * c.width + x) * 4, osc = 0.45 - 0.07 * Math.min(3, z.tier);
+    const wx = x * s, wy = y * s, z = zonaDe(wx, wy), seg = zonaSegura(wx, wy), col = seg ? cols.afueras : cols[z.k] || cols.pradera, o = (y * c.width + x) * 4;
+    const osc = seg || visto(z.k) ? 0.45 - 0.07 * Math.min(3, z.tier) : (x + y) % 3 ? 0.1 : 0.16;
     a[o] = col[0] * osc; a[o + 1] = col[1] * osc; a[o + 2] = col[2] * osc; a[o + 3] = 255;
   }
   g.putImageData(img, 0, 0);

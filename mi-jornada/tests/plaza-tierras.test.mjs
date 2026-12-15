@@ -228,3 +228,14 @@ test('de vez en cuando nace una bestia élite lejos del centro: el triple de vid
   assert.equal(m.elite, 1); assert.ok(m.max >= 3 * 6, 'el triple de vida'); assert.ok(m.premio > 2);
   assert.ok(core.ELITE_PROB > 0 && core.ELITE_PROB < 0.15, 'es rara');
 });
+
+test('la primera vez que se pisa una zona se avisa una sola vez, da experiencia y queda guardada', () => {
+  const {room, p} = entrar(); let now = T0 + 1000;
+  const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  const avisos = (o) => o.filter((x) => x.msg?.t === 'zonaNueva');
+  const o1 = core.tick(room, now), a = avisos(o1);
+  assert.ok(a.some((x) => x.msg.k === 'ruinas'), 'avisa las ruinas');
+  assert.ok(o1.some((x) => x.msg?.t === 'xp'), 'da experiencia');
+  assert.ok(a[a.length - 1].msg.l.includes('ruinas'), 'manda la lista para el minimapa');
+  now += 2000; assert.equal(avisos(core.tick(room, now)).filter((x) => x.msg.k === 'ruinas').length, 0, 'no avisa dos veces');
+});

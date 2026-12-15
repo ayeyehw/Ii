@@ -14,7 +14,7 @@ import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
-import {MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
@@ -94,6 +94,7 @@ export function cleanProfile(x, seedLook) {
     desm: p.desm && typeof p.desm.d === 'string' && Number.isInteger(p.desm.c) ? {d: p.desm.d, c: p.desm.c} : null, // monedas sacadas hoy desmontando
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
     obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
+    zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
   };
 }
 
@@ -195,6 +196,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
   obel: p.map === 'tierras' ? [...((prof(room, p)?.obel) || p.obel || [])] : undefined,
+  zonas: p.map === 'tierras' ? [...((prof(room, p)?.zonas) || p.zonas || [])] : undefined,
   jefeVivo: !jefeAhora(room, now).muerto,
   esp: {n: p.esp || 0, max: espMax(p)},
 }});
@@ -355,6 +357,13 @@ function tierrasStep(room, now) {
   // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
   const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
   if (sale) out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
+  // zonas descubiertas: la primera vez que se pisa una se celebra y da experiencia; el minimapa deja de tenerla a oscuras
+  for (const p of gente) {
+    const f = prof(room, p), l = f ? (f.zonas = f.zonas || []) : (p.zonas = p.zonas || []), k = zonaSegura(p.x, p.y) ? 'afueras' : zonaDe(p.x, p.y).k;
+    if (l.includes(k)) continue;
+    l.push(k); out.push({to: 'conn', conn: connOf(room, p), msg: {t: 'zonaNueva', k, l: [...l]}});
+    if (k !== 'afueras' && p.owner && f) out.push(...darXp(room, p, ZONA_NUEVA_XP, now));
+  }
   // estrella caída: cada tanto cae una en algún lugar lejos del centro y deja un cofre; todo el mundo ve dónde
   if (gente.length) {
     if (!T.estrellaAt) T.estrellaAt = now + ESTRELLA_PRIMERA;
@@ -381,6 +390,7 @@ function tierrasStep(room, now) {
   }
   return out;
 }
+export const ZONA_NUEVA_XP = 40;
 export const ESTRELLA_CADA = 8 * 60000, ESTRELLA_PRIMERA = 2 * 60000;
 function estrellaCae(room, gente) {
   if ([...room.cosas.values()].some((c) => c.est)) return []; // la anterior sigue esperando a alguien

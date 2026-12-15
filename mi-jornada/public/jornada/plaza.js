@@ -26,7 +26,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
-import * as TZ from './plaza-tierras.js?v=8';
+import * as TZ from './plaza-tierras.js?v=9';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -107,6 +107,7 @@ function onMsg(m) {
       for (const c of m.chicks) addChick(c);
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; S.tz.est = null; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       if (m.obel) { S.tz.obel = m.obel; INTER.tierras = interactables('tierras'); }
+      if (m.zonas) S.tz.zonas = m.zonas;
       if (MAPS[m.map]?.mundo) TZ.cargarTierras();
       if (changed || MAPS[m.map]?.mundo) resize(); // el zoom depende del tamaño del mapa: al volver de las Tierras se recalcula (si no, la vista quedaba más ancha que la plaza)
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
@@ -160,6 +161,7 @@ function onMsg(m) {
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
+    case 'zonaNueva': S.tz.zonas = m.l; if (m.k !== 'afueras') { TZ.zonaDescubierta(m.k, t); Audio.play('legendario', {vol: 0.6}); } break;
     case 'estrella': S.tz.est = {id: m.id, x: m.x, y: m.y}; addFx('estrella', m.x, m.y, 1300); toast('Cayó una estrella en las Tierras. Lo que trae es de quien llegue primero.', true); Audio.play('deseo'); break;
     case 'jefe': if (S.map === JEFE.map) setJefe(m.j, t); break;
     case 'jefePega': onJefePega(m, t); break;
