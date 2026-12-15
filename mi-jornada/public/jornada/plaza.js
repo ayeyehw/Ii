@@ -162,7 +162,7 @@ function onMsg(m) {
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
     case 'geiser': // Tierra Quemada: primero el suelo al rojo, después el fuego
-      if (m.ms) addFx('geiser', m.x, m.y, m.ms);
+      if (m.ms) addFx('geiser', m.x, m.y, m.ms, {suelo: 1});
       else { addFx('llamas', m.x, m.y + 4, 650); pvFx('explota', m.x, m.y - 6, {esc: 0.32}); trozos(m.x, m.y - 4, ['#ff8a3a', '#ffd07a', '#5a3a2a'], 10, 1); const v = cerca(m.x, m.y); if (v > 0.2) { Audio.play('explosion_chica', {vol: 0.5 * v, rate: 1.2}); shake(v > 0.6 ? 2 : 1, 160); } applyHits(m.hits, t, '', 'geiser'); }
       break;
     case 'zonaNueva': S.tz.zonas = m.l; if (m.k !== 'afueras') { TZ.zonaDescubierta(m.k, t); Audio.play('legendario', {vol: 0.6}); } break;
@@ -1555,6 +1555,7 @@ function render(t) {
   if (S.map === JEFE.map) drawNido();
   if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
   drawOndas(t);
+  for (const f of S.fx) if (f.suelo && t < f.until) drawFx(f, t); // lo que queda pegado al suelo va debajo de todos
   // si algo de la escena falla en un cuadro, la luz y la lluvia se dibujan igual (si no, se ve un destello de día)
   try {
   // todo lo que tiene profundidad, ordenado por los pies
@@ -1617,7 +1618,7 @@ function render(t) {
   if (S.map === 'bosque' || S.map === 'huerto' || S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
-  for (const f of S.fx) drawFx(f, t);
+  for (const f of S.fx) if (!f.suelo) drawFx(f, t);
   dibujarBrillos(ctx, t);
   drawTrozos(t, Math.min(0.05, (t - (S.trozosT || t)) / 1000)); S.trozosT = t;
   } catch (err) { if (!render.fallo) { render.fallo = 1; console.error('escena', err); } }
@@ -1841,6 +1842,12 @@ function drawPlayer(p, t) {
   drawPlayer0(p, t);
   ctx.globalAlpha = 1;
 }
+// Afuera cada paso deja algo del suelo: ceniza en la Tierra Quemada, agua en las Ruinas Hundidas, bruma en el bosque, briznas en la pradera.
+function pisada(p, t) {
+  if (S.map !== 'tierras' || t - (p.pisadaAt || 0) < 230) return;
+  p.pisadaAt = t; const z = zonaDe(p.x, p.y).k;
+  if (z === 'quemada' || z === 'ruinas' || z === 'bruma' || z === 'pradera') addFx('pisada', p.x + (Math.random() - 0.5) * 4, p.y, z === 'bruma' ? 700 : 450, {z, ph: Math.random() * 7, suelo: 1});
+}
 function drawPlayer0(p, t) {
   const c = p.look?.c ?? 22, big = t < p.giantUntil ? 2 : 1;
   if (p.ko && t >= p.ko.start) {
@@ -1852,7 +1859,7 @@ function drawPlayer0(p, t) {
   const sw = t - p.swingAt;
   if (t < p.hurtUntil) { row = 3; col = 0; x += Math.sin(t / 20); }
   else if (sw < 200) { row = 1; col = 2; x += (flip ? -1 : 1) * Math.round(3 * Math.sin(sw / 200 * Math.PI)); }
-  else if (p.moving) { row = 1; col = Math.floor(t / (t < p.starUntil ? 60 : 100)) % 4; }
+  else if (p.moving) { row = 1; col = Math.floor(t / (t < p.starUntil ? 60 : 100)) % 4; pisada(p, t); }
   else if (p.sit) { row = 4; col = Math.floor(t / 700) % 2; }
   else if (t < p.dance) { col = Math.floor(t / 90) % 8; flip = Math.floor(t / 250) % 2 === 0; }
   const rod = p.rodar && t - p.rodar.t0 < 260 ? (t - p.rodar.t0) / 260 : 0;
@@ -1955,6 +1962,14 @@ function drawFx(f, t) {
     case 'tajo': {
       ctx.strokeStyle = 'rgba(255,248,230,' + (1 - k) + ')'; ctx.lineWidth = 2; ctx.beginPath();
       const s = f.flip ? -1 : 1; ctx.arc(f.x - s * 10, f.y, 14, s > 0 ? -1.2 : Math.PI - 0.6, s > 0 ? 0.6 + k : Math.PI + 1.2 - k); ctx.stroke();
+      break;
+    }
+    case 'pisada': {
+      const a = 1 - k, x = Math.round(f.x), y = Math.round(f.y);
+      if (f.z === 'ruinas') { ctx.strokeStyle = `rgba(170,215,230,${0.55 * a})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 2 + k * 7, 1 + k * 3, 0, 0, 7); ctx.stroke(); if (k < 0.4) { ctx.fillStyle = `rgba(210,240,250,${0.8 * a})`; ctx.fillRect(x - 3, y - 2 - Math.round(k * 10), 1, 1); ctx.fillRect(x + 3, y - 1 - Math.round(k * 8), 1, 1); } }
+      else if (f.z === 'quemada') { for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(${i ? '90,80,78' : '120,108,100'},${0.55 * a})`; ctx.fillRect(x - 3 + i * 3, Math.round(y - 1 - k * (3 + i * 2)), 2, 2); } if (f.ph > 5.5) { ctx.fillStyle = `rgba(255,150,60,${a})`; ctx.fillRect(x + 1, Math.round(y - 2 - k * 12), 1, 1); } }
+      else if (f.z === 'bruma') { ctx.fillStyle = `rgba(220,230,240,${0.16 * a})`; ctx.beginPath(); ctx.ellipse(x + Math.sin(f.ph + k * 3) * 3, y - 1 - k * 3, 4 + k * 6, 1.5 + k * 1.5, 0, 0, 7); ctx.fill(); }
+      else if (f.ph > 3.5) { ctx.fillStyle = `rgba(150,200,110,${0.7 * a})`; ctx.fillRect(x - 2, Math.round(y - 2 - k * 5), 1, 2); ctx.fillRect(x + 2, Math.round(y - 1 - k * 4), 1, 1); }
       break;
     }
     case 'polvo': for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.7 * (1 - k); ctx.fillStyle = i % 2 ? '#e8d6b0' : '#fff8e6'; const r = 2 + k * 6; ctx.fillRect(Math.round(f.x + Math.cos(i * 1.7) * r), Math.round(f.y - 2 - k * 4 + Math.sin(i * 2.3) * r * 0.4), 2, 2); } ctx.globalAlpha = 1; break;
