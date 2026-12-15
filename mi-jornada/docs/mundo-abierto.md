@@ -58,6 +58,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Otra vez, en su etapa**: «otra vez» al salir de una mazmorra de las Tierras vuelve a empezar en la etapa de ese arco (antes volvía a la primera).
 - **Polillas**: de noche revolotean dos o tres polillas pálidas alrededor de cada farol.
 - **El aire de cada zona**: cada zona tiñe apenas la pantalla con su color (dorado en la pradera, gris azulado en la bruma, rojizo en la ceniza, verde agua en las ruinas, violeta en el cementerio); al cruzar, el tono se funde despacio. De noche, más tenue.
+- **La correa**: si una bestia te persigue y se aleja más de 300 px de donde nació, te suelta y vuelve a su sitio, desvaída y sin que la toquen; llega curada.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

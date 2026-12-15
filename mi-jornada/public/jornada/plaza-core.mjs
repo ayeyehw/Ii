@@ -248,7 +248,7 @@ function spawnItem(room, map, k, x, y) {
 // ---------- el mundo: sombras, cosas que se rompen y el cofre dorado ----------
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
-const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.elite ? {el: 1} : {})});
+const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.vuelve ? {vu: 1} : {}), ...(m.elite ? {el: 1} : {})});
 const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
@@ -456,6 +456,8 @@ function bestiaStep(room, m, now, dt, quieto) {
       out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: r.ve, llamado: 1}});
     }
   }
+  if (r.vuelve) out.push({to: 'map', map: m.map, msg: {t: 'bvuelve', id: m.id}});
+  if (r.casa) out.push({to: 'map', map: m.map, msg: {t: 'bcasa', id: m.id, hp: m.hp}});
   if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];

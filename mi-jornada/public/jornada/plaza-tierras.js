@@ -83,7 +83,7 @@ export function dibujarSueno(ctx, m, t) {
 }
 export function dibujarBestia(ctx, m, t, muerta = 0) {
   const s = SOMBRAS[m.k]; if (!s) return false;
-  const vis = muerta ? 1 : enBruma(m);
+  const vis = muerta ? 1 : enBruma(m) * (m.vu ? 0.5 : 1); // si vuelve a su sitio (la soltó la correa) se ve desvaída
   const nace = Math.min(1, (t - m.nace) / 450), avisa = m.prepAt && t < m.prepAt + m.prepMs, ataca = t - m.atkAt < 380;
   if (m.lx === undefined) { m.lx = m.x; m.ly = m.y; }
   const vx = m.x - m.lx, vy = m.y - m.ly; if (Math.abs(vx) + Math.abs(vy) > 0.3) m.face = cara(vx, vy); m.lx = m.x; m.ly = m.y;
@@ -445,7 +445,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
   for (const m of yo.sombras?.values() || []) {
-    const s = SOMBRAS[m.k]; if (!s?.prep || s.alma || m.zz || !ve(m.x, m.y, 30)) continue;
+    const s = SOMBRAS[m.k]; if (!s?.prep || s.alma || m.zz || m.vu || !ve(m.x, m.y, 30)) continue;
     const fase = (m.fase ??= Math.random() * 1000); if ((t + fase * 13) % 4200 < 160) continue; // parpadea de vez en cuando
     glow(m.x, m.y - 15 * (s.escala || 1) * (m.el ? 1.3 : 1), 8, m.lu || m.cor ? '255,70,60' : m.el ? '255,215,90' : '200,255,170', 0.45 * k);
   }

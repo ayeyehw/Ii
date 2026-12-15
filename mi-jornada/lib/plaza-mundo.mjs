@@ -27,6 +27,7 @@ export const SOMBRAS = {
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
+export const CORREA = 300; // cuánto se aleja una bestia de donde nació antes de volver
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
 export const MONEDAS_MUNDO_DIA = 250; // tope diario de monedas que sueltan sombras, cosas y cofres (por quien las rompe)
 export const DROP_VIDA = 60000; // lo que sueltan desaparece al minuto
@@ -98,6 +99,16 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
     else { const cx = m.x + Math.cos(m.pa) * s.alcance * 0.6, cy = m.y + Math.sin(m.pa) * s.alcance * 0.6;
       for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - cx, p.y - cy) < s.alcance * 0.75) out.pega.push(p); }
     out.a = m.pa; out.suelta = true;
+    return out;
+  }
+  // la correa: si la persecución la aleja mucho de donde nació, suelta y vuelve a su sitio (no la tocan mientras vuelve; llega sana)
+  if (!m.vuelve && m.hx !== undefined && Math.hypot(m.x - m.hx, m.y - m.hy) > CORREA) { m.vuelve = now; m.sigue = null; out.vuelve = true; }
+  if (m.vuelve) {
+    const dx = m.hx - m.x, dy = m.hy - m.y, d = Math.hypot(dx, dy), v = s.vel * 1.3 * dt / 1000;
+    m.inv = now + 400;
+    if (d < 16 || now - m.vuelve > 9000) { if (d >= 16) { m.x = m.hx; m.y = m.hy; } m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; out.casa = true; return out; }
+    const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
+    if (walkable(m.map, nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(m.map, nx, m.y)) m.x = nx; else if (walkable(m.map, m.x, ny)) m.y = ny;
     return out;
   }
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;

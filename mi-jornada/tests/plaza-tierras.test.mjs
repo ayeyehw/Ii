@@ -351,9 +351,23 @@ test('cuando una bestia te ve, las de su clase que están cerca se le suman (y d
   const [a, b] = [...room.sombras.values()].filter((q) => q.map === 'tierras');
   for (const q of [...room.sombras.values()]) if (q !== a && q !== b) room.sombras.delete(q.id);
   a.k = b.k = 'zombi'; a.atk = b.atk = Infinity; a.duerme = 0; b.duerme = 1; a.sigue = b.sigue = null; a.veAt = b.veAt = 0;
-  p.prot = 0; p.x = a.x + 60; p.y = a.y; b.x = a.x - 60; b.y = a.y; // b no te alcanza a ver (120 px), pero está a 60 de a
+  p.prot = 0; p.x = a.x + 60; p.y = a.y; b.x = a.x - 60; b.y = a.y; b.hx = b.x; b.hy = b.y; // b no te alcanza a ver (120 px), pero está a 60 de a
   const out = core.tick(room, now + 100);
   assert.ok(out.some((o) => o.msg?.t === 'bve' && o.msg.id === a.id), 'a te ve');
   assert.ok(out.some((o) => o.msg?.t === 'bve' && o.msg.id === b.id && o.msg.llamado), 'b se suma');
   assert.equal(b.sigue, p.id); assert.ok(!b.duerme);
+});
+
+test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sitio, intocable, y llegue sana', async () => {
+  const {nuevaSombra, pasoBestia, CORREA} = await import('../lib/plaza-mundo.mjs');
+  const [hx, hy] = [1200, 1000], now = 1e6;
+  const b = nuevaSombra('c1', 'tierras', 'zombi', hx, hy, now);
+  b.x = hx + CORREA + 20; b.y = hy; b.hp = 1; b.sigue = 'p1';
+  const p = {id: 'p1', x: b.x + 10, y: b.y};
+  const r = pasoBestia(b, [p], now, 100);
+  assert.ok(r.vuelve && b.vuelve, 'suelta y vuelve'); assert.equal(b.sigue, null);
+  assert.ok(b.inv > now, 'no la tocan mientras vuelve');
+  let r2 = {}; for (let i = 1; i < 400 && !r2.casa; i++) r2 = pasoBestia(b, [p], now + i * 100, 100);
+  assert.ok(r2.casa, 'llega'); assert.equal(b.vuelve, 0); assert.equal(b.hp, b.max, 'llega sana');
+  assert.ok(Math.hypot(b.x - hx, b.y - hy) < 16);
 });
