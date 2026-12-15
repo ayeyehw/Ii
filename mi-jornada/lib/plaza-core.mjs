@@ -248,7 +248,7 @@ function spawnItem(room, map, k, x, y) {
 // ---------- el mundo: sombras, cosas que se rompen y el cofre dorado ----------
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
-const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.elite ? {el: 1} : {})});
+const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.elite ? {el: 1} : {})});
 const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
@@ -336,7 +336,7 @@ function nuevaBestia(room, x, y, now, fija, elite = false) {
   const k = fija || (esNoche(now) && Math.random() < (z.k === 'cementerio' ? 0.45 : 0.22) ? 'alma' : pool[Math.floor(Math.random() * pool.length)]); // en el cementerio, de noche, salen más almas
   const cor = nieblaEn(now) === z.k, t = Math.min(4, Math.max(1, z.tier) + (cor ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
-  m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; // nació en la niebla corrupta
+  m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
   m.noPisa = (px, py) => zonaSegura(px, py);
   room.sombras.set(m.id, m);

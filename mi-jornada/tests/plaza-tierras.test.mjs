@@ -271,3 +271,13 @@ test('fuera de la Tierra Quemada el suelo no escupe fuego', () => {
   const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90;
   for (let i = 0; i < 100; i++) { now += 100; assert.equal(core.tick(room, now).filter((x) => x.msg?.t === 'geiser').length, 0); room.sombras.clear(); }
 });
+
+test('las bestias que nacen bajo la luna roja llegan marcadas; las de antes no', () => {
+  let t1 = T0; while (lunaRoja(t1)) t1 += 1000; while (!lunaRoja(t1 + 1000)) t1 += 1000;
+  const {room, p} = entrar(t1 - 60000); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity;
+  for (let now = t1 - 50000; now < t1 - 1000; now += 200) core.tick(room, now);
+  const antes = [...room.sombras.values()].filter((m) => m.map === 'tierras');
+  assert.ok(antes.length && antes.every((m) => !m.lu));
+  const nuevas = []; for (let now = t1 + 1000; now < t1 + 6000; now += 200) nuevas.push(...core.tick(room, now).filter((o) => o.msg?.t === 'sombra').map((o) => o.msg.m));
+  assert.ok(nuevas.length && nuevas.every((m) => m.lu === 1));
+});
