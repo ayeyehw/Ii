@@ -156,3 +156,13 @@ test('descenso: empieza con el arma equipada en la plaza; sigue en la mochila y 
   assert.deepEqual(run().guardado.armas, [tpl], 'la traída vale aunque no haya salido en la partida');
   assert.ok(f());
 });
+test('descenso: por el arco de una mazmorra de las Tierras empieza en su etapa, y esa partida no cuenta para los récords', () => {
+  const {r, run, msg, abrir, avanzar, etapa} = sala(), m = abrir({maz: 'fortaleza'});
+  assert.equal(m.piso, 9); assert.equal(run().etapa, 2); assert.equal(run().desde, 9);
+  avanzar(m, 12);
+  const pr = etapa(m, {seguir: true});
+  assert.equal(pr.sigue, true); assert.ok(pr.coins > 0);
+  assert.equal((r.records?.hondo || []).length, 0, 'sin récord de hondura');
+  const {abrir: abrir2, run: run2} = sala(), m2 = abrir2({maz: 'nada'});
+  assert.equal(m2.piso, 1); assert.equal(run2().desde, undefined, 'mazmorra desconocida: desde el principio');
+});

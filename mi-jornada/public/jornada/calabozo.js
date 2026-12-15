@@ -554,9 +554,9 @@ export function iniciarCalabozo(dep) {
     abrirMenu('Tienes una partida a medias', [op('seguir', 'Seguir', `Vuelves al inicio de la etapa ${etapa + 1} con lo que tenías.`, '#9be7a0'),
       seguro ? op('nuevo', '¿Seguro?', 'Toca otra vez para perder la partida guardada.', '#e0544e', {seguro: true}) : op('nuevo', 'Empezar de nuevo', 'Desde la etapa 1, con el arma inicial.', '#f7c548'),
       op('salir', 'Volver', 'A la plaza, sin perder nada.', '#c8cde0')],
-    (c) => { if (c.id === 'seguir') send({t: 'calabozo', seguir: true}); else if (c.id === 'salir') cerrar(); else if (c.seguro) send({t: 'calabozo', nuevo: true}); else menuGuardada(etapa, true); }, {sel: seguro ? 1 : 0});
+    (c) => { if (c.id === 'seguir') send({t: 'calabozo', seguir: true}); else if (c.id === 'salir') cerrar(); else if (c.seguro) send({t: 'calabozo', nuevo: true, ...(dep.maz ? {maz: dep.maz} : {})}); else menuGuardada(etapa, true); }, {sel: seguro ? 1 : 0});
   }
-  if (!GR) send({t: 'calabozo'});
+  if (!GR) send({t: 'calabozo', ...(dep.maz ? {maz: dep.maz} : {})}); // por el arco de una mazmorra de las Tierras: empieza en su etapa
   son('portal', 0.8);
 
   // ---------- entrada ----------
