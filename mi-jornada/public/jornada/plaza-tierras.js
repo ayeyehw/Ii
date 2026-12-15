@@ -396,7 +396,7 @@ export {A as arteTierras};
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const [vx, vy, vw, vh] = vista, ve = (x, y, m = 90) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m, pulso = 0.85 + 0.15 * Math.sin(t / 900);
-  for (const s of SANTUARIOS) if (ve(s.x, s.y)) glow(s.x, s.y - 10, 62 * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), 0.45 * k);
+  for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 10, (dormido ? 34 : 62) * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), (dormido ? 0.18 : 0.45) * k); } // recién usado, se apaga hasta poder rezar otra vez
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id); glow(o.x, o.y - 14, vivo ? 56 : 30, '120,200,255', (vivo ? 0.45 : 0.16) * k); }
   for (const d of DUNGEONS) if (ve(d.x, d.y)) glow(d.x, d.y - 8, 72 * pulso, rgb(ZONAS[d.zona].color), 0.4 * k);
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
