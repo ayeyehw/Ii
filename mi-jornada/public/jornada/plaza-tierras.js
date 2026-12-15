@@ -7,6 +7,7 @@ import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
 import * as SEN from './plaza-senales.js?v=2';
 import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};
@@ -42,6 +43,7 @@ const SPR = {
 SPR.brujo = SPR.soldado;
 
 export function cargarTierras() {
+  INTRO.primeraVez(); // solo la primera vez en este teléfono
   if (A.pide) return A.pide;
   A.pide = (async () => {
     const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
