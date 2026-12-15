@@ -193,7 +193,11 @@ function onMsg(m) {
       applyHits(m.hits, t, '', m.id); break;
     }
     case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
-    case 'bfuera': S.sombras.delete(m.id); break;
+    case 'bfuera': {
+      const b = S.sombras.get(m.id); S.sombras.delete(m.id);
+      if (m.sol && b) { trozos(b.x, b.y - 14, ['#cfe0ff', '#ffffff'], 10, 0.7); addFx('pilar', b.x, b.y, 700, {col: '#cfe0ff'}); Audio.play('secreto', {vol: 0.08}); } // un alma que se deshace con el sol
+      break;
+    }
     case 'luna': toast('La luna se puso roja. Todo lo que duerme afuera se despertó.', false, '', {rojo: 1}); Audio.play('alarma', {vol: 0.5}); break;
     case 'cristal': floatText('+1 cristal', m.x, m.y - 20, '#bfe3ff', true); Audio.play('brillo'); break;
     case 'obelisco': {

@@ -292,3 +292,15 @@ test('las bestias no pisan la luz de un santuario', () => {
   m.x = sa.x + 45; m.y = sa.y + 14; p.x = sa.x; p.y = sa.y + 14;
   for (let i = 0; i < 200; i++) { now += 100; p.hp = 5; p.prot = 0; p.x = sa.x; p.y = sa.y + 14; core.tick(room, now); if (room.sombras.has(m.id)) assert.ok(Math.hypot(m.x - sa.x, m.y - sa.y) >= core.SANTUARIO_LUZ - 0.5, 'la bestia entró a la luz'); }
 });
+
+test('al amanecer las almas en pena se deshacen con la luz, y las otras bestias se quedan', () => {
+  const noche = Date.UTC(2026, 11, 16, 8, 59, 0), alba = Date.UTC(2026, 11, 16, 9, 0, 0); // 5:59 y 6:00 en Chile
+  const {room, p} = entrar(noche); const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90; p.prot = Infinity; p.hp = 99;
+  let now = noche; while (now < alba - 1000 && [...room.sombras.values()].filter((m) => m.map === 'tierras').length < 2) { now += 200; core.tick(room, now); }
+  const [a, b] = [...room.sombras.values()].filter((m) => m.map === 'tierras'); assert.ok(a && b);
+  a.k = 'alma'; b.k = 'zombi'; core.tick(room, alba - 500);
+  assert.ok(room.sombras.has(a.id), 'de noche el alma sigue');
+  const fuera = []; for (now = alba; now < alba + core.ALBA_ALMAS + 2000; now += 250) { p.hp = 99; fuera.push(...core.tick(room, now).filter((o) => o.msg?.t === 'bfuera')); }
+  assert.ok(!room.sombras.has(a.id) && fuera.some((o) => o.msg.id === a.id && o.msg.sol === 1));
+  assert.ok(!fuera.some((o) => o.msg.id === b.id && o.msg.sol));
+});

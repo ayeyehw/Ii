@@ -331,6 +331,7 @@ function puntoBestia(room, p) {
   return null;
 }
 export const ELITE_PROB = 0.07;
+export const ALBA_ALMAS = 15000; // en cuánto rato se deshacen las almas al llegar el día
 export const SANTUARIO_LUZ = 30;
 function nuevaBestia(room, x, y, now, fija, elite = false) {
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
@@ -355,6 +356,12 @@ function tierrasStep(room, now) {
   const bestias = sombrasIn(room, 'tierras');
   // se van las que quedaron lejos de todos (sin aviso de botín: solo se esfuman)
   for (const m of bestias) if (!m.sigue && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
+  // al amanecer las almas en pena se deshacen con la luz (cada una a su ritmo, en los primeros segundos del día)
+  if (!esNoche(now)) for (const m of bestias) {
+    if (m.k !== 'alma' || !room.sombras.has(m.id)) continue;
+    if (!m.solAt) { m.solAt = now + Math.random() * ALBA_ALMAS; continue; }
+    if (now >= m.solAt) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id, sol: 1}}); }
+  }
   // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
   const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
   if (sale) out.push({to: 'map', map: 'tierras', msg: {t: 'luna', on: 1}});
