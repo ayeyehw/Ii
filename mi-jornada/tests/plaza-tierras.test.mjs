@@ -332,3 +332,15 @@ test('de día algunas bestias duermen: no se mueven hasta que alguien se acerca 
   const noche = Date.UTC(2026, 11, 16, 3, 0, 0); m.duerme = 1; p.x = m.x + 300;
   out = core.tick(room, noche); assert.ok(!m.duerme && out.some((o) => o.msg?.t === 'bdespierta'), 'de noche se despierta');
 });
+
+test('pillar a una bestia dormida es golpe por sorpresa (doble) y la despierta', () => {
+  const {room, p} = entrar(); let now = T0 + 1000; p.prot = Infinity; p.hp = 99; p.x = 1500; p.y = 1200;
+  for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
+  const m = [...room.sombras.values()].find((q) => q.map === 'tierras');
+  for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
+  for (const c of [...room.cosas.values()]) if (c.map === 'tierras') room.cosas.delete(c.id);
+  m.duerme = 1; m.hp = m.max = 999; p.x = m.x + 10; p.y = m.y;
+  const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now + 2000), txt = JSON.stringify(out);
+  assert.ok(txt.includes('"sorpresa":1'), 'golpe por sorpresa');
+  assert.ok(!m.duerme && out.some((o) => o.msg?.t === 'bdespierta'), 'se despierta');
+});

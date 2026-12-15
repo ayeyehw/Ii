@@ -942,7 +942,8 @@ function applyHits(hits, t, by, por) {
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
         o.prepAt = 0; floatText('¡CONTRA!', o.x, o.y - 40, '#8fe6ff', true);
         if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 120); S.stopT = t; shake(5, 260); Audio.play('corte_fuerte', {vol: 0.7}); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
-      } else if (h.crit) floatText('¡CRIT!', o.x, o.y - 40, '#ff9b2f');
+      } else if (h.sorpresa) floatText('¡SORPRESA!', o.x, o.y - 40, '#c9b8ff', true); // la pillaste durmiendo
+      else if (h.crit) floatText('¡CRIT!', o.x, o.y - 40, '#ff9b2f');
       if (h.crit && !h.contra && por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 160); }
       if (por === S.me && lost > 0 && S.sombras.has(h.id)) sumarRacha(1, t);
       continue;

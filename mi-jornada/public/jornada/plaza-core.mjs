@@ -564,10 +564,11 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
   const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
   if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
+  const sorpresa = esSombra && o.duerme && !contra; if (sorpresa) dmg *= 2; // pillarla durmiendo: golpe doble
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : {})};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
