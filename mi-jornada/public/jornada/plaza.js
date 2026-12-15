@@ -27,7 +27,7 @@ import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueb
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
 import * as TZ from './plaza-tierras.js?v=20';
-import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const ARMERIA = !!window.PZ_ARMERIA; // página de prueba de armas (demo sin cuenta, con bots que pelean)
@@ -1939,6 +1939,9 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
+  // cerca de la boca de una mazmorra se oye algo que respira adentro
+  const boca = DUNGEONS.find((d) => Math.hypot(d.x - me.x, d.y - me.y) < 80);
+  if (boca && t > (S.tz.bocaAt || 0)) { S.tz.bocaAt = t + 6500 + Math.random() * 3500; Audio.play('hechizo', {vol: 0.07 * (1 - Math.hypot(boca.x - me.x, boca.y - me.y) / 100), rate: 0.35}); }
   // cada zona suena a lo suyo, bajito y de vez en cuando, con los sonidos que ya hay
   if (t < (S.tz.sonAt || 0)) return;
   const z = zonaDe(me.x, me.y).k, son = SON_ZONA[z]?.[esNoche(ahora) ? 1 : 0];
