@@ -52,6 +52,7 @@ Las cuatro mazmorras usan las salas que ya existían en el calabozo. Cada arco e
 - **Haz del botín**: lo que cae de calidad azul o mejor tiene un haz de luz de su color que sube del suelo, así se ve de lejos (más alto cuanto mejor), y suena al caer cerca.
 - **Se avisan entre ellas**: cuando una bestia te ve, las de su misma clase que estén cerca se le suman (y se despiertan si dormían), cada una con su signo rojo.
 - **Bandadas**: de día, sobre la pradera y las afueras pasan bandadas; solo se ve su sombra cruzando el suelo. Va por la hora del mundo.
+- **Arcos que laten**: bajo la luna roja, de noche, la luz de los arcos de las mazmorras late en rojo.
 
 ## Interfaz
 Todo con el kit del tablón de Novedades (casa/ui.js): nombre de la zona al cruzar, sin caja; minimapa con marcas de lugares; herrero rehecho con el mismo tablón. Nada de cajas blancas.

@@ -426,7 +426,8 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const cer = (x, y, r) => (yo.me ? Math.max(0, 1 - Math.hypot(yo.me.x - x, yo.me.y - y) / r) : 0); // lo que está cerca de ti se enciende un poco más
   for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 10, (dormido ? 34 : 62) * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), (dormido ? 0.18 : 0.45) * k); } // recién usado, se apaga hasta poder rezar otra vez
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id), c = vivo ? 0 : cer(o.x, o.y, 120); glow(o.x, o.y - 14, vivo ? 56 : 30 + 18 * c, '120,200,255', (vivo ? 0.45 : 0.16 + 0.2 * c * pulso) * k); }
-  for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140); glow(d.x, d.y - 8, (72 + 26 * c) * pulso, rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
+  const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
+  for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
