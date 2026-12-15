@@ -411,8 +411,9 @@ export function guiaFragmento(ctx, me, leidos, t) {
   for (let j = 0; j < 4; j++) {
     const k = ((t / 2200) % 1) - j * 0.025; if (k < 0) continue;
     const ida = Math.min(1, k * 1.3), x = me.x + ux * (14 + (d - 22) * ida) + Math.sin(t / 240) * 3 * (1 - ida), y = me.y - 12 + uy * (14 + (d - 22) * ida) + Math.cos(t / 310) * 2 - Math.sin(ida * Math.PI) * 10;
-    ctx.globalAlpha = (j ? 0.35 / j : 0.9) * Math.min(1, (1 - k) * 3, k * 8) * (0.5 + 0.5 * cerca);
-    ctx.fillStyle = j ? '#9af5dc' : '#e8fff8'; ctx.fillRect(Math.round(x), Math.round(y), j ? 1 : 2, j ? 1 : 2);
+    const al = (j ? 0.4 / j : 0.95) * Math.min(1, (1 - k) * 3, k * 8) * (0.65 + 0.35 * cerca);
+    if (!j) { ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#9af5dc'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 4, 4); }
+    ctx.globalAlpha = al; ctx.fillStyle = j ? '#9af5dc' : '#e8fff8'; ctx.fillRect(Math.round(x), Math.round(y), j ? 1 : 2, j ? 1 : 2);
   }
   ctx.globalAlpha = 1;
 }
