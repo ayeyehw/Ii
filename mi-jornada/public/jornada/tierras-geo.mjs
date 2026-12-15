@@ -373,3 +373,117 @@ for (const C of Object.values(CURVAS.caminos)) {
   PUENTES.push({x: Math.round(C[mk][0]), y: Math.round(C[mk][1]), dx: dx / m, dy: dy / m,
     largo: 2 * ANCHO.rio + 24, ancho: 2 * ANCHO.calzada});
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Zonas: cada bioma crece desde sus semillas del boceto por una grilla de 16 px, con frentes que ondulan por un ruido
+// en el costo de cada paso, sin cruzar el río, las crestas ni la puerta del Paso del Humo. Las Afueras son una elipse.
+
+export const ZONA_IDS = ['afueras', 'pradera', 'cementerio', 'bruma', 'ruinas', 'quemada'];
+export const SEMILLAS = {
+  pradera: [[1500, 1950], [1700, 1550], [1250, 1650], [2000, 1850], [1650, 1250], [1950, 1300]],
+  cementerio: [[550, 1950], [420, 1550], [800, 2250], [900, 1650]],
+  bruma: [[600, 600], [1000, 900], [300, 1150], [1100, 350], [700, 1200]],
+  ruinas: [[2700, 1750], [2500, 1350], [2950, 2150], [2400, 2200], [2950, 1350]],
+  quemada: [[2300, 500], [2800, 400], [1800, 450], [2950, 750], [2200, 800]],
+};
+export const TIER_BASE = {afueras: 0, pradera: 1, cementerio: 2, bruma: 2, ruinas: 2, quemada: 3};
+// en lo hondo de cada bioma, cerca de su mazmorra, el peligro sube
+export const HONDO = {bruma: {x: 430, y: 390, r: 650, tier: 3}, ruinas: {x: 2790, y: 1690, r: 600, tier: 3},
+  quemada: {x: 2750, y: 300, r: 700, tier: 4}};
+export const PASO_PUERTA = [[1880, 990], [2030, 990]];
+
+const ZC = 16, ZW = TW / ZC, ZH = TH / ZC;
+const ZONA = (() => {
+  const N = ZW * ZH, SIN = 255;
+  const bRio = campo([CURVAS.rio], 28, ZC, ZW, ZH), bCresta = campo(CURVAS.crestas, 48, ZC, ZW, ZH);
+  const bPuerta = campo([suavizar(PASO_PUERTA)], 12, ZC, ZW, ZH);
+  const barrera = new Uint8Array(N), paso = new Float64Array(N);
+  for (let k = 0; k < N; k++) {
+    barrera[k] = bRio[k] < 28 || bCresta[k] < 48 || bPuerta[k] < 12 ? 1 : 0;
+    const i = k % ZW, j = (k - i) / ZW;
+    paso[k] = 0.6 + 0.8 * ruido((i + 0.5) * ZC, (j + 0.5) * ZC, 160, 21);
+  }
+  // inundación desde las semillas (Dijkstra con montículo; los empates salen por índice de celda)
+  const costo = new Float64Array(N).fill(Infinity), z = new Uint8Array(N).fill(SIN);
+  const hc = [], hk = [];
+  const antes = (a, b) => hc[a] < hc[b] || (hc[a] === hc[b] && hk[a] < hk[b]);
+  const cambia = (a, b) => { const c = hc[a], k = hk[a]; hc[a] = hc[b]; hk[a] = hk[b]; hc[b] = c; hk[b] = k; };
+  const meter = (c, k) => {
+    hc.push(c); hk.push(k);
+    for (let n = hc.length - 1; n > 0;) { const p = (n - 1) >> 1; if (!antes(n, p)) break; cambia(n, p); n = p; }
+  };
+  const sacar = () => {
+    const c = hc[0], k = hk[0], ult = hc.length - 1;
+    hc[0] = hc[ult]; hk[0] = hk[ult]; hc.pop(); hk.pop();
+    for (let n = 0; ;) {
+      const a = 2 * n + 1, b = a + 1;
+      let m = n;
+      if (a < hc.length && antes(a, m)) m = a;
+      if (b < hc.length && antes(b, m)) m = b;
+      if (m === n) break;
+      cambia(n, m); n = m;
+    }
+    return [c, k];
+  };
+  ZONA_IDS.forEach((id, zi) => {
+    for (const [x, y] of SEMILLAS[id] || []) {
+      const k = Math.floor(y / ZC) * ZW + Math.floor(x / ZC);
+      if (barrera[k] || costo[k] === 0) continue;
+      costo[k] = 0; z[k] = zi; meter(0, k);
+    }
+  });
+  const R2 = 1.4142135623730951;
+  while (hc.length) {
+    const [c, k] = sacar();
+    if (c > costo[k]) continue;
+    const i = k % ZW, j = (k - i) / ZW;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const ni = i + a, nj = j + b;
+      if ((a === 0 && b === 0) || ni < 0 || nj < 0 || ni >= ZW || nj >= ZH) continue;
+      const n = nj * ZW + ni;
+      if (barrera[n]) continue;
+      const nc = c + (a !== 0 && b !== 0 ? R2 : 1) * paso[n];
+      if (nc < costo[n]) { costo[n] = nc; z[n] = z[k]; meter(nc, n); }
+    }
+  }
+  // las celdas de barrera (y las que no alcanzó nadie) toman el bioma del vecino más cercano, capa por capa
+  const cola = new Int32Array(N);
+  let ini = 0, fin = 0;
+  for (let k = 0; k < N; k++) if (z[k] !== SIN) cola[fin++] = k;
+  while (ini < fin) {
+    const k = cola[ini++], i = k % ZW;
+    for (const n of [i > 0 ? k - 1 : -1, i < ZW - 1 ? k + 1 : -1, k - ZW, k + ZW]) {
+      if (n < 0 || n >= N || z[n] !== SIN) continue;
+      z[n] = z[k]; cola[fin++] = n;
+    }
+  }
+  // distancia (px) a la barrera más cercana: cerca del río y las crestas el borde no ondula
+  const dBarrera = new Float32Array(N);
+  for (let k = 0; k < N; k++) dBarrera[k] = barrera[k] ? 0 : Infinity;
+  chaflan(dBarrera, ZW, ZH, ZC);
+  return {z, dBarrera};
+})();
+
+const celdaZ = (x, y) => Math.min(ZH - 1, Math.max(0, Math.floor(y / ZC))) * ZW + Math.min(ZW - 1, Math.max(0, Math.floor(x / ZC)));
+export const biomaCelda = (i, j) => ZONA.z[j * ZW + i];
+export const distBarrera = (x, y) => ZONA.dBarrera[celdaZ(x, y)];
+
+function tierDe(k, x, y) {
+  const h = HONDO[k];
+  if (h) {
+    const dx = x - h.x, dy = y - h.y;
+    if (dx * dx + dy * dy < h.r * h.r) return h.tier;
+  }
+  return TIER_BASE[k];
+}
+
+// el bioma de un punto: la grilla leída con un desplazamiento de ruido suave (el mismo que usa el pintor del suelo),
+// que se apaga cerca de las barreras para que el río y las crestas sigan siendo el borde
+export function biomaEn(x, y) {
+  if (enElipse(AFUERAS, x, y)) return {k: 'afueras', tier: 0};
+  const a = 36 * Math.min(1, distBarrera(x, y) / 48);
+  const jx = x + a * (2 * ruido(x, y, 96, 5) - 1) + 6 * (2 * ruido(x, y, 12, 6) - 1);
+  const jy = y + a * (2 * ruido(x, y, 96, 7) - 1) + 6 * (2 * ruido(x, y, 12, 8) - 1);
+  const k = ZONA_IDS[ZONA.z[celdaZ(jx, jy)]];
+  return {k, tier: tierDe(k, x, y)};
+}
