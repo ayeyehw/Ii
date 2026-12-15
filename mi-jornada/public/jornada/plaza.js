@@ -157,7 +157,15 @@ function onMsg(m) {
     }
     case 'roster': S.roster = m.list; $('onlineCount').textContent = m.list.length; if (!$('online').hidden) renderOnline(); break;
     case 'spawn': S.items.set(m.it.id, {...m.it, t0: m.it.de ? t + Math.random() * 120 : undefined, alto: Math.random() * 10}); break;
-    case 'sombra': addSombra(m.m, t, true); Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6}); break;
+    case 'sombra': {
+      addSombra(m.m, t, true); Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6});
+      if (S.map === 'tierras') { // afuera las bestias salen de algún lado: tierra que se levanta, o bruma pálida si es un alma
+        const al = m.m.k === 'alma';
+        trozos(m.m.x, m.m.y - 2, al ? ['#cfe0ff', '#ffffff'] : ['#5a4636', '#8a6a4a', '#3a2c24'], al ? 6 : 7, al ? 0.5 : 0.7);
+        if (!al) addFx('polvo', m.m.x, m.m.y, 420);
+      }
+      break;
+    }
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
