@@ -483,7 +483,7 @@ function drawSombra(m, t) {
 }
 function drawCosa(c, t) {
   if (COSAS[c.k]?.caca) return drawCaca(c, t);
-  if (COSAS[c.k]?.recurso) { TZ.dibujarRecurso(ctx, c, t, drawFrame); return; }
+  if (COSAS[c.k]?.recurso) { const tapa = c.k === 'recArbol' && tapaAlYo(c, [32, 44]); if (tapa) ctx.globalAlpha = 0.55; TZ.dibujarRecurso(ctx, c, t, drawFrame); if (tapa) ctx.globalAlpha = 1; return; } // el árbol viejo también se aclara si te tapa
   const P = propsCalabozo(), A = arteMundo(), pop = Math.min(1, (t - c.nace) / 260), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0;
   const img = c.k === 'caja' ? P.caja : c.k === 'barril' ? P.barril : c.k === 'cofre' ? A.cofre : null;
   if (c.k === 'cofre') { // brillo dorado que late
