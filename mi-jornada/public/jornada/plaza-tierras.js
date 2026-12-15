@@ -123,15 +123,15 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   ctx.globalAlpha = 1;
   if (muerta || nace < 1) return true;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
-  const alto = m.el ? 1.3 : 1;
+  const barY = Math.round(m.y - (m.el ? (s.spr ? 18 : 26) * 1.3 : 30) * esc - 3);
   if (m.el) { // corona dorada de píxeles y motas que suben: se distingue de lejos
-    const cy = Math.round(m.y - 30 * esc * alto - 9), cx = Math.round(m.x);
+    const cy = barY - 6, cx = Math.round(m.x);
     ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 5, cy - 1, 11, 5); ctx.fillStyle = '#f7c548'; ctx.fillRect(cx - 4, cy + 1, 9, 2); ctx.fillRect(cx - 4, cy - 1, 1, 2); ctx.fillRect(cx, cy - 2, 1, 3); ctx.fillRect(cx + 4, cy - 1, 1, 2); ctx.fillStyle = '#fff3a0'; ctx.fillRect(cx, cy + 1, 1, 1);
     for (let i = 0; i < 2; i++) { const k = ((t / 1200) + i / 2 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.9; ctx.fillStyle = '#fff3a0'; ctx.fillRect(Math.round(m.x - 8 + ((i * 37 + fase * 3) % 16)), Math.round(m.y - 6 - k * 26), 1, 1); }
     ctx.globalAlpha = 1;
   }
   if (m.hp < m.max || m.el) {
-    const w = Math.round((m.el ? 22 : 14) * esc), x = Math.round(m.x - w / 2), y = Math.round(m.y - 30 * esc * alto - 3);
+    const w = Math.round((m.el ? 22 : 14) * esc), x = Math.round(m.x - w / 2), y = barY;
     ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(x - 1, y - 1, w + 2, 3);
     ctx.fillStyle = m.el ? '#f7c548' : COLOR_TIER[Math.min(4, m.t || 1)]; ctx.fillRect(x, y, Math.max(1, Math.round(w * m.hp / m.max)), 1);
   }
