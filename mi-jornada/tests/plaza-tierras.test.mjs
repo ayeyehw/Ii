@@ -182,3 +182,20 @@ test('el arquero dispara en línea desde lejos y retrocede si te le acercas; de 
   pasoBestia(z, [lejos], now, 100); assert.equal(z.sigue, null, 'de día no la ve');
   z.ve = 1.3; pasoBestia(z, [lejos], now, 100); assert.equal(z.sigue, 'l', 'de noche sí');
 });
+
+test('mientras juega una mazmorra, su cuerpo en la entrada no recibe golpes; al moverse afuera vuelve a contar', async () => {
+  const {room, p} = entrar(); let now = T0 + 1000;
+  const d = DUNGEONS[1]; p.x = d.x; p.y = d.y + 40; p.prot = 0;
+  const {nuevaSombra} = await import('../lib/plaza-mundo.mjs');
+  const pon = () => { const m = nuevaSombra('zz', 'tierras', 'zombi', p.x + 10, p.y, now); m.t = 3; m.dano = 2; m.atk = 0; room.sombras.set(m.id, m); };
+  pon(); for (let i = 0; i < 40; i++) { now += 100; core.tick(room, now); }
+  assert.ok(p.hp < 5 || p.map !== 'tierras' || p.x !== d.x, 'sin protección, el zombi de al lado pega');
+  p.x = d.x; p.y = d.y + 40; p.hp = 5; p.prot = 0; room.sombras.delete('zz');
+  core.handle(room, 'c1', {t: 'abajo', on: 1}, now); pon();
+  const hp0 = p.hp;
+  for (let i = 0; i < 600; i++) { now += 100; core.tick(room, now); }
+  assert.equal(p.hp, hp0, 'nadie lo tocó');
+  assert.ok(p.abajo);
+  core.handle(room, 'c1', {t: 'move', x: p.x + 2, y: p.y}, now);
+  assert.ok(!p.abajo, 'moverse afuera suelta la protección');
+});
