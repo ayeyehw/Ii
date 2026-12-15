@@ -147,11 +147,11 @@ function onMsg(m) {
       if (Math.hypot(p.x - m.x, p.y - m.y) > 90) { p.x = m.x; p.y = m.y; }
       break;
     }
-    case 'say': { const p = S.players.get(m.id); if (p) { p.say = m.text; p.sayAt = t; p.sayUntil = t + 4500 + m.text.length * 70; Audio.play('gesto', {vol: 0.35, rate: 1.4}); } break; }
+    case 'say': { const p = S.players.get(m.id); if (p) { p.say = m.text; p.sayAt = t; p.sayUntil = t + 4500 + m.text.length * 70; if (oyeA(p)) Audio.play('gesto', {vol: 0.35 * cerca(p.x, p.y), rate: 1.4}); } break; }
     case 'emote': {
       const p = S.players.get(m.id); if (!p) return;
       if (m.e === 'sentarse') { p.sit = true; Audio.play('sentarse', {vol: 0.6}); break; }
-      p.emote = m.e; p.emoteAt = t; p.emoteUntil = t + 2400; Audio.play('gesto', {vol: 0.6});
+      p.emote = m.e; p.emoteAt = t; p.emoteUntil = t + 2400; if (oyeA(p)) Audio.play('gesto', {vol: 0.6 * cerca(p.x, p.y)});
       if ({amor: 1, baile: 1, risa: 1, enojo: 1}[m.e]) pvFx(m.e, p.x + 9, p.y - 30);
       if (m.e === 'baile') p.dance = t + 2600;
       break;
@@ -161,7 +161,7 @@ function onMsg(m) {
       if (m.it.de && m.it.k !== 'moneda' && (m.it.q ?? 1) >= 3 && cerca(m.it.x, m.it.y) > 0.4) setTimeout(() => Audio.play(m.it.q >= 4 ? 'epico' : 'raro', {vol: 0.35 * cerca(m.it.x, m.it.y)}), 260); // algo bueno cayó cerca
       break;
     case 'sombra': {
-      addSombra(m.m, t, true); Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6});
+      addSombra(m.m, t, true); { const me = meP(); if (S.map !== 'tierras' && me && Math.hypot(me.x - m.m.x, me.y - m.m.y) < 150) Audio.play('silbido', {vol: 0.25 * cerca(m.m.x, m.m.y), rate: 0.6}); } // afuera nacen en silencio; aquí solo se oye si es cerca
       if (S.map === 'tierras') { // afuera las bestias salen de algún lado: tierra que se levanta, o bruma pálida si es un alma
         const al = m.m.k === 'alma';
         trozos(m.m.x, m.m.y - 2, al ? ['#cfe0ff', '#ffffff'] : ['#5a4636', '#8a6a4a', '#3a2c24'], al ? 6 : 7, al ? 0.5 : 0.7);
@@ -770,7 +770,7 @@ function stepAnimales(dt, t) {
     if (a.k === 'pajaro') {
       if (a.vuela) { if (t - a.vuela > 6000) { a.vuela = 0; a.x = a.hx; a.y = a.hy; a.alto = 40; } else { a.x += (a.flip ? -1 : 1) * 70 * dt; a.alto = (a.alto || 0) + 50 * dt; } continue; }
       if (a.alto > 0) { a.alto = Math.max(0, a.alto - 40 * dt); continue; }
-      if (me && dme < 36 && me.moving) { a.vuela = t; a.flip = me.x > a.x; Audio.play('silbido', {vol: 0.25, rate: 1.8}); continue; }
+      if (me && dme < 36 && me.moving) { a.vuela = t; a.flip = me.x > a.x; continue; }
       if (t > a.next) { a.next = t + 700 + Math.random() * 1800; a.salta = t; const nx = a.x + (Math.random() - 0.5) * 16, ny = a.y + (Math.random() - 0.5) * 8; if (walkable(S.map, nx, ny) && Math.hypot(nx - a.hx, ny - a.hy) < 40) { a.flip = nx < a.x; a.tx = nx; a.ty = ny; } }
       if (t - a.salta < 220) { a.x += (a.tx - a.x) * Math.min(1, dt * 10); a.y += (a.ty - a.y) * Math.min(1, dt * 10); }
       continue;
@@ -795,7 +795,7 @@ function drawAnimal(a, t) {
 }
 function acariciar(a) {
   const t = now0(); a.amor = t; a.next = t + 3000; a.tx = a.x; a.ty = a.y;
-  if (a.k === 'pajaro') { a.vuela = t; Audio.play('silbido', {vol: 0.3, rate: 1.8}); return; }
+  if (a.k === 'pajaro') { a.vuela = t; return; }
   Audio.play('brillo', {vol: 0.5, rate: a.k === 'perro' ? 0.8 : 1.3}); addFx('chispas', a.x, a.y - 8, 500);
 }
 // Hojas: encargos de los vecinos y el puesto de Panchito.
@@ -970,6 +970,7 @@ function applyHits(hits, t, by, por) {
   }
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
+const oyeA = (p) => { const me = meP(); return p.id === S.me || (me && Math.hypot(me.x - p.x, me.y - p.y) < 200); }; // solo suena lo de quien está a la vista
 const cerca = (x, y) => { const me = meP(); return me ? Math.max(0.15, 1 - Math.hypot(me.x - x, me.y - y) / 200) : 0.5; };
 // Efectos en pixel del golpe: impacto, crítico si es fuerte y el elemento del set.
 function golpePv(x, y, a, estilo, fuerte, tipo = 'golpe') {
