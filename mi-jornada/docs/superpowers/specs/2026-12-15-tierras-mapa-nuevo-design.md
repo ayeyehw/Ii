@@ -309,7 +309,8 @@ a las 4000 celdas y el mundo es más grande.
 1. El mundo mide 3200×2400. El portón está en la muralla sur y se pisa. El spawn y el punto de llegada son seguros y se
    pisan.
 2. Cada mazmorra está en su bioma: Catedral en Bruma, Infierno en Quemada, Fortaleza en Ruinas, Cripta en Cementerio.
-   El Cruce y los dos puentes están en la Pradera.
+   El Cruce y el puente del Sur están en la Pradera. El puente de la Bruma une la Pradera (lado este) con la Bruma
+   (lado oeste), porque el río es el borde.
 3. El peligro sigue las etapas: Cripta ≤ Catedral ≤ Fortaleza ≤ Infierno, con Infierno en 4 y Cripta en 2.
 4. **No se pisa:**
    - el centro del lago, el río lejos de los puentes y el mar;
