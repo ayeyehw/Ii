@@ -364,6 +364,23 @@ function tierrasStep(room, now) {
     l.push(k); out.push({to: 'conn', conn: connOf(room, p), msg: {t: 'zonaNueva', k, l: [...l]}});
     if (k !== 'afueras' && p.owner && f) out.push(...darXp(room, p, ZONA_NUEVA_XP, now));
   }
+  // géiseres de la Tierra Quemada: el suelo se pone al rojo cerca de quien camina por ahí y al rato escupe fuego
+  T.geis = T.geis || [];
+  for (const g of T.geis.filter((g) => now >= g.at)) {
+    T.geis.splice(T.geis.indexOf(g), 1);
+    const hits = [], fuego = {id: 'geiser', map: 'tierras', x: g.x, y: g.y};
+    for (const q of gente) { const d = Math.hypot(q.x - g.x, q.y - g.y); if (d > GEISER.r) continue; const h = damage(room, fuego, q, GEISER.dano, now, [(q.x - g.x) / (d || 1) * 12, (q.y - g.y) / (d || 1) * 12]); if (h.hit) hits.push(h.hit); out.push(...h.out); }
+    out.push({to: 'map', map: 'tierras', msg: {t: 'geiser', x: g.x, y: g.y, hits}});
+  }
+  for (const p of gente) {
+    if (zonaSegura(p.x, p.y) || zonaDe(p.x, p.y).k !== 'quemada' || now < (p.geisAt || 0)) continue;
+    p.geisAt = now + GEISER.cada[0] + Math.random() * (GEISER.cada[1] - GEISER.cada[0]);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * 7, d = Math.random() < 0.35 ? Math.random() * 8 : 24 + Math.random() * 70, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.7);
+      if (!walkable('tierras', x, y) || zonaSegura(x, y)) continue;
+      T.geis.push({x, y, at: now + GEISER.aviso}); out.push({to: 'map', map: 'tierras', msg: {t: 'geiser', x, y, ms: GEISER.aviso}}); break;
+    }
+  }
   // estrella caída: cada tanto cae una en algún lugar lejos del centro y deja un cofre; todo el mundo ve dónde
   if (gente.length) {
     if (!T.estrellaAt) T.estrellaAt = now + ESTRELLA_PRIMERA;
@@ -391,6 +408,7 @@ function tierrasStep(room, now) {
   return out;
 }
 export const ZONA_NUEVA_XP = 40;
+export const GEISER = {r: 16, dano: 1, aviso: 1100, cada: [5000, 9000]};
 export const ESTRELLA_CADA = 8 * 60000, ESTRELLA_PRIMERA = 2 * 60000;
 function estrellaCae(room, gente) {
   if ([...room.cosas.values()].some((c) => c.est)) return []; // la anterior sigue esperando a alguien

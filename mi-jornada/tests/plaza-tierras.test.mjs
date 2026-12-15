@@ -37,7 +37,7 @@ test('las bestias aparecen alrededor de quien explora, nunca en la zona segura, 
   const b = [...room.sombras.values()].filter((m) => m.map === 'tierras');
   assert.ok(b.length >= 3, 'aparecieron bestias');
   for (const m of b) { assert.ok(!zonaSegura(m.x, m.y)); assert.ok(m.t >= 1); }
-  const cerca = b.filter((m) => zonaDe(m.x, m.y).tier === 1), lejos = b.filter((m) => zonaDe(m.x, m.y).tier >= 3);
+  const comunes = b.filter((m) => !m.elite), cerca = comunes.filter((m) => zonaDe(m.x, m.y).tier === 1), lejos = comunes.filter((m) => zonaDe(m.x, m.y).tier >= 3);
   if (cerca.length && lejos.length) assert.ok(Math.max(...lejos.map((m) => m.dano)) >= Math.max(...cerca.map((m) => m.dano)));
 });
 
@@ -246,4 +246,28 @@ test('cuando sale la luna roja, entre las que aparecen alrededor de quien explor
   core.tick(room, t1); room.sombras.clear();
   let el = false; for (let now = t1 + 1000; now < t1 + 4000 && !el; now += 100) el = core.tick(room, now).some((o) => o.msg?.t === 'sombra' && o.msg.m.el);
   assert.ok(el);
+});
+
+test('en la Tierra Quemada el suelo avisa antes de escupir fuego, y quien sigue encima recibe el golpe', () => {
+  const {room, p} = entrar(); let now = T0 + 1000;
+  const d = DUNGEONS.find((g) => g.zona === 'quemada'); p.x = d.x; p.y = d.y + 90;
+  assert.equal(zonaDe(p.x, p.y).k, 'quemada');
+  const geis = (o) => o.filter((x) => x.msg?.t === 'geiser');
+  let aviso = null;
+  for (let i = 0; i < 20 && !aviso; i++) { now += 100; aviso = geis(core.tick(room, now)).find((x) => x.msg.ms); room.sombras.clear(); }
+  assert.ok(aviso, 'avisa dónde va a salir');
+  assert.ok(walkable('tierras', aviso.msg.x, aviso.msg.y));
+  p.x = aviso.msg.x; p.y = aviso.msg.y;
+  assert.equal(geis(core.tick(room, now + 500)).filter((x) => x.msg.hits).length, 0, 'todavía no sale');
+  room.sombras.clear();
+  let golpe = null;
+  for (let t = now + 600; t < now + 1600 && !golpe; t += 100) { golpe = geis(core.tick(room, t)).find((x) => x.msg.hits?.length); room.sombras.clear(); }
+  assert.ok(golpe, 'el fuego alcanza a quien se quedó encima');
+  assert.equal(golpe.msg.hits[0].id, p.id);
+});
+
+test('fuera de la Tierra Quemada el suelo no escupe fuego', () => {
+  const {room, p} = entrar(); let now = T0 + 1000;
+  const d = DUNGEONS.find((g) => g.zona === 'ruinas'); p.x = d.x; p.y = d.y + 90;
+  for (let i = 0; i < 100; i++) { now += 100; assert.equal(core.tick(room, now).filter((x) => x.msg?.t === 'geiser').length, 0); room.sombras.clear(); }
 });

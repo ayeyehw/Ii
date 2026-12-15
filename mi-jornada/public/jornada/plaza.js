@@ -161,6 +161,10 @@ function onMsg(m) {
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); Audio.play('brillo'); } break;
     case 'cae': onCae(m, t); break;
+    case 'geiser': // Tierra Quemada: primero el suelo al rojo, después el fuego
+      if (m.ms) addFx('geiser', m.x, m.y, m.ms);
+      else { addFx('llamas', m.x, m.y + 4, 650); pvFx('explota', m.x, m.y - 6, {esc: 0.32}); trozos(m.x, m.y - 4, ['#ff8a3a', '#ffd07a', '#5a3a2a'], 10, 1); const v = cerca(m.x, m.y); if (v > 0.2) { Audio.play('explosion_chica', {vol: 0.5 * v, rate: 1.2}); shake(v > 0.6 ? 2 : 1, 160); } applyHits(m.hits, t, '', 'geiser'); }
+      break;
     case 'zonaNueva': S.tz.zonas = m.l; if (m.k !== 'afueras') { TZ.zonaDescubierta(m.k, t); Audio.play('legendario', {vol: 0.6}); } break;
     case 'estrella': S.tz.est = {id: m.id, x: m.x, y: m.y}; addFx('estrella', m.x, m.y, 1300); toast('Cayó una estrella en las Tierras. Lo que trae es de quien llegue primero.', true); Audio.play('deseo'); break;
     case 'jefe': if (S.map === JEFE.map) setJefe(m.j, t); break;
@@ -262,7 +266,7 @@ function onMsg(m) {
       const p = S.players.get(m.id); if (!p) return;
       p.ko = {start: t + m.delay - 1300, x0: m.x0, y0: m.y0, x: m.x, y: m.y};
       if (m.by === S.me && m.id !== S.me) { S.stopUntil = Math.max(S.stopUntil, t + 160); S.stopT = t; shake(6, 350); S.flash = {start: t, dur: 220, color: '#fff3a0'}; floatText('¡K.O.!', m.x0, m.y0 - 34, '#fff3a0', true); sumarRacha(3, t); Audio.play('victoria', {vol: 0.5}); }
-      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : m.by === 'jefe' ? 'El Pollo de Hule te aplastó. Vuelves en un momento…' : `${S.players.get(m.by)?.name || SOMBRAS[S.sombras.get(m.by)?.k]?.nombre || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
+      setTimeout(() => { Audio.play('ko', {vol: m.id === S.me ? 1 : 0.5}); if (m.id === S.me) toast(m.by === m.id ? '¡Te alcanzó una bomba!' : m.by === 'jefe' ? 'El Pollo de Hule te aplastó. Vuelves en un momento…' : m.by === 'geiser' ? 'La tierra te escupió fuego. Vuelves en un momento…' : `${S.players.get(m.by)?.name || SOMBRAS[S.sombras.get(m.by)?.k]?.nombre || 'Alguien'} te dejó K.O. Vuelves en un momento…`); }, Math.max(0, m.delay - 1300));
       break;
     }
     case 'chick': addChick(m.c, true); break;
@@ -1909,6 +1913,14 @@ function drawFx(f, t) {
       const v = Math.min(1, k / 0.55), sx = f.x + 130 * (1 - v), sy = f.y - 8 - 230 * (1 - v);
       if (k < 0.55) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const q = i * 0.06; ctx.globalAlpha = 0.7 - i * 0.11; ctx.fillStyle = i ? '#f7c548' : '#fff8e6'; const s = i ? 2 : 3; ctx.fillRect(Math.round(sx + 130 * q) - s / 2, Math.round(sy - 230 * q) - s / 2, s, s); } ctx.restore(); }
       else { const w = (k - 0.55) / 0.45, a = 1 - w; ctx.fillStyle = `rgba(255,243,160,${a * 0.6})`; ctx.beginPath(); ctx.ellipse(f.x, f.y - 4, 8 + w * 26, 3 + w * 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,248,230,${a})`; const r = Math.round(3 + w * 10); ctx.fillRect(f.x - r, f.y - 9, r * 2 + 1, 1); ctx.fillRect(f.x, f.y - 9 - r, 1, r * 2 + 1); }
+      break;
+    }
+    case 'geiser': { // grietas que se ponen al rojo donde va a salir fuego (el círculo es todo lo que alcanza)
+      const p2 = 0.5 + 0.5 * Math.sin(t / (k > 0.7 ? 40 : 90));
+      ctx.fillStyle = `rgba(255,${Math.round(110 - 60 * k)},40,${0.12 + 0.3 * k})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, 16 * (0.4 + 0.6 * k), 9 * (0.4 + 0.6 * k), 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = `rgba(255,140,60,${0.4 + 0.4 * p2})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(f.x, f.y, 16, 9, 0, 0, 7); ctx.stroke();
+      ctx.fillStyle = `rgba(255,220,140,${0.5 + 0.5 * p2})`; for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; ctx.fillRect(Math.round(f.x + Math.cos(a) * 5 * k), Math.round(f.y + Math.sin(a) * 3 * k), 2, 1); ctx.fillRect(Math.round(f.x + Math.cos(a) * 9 * k), Math.round(f.y + Math.sin(a) * 5 * k), 1, 1); }
+      if (Math.random() < 0.3) trozos(f.x + (Math.random() - 0.5) * 20, f.y - 2, ['#ff8a3a', '#ffd07a'], 1, 0.4);
       break;
     }
     case 'pilar': { // columna de luz que sube del santuario al rezar
