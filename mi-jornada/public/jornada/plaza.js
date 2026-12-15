@@ -1955,6 +1955,8 @@ function ambienteTierras(t) {
     if (S.tz.susAt) { const a = Math.random() * 7, r = 40 + Math.random() * 50, f = floatText(SUSURROS[Math.floor(Math.random() * SUSURROS.length)], me.x + Math.cos(a) * r, me.y + Math.sin(a) * r * 0.6 - 10, '#dce8ff'); f.susurro = true; f.until = f.start + 3200; Audio.play('secreto', {vol: 0.06, rate: 0.45}); }
     S.tz.susAt = t + 18000 + Math.random() * 17000;
   }
+  // cuando la bendición se acaba, se suelta en motitas de su color (para que sepas que ya no la tienes)
+  const bd = S.tz.bend; if (bd && !bd.fin && bd.hasta <= ahora) { bd.fin = 1; const bc = BENDICIONES_MUNDO[bd.k]?.color || '#ffffff'; trozos(me.x, me.y - 10, [bc, '#ffffff'], 8, 0.6); Audio.play('brillo', {vol: 0.18, rate: 0.6}); }
   // cerca de la boca de una mazmorra se oye algo que respira adentro
   const boca = DUNGEONS.find((d) => Math.hypot(d.x - me.x, d.y - me.y) < 80);
   if (boca && t > (S.tz.bocaAt || 0)) { S.tz.bocaAt = t + 6500 + Math.random() * 3500; Audio.play('hechizo', {vol: 0.07 * (1 - Math.hypot(boca.x - me.x, boca.y - me.y) / 100), rate: 0.35}); }
