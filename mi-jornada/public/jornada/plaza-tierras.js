@@ -8,7 +8,7 @@ import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bic
 import * as SEN from './plaza-senales.js?v=2'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
 import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas
 import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
-import * as FLO from './plaza-flora.js?v=2'; // adornos chicos de prototipo: matas y brasas de la Quemada, flores y bambú de la Bruma
+import * as FLO from './plaza-flora.js?v=3'; // adornos chicos de prototipo: matas y brasas de la Quemada, flores y bambú de la Bruma
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};

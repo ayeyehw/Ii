@@ -26,7 +26,7 @@ const FUEGO = [0, 91, 37, 33, 6]; // la brasa viva: x, y, ancho, alto y cuadros
 let img = null, pide = null;
 export function cargar() {
   if (pide) return pide;
-  pide = new Promise((ok) => { const i = new Image(); i.onload = () => { img = i; ok(i); }; i.onerror = () => ok(null); i.src = './plaza/flora-prototipo.png?v=2'; });
+  pide = new Promise((ok) => { const i = new Image(); i.onload = () => { img = i; ok(i); }; i.onerror = () => ok(null); i.src = './plaza/flora-prototipo.png?v=3'; });
   return pide;
 }
 export const es = (k) => k in POS || k === 'brasaViva';
