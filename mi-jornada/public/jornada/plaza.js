@@ -26,7 +26,7 @@ import {CARTEL_RECORDS} from './plaza-records.mjs';
 import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
-import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=2';
+import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
 import * as TZ from './plaza-tierras.js?v=36';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -939,7 +939,7 @@ function applyHits(hits, t, by, por) {
       const j = S.jefe; if (!j) continue;
       const lost = j.hp - h.hp; j.hp = h.hp; j.blanco = t + 80; j.hurtUntil = t + 220;
       if (lost > 0) floatText('-' + lost, j.x + (Math.random() * 16 - 8), j.y - 50, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
-      if (h.crit) floatText('¡CRIT!', j.x, j.y - 64, '#ff9b2f');
+      if (h.crit) critFx(j.x, j.y - 40, t, 0.8);
       if (por === S.me && lost > 0) { sumarRacha(1, t); if (Math.random() < 0.3) Audio.play('cloc', {vol: 0.5, rate: 1.6 + Math.random() * 0.4}); }
       continue;
     }
@@ -955,7 +955,7 @@ function applyHits(hits, t, by, por) {
         o.prepAt = 0; floatText('¡CONTRA!', o.x, o.y - 40, '#8fe6ff', true);
         if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 120); S.stopT = t; shake(5, 260); Audio.play('corte_fuerte', {vol: 0.7}); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
       } else if (h.sorpresa) floatText('¡SORPRESA!', o.x, o.y - 40, '#c9b8ff', true); // la pillaste durmiendo
-      else if (h.crit) floatText('¡CRIT!', o.x, o.y - 40, '#ff9b2f');
+      else if (h.crit) critFx(o.x, o.y - 12, t);
       if (h.crit && !h.contra && por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 70); S.stopT = t; shake(3, 160); }
       continue;
     }
@@ -964,12 +964,14 @@ function applyHits(hits, t, by, por) {
     p.hp = h.hp; p.hitAt = t; p.hurtUntil = t + 380; p.sit = false; p.blanco = t + 80;
     p.tx = h.x; p.ty = h.y;
     if (lost > 0) floatText('-' + lost, p.x, p.y - 30, h.crit ? '#ffd84a' : '#ff6b6b', !!h.crit);
-    if (h.crit) { floatText('¡CRIT!', p.x, p.y - 44, '#ff9b2f'); if (por === S.me || h.id === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; shake(4, 220); } }
+    if (h.crit) { critFx(p.x, p.y - 14, t); if (por === S.me || h.id === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; shake(4, 220); } }
     if (h.id === S.me) { p.x = h.x; p.y = h.y; S.path = null; S.sentX = h.x; S.sentY = h.y; shake(3, 250); Audio.play('dolor'); renderHearts(); if (lost > 0) perderRacha(); }
     else if (por === S.me && lost > 0) sumarRacha(1, t);
   }
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
+// El crítico, como en el calabozo: el estallido del golpe fuerte y la nube dorada encima (el número ya sale grande).
+function critFx(x, y, t, esc = 0.55) { cargarPoderFx(); pvFx('crit', x, y, {esc}); brillo('nubeOro', x, y, esc, {ms: 28}, t); }
 const oyeA = (p) => { const me = meP(); return p.id === S.me || (me && Math.hypot(me.x - p.x, me.y - p.y) < 200); }; // solo suena lo de quien está a la vista
 const cerca = (x, y) => { const me = meP(); return me ? Math.max(0.15, 1 - Math.hypot(me.x - x, me.y - y) / 200) : 0.5; };
 // Efectos en pixel del golpe: impacto, crítico si es fuerte y el elemento del set.
