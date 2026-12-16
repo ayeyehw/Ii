@@ -2418,14 +2418,14 @@ function drawGachaDiez(g, t, e, u, W, H, cx) {
 // Algo tapa el juego (mochila o una hoja abierta): no se camina ni se ataca debajo.
 const tapado = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])');
 // Lo que tu mascota puede oler en las Tierras: cofres escondidos que no abriste hoy, secretos que no hallaste y
-// cristales callados en pie. Se arma cada medio segundo (no cambia tan rápido).
+// cristales callados en pie (y el cofre de una estrella caída). Se arma cada medio segundo (no cambia tan rápido).
 let pistasM = {t: -1e9, l: []};
 function pistasMascota(t) {
   if (t - pistasM.t < 500) return pistasM.l;
   const l = [];
   for (const c of TZ.COFRES) if (!c.campo && !S.tz.cofT?.includes(c.id)) l.push(c);
   for (const s of TZ.SECRETOS_TIERRAS) if (!S.tz.secT?.includes(s.id)) l.push({x: s.bx, y: s.by});
-  for (const c of S.cosas.values()) if (c.k === 'recCristal') l.push(c);
+  for (const c of S.cosas.values()) if (c.k === 'recCristal' || c.est) l.push(c); // y el cofre que dejó una estrella
   pistasM = {t, l}; return l;
 }
 function step(dt, t) {
