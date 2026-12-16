@@ -3,14 +3,24 @@
 // sin vueltas, con callejones donde van el jefe, el tesoro y los altares. Cada sala es una arena como la de siempre.
 
 export const GRILLA = 6;
-export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12};
+export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12, grieta: 12};
 // Monstruos de cada mazmorra: los de pelea normal y los que solo salen en las élites.
 const BANDO = {
   cripta: {pelea: 'zzzrrkcm', elite: 'Gv'}, // c cráneo (dispara almas), m limo (deja veneno)
   catedral: {pelea: 'PPPPOc', elite: 'O'}, // pilar vivo y ojo alado
   fortaleza: {pelea: 'zzoabgkefcm', elite: 'dGv'},
   infierno: {pelea: 'iibbgdkefcm', elite: 'ddv'},
+  grieta: {pelea: 'nnnaek', elite: 'u'},
 };
+// La grieta cambia de mundo en cada piso, y con él cambia quién vive ahí. n tortuga de concha (rueda), u Trigenbu
+// (élite con tridente), w arbusto escarlata (escupe rombos); los demás son de las mazmorras de siempre, de paso.
+export const MUNDOS = ['rombo', 'arenas', 'escarlata', 'nieve'];
+const GRIETA = [
+  {pelea: 'nnnnaek', elite: 'u'},
+  {pelea: 'nnnafkc', elite: 'u'},
+  {pelea: 'nnwwwbk', elite: 'u'},
+  {pelea: 'nnwwiec', elite: 'uu'},
+];
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
 export const TEMAS = {
@@ -18,6 +28,7 @@ export const TEMAS = {
   catedral: ['nave', 'vitrales', 'biblioteca', 'campanario', 'abismo'],
   fortaleza: ['piedra'],
   infierno: ['piedra'],
+  grieta: ['piedra'],
 };
 const ESPECIAL = {catedral: {entrada: 'nave', jefe: 'jefe', secreta: 'fuente'}, otra: {entrada: 'piedra', jefe: 'jefe', secreta: 'piedra'}};
 export const HOYO = {x: 192, y: 140, rx: 32, ry: 24}; // el abismo del medio (elipse)
@@ -123,7 +134,7 @@ function temas(r, m) {
 function monstruosDe(r, maz, tipo, dist, piso) {
   // hordas: muchos monstruos por sala; el cliente los suelta de a poco con un tope de vivos a la vez
   // en el descenso (piso = 1..4 dentro de la etapa) la cantidad sube con el piso y vuelve a bajar al empezar la etapa
-  const tope = maz === 'catedral' ? 10 : maz === 'cripta' ? 14 : 18, b = BANDO[maz], extra = tipo === 'elite' ? 2 : 0;
+  const tope = maz === 'catedral' ? 10 : maz === 'cripta' || maz === 'grieta' ? 14 : 18, b = (maz === 'grieta' && GRIETA[(piso || 1) - 1]) || BANDO[maz], extra = tipo === 'elite' ? 2 : 0;
   const n = Math.min(tope, piso ? 5 + 2 * (piso - 1) + dist + extra : 7 + Math.floor(dist * 1.4) + extra), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
@@ -148,6 +159,7 @@ export function generarMazmorra(seed, maz = 'cripta', opts = {}) {
     if (orden.length < N) continue;
     const salas = orden.map((s, id) => ({id, gx: s.gx, gy: s.gy, tipo: 'pelea', dist: 0}));
     const m = {seed, maz, salas, inicio: 0, jefe: 0};
+    if (maz === 'grieta') m.mundo = MUNDOS[Math.max(0, Math.min(3, (opts.n || 1) - 1))];
     // distancia desde la entrada
     const dist = new Map([[0, 0]]), cola = [salas[0]];
     while (cola.length) { const s = cola.shift(); for (const v of vecinos(m, s)) if (!dist.has(v.id)) { dist.set(v.id, dist.get(s.id) + 1); cola.push(v); } }
@@ -177,7 +189,7 @@ export function generarMazmorra(seed, maz = 'cripta', opts = {}) {
       s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : s.tipo === 'entrada' ? [] : pilaresAzar(r);
       if (s.tema === 'abismo') { s.hoyo = true; s.pilares = s.pilares.filter((p) => fueraHoyo(p, 16)); }
       s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares).filter((p) => !s.hoyo || fueraHoyo(p, 16));
-      if (maz === 'catedral') s.jarrones = []; // los jarrones son de la hoja de las mazmorras de siempre
+      if (maz === 'catedral' || maz === 'grieta') s.jarrones = []; // los jarrones son de la hoja de las mazmorras de siempre
       if (s.tema === 'campanario') { if (!s.pilares.length) s.pilares = [[124, 118], [260, 176]]; s.campanas = Math.min(2, s.pilares.length); }
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal' ? monstruosDe(r, maz, s.tipo === 'portal' ? 'pelea' : s.tipo, s.dist, opts.n) : [];
     }

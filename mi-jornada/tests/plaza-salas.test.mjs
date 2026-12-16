@@ -13,7 +13,7 @@ test('la misma semilla da el mismo mapa; otra semilla, otro', () => {
   assert.notDeepEqual(generarMazmorra(1234, 'cripta').salas.map((s) => [s.gx, s.gy]), generarMazmorra(99, 'cripta').salas.map((s) => [s.gx, s.gy]));
 });
 test('cantidad de salas por mazmorra: 8, 10 y 12 (más la secreta si sale)', () => {
-  assert.deepEqual(SALAS_POR, {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12});
+  assert.deepEqual(SALAS_POR, {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12, grieta: 12});
   for (let seed = 1; seed < 200; seed++) for (const maz of ['cripta', 'catedral', 'fortaleza', 'infierno']) {
     const m = generarMazmorra(seed, maz), normales = m.salas.filter((s) => s.tipo !== 'secreta');
     assert.equal(normales.length, SALAS_POR[maz], `${maz} ${seed}`);

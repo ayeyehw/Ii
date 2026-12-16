@@ -8,8 +8,9 @@ test('etapaDe reparte 4 pisos por etapa', () => {
   assert.deepEqual(etapaDe(1), {etapa: 0, maz: 'cripta', n: 1});
   assert.deepEqual(etapaDe(8), {etapa: 1, maz: 'catedral', n: 4});
   assert.deepEqual(etapaDe(16), {etapa: 3, maz: 'infierno', n: 4});
-  assert.deepEqual(etapaDe(99), etapaDe(16));
-  assert.equal(PISOS, 16); assert.deepEqual(ETAPAS, ['cripta', 'catedral', 'fortaleza', 'infierno']);
+  assert.deepEqual(etapaDe(20), {etapa: 4, maz: 'grieta', n: 4});
+  assert.deepEqual(etapaDe(99), etapaDe(20));
+  assert.equal(PISOS, 20); assert.deepEqual(ETAPAS, ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta']);
 });
 test('escalaPiso sube parejo', () => {
   // estilo Isaac: el piso 1 ya pide 4-6 golpes, sube suave y el infierno pega el salto
