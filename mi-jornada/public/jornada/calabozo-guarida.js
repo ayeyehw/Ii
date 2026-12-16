@@ -1,5 +1,5 @@
-// La Guarida larga: el dibujo de sus cosas propias (fogata, brasas de las caídas, hielo, pared rajada y escarabajo lunar).
-// La fogata y el escarabajo son arte prestado que solo se ve dentro de la Guarida: ver calabozo/guarida/LEEME.md.
+// La Guarida larga: el dibujo de sus cosas propias (fogata, brasas de las caídas, hielo, pared rajada, escarabajo lunar y la Flor).
+// La fogata, el escarabajo y la Flor son arte prestado que solo se ve dentro de la Guarida: ver calabozo/guarida/LEEME.md.
 
 // fogata.png: 6 cuadros de 40×47 en una fila; las piedras tocan el suelo en la fila 45 y el centro está en x = 20
 export const FOGATA = {w: 40, h: 47, n: 6};
@@ -181,5 +181,61 @@ function avisoEscarabajo(ctx, p, e) {
     const f = (e / 230 + i / 9) % 1, g = i * 0.7 + 0.3, r = 6 + (i % 4) * 4, alto = Math.sin(f * Math.PI) * (3 + k * 7), tx = Math.round(x + Math.cos(g) * r), ty = Math.round(y + Math.sin(g) * r * 0.55 - alto), w = i % 2 ? 1 : 2;
     ctx.fillStyle = '#9aa0c0'; ctx.fillRect(tx, ty, w, w); ctx.fillStyle = '#2e3048'; ctx.fillRect(tx, ty + w, w, 1);
   }
+  ctx.restore();
+}
+
+// ---------- la Flor (CrossCode, ver calabozo/guarida/LEEME.md): semijefe del tramo 1 ----------
+// La flor: cuadros enteros de 48×56 con los pies en (24, 53). Los brazos: cuadros enteros de 40×80 desde y 112, con la
+// base en el suelo (los cuadros 0 a 4 salen del suelo y flexionan; 5 a 7 bajan, golpean y se deshacen).
+const celdaF = (f, c) => [c * 48, f * 56, 48, 56];
+export const FLOR_PIE = [24, 53];
+export const FLOR = {
+  quieta: [0, 1, 2, 3, 4, 5].map((c) => celdaF(0, c)), invoca: [0, 1, 2, 3, 4, 5].map((c) => celdaF(1, c)), golpe: celdaF(1, 6),
+  cierra: [celdaF(0, 6), celdaF(0, 7)], capullo: [celdaF(0, 8), celdaF(0, 9)], abre: [celdaF(0, 10), celdaF(1, 8)],
+  puno: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i * 40, 112, 40, 80]), punoPie: [[20, 49], [20, 49], [20, 49], [20, 49], [20, 49], [17, 78], [17, 78], [17, 78]],
+};
+export const FLOR_MS = {capullo: 2500, aviso: 900, sube: 450, arriba: 300, baja: 300};
+export const PUNO_FIN = FLOR_MS.aviso + FLOR_MS.sube + FLOR_MS.arriba + FLOR_MS.baja;
+
+// La Flor con los pies en (j.x, j.y). Usa de j: st y t, invoca (hasta cuándo llama a un puño), hurt y muerto.
+export function dibujarFlor(ctx, img, j, t) {
+  ctx.save(); ctx.fillStyle = 'rgba(10,8,20,0.35)'; ctx.beginPath(); ctx.ellipse(Math.round(j.x), Math.round(j.y), 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  if (!img) return;
+  const F = FLOR, e = t - j.t; let q;
+  if (j.muerto) q = F.golpe;
+  else if (j.st === 'capullo') q = e < 160 ? F.cierra[Math.floor(e / 80)] : e > FLOR_MS.capullo - 240 ? F.abre[Math.min(1, Math.floor((e - FLOR_MS.capullo + 240) / 120))] : F.capullo[Math.floor(e / 300) % 2];
+  else if (j.hurt && t - j.hurt < 150) q = F.golpe;
+  else if (j.invoca > t) q = F.invoca[Math.min(5, Math.floor((360 - (j.invoca - t)) / 60))];
+  else q = F.quieta[Math.floor(t / 120) % 6];
+  ctx.save();
+  if (j.muerto) ctx.globalAlpha = Math.max(0, 1 - (t - j.muerto) / 700);
+  if (j.hurt && t - j.hurt < 90) ctx.filter = 'brightness(2)';
+  const [sx, sy, sw, sh] = q;
+  ctx.drawImage(img, sx, sy, sw, sh, Math.round(j.x) - FLOR_PIE[0], Math.round(j.y) - FLOR_PIE[1], sw, sh);
+  ctx.restore();
+}
+
+// El aviso de un puño: un anillo morado en el suelo que crece 900 ms (el tamaño final es donde pega).
+export function avisoPuno(ctx, p, t) {
+  const e = t - p.t0; if (e >= FLOR_MS.aviso + FLOR_MS.sube + FLOR_MS.arriba) return;
+  const k = Math.min(1, e / FLOR_MS.aviso), r = 5 + 9 * k, x = Math.round(p.x), y = Math.round(p.y), fuera = e > FLOR_MS.aviso;
+  ctx.save();
+  ctx.fillStyle = fuera ? 'rgba(20,6,40,0.45)' : `rgba(140,60,255,${(0.12 + 0.18 * k).toFixed(2)})`;
+  ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (!fuera) { ctx.lineWidth = 2; ctx.strokeStyle = e > FLOR_MS.aviso - 220 && Math.floor(e / 50) % 2 ? '#f3e6ff' : '#c27bff'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
+// El brazo que sale del suelo en (p.x, p.y): sube por la tierra, flexiona arriba, golpea, se deshace.
+export function dibujarPuno(ctx, img, p, t) {
+  const e = t - p.t0 - FLOR_MS.aviso; if (!img || e < 0 || e >= PUNO_FIN - FLOR_MS.aviso) return;
+  let i, dy = 0, hundido = false, a = 1;
+  if (e < FLOR_MS.sube) { i = e < 90 ? 0 : 1 + Math.min(2, Math.floor((e - 90) / 120)); const k = Math.min(1, e / 250); dy = (1 - k) * (1 - k) * 50; hundido = true; }
+  else if (e < FLOR_MS.sube + FLOR_MS.arriba) i = 3 + Math.floor((e - FLOR_MS.sube) / 150) % 2;
+  else { const b = e - FLOR_MS.sube - FLOR_MS.arriba; i = 5 + Math.min(2, Math.floor(b / 100)); if (i === 7) a = Math.max(0, 1 - (b - 200) / 100); }
+  const [sx, sy, sw, sh] = FLOR.puno[i], [ax, ay] = FLOR.punoPie[i];
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(Math.round(p.x), Math.round(p.y)); if (p.izq) ctx.scale(-1, 1);
+  if (hundido) { ctx.beginPath(); ctx.rect(-ax, -ay - 2, sw, ay + 2); ctx.clip(); }
+  ctx.drawImage(img, sx, sy, sw, sh, -ax, Math.round(dy) - ay, sw, sh);
   ctx.restore();
 }

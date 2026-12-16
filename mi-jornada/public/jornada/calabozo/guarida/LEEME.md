@@ -10,5 +10,8 @@ juego en serio.
   `sprites-prototipo/crosscode-enemigo-escarabajo-lunar.png` (616×560, una grilla de 56×56). Ningún cuadro se sale de
   su celda, así que cada cuadro es la celda entera, con los pies en (28, 53). Las animaciones (bicho, se entierra, se
   levanta, de pie, prepara, giro y embestida) están en la tabla `ESCARABAJO`. Tamaño original.
+- `flor.png`: CrossCode (Radical Fish Games), copia sin cambios de `sprites-prototipo/crosscode-enemigo-flor-punos.png`
+  (528×192). La flor son cuadros de 48×56 (dos filas) con los pies en (24, 53); los brazos que salen del suelo son
+  cuadros de 40×80 desde `y = 112`. Ningún cuadro se sale de su celda. Tabla `FLOR`. Tamaño original.
 
 El dibujo de estas piezas está en `calabozo-guarida.js`.
