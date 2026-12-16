@@ -239,3 +239,20 @@ export function dibujarPuno(ctx, img, p, t) {
   ctx.drawImage(img, sx, sy, sw, sh, -ax, Math.round(dy) - ay, sw, sh);
   ctx.restore();
 }
+
+// ---------- el Taller ----------
+// Púas del Taller (hoja calabozo/guarida/puzzle.png, objetos de puzzle de CrossCode): un taladro oscuro que sale del suelo,
+// de la punta asomando (0) a entero (3). Pies al centro de la baldosa de 16x16 que ocupa.
+export const PUAS_Q = [[74, 528, 19, 15], [54, 516, 13, 26], [30, 505, 12, 37], [7, 497, 10, 45]];
+// el hueco del suelo, siempre (el taladro sale de ahí)
+export function huecoPua(ctx, x, y) {
+  ctx.fillStyle = 'rgba(10,8,18,0.75)'; ctx.fillRect(x + 4, y + 10, 8, 3); ctx.fillRect(x + 5, y + 9, 6, 5);
+  ctx.fillStyle = 'rgba(224,138,44,0.55)'; ctx.fillRect(x + 4, y + 13, 8, 1);
+}
+// n: 1..4 (cuánto salió); 0 no dibuja
+export function dibujarPua(ctx, img, x, y, n) {
+  if (n <= 0) return; const q = PUAS_Q[Math.min(4, n) - 1];
+  ctx.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x + 8 - q[2] / 2), Math.round(y + 14 - q[3]), q[2], q[3]);
+}
+// del estado de la púa de siempre (pincho(g): fila 272 sube, fila 256 baja; f 0..7) a cuánto salió el taladro
+export const nivelPua = (p) => (p.fila === 256 ? Math.max(0, 4 - Math.floor(p.f / 2)) : p.f === 0 ? 0 : p.f <= 2 ? 1 : p.f >= 7 ? 4 : p.f <= 4 ? 2 : 3);

@@ -27,6 +27,15 @@ export const MUNDOS = {
 MUNDOS.guarida = {nombre: 'La Guarida de las Linternas', luz: '#8fd8ff', negro: '#060a16', borde: '#141c38', filo: '#5fd6e0', piso: ['#151c38', '#1b2446', '#222e58'],
   muro: [[8, '#060a16'], [3, '#2a2040'], [2, '#5fd6e0'], [14, '#1d2a52'], [3, '#3a2a5a'], [10, '#162042'], [8, '#0e1530']], junta: ['#2e3f74', 22, 13, 14]};
 export const EFECTOS = {bomba: [0, 0, 16, 24], roca: [32, 0, 21, 21], rocaG: [54, 0, 30, 29], tela: [85, 0, 39, 40]};
+// El Taller (CrossCode, laboratorio, hoja calabozo/grieta/taller.png sin tocar): piso de placas gris, muro oscuro con filo naranja.
+MUNDOS.taller = {nombre: 'El Taller', luz: '#ffd6a0', negro: '#0a0812', borde: '#2c2638', filo: '#e08a2c',
+  muro: [[8, '#0a0812'], [3, '#2a2236'], [2, '#e08a2c'], [14, '#3a3446'], [3, '#5a5266'], [10, '#2c2638'], [8, '#1c1826']], junta: ['#4a4258', 24, 13, 14]};
+PIEZAS.taller = {
+  piso: [[224, 4, 16, 16], [240, 20, 16, 16]], // placas de metal (la segunda con marcas, de vez en cuando)
+  fondo: [[466, 335, 16, 67], [498, 367, 16, 35], [386, 330, 64, 55], [130, 376, 32, 52], [163, 388, 13, 45]], // tubos de luz, consola, armario y planta
+  suelo: [[355, 531, 30, 29], [403, 499, 30, 30], [222, 430, 9, 9]], // escotilla, rejilla y un perno
+  pilar: [[466, 335, 16, 67], [163, 388, 13, 45], [498, 367, 16, 35]], // tubo de luz, planta, tubo corto
+};
 const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 
 // Fondo de una sala: piso, muro de arriba, bordes, adornos y las lenguas de piso de las puertas. sal = {n, s, e, o} (las que hay).

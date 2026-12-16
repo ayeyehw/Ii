@@ -15,3 +15,4 @@ juego en serio.
   cuadros de 40×80 desde `y = 112`. Ningún cuadro se sale de su celda. Tabla `FLOR`. Tamaño original.
 
 El dibujo de estas piezas está en `calabozo-guarida.js`.
+- `puzzle.png`: CrossCode (Radical Fish Games), objetos de puzzle sin tocar (`sprites-prototipo/crosscode-objetos-puzzle.png`). Púas del Taller: el taladro oscuro que sale del suelo, 4 cuadros de la punta a entero en `PUAS_Q` (pies al centro de su baldosa de 16x16).
