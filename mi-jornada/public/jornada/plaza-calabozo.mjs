@@ -3,6 +3,7 @@
 export const CAL_POR_DIA = 5, CAL_MONEDA_PISO = 8, CAL_MONEDA_JEFE = 40, CAL_MONEDA_INTENTO = 4, XP_PISO = 25, XP_JEFE_ETAPA = 60;
 // Tiempos mínimos creíbles (ms) por sala de pelea y por el jefe.
 export const MIN_SALA = 6000, MIN_JEFE = 5000;
+export const MIN_PACK = 3000; // la Guarida larga: tiempo mínimo creíble por cada grupo dormido de un pasillo
 
 // Las 4 etapas del descenso son las mazmorras de siempre: cuánto pagan y la vida base de su jefe.
 export const MAZMORRAS = {

@@ -9,7 +9,7 @@ import {RANGO_Q} from '../lib/plaza-botin.mjs';
 test('la grieta: etapa aparte al final, cuatro pisos y un mundo de arte por piso', () => {
   assert.equal(ULTIMA, 5); assert.equal(etapaDe(17).maz, 'grieta'); assert.ok(MAZMORRAS.grieta.jefeHp > 0);
   assert.ok(esFinal(3) && esFinal(4) && esFinal(5) && !esFinal(2));
-  for (let s = 1; s < 40; s++) for (let n = 1; n <= 4; n++) {
+  for (let s = 1; s < 40; s++) for (let n = 2; n <= 4; n++) { // el piso 21 es el tramo 1 por piezas (plaza-guarida.test.mjs)
     const m = generarPiso(s, 16 + n);
     assert.equal(m.mundo, MUNDOS[n - 1]);
     const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;
@@ -27,7 +27,7 @@ test('la grieta: los bichos de cada mundo', () => {
 });
 test('la grieta: cada piso tiene salas fracturadas de otro mundo', () => {
   const vistos = new Set();
-  for (let s = 1; s < 60; s++) for (let n = 1; n <= 4; n++) {
+  for (let s = 1; s < 60; s++) for (let n = 2; n <= 4; n++) { // el piso 21 es el tramo 1 por piezas (plaza-guarida.test.mjs)
     const m = generarPiso(s, 16 + n), rotas = m.salas.filter((x) => x.mundo);
     assert.ok(rotas.length >= 1, `piso ${16 + n} semilla ${s}`);
     for (const x of rotas) {
@@ -56,7 +56,7 @@ test('la guarida de las linternas: etapa aparte tras la grieta, sus propios bich
   assert.equal(etapaDe(21).maz, 'guarida'); assert.equal(etapaDe(24).n, 4); assert.ok(MAZMORRAS.guarida.jefeHp > 0);
   assert.equal(botinDe('guarida'), 'infierno');
   const vistos = new Set();
-  for (let s = 1; s < 50; s++) for (let n = 1; n <= 4; n++) {
+  for (let s = 1; s < 50; s++) for (let n = 2; n <= 4; n++) { // el piso 21 es el tramo 1 por piezas (plaza-guarida.test.mjs)
     const m = generarPiso(s, 20 + n);
     assert.equal(m.mundo, 'guarida');
     const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;

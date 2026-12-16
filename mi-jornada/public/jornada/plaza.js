@@ -15,7 +15,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=91';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=92';
 import {abrirAntesala} from './antesala.js?v=3';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -24,7 +24,7 @@ import {ESPECIALES} from './plaza-especial.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {TABLON_JEFE} from './plaza-jefe.mjs';
 import {CARTEL_RECORDS} from './plaza-records.mjs';
-import {etapaDe} from './plaza-descenso.mjs?v=c16';
+import {etapaDe} from './plaza-descenso.mjs?v=c20';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';

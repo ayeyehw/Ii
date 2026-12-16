@@ -1,12 +1,12 @@
 // Calabozo: zona de batalla bajo el castillo. 5 oleadas y el guardián de piedra.
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
-import {CAL_MONEDA_PISO, CAL_MONEDA_JEFE, MAZMORRAS} from './plaza-calabozo.mjs?v=c15';
+import {CAL_MONEDA_PISO, CAL_MONEDA_JEFE, MAZMORRAS} from './plaza-calabozo.mjs?v=c21';
 import {RANGO_Q} from './plaza-botin.mjs?v=c13';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=3';
 import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
-import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c16';
+import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c20';
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=3';
 import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c18';
 import {PODERES} from './plaza-legendarias.mjs';

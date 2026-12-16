@@ -3,6 +3,7 @@
 // Reglas puras, compartidas por el servidor y el navegador: con la misma semilla los dos arman el mismo piso
 // y el mismo botín, así el servidor puede revisar lo que dice el teléfono.
 import {generarMazmorra} from './plaza-salas.mjs';
+import {tramoGuarida} from './plaza-guarida.mjs';
 
 // La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
 // en cada piso. La Guarida de las Linternas (etapa 5) también va aparte: se entra por su arco en el Cementerio de los
@@ -39,6 +40,7 @@ export function escalaPiso(piso) {
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
+  if (maz === 'guarida' && n === 1) return tramoGuarida(semilla, 1); // la Guarida larga: el tramo 1 va por piezas
   return generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
 }
 
@@ -98,9 +100,15 @@ export function armaValida(seedBase, pisoMax, id, {retirada = false, etapa = 0} 
   return !retirada || TEMPLATES[id].q <= (RANGO_Q[botinDe(ETAPAS[etapa])] || RANGO_Q.cripta)[1];
 }
 
-// Tiempo mínimo creíble para limpiar un piso: cada sala de pelea (élite y portal incluidas) y, en el piso 4, el jefe.
-import {MIN_SALA, MIN_JEFE} from './plaza-calabozo.mjs';
+// Tiempo mínimo creíble para limpiar un piso: cada sala de pelea (élite y portal incluidas), cada jefe o semijefe y,
+// en los pasillos de la Guarida larga, cada grupo dormido.
+import {MIN_SALA, MIN_JEFE, MIN_PACK} from './plaza-calabozo.mjs';
 export function minPiso(seedBase, piso) {
-  const m = generarPiso(seedBase, piso), n = m.salas.filter((s) => s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal').length;
-  return n * MIN_SALA + (m.salas.some((s) => s.tipo === 'jefe') ? MIN_JEFE : 0);
+  let t = 0;
+  for (const s of generarPiso(seedBase, piso).salas) {
+    if (s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal') t += MIN_SALA;
+    else if (s.tipo === 'jefe' || s.tipo === 'semijefe') t += MIN_JEFE;
+    else if (s.tipo === 'pasillo') t += (s.packs || []).length * MIN_PACK;
+  }
+  return t;
 }
