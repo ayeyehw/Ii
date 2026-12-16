@@ -1,0 +1,123 @@
+/* La ventana de adopción (plaza-adopcion.js): el claro de noche y el panel grueso. Todo va bajo #adopcion para no
+   pisar los estilos de la plaza. La letra Pixelify ya viene de plaza.css. */
+#adopcion{
+  --tinta-osc:#0d0a1f;--panel:#211c48;--panel2:#2f2866;--hundido:#151231;
+  --lila:#b9a8ff;--lila2:#7a68e0;--crema:#fff4d6;--oro:#ffd45a;--oro2:#f0a92a;--labio:#8a5310;
+  --rebote:cubic-bezier(.34,1.7,.5,1);
+  position:fixed;inset:0;z-index:60;overflow:hidden;background:#06050f;color:var(--crema);
+  font:16px/1.25 Pixelify,ui-monospace,monospace;-webkit-font-smoothing:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;
+  animation:ad-aparece .5s ease-out both}
+#adopcion *{box-sizing:border-box}
+#adopcion.ad-se-va{animation:ad-se-va .45s ease-in forwards}
+@keyframes ad-aparece{from{opacity:0}to{opacity:1}}
+@keyframes ad-se-va{to{opacity:0}}
+#adopcion .ad-escena{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation}
+
+/* el panel: grueso, redondo, con labio abajo */
+#adopcion .ad-panel{position:absolute;left:max(16px,2.2vw);top:50%;width:min(344px,34vw);max-height:calc(100% - 32px);overflow:auto;scrollbar-width:none;
+  padding:18px 18px 16px;transform:translateY(-50%);
+  border:4px solid var(--tinta-osc);border-radius:28px;
+  background:
+    radial-gradient(rgba(255,255,255,.06) 1.4px,transparent 1.6px) 0 0/14px 14px,
+    radial-gradient(130% 70% at 50% 0%,rgba(160,130,255,.28),transparent 60%),
+    linear-gradient(180deg,var(--panel2),var(--panel));
+  box-shadow:inset 0 0 0 4px #4a3d9c,inset 0 6px 0 4px rgba(255,255,255,.07),0 8px 0 var(--tinta-osc),0 22px 34px rgba(0,0,0,.5);
+  animation:ad-entra .7s var(--rebote) both}
+#adopcion .ad-panel::-webkit-scrollbar{display:none}
+@keyframes ad-entra{from{opacity:0;transform:translate(-40px,-50%) scale(.9)}to{opacity:1;transform:translateY(-50%)}}
+#adopcion .ad-estrellas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+#adopcion .ad-paso{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;animation:ad-salta .45s var(--rebote)}
+#adopcion .ad-paso[hidden]{display:none}
+@keyframes ad-salta{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:none}}
+#adopcion p,#adopcion h2{margin:0}
+
+/* letras con contorno grueso */
+#adopcion .ad-cinta,#adopcion .ad-nombre,#adopcion .ad-boton span{
+  text-shadow:-2px 0 0 var(--tinta-osc),2px 0 0 var(--tinta-osc),0 -2px 0 var(--tinta-osc),0 2px 0 var(--tinta-osc),
+              -2px -2px 0 var(--tinta-osc),2px -2px 0 var(--tinta-osc),-2px 2px 0 var(--tinta-osc),2px 2px 0 var(--tinta-osc),0 4px 0 var(--tinta-osc)}
+#adopcion .ad-cinta{position:relative;padding:6px 26px 8px;font-size:20px;font-weight:700;letter-spacing:.04em;color:var(--crema);
+  background:linear-gradient(#8e7bff,#5d49cf);border:4px solid var(--tinta-osc);border-radius:999px;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.35),0 5px 0 var(--tinta-osc)}
+#adopcion .ad-cinta::before,#adopcion .ad-cinta::after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-6px;background:var(--oro);border:3px solid var(--tinta-osc);transform:rotate(45deg);animation:ad-titila 1.6s ease-in-out infinite}
+#adopcion .ad-cinta::before{left:-8px}
+#adopcion .ad-cinta::after{right:-8px;animation-delay:.8s}
+@keyframes ad-titila{0%,100%{transform:rotate(45deg) scale(1)}50%{transform:rotate(45deg) scale(1.35)}}
+#adopcion .ad-sub{margin-top:-2px;font-size:13px;line-height:1.3;color:var(--lila)}
+
+/* el retrato grande y el nombre */
+#adopcion .ad-ficha{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+#adopcion .ad-burbuja{flex:none;display:grid;place-items:center;width:92px;height:92px;border-radius:50%;border:4px solid var(--tinta-osc);
+  background:radial-gradient(circle at 50% 65%,rgba(255,212,90,.35),transparent 55%),radial-gradient(circle at 50% 35%,#5a4bc0,#2a225e 72%);
+  box-shadow:inset 0 0 0 4px var(--oro),inset 0 -8px 0 4px rgba(0,0,0,.25),0 5px 0 var(--tinta-osc)}
+#adopcion .ad-burbuja canvas{image-rendering:pixelated;animation:ad-respira 1.8s ease-in-out infinite;transform-origin:50% 100%}
+#adopcion .ad-burbuja.ad-pop canvas{animation:ad-pop .55s var(--rebote),ad-respira 1.8s ease-in-out .55s infinite}
+#adopcion .ad-burbuja.ad-grande{width:112px;height:112px}
+#adopcion .ad-burbuja.ad-fiesta{animation:ad-fiesta 1.6s ease-in-out infinite}
+@keyframes ad-respira{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.96)}}
+@keyframes ad-pop{0%{transform:scale(.4,1.4) translateY(10px)}55%{transform:scale(1.18,.86)}100%{transform:scale(1)}}
+@keyframes ad-fiesta{0%,100%{box-shadow:inset 0 0 0 4px var(--oro),inset 0 -8px 0 4px rgba(0,0,0,.25),0 5px 0 var(--tinta-osc),0 0 0 0 rgba(255,212,90,0)}50%{box-shadow:inset 0 0 0 4px var(--oro),inset 0 -8px 0 4px rgba(0,0,0,.25),0 5px 0 var(--tinta-osc),0 0 0 10px rgba(255,212,90,.25)}}
+#adopcion .ad-quien{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+#adopcion .ad-numero{padding:2px 9px 3px;font-size:12px;color:var(--oro);background:var(--hundido);border:3px solid var(--tinta-osc);border-radius:999px}
+#adopcion .ad-nombre{min-height:34px;font-size:28px;font-weight:700;line-height:1.05;color:var(--oro)}
+#adopcion .ad-nombre b{display:inline-block;opacity:0;animation:ad-letra .5s var(--rebote) forwards}
+@keyframes ad-letra{0%{opacity:0;transform:translateY(-14px) scale(.3)}60%{opacity:1;transform:translateY(2px) scale(1.25,.85)}100%{opacity:1;transform:none}}
+
+/* las cajas de texto, hundidas */
+#adopcion .ad-caja{position:relative;width:100%;margin-top:6px;padding:16px 12px 10px;text-align:left;background:var(--hundido);border:3px solid var(--tinta-osc);border-radius:16px;box-shadow:inset 0 3px 0 rgba(0,0,0,.35),0 3px 0 rgba(255,255,255,.06)}
+#adopcion .ad-et{position:absolute;left:10px;top:-12px;padding:1px 10px 3px;font-size:12px;font-weight:700;color:var(--crema);background:var(--lila2);border:3px solid var(--tinta-osc);border-radius:999px}
+#adopcion .ad-et.ad-suelta{position:static;margin-top:2px}
+#adopcion .ad-tinta{min-height:34px;font-size:14px;line-height:1.3;color:var(--crema)}
+#adopcion .ad-tinta span{display:inline-block;opacity:0;animation:ad-palabra .45s var(--rebote) forwards}
+@keyframes ad-palabra{from{opacity:0;transform:translateY(6px) scale(.8)}to{opacity:1;transform:none}}
+
+/* los sellos: once burbujas grandes */
+#adopcion .ad-sellos{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:2px}
+#adopcion .ad-sello{position:relative;display:grid;place-items:center;width:60px;height:60px;padding:0;margin:0;cursor:pointer;
+  background:linear-gradient(#4a3f9e,#342b78);border:4px solid var(--tinta-osc);border-radius:18px;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.18),0 5px 0 var(--tinta-osc);transition:transform .35s var(--rebote),background .2s}
+#adopcion .ad-sello canvas{image-rendering:pixelated;transform-origin:50% 100%}
+#adopcion .ad-sello:hover{transform:translateY(-3px) rotate(-3deg)}
+#adopcion .ad-sello:active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.18),0 2px 0 var(--tinta-osc)}
+#adopcion .ad-sello.ad-sel{background:linear-gradient(#ffe48a,#f3b53a);transform:translateY(-5px) scale(1.08);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 6px 0 var(--tinta-osc),0 0 0 4px rgba(255,212,90,.25)}
+#adopcion .ad-sello.ad-sel canvas{animation:ad-brinco .9s var(--rebote) infinite}
+#adopcion .ad-sello:focus-visible{outline:3px dashed var(--oro);outline-offset:3px}
+@keyframes ad-brinco{0%,100%{transform:translateY(0) scale(1)}20%{transform:translateY(1px) scale(1.12,.88)}45%{transform:translateY(-6px) scale(.92,1.08)}70%{transform:translateY(0) scale(1.06,.94)}}
+
+/* el botón gordo con labio */
+#adopcion .ad-boton{position:relative;overflow:hidden;width:100%;max-width:250px;margin:4px 0 0;padding:10px 18px 12px;cursor:pointer;
+  font:700 22px Pixelify,monospace;color:var(--crema);
+  background:linear-gradient(#ffe27a,var(--oro2));border:4px solid var(--tinta-osc);border-radius:999px;
+  box-shadow:inset 0 4px 0 rgba(255,255,255,.55),inset 0 -5px 0 rgba(150,80,0,.35),0 7px 0 var(--labio),0 7px 0 4px var(--tinta-osc);
+  transition:transform .12s,box-shadow .12s;animation:ad-llama 2.4s ease-in-out infinite}
+#adopcion .ad-boton span{position:relative;z-index:1}
+#adopcion .ad-boton::after{content:"";position:absolute;top:-20%;left:-40%;width:26%;height:140%;background:rgba(255,255,255,.5);transform:skewX(-20deg);animation:ad-brillo 3.2s ease-in-out infinite}
+#adopcion .ad-boton:hover{transform:translateY(-2px)}
+#adopcion .ad-boton:active,#adopcion .ad-boton.ad-apretado{transform:translateY(6px);box-shadow:inset 0 4px 0 rgba(255,255,255,.55),inset 0 -5px 0 rgba(150,80,0,.35),0 1px 0 var(--labio),0 1px 0 4px var(--tinta-osc)}
+#adopcion .ad-boton.ad-segundo{max-width:240px;margin-top:8px;padding:7px 14px 9px;font-size:15px;background:linear-gradient(#5b4dc4,#3a2f8c);animation:none;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.25),0 5px 0 #1d1650,0 5px 0 4px var(--tinta-osc)}
+#adopcion .ad-boton.ad-segundo::after{display:none}
+#adopcion .ad-boton.ad-segundo:active,#adopcion .ad-boton.ad-segundo.ad-apretado{transform:translateY(4px);box-shadow:inset 0 3px 0 rgba(255,255,255,.25),0 1px 0 #1d1650,0 1px 0 4px var(--tinta-osc)}
+@keyframes ad-brillo{0%,55%{left:-40%}85%,100%{left:130%}}
+@keyframes ad-llama{0%,100%{filter:none}50%{filter:brightness(1.08) drop-shadow(0 0 10px rgba(255,212,90,.45))}}
+
+#adopcion .ad-pie{margin-top:4px;font-size:12px;color:var(--lila)}
+#adopcion .ad-poner{width:100%;max-width:250px;padding:8px 10px 10px;border:4px solid var(--tinta-osc);border-radius:16px;outline:none;
+  background:var(--hundido);color:var(--oro);font:700 24px Pixelify,monospace;text-align:center;caret-color:var(--oro);-webkit-user-select:text;user-select:text;
+  box-shadow:inset 0 4px 0 rgba(0,0,0,.4),0 3px 0 rgba(255,255,255,.08)}
+#adopcion .ad-poner:focus{border-color:var(--oro)}
+
+/* teléfono: el claro arriba, el panel abajo */
+@media (max-aspect-ratio:1/1){
+  #adopcion .ad-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:58%;transform:none;padding:14px 12px 12px;animation:ad-entra-m .7s var(--rebote) both}
+  #adopcion .ad-paso{gap:8px}
+  #adopcion .ad-sub{display:none}
+  #adopcion .ad-burbuja{width:72px;height:72px}
+  #adopcion .ad-burbuja.ad-grande{width:96px;height:96px}
+  #adopcion .ad-nombre{font-size:24px;min-height:28px}
+  #adopcion .ad-sello{width:50px;height:50px;border-radius:15px}
+  #adopcion .ad-sellos{gap:8px}
+  #adopcion .ad-caja{padding:14px 10px 8px}
+  #adopcion .ad-tinta{min-height:0;font-size:13px}
+}
+@keyframes ad-entra-m{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#adopcion,#adopcion *{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}

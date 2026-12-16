@@ -32,3 +32,22 @@ test('cuadros: quieta usa los primeros, caminando los de paso, y de lado a la iz
   for (let t = 0; t < 2000; t += 37) assert.ok(cuadroMascota(r, t)[1] < 3);
   assert.equal(cuadroMascota({id: 'gato'}, 0), null);
 });
+
+test('la adopción: cada mascota tiene su carácter y su dato', () => {
+  for (const m of MASCOTAS) { assert.ok(m.caracter && m.dato, m.id); assert.ok(m.caracter.length < 90 && m.dato.length < 110, m.id); }
+});
+
+test('el claro de adopción se carga sin DOM y cada mascota tiene su sitio dentro del dibujo', async () => {
+  const {_p2} = await import('../public/jornada/plaza-adopcion.js');
+  const {SITIO, W, H, FUEGO} = _p2;
+  assert.deepEqual(Object.keys(SITIO).sort(), MASCOTAS.map((m) => m.id).sort());
+  const pies = Object.entries(SITIO);
+  for (const [id, s] of pies) {
+    assert.ok(s.x >= 10 && s.x <= W - 10 && s.y >= 30 && s.y <= H, id);
+    assert.ok(Math.hypot(s.x - FUEGO.x, s.y - FUEGO.y) > 12, 'encima del fuego: ' + id);
+  }
+  for (let i = 0; i < pies.length; i++) for (let j = i + 1; j < pies.length; j++) {
+    const [a, p] = pies[i], [b, q] = pies[j];
+    assert.ok(Math.abs(p.x - q.x) > 12 || Math.abs(p.y - q.y) > 12, `${a} pisa a ${b}`);
+  }
+});
