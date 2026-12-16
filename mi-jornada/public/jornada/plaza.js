@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c16';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=44';
+import * as TZ from './plaza-tierras.js?v=45';
 import * as MASC from './plaza-mascotas.js?v=6';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -203,17 +203,22 @@ function onMsg(m) {
         o.atkAt = t; o.pa = m.a; o.prepAt = 0; o.flip = Math.cos(m.a) < 0;
         if (m.dash) { o.x = o.tx = m.dash[0]; o.y = o.ty = m.dash[1]; trozos(o.x, o.y - 4, ['#c8b89a', '#8a7a5a'], 6, 0.6); }
         if (m.tiro) { addFx('flecha', o.x, o.y - 12, 160, {a: m.a, largo: m.tiro}); Audio.play('flecha', {vol: 0.6 * cerca(o.x, o.y)}); }
+        else if (m.pt) { const c = TZ.colorMagia(o.k), v = cerca(m.pt[0], m.pt[1]); addFx('orbe', o.x, o.y - 14, 260, {x1: m.pt[0], y1: m.pt[1], col: c}); // la bola sale de la mano y revienta donde marcó
+          setTimeout(() => { addFx('pilar', m.pt[0], m.pt[1], 520, {col: c}); trozos(m.pt[0], m.pt[1] - 4, [c, '#ffffff'], 9, 0.8); if (v > 0.5) shake(2, 140); }, 240);
+          Audio.play('explosion_chica', {vol: 0.4 * v, rate: 1.3}); }
+        else if (SOMBRAS[o.k].invoca) {}
         else if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); Audio.play('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
         else addFx('tajo', o.x + Math.cos(m.a) * 10, o.y - 8, 220, {flip: o.flip});
-        if (!m.tiro) Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
+        if (!m.tiro && !m.pt && !SOMBRAS[o.k].invoca) Audio.play('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
+    case 'binvoca': { const o = S.sombras.get(m.id); if (o && m.n) { addFx('pilar', o.x, o.y, 600, {col: '#b07aff'}); trozos(o.x, o.y - 10, ['#b07aff', '#3a1a5a', '#ffffff'], 10, 0.7); Audio.play('secreto', {vol: 0.12 * cerca(o.x, o.y), rate: 0.6}); } break; } // llamó a los suyos
     case 'bvuelve': { const o = S.sombras.get(m.id); if (o) { o.vu = 1; o.sigue = null; } break; } // se alejó demasiado de su sitio: vuelve sin pelear
     case 'bcasa': { const o = S.sombras.get(m.id); if (o) { o.vu = 0; o.hp = m.hp; trozos(o.x, o.y - 14, ['#9be7a0', '#ffffff'], 5, 0.4); } break; } // llegó y se curó
     case 'bdespierta': { const o = S.sombras.get(m.id); if (o) { o.zz = 0; trozos(o.x, o.y - 18, ['#ffffff', '#cfe0ff'], 4, 0.4); } break; } // se despertó de la siesta
     case 'bve': { const o = S.sombras.get(m.id); if (o) { o.veAt = t + (m.llamado ? 120 + Math.random() * 200 : 0); if (m.a === S.me && !m.llamado) voz(o.k, 'gru', 0.32); } break; } // una bestia te acaba de ver
-    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6 && (S.map === 'tierras' ? (voz(o.k, 'grita', 0.3 * cerca(o.x, o.y)), false) : true)) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
+    case 'bprepara': { const o = S.sombras.get(m.id); if (o) { o.prepAt = t; o.prepMs = m.ms; o.pa = m.a; o.pt = m.pt || null; o.flip = Math.cos(m.a) < 0; if (cerca(o.x, o.y) > 0.6 && (S.map === 'tierras' ? (voz(o.k, 'grita', 0.3 * cerca(o.x, o.y)), false) : true)) Audio.play('silbido', {vol: 0.3, rate: 0.5}); } break; }
     case 'bfuera': {
       const b = S.sombras.get(m.id); S.sombras.delete(m.id);
       if (m.sol && b) { trozos(b.x, b.y - 14, ['#cfe0ff', '#ffffff'], 10, 0.7); addFx('pilar', b.x, b.y, 700, {col: '#cfe0ff'}); Audio.play('secreto', {vol: 0.08}); } // un alma que se deshace con el sol
@@ -389,7 +394,7 @@ function wsNet() {
 }
 
 // Modo demo: la misma lógica del servidor, aquí mismo, con compañeros simulados.
-let demoDarArma = () => {}, demoBot = () => {}, demoNivel = () => {}, demoPlata = () => {};
+let demoDarArma = () => {}, demoBot = () => {}, demoNivel = () => {}, demoPlata = () => {}, demoRoom = null;
 const BOT_ARMAS = ['espada_hierro', 'arco_rama', 'lanza_cana', 'baston_musgo', 'hacha_lenador', 'honda'];
 // Bot que pelea: se acerca (o se aleja si dispara), apunta hacia ti con un poco de error y a veces descansa.
 function botPelea(b, p, yo, now) {
@@ -413,7 +418,7 @@ function demoNet() {
     if (msg.t === 'arma') { const it = rollItem(msg.k, {now: Date.now(), por: 'Demo', serials: room.serials}); addItem(room, 'o' + i, it); deliver(id, handle(room, id, {t: 'equip', uid: it.uid, slot: 'arma'}, Date.now())); return; }
     deliver(id, handle(room, id, msg, Date.now())); };
   // armería: elegir el nivel para probar las mazmorras
-  demoNivel = (n) => { const f = room.profiles.get('yo'); if (!f) return; let xp = 0; for (let i = 1; i < n; i++) xp += xpPara(i); f.xp = xp; S.nivel = nivelDe(xp); };
+  demoRoom = {room, deliver: (out) => deliver(ME, out)}; demoNivel = (n) => { const f = room.profiles.get('yo'); if (!f) return; let xp = 0; for (let i = 1; i < n; i++) xp += xpPara(i); f.xp = xp; S.nivel = nivelDe(xp); };
   demoPlata = (c, cr) => { const f = room.profiles.get('yo'); if (!f) return; f.coins = c; f.cristales = cr; deliver(ME, handle(room, ME, {t: 'look', c: f.look?.c ?? 22}, Date.now())); };
   const dadas = new Set();
   demoDarArma = (k) => { const it = rollItem(k, {now: Date.now(), por: 'Demo', serials: room.serials}); if (!it) return; it.q = TEMPLATES[k].q;
@@ -2102,6 +2107,11 @@ function drawFx(f, t) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.5; ctx.fillStyle = f.col; ctx.fillRect(Math.round(f.x - w / 2), Math.round(f.y - 90), Math.round(w), 82);
       ctx.globalAlpha = a * 0.8; ctx.fillRect(Math.round(f.x - 1), Math.round(f.y - 96), 2, 90); ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.ellipse(f.x, f.y - 4, 16 * (0.5 + k), 5 * (0.5 + k), 0, 0, 7); ctx.fill(); ctx.restore(); break;
     }
+    case 'orbe': { // la bola de magia vuela en arco desde la mano hasta donde marcó
+      const x = f.x + (f.x1 - f.x) * k, y = f.y + (f.y1 - 4 - f.y) * k - Math.sin(k * Math.PI) * 16;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = f.col; ctx.globalAlpha = 0.45; ctx.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);
+      ctx.globalAlpha = 1; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); ctx.restore(); break;
+    }
     case 'flecha': { // la flecha cruza la línea que avisó, con una estela que se apaga
       const ca = Math.cos(f.a), sa = Math.sin(f.a), hx = f.x + ca * f.largo * Math.min(1, k * 1.6), hy = f.y + sa * f.largo * Math.min(1, k * 1.6);
       ctx.strokeStyle = `rgba(255,236,190,${0.55 * (1 - k)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.x + ca * 6, f.y + sa * 6); ctx.lineTo(hx, hy); ctx.stroke();
@@ -3131,7 +3141,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
-if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
+if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=26').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {

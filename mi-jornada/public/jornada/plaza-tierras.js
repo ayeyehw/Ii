@@ -43,6 +43,13 @@ const SPR = {
   demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
 };
 SPR.brujo = SPR.soldado;
+// tiradores, magos e invocadores de cada bioma: el soldado teñido con el color de su tierra (el luz de cada uno)
+const TINTES = {cazador: [150, 175, 95], chaman: [90, 210, 175], pastor: [205, 185, 115], arqBruma: [140, 160, 205], bruja: [185, 115, 235], llamador: [125, 85, 175],
+  arqCeniza: [175, 95, 85], cenizo: [205, 145, 95], hechicero: [95, 145, 245], runero: [225, 195, 125], arqHueso: [232, 222, 192], vidente: [195, 240, 250], nigromante: [95, 160, 105]};
+for (const k of Object.keys(TINTES)) SPR[k] = SPR.soldado;
+// el color de la magia de cada mago (la bola, la marca en el suelo y el estallido)
+const MAGIA = {chaman: '#7affc8', bruja: '#d08aff', brasa: '#ff8a3a', hechicero: '#7ab8ff', vidente: '#c8f4ff'};
+export const colorMagia = (k) => MAGIA[k] || '#d08aff';
 
 export function cargarTierras() {
   INTRO.primeraVez(); // solo la primera vez en este teléfono
@@ -56,6 +63,7 @@ export function cargarTierras() {
     }
     A.spr = {};
     await Promise.all(['orco', 'sangre', 'demonio', 'soldado'].map(async (n) => { A.spr[n] = await cargar(`./calabozo/e-${n}.png?v=1`); }));
+    if (A.spr.soldado) for (const [k, c] of Object.entries(TINTES)) A.spr[k] = todo(A.spr.soldado, (r, g, b) => { const l = (r + g + b) / 765 * 1.55; return [Math.min(255, c[0] * l), Math.min(255, c[1] * l), Math.min(255, c[2] * l)]; });
     if (A.spr.soldado) A.spr.brujo = todo(A.spr.soldado, (r, g, b) => { const l = (r + g + b) / 3; return [Math.min(255, l * 1.35 + 30), l * 0.55, l * 0.4]; });
     A.portal = await cargar('./plaza/portal.png?v=1');
     A.inf = await cargar('./calabozo/infierno.png?v=1'); // braseros y pilares de la Tierra Quemada
@@ -131,7 +139,12 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (avisa && !muerta) {
     const k = (t - m.prepAt) / m.prepMs, al = 0.25 + 0.35 * k;
     ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al + 0.2 * Math.sin(t / 40)})`; ctx.fillStyle = `rgba(255,60,70,${al * 0.35})`; ctx.lineWidth = 1;
-    if (s.area) { ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area * k, s.area * 0.55 * k, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area, s.area * 0.55, 0, 0, 7); ctx.stroke(); }
+    if (s.magia && m.pt) { // la marca de la magia donde estabas: un círculo de su color que se cierra
+      const c = colorMagia(m.k), r = s.magia.r, [px, py] = m.pt; ctx.strokeStyle = c; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t / 50); ctx.beginPath(); ctx.ellipse(px, py, r, r * 0.55, 0, 0, 7); ctx.stroke();
+      ctx.fillStyle = c; ctx.globalAlpha = 0.18 + 0.2 * k; ctx.beginPath(); ctx.ellipse(px, py, r * k, r * 0.55 * k, 0, 0, 7); ctx.fill();
+    } else if (s.invoca) { // runas que giran a sus pies mientras llama
+      ctx.fillStyle = '#b07aff'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + t / 300; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.fillRect(Math.round(m.x + Math.cos(a) * 16) - 1, Math.round(m.y + Math.sin(a) * 7) - 1, 2, 2); }
+    } else if (s.area) { ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area * k, s.area * 0.55 * k, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(m.x, m.y, s.area, s.area * 0.55, 0, 0, 7); ctx.stroke(); }
     else if (s.embiste || s.tiro) { const L = s.embiste || s.tiro * k; ctx.setLineDash(s.tiro ? [2, 4] : [3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 4); ctx.lineTo(m.x + Math.cos(m.pa) * L, m.y - 4 + Math.sin(m.pa) * L); ctx.stroke(); ctx.setLineDash([]); }
     else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
@@ -173,8 +186,13 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
       ctx.translate(Math.round(m.x + (herido ? Math.sin(t / 20) : 0)), Math.round(m.y - M.fy)); if (izq) ctx.scale(-1, 1);
       ctx.drawImage(img, col * 72, M[an][0] * 46, 72, 46, -M.cx, 0, 72, 46);
       if (!muerta && t < m.blanco) { ctx.globalAlpha = 0.85; ctx.drawImage(blanco(img), col * 72, M[an][0] * 46, 72, 46, -M.cx, 0, 72, 46); }
+      if (!muerta && s.magia) { // la bola que flota en la mano del mago (crece mientras avisa)
+        const c = colorMagia(m.k), b = avisa ? 2 + Math.round(2 * (t - m.prepAt) / m.prepMs) : 1, oy = M.fy - 20 + Math.round(Math.sin(t / 220 + fase) * 1.5);
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c; ctx.globalAlpha = 0.4; ctx.fillRect(7 - b - 1, oy - b - 1, b * 2 + 2, b * 2 + 2); ctx.globalAlpha = 0.95; ctx.fillRect(7 - b, oy - b, b * 2, b * 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(6, oy - 1, 1, 1); ctx.globalCompositeOperation = 'source-over';
+      }
     }
   }
+  if (s.invoca && !muerta) { ctx.save(); ctx.globalAlpha = 0.5 * vis; ctx.fillStyle = '#b07aff'; for (let i = 0; i < 2; i++) { const k = ((t / 1400) + i / 2 + fase / 1000) % 1; ctx.globalAlpha = (1 - k) * 0.8 * vis; ctx.fillRect(Math.round(m.x + (i ? 6 : -6) + Math.sin(t / 300 + i) * 2), Math.round(m.y - 6 - k * 26), 1, 2); } ctx.restore(); } // motas moradas que suben del invocador
   ctx.restore();
   if (m.cor && !muerta) for (let i = 0; i < 3; i++) { const k = ((t / 1300) + i / 3 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = i % 2 ? '#d8a8ff' : '#9a4ad8'; ctx.fillRect(Math.round(m.x - 6 * esc + ((i * 53 + fase * 7) % (12 * esc)) + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 26 * esc), 2, 2); }
   if (m.lu && !muerta) for (let i = 0; i < 2; i++) { const k = ((t / 1600) + i / 2 + fase / 1000) % 1; ctx.globalAlpha = (1 - k) * 0.9 * vis; ctx.fillStyle = i ? '#ff5a4a' : '#ffb070'; ctx.fillRect(Math.round(m.x + (i ? 5 : -5) * esc + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 22 * esc), 1, 1); }

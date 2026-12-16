@@ -68,11 +68,11 @@ export const SANTUARIO_ESPERA = 300000; // una vez cada cinco minutos por person
 export const CAMPOS = [
   {id: 'forja', nombre: 'Forja del demonio', x: 1720, y: 500, guardias: ['demonio', 'brasa', 'brasa', 'demonio'], jefe: 'demonio',
     cerco: [['pilarFuego', -62, -30], ['pilarFuego', 62, -30], ['brasero', -78, 18], ['brasero', 78, 18], ['brasero', -34, 56], ['brasero', 34, 56], ['muroBajo', -42, -64], ['muroBajo', 42, -64], ['roca', -92, -6], ['roca', 92, -6]]},
-  {id: 'perdido', nombre: 'Campamento perdido', x: 300, y: 820, guardias: ['zombiRojo', 'sangre', 'zombiRojo', 'sombra'], jefe: 'zombiRojo',
+  {id: 'perdido', nombre: 'Campamento perdido', x: 300, y: 820, guardias: ['zombiRojo', 'sangre', 'zombiRojo', 'bruja'], jefe: 'zombiRojo',
     cerco: [['cerca', -66, -44], ['cerca', -38, -60], ['cerca', 38, -60], ['cerca', 66, -44], ['linterna', -82, 14], ['linterna', 82, 14], ['jarron', -42, 46], ['urna', -66, 40], ['jarron', 46, 42], ['pedestalRoto', 0, -74]]},
-  {id: 'fosa', nombre: 'Fosa de zombis', x: 480, y: 1440, guardias: ['zombi', 'zombi', 'calavera', 'zombiPiedra'], jefe: 'zombi',
+  {id: 'fosa', nombre: 'Fosa de zombis', x: 480, y: 1440, guardias: ['zombi', 'zombi', 'nigromante', 'zombiPiedra'], jefe: 'zombi',
     cerco: [['sarcofago', 0, -74], ['candelabro', -34, -62], ['candelabro', 34, -62], ['lapida', -62, -30], ['lapida', 62, -30], ['cruz', -78, 10], ['cruz', 78, 10], ['lapida', -50, 46], ['lapida', 50, 46], ['rota', -84, 40], ['urna', 84, 40]]},
-  {id: 'fuerte', nombre: 'Fuerte orco', x: 2860, y: 1260, guardias: ['orco', 'arquero', 'orco', 'arquero', 'orco'], jefe: 'orco',
+  {id: 'fuerte', nombre: 'Fuerte orco', x: 2860, y: 1260, guardias: ['orco', 'arquero', 'orco', 'hechicero', 'orco'], jefe: 'orco',
     cerco: [['muro', -78, -72], ['muro', -46, -72], ['muro', 46, -72], ['muro', 78, -72], ['columna', -100, -40], ['columna', 100, -40], ['muroMedio', -100, 10], ['muroMedio', 100, 10], ['muroBajo', -62, 72], ['muroBajo', 62, 72], ['jarron', -30, -50], ['jarron', 30, -50]]},
 ];
 export const CAMPO_VUELVE = 8 * 60000, CAMPO_CERCA = 650; // se vuelve a poblar a los 8 min, cuando alguien anda a menos de 650 px
@@ -115,12 +115,12 @@ export const RECURSOS = {
 const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba'], bruma: ['recArbol', 'recHierba', 'recArbol', 'recCristal'], quemada: ['recRoca', 'recRoca', 'recCristal'], ruinas: ['recRoca', 'recArbol', 'recRoca'], cementerio: ['recHierba', 'recCristal', 'recRoca']};
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
-export const BESTIAS_ZONA = {
-  pradera: ['sombrita', 'zombi', 'zombi'],
-  bruma: ['zombiRojo', 'sangre', 'sombra', 'zombiRojo'],
-  quemada: ['demonio', 'orco', 'sangre', 'brasa'],
-  ruinas: ['orco', 'zombiPiedra', 'arquero', 'orco', 'arquero'],
-  cementerio: ['zombi', 'zombiPiedra', 'calavera', 'zombi'],
+export const BESTIAS_ZONA = { // cada bioma con sus cuatro clases: cuerpo a cuerpo, tiradores, magos e invocadores (repetir = sale más seguido)
+  pradera: ['zombi', 'zombi', 'zombi', 'cazador', 'cazador', 'chaman', 'pastor'],
+  bruma: ['zombiRojo', 'zombiRojo', 'sangre', 'arqueroBruma', 'arqueroBruma', 'bruja', 'llamador'],
+  quemada: ['demonio', 'orco', 'sangre', 'arqueroCeniza', 'arqueroCeniza', 'brasa', 'cenizo'],
+  ruinas: ['orco', 'orco', 'zombiPiedra', 'arquero', 'arquero', 'hechicero', 'runero'],
+  cementerio: ['zombi', 'zombi', 'zombiPiedra', 'arqueroHueso', 'arqueroHueso', 'vidente', 'nigromante'],
 };
 export const BESTIAS_TIERRAS = 34; // cuántos monstruos hay a la vez en todo el mapa
 export const ESCALA_TIER = (t) => ({hp: 1 + 0.5 * Math.max(0, t - 1), dano: 1 + 0.5 * Math.max(0, t - 1), premio: 1 + 0.8 * Math.max(0, t - 1)});

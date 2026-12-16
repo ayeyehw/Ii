@@ -483,16 +483,29 @@ function bestiaStep(room, m, now, dt, quieto) {
   }
   if (r.vuelve) out.push({to: 'map', map: m.map, msg: {t: 'bvuelve', id: m.id}});
   if (r.casa) out.push({to: 'map', map: m.map, msg: {t: 'bcasa', id: m.id, hp: m.hp}});
-  if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara}});
+  if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara, ...(r.pt ? {pt: r.pt} : {})}});
+  if (r.invoca) out.push(...invocar(room, m, now));
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];
     for (const v of r.pega) {
-      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area ? 14 : s.tiro ? 8 : 10;
+      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area || s.magia ? 14 : s.tiro ? 8 : 10;
       const h = damage(room, m, v, m.dano || s.dano, now, [(v.x - m.x) / d * emp, (v.y - m.y) / d * emp]);
       if (h.hit) hits.push(h.hit); out.push(...h.out);
     }
-    out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {}), ...(r.tiro ? {tiro: r.tiro} : {})}});
+    out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {}), ...(r.tiro ? {tiro: r.tiro} : {}), ...(r.magia ? {pt: r.magia} : {})}});
   }
+  return out;
+}
+// El invocador llama a los suyos alrededor (sin pasar de su tope de vivos); salen ya persiguiendo a quien él sigue.
+function invocar(room, m, now) {
+  const s = SOMBRAS[m.k].invoca, vivos = [...room.sombras.values()].filter((o) => o.amo === m.id).length, out = [], ya = [];
+  for (let i = 0; i < 12 && ya.length < Math.min(s.n, s.max - vivos); i++) {
+    const a = Math.random() * Math.PI * 2, x = Math.round(m.x + Math.cos(a) * 24), y = Math.round(m.y + Math.sin(a) * 18);
+    if (!walkable(m.map, x, y) || m.noPisa?.(x, y)) continue;
+    const c = nuevaBestia(room, x, y, now, s.k); c.amo = m.id; c.sigue = m.sigue; c.atk = now + 900; ya.push(c);
+    out.push({to: 'map', map: m.map, msg: {t: 'sombra', m: pubSombra(c)}});
+  }
+  out.unshift({to: 'map', map: m.map, msg: {t: 'binvoca', id: m.id, n: ya.length}});
   return out;
 }
 // Santuarios, obeliscos y viajes (los mensajes del jugador).
@@ -655,6 +668,7 @@ function botinMundoPara(room, p, o, now) {
   const b = botinMundo(o.k, Math.random, MONEDAS_MUNDO_DIA - f.mundo.c), de = [Math.round(o.x), Math.round(o.y)];
   if (o.premio > 1) { b.monedas = Math.min(MONEDAS_MUNDO_DIA - f.mundo.c, Math.round(b.monedas * o.premio)); b.xp = Math.round(b.xp * o.premio); if (!b.objeto && Math.random() < 0.05 * o.premio) b.objeto = pick(['pocion_roja', 'mineral', 'madera']); }
   if (o.map === 'tierras' && b.monedas) b.monedas = Math.max(1, Math.round(b.monedas / 3)); // afuera las monedas son de a poco (las bestias abundan)
+  if (o.amo) { b.monedas = 0; b.objeto = null; b.xp = Math.ceil(b.xp / 3); } // los invocados no traen botín
   if (o.elite && !b.objeto) b.objeto = pick(['pocion_roja', 'pocion_verde', 'mineral', 'hierba_bruma']); // la élite siempre deja algo
   const rec = RECURSOS[o.k];
   if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }

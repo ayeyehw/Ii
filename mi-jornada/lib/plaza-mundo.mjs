@@ -21,12 +21,28 @@ export const SOMBRAS = {
   orco: {hp: 14, vel: 26, dano: 2, espera: 1500, escala: 1, xp: 16, monedas: [4, 7], nombre: 'Orco', spr: 'orco', prep: 520, alcance: 24},
   sangre: {hp: 7, vel: 38, dano: 1, espera: 1400, escala: 1, xp: 10, monedas: [2, 4], nombre: 'Bestia de sangre', spr: 'sangre', prep: 560, alcance: 16, embiste: 70},
   demonio: {hp: 26, vel: 24, dano: 2, espera: 1800, escala: 1, xp: 30, monedas: [8, 14], nombre: 'Demonio', spr: 'demonio', prep: 700, alcance: 30, area: 32},
-  brasa: {hp: 9, vel: 30, dano: 1, espera: 1300, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Brujo de brasa', spr: 'brujo', prep: 650, alcance: 20, area: 26},
+  brasa: {hp: 9, vel: 28, dano: 1, espera: 2300, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Brujo de brasa', spr: 'brujo', prep: 850, alcance: 20, magia: {r: 24, lejos: 105}},
   arquero: {hp: 6, vel: 30, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero hundido', spr: 'soldado', prep: 700, alcance: 18, tiro: 120}, // guarda distancia y dispara en línea
+  // magia: marca dónde estás y, al terminar el aviso, la magia cae ahí (r: radio; lejos: desde dónde la lanza). Guarda distancia.
+  // invoca: llama bestias de su bioma (k) de a n, sin pasar de max vivas a la vez. Guarda distancia y no pega.
+  cazador: {hp: 5, vel: 30, dano: 1, espera: 2000, escala: 1, xp: 10, monedas: [2, 4], nombre: 'Cazador del prado', spr: 'cazador', prep: 700, alcance: 18, tiro: 110},
+  chaman: {hp: 6, vel: 28, dano: 1, espera: 2400, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Chamán del prado', spr: 'chaman', prep: 900, alcance: 18, magia: {r: 20, lejos: 100}},
+  pastor: {hp: 8, vel: 24, dano: 1, espera: 5500, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Pastor de muertos', spr: 'pastor', prep: 900, alcance: 18, invoca: {k: 'zombi', n: 2, max: 3}},
+  arqueroBruma: {hp: 6, vel: 32, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero de la bruma', spr: 'arqBruma', prep: 650, alcance: 18, tiro: 120},
+  bruja: {hp: 7, vel: 30, dano: 1, espera: 2200, escala: 1, xp: 14, monedas: [3, 5], nombre: 'Bruja de la niebla', spr: 'bruja', prep: 850, alcance: 18, magia: {r: 22, lejos: 105}},
+  llamador: {hp: 9, vel: 26, dano: 1, espera: 5500, escala: 1, xp: 16, monedas: [4, 6], nombre: 'Llamador de la bruma', spr: 'llamador', prep: 900, alcance: 18, invoca: {k: 'zombiRojo', n: 2, max: 4}},
+  arqueroCeniza: {hp: 7, vel: 30, dano: 1, espera: 1800, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Arquero de ceniza', spr: 'arqCeniza', prep: 650, alcance: 18, tiro: 125},
+  cenizo: {hp: 10, vel: 24, dano: 1, espera: 6500, escala: 1, xp: 18, monedas: [4, 7], nombre: 'Invocador de ceniza', spr: 'cenizo', prep: 1000, alcance: 18, invoca: {k: 'sangre', n: 1, max: 2}},
+  hechicero: {hp: 8, vel: 28, dano: 1, espera: 2200, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Hechicero de runas', spr: 'hechicero', prep: 850, alcance: 18, magia: {r: 24, lejos: 110}},
+  runero: {hp: 11, vel: 22, dano: 1, espera: 7000, escala: 1, xp: 18, monedas: [4, 7], nombre: 'Guardián de runas', spr: 'runero', prep: 1000, alcance: 18, invoca: {k: 'zombiPiedra', n: 1, max: 2}},
+  arqueroHueso: {hp: 6, vel: 30, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero de hueso', spr: 'arqHueso', prep: 700, alcance: 18, tiro: 115},
+  vidente: {hp: 7, vel: 28, dano: 1, espera: 2200, escala: 1, xp: 14, monedas: [3, 5], nombre: 'Vidente pálida', spr: 'vidente', prep: 850, alcance: 18, magia: {r: 22, lejos: 105}},
+  nigromante: {hp: 10, vel: 24, dano: 1, espera: 5500, escala: 1, xp: 18, monedas: [4, 7], nombre: 'Nigromante', spr: 'nigromante', prep: 900, alcance: 18, invoca: {k: 'zombi', n: 2, max: 4}},
   alma: {hp: 8, vel: 36, dano: 1, espera: 1300, look: 39, escala: 1.1, xp: 18, monedas: [5, 9], nombre: 'Alma en pena', prep: 450, alcance: 18, alma: 1}, // solo de noche
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
+export const claseBestia = (k) => { const s = SOMBRAS[k] || {}; return s.tiro ? 'tirador' : s.magia ? 'mago' : s.invoca ? 'invocador' : 'melee'; };
 export const CORREA = 200; // cuánto se aleja una bestia de donde nació antes de volver
 export const PERSIGUE_MS = 8000; // cuánto rato te sigue una bestia sin rendirse; después vuelve a su sitio
 const GIROS = [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [0, 1], [0, -1]]; // derecho, 45° a un lado y al otro, 90° a un lado y al otro
@@ -97,6 +113,11 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
       for (let i = 8; i <= s.tiro; i += 8) if (!walkable(m.map, m.x + ca * i, m.y + sa * i)) { largo = i; break; }
       for (const p of jugadores) { if (tranquilo(p)) continue; const t = (p.x - m.x) * ca + (p.y - m.y) * sa; if (t > 0 && t < largo && Math.abs((p.y - m.y) * ca - (p.x - m.x) * sa) < 7) out.pega.push(p); }
       out.tiro = Math.round(largo);
+    } else if (s.magia) { // la magia cae donde estabas cuando empezó el aviso
+      const [px, py] = m.pt || [m.x, m.y];
+      for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - px, p.y - py) < s.magia.r) out.pega.push(p);
+      out.magia = [px, py]; m.pt = null;
+    } else if (s.invoca) { out.invoca = true; // no pega: llama a los suyos (los pone el servidor)
     } else if (s.area) { for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - m.x, p.y - m.y) < s.area) out.pega.push(p); }
     else { const cx = m.x + Math.cos(m.pa) * s.alcance * 0.6, cy = m.y + Math.sin(m.pa) * s.alcance * 0.6;
       for (const p of jugadores) if (!tranquilo(p) && Math.hypot(p.x - cx, p.y - cy) < s.alcance * 0.75) out.pega.push(p); }
@@ -125,10 +146,10 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   if (obj) { m.tx = obj.x; m.ty = obj.y; } else if (now >= m.vago) {
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 70); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 50); m.vago = now + 2500 + rnd() * 3000;
   }
-  const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), lejos = s.tiro ? s.tiro * 0.8 : s.embiste ? s.embiste * 0.8 : s.alcance - 4;
-  if (obj && d <= lejos + 2 && now >= m.atk) { m.prep = now + s.prep; m.pa = Math.atan2(dy, dx); out.prepara = s.prep; out.a = m.pa; return out; }
+  const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), lejos = s.tiro ? s.tiro * 0.8 : s.magia ? s.magia.lejos * 0.8 : s.invoca ? 90 : s.embiste ? s.embiste * 0.8 : s.alcance - 4;
+  if (obj && d <= lejos + 2 && now >= m.atk) { m.prep = now + s.prep; m.pa = Math.atan2(dy, dx); out.prepara = s.prep; out.a = m.pa; if (s.magia) out.pt = m.pt = [Math.round(obj.x), Math.round(obj.y)]; return out; }
   const v = s.vel * (obj ? 1 : 0.5) * (m.prisa || 1) * dt / 1000;
-  if (obj && s.tiro && d < 46) { // el arquero no deja que te le acerques: retrocede
+  if (obj && (s.tiro || s.magia || s.invoca) && d < 46) { // el arquero (y el mago y el invocador) no deja que te le acerques: retrocede
     const k = -Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
     if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; }
   } else if (d > (obj ? lejos : 2)) {
