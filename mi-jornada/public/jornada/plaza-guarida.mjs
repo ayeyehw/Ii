@@ -29,9 +29,9 @@ const celdas = (x, y, nx, ny) => { const out = []; for (let j = 0; j < ny; j++) 
 // Pasillo de los faroles: dos versiones. Cada una tiene una sola pareja de grupos que se despiertan entre sí
 // (A: 1 y 2; B: 2 y 3). `puerta` es la x de la puerta que lleva a la escondida (arriba o abajo).
 const PASILLOS = [
-  {w: 1152, h: 256, puerta: 640, packs: [{x: 330, y: 150, k: 'LLq'}, {x: 560, y: 116, k: 'hqE'}, {x: 700, y: 180, k: 'LEq'}, {x: 1000, y: 140, k: 'hLLE'}],
+  {w: 1152, h: 256, puerta: 640, packs: [{x: 330, y: 150, k: 'LLqh'}, {x: 560, y: 116, k: 'hqEL'}, {x: 700, y: 180, k: 'LEqh'}, {x: 1000, y: 140, k: 'hLLE'}],
     hielo: [[420, 90, 96, 60], [820, 170, 112, 44]], grietas: celdas(560, 200, 2, 2), pilares: [[220, 100], [470, 196], [900, 96]]},
-  {w: 1344, h: 224, puerta: 760, packs: [{x: 300, y: 110, k: 'qq'}, {x: 500, y: 170, k: 'LhL'}, {x: 740, y: 120, k: 'EqL'}, {x: 900, y: 160, k: 'hEq'}, {x: 1180, y: 126, k: 'LLEq'}],
+  {w: 1344, h: 224, puerta: 760, packs: [{x: 300, y: 110, k: 'qqL'}, {x: 500, y: 170, k: 'LhLq'}, {x: 740, y: 120, k: 'EqLh'}, {x: 900, y: 160, k: 'hEq'}, {x: 1180, y: 126, k: 'LLEq'}],
     hielo: [[580, 76, 120, 52], [1010, 150, 96, 46]], grietas: celdas(600, 160, 3, 2), pilares: [[400, 100], [650, 140], [1090, 100]]},
 ];
 const PELEAS = [
