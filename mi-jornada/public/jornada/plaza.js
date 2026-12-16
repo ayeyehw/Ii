@@ -1561,7 +1561,7 @@ function render(t) {
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (gw > 0 && gh > 0) { if (G.ground[S.map]) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); else { ctx.fillStyle = '#4f8a3c'; ctx.fillRect(gx, gy, gw, gh); } } }
   else ctx.drawImage(G.ground[S.map], 0, 0);
   if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); if (!Audio.callado) { Audio.callar(true); S.tz.mudo = true; } } // afuera no hay música: solo el ambiente
-  else { ambienteZona(Audio, 0); if (S.tz.musLuna) musicaLuna(false); if (S.tz.mudo) { S.tz.mudo = false; Audio.callar(false); } }
+  else { ambienteZona(Audio, 0); pistaBioma(null); if (S.tz.musLuna) musicaLuna(false); if (S.tz.mudo) { S.tz.mudo = false; Audio.callar(false); } }
   // salidas: flechas que laten (sin nombres)
   if (S.mode === 'game') for (const e of MAPS[S.map].exits) {
     const left = e.x < MAP_W / 2, cy = e.y + e.h / 2 - 3;
@@ -1986,6 +1986,7 @@ function ambienteTierras(t) {
   { // el aire propio de cada bioma: entra al cruzar el borde (en las Ruinas y la ciénaga suena más cerca del agua)
     const zk = zonaDe(me.x, me.y).k, cerca = (L) => L.reduce((m, p) => Math.max(m, 1 - Math.hypot(p.x - me.x, (p.y - me.y) * 1.4) / 220), 0);
     ambienteZona(Audio, {zona: zk, aguaR: cerca(RUINAS.pozas), aguaB: cerca(BRUMA.charcas), noche: esNoche(ahora)}); // y el de la ciénaga: ranas, grillos y burbujas
+    pistaBioma(zk);
   }
   cargarVoces();
   if (t > (S.tz.gruAt || 0)) { // cada tanto gruñe alguna bestia despierta cercana (más fuerte cuanto más cerca)
@@ -2005,6 +2006,18 @@ function ambienteTierras(t) {
   }
   // cuando la bendición se acaba, se suelta en motitas de su color (para que sepas que ya no la tienes)
   const bd = S.tz.bend; if (bd && !bd.fin && bd.hasta <= ahora) { bd.fin = 1; const bc = BENDICIONES_MUNDO[bd.k]?.color || '#ffffff'; if (ahora - bd.hasta < 3000) { trozos(me.x, me.y - 10, [bc, '#ffffff'], 8, 0.6); Audio.play('brillo', {vol: 0.18, rate: 0.6}); } }
+}
+// La pista de ambiente de cada bioma (bajita, debajo de pájaros, ranas y lava): al cruzar el borde una se apaga y entra
+// la otra. Se cargan la primera vez que sales. Las zonas sin pista quedan solo con su ambiente de siempre.
+const PISTAS = {pradera: 'amb-pradera', bruma: 'amb-bruma', quemada: 'amb-quemada'}, PISTA_VOL = 0.32;
+let pistasCargadas = false, pista = null; // {k, n: {src, g}}
+function pistaBioma(zona) {
+  if (!Audio.ctx) return;
+  if (!pistasCargadas && zona) { pistasCargadas = true; for (const n of Object.values(PISTAS)) Audio.loadFile(n, `./plaza/${n}.mp3?v=1`); }
+  const k = Audio.sfxOn && zona && PISTAS[zona] && Audio.files[PISTAS[zona]] ? zona : null;
+  if ((pista?.k || null) === k) return;
+  if (pista) { const {src, g} = pista.n, t0 = Audio.ctx.currentTime; g.gain.cancelScheduledValues(t0); g.gain.setValueAtTime(g.gain.value, t0); g.gain.linearRampToValueAtTime(0, t0 + 2.5); try { src.stop(t0 + 2.6); } catch {} pista = null; }
+  if (k) { const n = Audio.loop(PISTAS[k], PISTA_VOL); if (n) pista = {k, n}; }
 }
 const SUSURROS = ['...¿quién anda?...', '...no pises las flores...', '...aquí también caí yo...', '...vuelve antes de la luna...', '...te estaba esperando...', '...shh...', '...más allá, más allá...', '...¿me trajiste algo?...'];
 // Afuera las bestias gruñen y se quejan con las mismas voces de las mazmorras (se cargan la primera vez que sales).
