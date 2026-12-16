@@ -4,8 +4,14 @@
 // y el mismo botín, así el servidor puede revisar lo que dice el teléfono.
 import {generarMazmorra} from './plaza-salas.mjs';
 
-export const ETAPAS = ['cripta', 'catedral', 'fortaleza', 'infierno'];
+// La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
+// en cada piso. Ganarle al jefe del infierno o al de la grieta termina la partida.
+export const ETAPAS = ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta'];
 export const PISOS_ETAPA = 4, PISOS = ETAPAS.length * PISOS_ETAPA;
+export const ULTIMA = ETAPAS.length - 1;
+export const esFinal = (etapa) => etapa === 3 || etapa === ULTIMA;
+// El botín de la grieta sale de las tablas del infierno (armas, calidades y legendarias).
+export const botinDe = (maz) => (maz === 'grieta' ? 'infierno' : maz);
 
 const pisoOk = (piso) => Math.max(1, Math.min(PISOS, Math.floor(Number(piso)) || 1));
 // etapa 0..3, la mazmorra de esa etapa y el número de piso dentro de ella (1..4)
@@ -21,14 +27,16 @@ export function escalaPiso(piso) {
   const p = pisoOk(piso);
   // daño: en la cripta todo golpe quita medio corazón (como el primer piso de Isaac); sube de a cuarto después.
   // vida: +0.12 por piso hasta la fortaleza, +0.32 por piso en el infierno; el jefe sigue su escala de antes
+  const E = etapaDe(p);
+  if (E.maz === 'grieta') return {hp: Math.round((3.2 + 0.4 * E.n) * 100) / 100, dano: 0.25, jefe: 1.7}; // se entra de cero: dura como la fortaleza alta
   const hp = 2.6 + 0.12 * (Math.min(p, 12) - 1) + 0.32 * Math.max(0, p - 12);
-  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][etapaDe(p).etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
+  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
 
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
-  return generarMazmorra(semilla, maz, {salas: 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
+  return generarMazmorra(semilla, maz, {salas: maz === 'grieta' ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
 }
 
 // ---------- botín de la partida ----------
@@ -44,7 +52,8 @@ const SAL = {cofre: 0x0c0f, cofre2: 0x0c1f, elite: 0x0e1e, secreta: 0x05ec, jefe
 const rngDe = (seedBase, piso, sal) => azar((semillaPiso(seedBase, piso) ^ sal) >>> 0);
 
 // Legendarias solo desde la fortaleza; las míticas, solo en el infierno.
-export function armaDescenso(maz, tipo, rng) {
+export function armaDescenso(mazOrig, tipo, rng) {
+  const maz = botinDe(mazOrig);
   const [lo, hi] = RANGO_Q[maz] || RANGO_Q.cripta;
   const pLeg = maz === 'fortaleza' || maz === 'infierno' ? PROB_LEG[maz] : 0;
   const legs = maz === 'infierno' ? LEGENDARIAS : LEGENDARIAS.filter((id) => !MITICAS.includes(id));
@@ -68,7 +77,7 @@ export function ofertaCofre(seedBase, piso) {
 const tiene = (seedBase, piso, tipo) => generarPiso(seedBase, piso).salas.some((s) => s.tipo === tipo);
 export const armaElite = (seedBase, piso) => (tiene(seedBase, piso, 'elite') ? armaDescenso(etapaDe(piso).maz, 'elite', rngDe(seedBase, piso, SAL.elite)) : null);
 export const armaSecreta = (seedBase, piso) => (tiene(seedBase, piso, 'secreta') ? armaDescenso(etapaDe(piso).maz, 'secreta', rngDe(seedBase, piso, SAL.secreta)) : null);
-export const armaJefeEtapa = (seedBase, etapa) => { const piso = (Math.max(0, Math.min(3, etapa | 0)) + 1) * PISOS_ETAPA; return armaDescenso(etapaDe(piso).maz, 'jefe', rngDe(seedBase, piso, SAL.jefe)); };
+export const armaJefeEtapa = (seedBase, etapa) => { const piso = (Math.max(0, Math.min(ULTIMA, etapa | 0)) + 1) * PISOS_ETAPA; return armaDescenso(etapaDe(piso).maz, 'jefe', rngDe(seedBase, piso, SAL.jefe)); };
 
 // Todas las armas que la partida pudo ofrecer hasta pisoMax (fin: ya botó al jefe de ese piso).
 export function armasPosibles(seedBase, pisoMax, fin = false) {
@@ -83,7 +92,7 @@ export function armasPosibles(seedBase, pisoMax, fin = false) {
 // ¿Se puede llevar esta arma a la plaza? Al retirarse, como mucho la calidad más alta de la etapa.
 export function armaValida(seedBase, pisoMax, id, {retirada = false, etapa = 0} = {}) {
   if (typeof id !== 'string' || !TEMPLATES[id] || !armasPosibles(seedBase, pisoMax, true).has(id)) return false;
-  return !retirada || TEMPLATES[id].q <= (RANGO_Q[ETAPAS[etapa]] || RANGO_Q.cripta)[1];
+  return !retirada || TEMPLATES[id].q <= (RANGO_Q[botinDe(ETAPAS[etapa])] || RANGO_Q.cripta)[1];
 }
 
 // Tiempo mínimo creíble para limpiar un piso: cada sala de pelea (élite y portal incluidas) y, en el piso 4, el jefe.

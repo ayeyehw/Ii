@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {etapaDe, escalaPiso, generarPiso, esFinal, ULTIMA, botinDe, armaDescenso, armaJefeEtapa, armaValida, armasPosibles} from '../lib/plaza-descenso.mjs';
+import {MUNDOS, azar} from '../lib/plaza-salas.mjs';
+import {MAZMORRAS} from '../lib/plaza-calabozo.mjs';
+import {TEMPLATES} from '../lib/plaza-catalog.mjs';
+import {RANGO_Q} from '../lib/plaza-botin.mjs';
+
+test('la grieta: etapa aparte al final, cuatro pisos y un mundo de arte por piso', () => {
+  assert.equal(ULTIMA, 4); assert.equal(etapaDe(17).maz, 'grieta'); assert.ok(MAZMORRAS.grieta.jefeHp > 0);
+  assert.ok(esFinal(3) && esFinal(4) && !esFinal(2));
+  for (let s = 1; s < 40; s++) for (let n = 1; n <= 4; n++) {
+    const m = generarPiso(s, 16 + n);
+    assert.equal(m.mundo, MUNDOS[n - 1]);
+    const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;
+    assert.ok(normales === 7 || normales === 8, `piso ${16 + n} semilla ${s}: ${normales}`);
+    assert.equal(m.salas.some((x) => x.tipo === 'jefe'), n === 4);
+    for (const x of m.salas) assert.deepEqual(x.jarrones, []);
+  }
+  assert.equal(generarPiso(5, 13).mundo, undefined); // las demás etapas no cambian
+});
+test('la grieta: los bichos de cada mundo', () => {
+  const de = (n) => { const out = new Set(); for (let s = 1; s < 60; s++) for (const x of generarPiso(s, 16 + n).salas) for (const k of x.monstruos) out.add(k); return out; };
+  assert.ok(de(1).has('n') && de(1).has('u') && !de(1).has('w'));
+  assert.ok(de(3).has('w') && de(4).has('w'));
+  for (let n = 1; n <= 4; n++) for (const k of de(n)) assert.ok('nuwaekfcbi'.includes(k), `${n}: ${k}`);
+});
+test('la grieta: dura como la fortaleza alta y suelta botín del infierno', () => {
+  assert.deepEqual(escalaPiso(17), {hp: 3.6, dano: 0.25, jefe: 1.7});
+  assert.deepEqual(escalaPiso(20), {hp: 4.8, dano: 0.25, jefe: 1.7});
+  assert.equal(botinDe('grieta'), 'infierno'); assert.equal(botinDe('cripta'), 'cripta');
+  const r = azar(7);
+  for (let i = 0; i < 50; i++) { const id = armaDescenso('grieta', 'cofre', r); assert.ok(TEMPLATES[id], id); }
+  const jefe = armaJefeEtapa(99, 4); assert.ok(TEMPLATES[jefe]); assert.ok(armasPosibles(99, 20, true).has(jefe));
+  assert.ok(armaValida(99, 20, jefe, {retirada: false, etapa: 4}));
+  assert.deepEqual(RANGO_Q[botinDe('grieta')], RANGO_Q.infierno);
+});
