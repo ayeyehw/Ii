@@ -8,6 +8,7 @@ import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
+import {cuerpoQuieto, soltarCuerpo, tintineo} from './plaza-cliente.mjs';
 import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
@@ -80,7 +81,7 @@ const S = {
   menuSel: 0, menuButtons: [], menuNPC: new Map(), petals: [], pointer: null,
   ev: null, drops: new Map(), mago: null, evEnd: null, evPing: 0, aimTouch: false, aimHold: null, slotDrag: null, dragEnd: 0,
   mira: 0, balas: new Map(), golpesFx: [], carga: null, stopUntil: 0, stopT: 0, racha: {n: 0, t: -1e9, pop: 0, max: 0}, energia: null, actPress: null, mouseAim: false, rodarUntil: 0, rodarA: 0,
-  sombras: new Map(), cosas: new Map(), ondas: [], esp: null, jefe: null, pueblo: {fondo: 0, nivel: 0, meta: MEJORAS[0].meta, desde: 0, top: []}, encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: 0},
+  sombras: new Map(), cosas: new Map(), ondas: [], esp: null, jefe: null, pueblo: {fondo: 0, nivel: 0, meta: MEJORAS[0].meta, desde: 0, top: []}, encargos: [], mercOf: null, mercAqui: false, trozos: [], confeti: [], nivelFx: null, animales: [], coinFloat: null, coinCombo: {n: 0, t: -1e9, ult: -1e9}, coinOtros: {n: 0, t: -1e9, ult: -1e9},
   race: null, raceEnd: null, myBet: null, pick: {c: 0, amt: 10}, eg: null, eggs: new Map(), egEnd: null, wx: [], rainSnd: null,
 };
 const CORTES = {img: new Image(), map: null}; CORTES.img.src = './plaza/cortes.png?v=1'; fetch('./plaza/cortes.json?v=1').then((r) => r.json()).then((m) => { CORTES.map = m; }).catch(() => {});
@@ -128,8 +129,7 @@ function onMsg(m) {
       if (!firstMe && gained > 0 && me) { // monedas seguidas: un solo número que crece y un tintineo que sube de tono
         const cf = S.coinFloat, junto = cf && t - cf.start < 450 && S.floats.includes(cf);
         if (junto) { cf.n += gained; cf.text = '+' + cf.n; cf.start = t; cf.until = t + 1100; cf.x = me.x; cf.y = me.y - 30; } else { S.coinFloat = floatText('+' + gained, me.x, me.y - 30, '#6fc3ff'); S.coinFloat.n = gained; }
-        S.coinCombo = t - S.coinCombo.t < 600 ? {n: S.coinCombo.n + 1, t} : {n: 0, t};
-        Audio.play('moneda', {rate: 1 + Math.min(0.7, S.coinCombo.n * 0.07)});
+        const son = tintineo(S.coinCombo, t); if (son) Audio.play('moneda', son); // muchas seguidas: una cada tanto, no una encima de otra
       }
       firstMe = false;
       Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
@@ -276,11 +276,11 @@ function onMsg(m) {
     case 'mercader': if (m.solo && $('mercader').hidden) break; S.mercOf = {...m, at: t}; if (!m.fuera) S.mercAqui = true; if (!$('mercader').hidden) renderMercader(); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
-      if (it && m.by === S.me) { Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger'); if (it.k !== 'moneda') floatText(itemName(it.k), it.x, it.y - 18, '#fff8e6'); }
+      if (it && m.by === S.me) { if (it.k !== 'moneda') Audio.play('recoger'); /* la moneda suena con el 'me' (si no, sonaba dos veces) */ if (it.k !== 'moneda') floatText(itemName(it.k), it.x, it.y - 18, '#fff8e6'); }
       else if (it && m.by) { // otro lo recogió: todos ven el objeto subir sobre su cabeza
         const p = S.players.get(m.by), me = meP();
         if (p) { addFx('sube', p.x, p.y, 800, {k: it.k}); addFx('chispas', it.x, it.y - 6, 500); }
-        if (me && Math.hypot(it.x - me.x, it.y - me.y) < 120) Audio.play(it.k === 'moneda' ? 'moneda' : 'recoger', {vol: 0.3});
+        if (me && Math.hypot(it.x - me.x, it.y - me.y) < 120) { if (it.k !== 'moneda') Audio.play('recoger', {vol: 0.3}); else { const son = tintineo(S.coinOtros, t); if (son) Audio.play('moneda', {...son, vol: 0.3 * son.vol}); } }
       }
       if (S.goal?.item === m.id) S.goal = null;
       break;
@@ -2304,14 +2304,14 @@ function pantallaCompleta() {
 // el portal del bosque: la antesala con las piedras del grupo (antesala.js)
 function abrirPortal() {
   if (S.antesala?.abierta || S.cal) return;
-  closeSheets(); S.keys.clear(); S.joy = null; Audio.play('abrir');
+  closeSheets(); soltarCuerpo(S); Audio.play('abrir');
   S.antesala = abrirAntesala({S, send, Audio, portal: PORTAL_IMG, alBajarSolo: () => abrirCalabozo(), alCerrar: () => { S.antesala = null; }});
 }
 function abrirCalabozo(maz, grupo = null) {
   if (S.cal) return;
   const go = () => {
     if (!S.joined) { setTimeout(go, 200); return; }
-    S.keys.clear(); S.joy = null; send({t: 'abajo', on: 1}); // el cuerpo queda en la entrada sin que lo toquen
+    flushMove(now0(), true); soltarCuerpo(S); send({t: 'abajo', on: 1}); // el cuerpo queda en la entrada sin que lo toquen (y sin seguir un camino que llevaba)
     S.cal = iniciarCalabozo({S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, cortes: {get img() { return CORTES.img.complete ? CORTES.img : null; }, get json() { return CORTES.map; }},
       fx: {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano},
       maz, grupo, alSalir: () => { S.cal = null; send({t: 'abajo', on: 0}); }, otraVez: (k) => setTimeout(() => abrirCalabozo(k ?? maz), 50)}); // «otra vez» desde un arco de las Tierras vuelve a empezar en la etapa de ese arco
@@ -2455,7 +2455,7 @@ function step(dt, t) {
   if (S.ev?.phase === 'live' && t > S.ev.end + 8000) S.ev = null; // por si se perdió el final
   stepChicks(dt, t);
   const me = meP();
-  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapado()) { if (me) me.moving = false; return; }
+  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapado() || cuerpoQuieto(S)) { if (me) me.moving = false; return; } // jugando abajo, el de arriba no camina, no recoge ni cruza bordes
   const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1);
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
@@ -2720,7 +2720,7 @@ function pressAttack() {
 // mantener el ataque: sigue golpeando al ritmo del arma (el pesado más lento)
 const esperaMia = () => esperaDe(famMia(), {vel: S.stats?.vel || 0}) + 40;
 function mantenerAtaque() {
-  const pr = S.actPress, ya = performance.now() - (S.ultAtk || 0) >= esperaMia(); if (famMia() === 'arco' || S.mode !== 'game' || !ya) return;
+  const pr = S.actPress, ya = performance.now() - (S.ultAtk || 0) >= esperaMia(); if (famMia() === 'arco' || S.mode !== 'game' || !ya || cuerpoQuieto(S)) return;
   if (S.mantiene) attack();
   else if (pr && performance.now() - pr.t0 > 260) { pr.repite = true; attack(pr.a ?? aimAngle()); }
 }
