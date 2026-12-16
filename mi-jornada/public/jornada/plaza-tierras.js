@@ -1,14 +1,15 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
-import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
+import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
 import * as SEN from './plaza-senales.js?v=2'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
 import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas
 import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
-import * as FLO from './plaza-flora.js?v=4'; // adornos chicos de prototipo: matas y brasas de la Quemada, flores y bambú de la Bruma
+import * as FLO from './plaza-flora.js?v=4';
+import * as SEC from './plaza-secretos.js?v=1'; // los cuatro secretos: comedor perdido, reloj de control, madriguera y aleta // adornos chicos de prototipo: matas y brasas de la Quemada, flores y bambú de la Bruma
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};
@@ -88,7 +89,7 @@ export function cargarTierras() {
 
 const esBestia = (k) => !!SOMBRAS[k]?.prep;
 const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFRES.find((c) => c.id === i);
-export {esBestia, COFRES, cofrePorId, CAMPOS};
+export {esBestia, COFRES, cofrePorId, CAMPOS, SECRETOS_TIERRAS};
 const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
 const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
@@ -246,12 +247,13 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
 export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff']};
 
 // ---------- lugares: entradas, obeliscos, santuarios, fragmentos ----------
-export function lugares(leidos, obel, cofT) {
+export function lugares(leidos, obel, cofT, secT) {
   const l = [];
   for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
   for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'estrellita', rect: [o.x - 10, o.y - 40, 20, 42]});
   for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Rezar', icon: 'amor', rect: [s.x - 14, s.y - 30, 28, 32]});
   for (const c of COFRES) if (!cofT?.includes(c.id)) l.push({kind: 'cofreT', i: c.id, x: c.x, y: c.y + 8, label: 'Abrir', icon: 'estrellita', rect: [c.x - 11, c.y - 22, 22, 24]});
+  l.push(...SEC.lugares(secT));
   for (const f of FRAGMENTOS_TIERRAS) l.push({kind: 'fragmento', f, x: f.x, y: f.y + 8, label: leidos?.has(f.id) ? 'Releer' : 'Leer', icon: 'letrero', rect: [f.x - 8, f.y - 12, 16, 14]});
   return l;
 }
@@ -267,6 +269,7 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   SEN.objetos(lista, vista, t, ctx, estado, yo.me);
   ARB.objetos(lista, vista, t, ctx, estado, yo.me);
   FLO.objetos(lista, vista, t, ctx);
+  SEC.objetos(lista, vista, t, ctx, estado);
 }
 // Adornos de la Tierra Quemada que chocan (los pone el mapa como objetos): braseros que crepitan y pilares con fuego adentro.
 const BRASERO = [71, 102, 134, 165, 197];

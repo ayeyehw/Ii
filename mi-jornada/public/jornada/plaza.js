@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=38';
+import * as TZ from './plaza-tierras.js?v=39';
 import * as MASC from './plaza-mascotas.js?v=6';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -71,7 +71,7 @@ const SIGNS = {
 
 // ---------- estado ----------
 const S = {
-  tz: {obel: [], leidos: TZ.fragmentosLeidos(), bend: null, santuEn: {}, cofT: [], cofAbre: {}}, // las Tierras Calladas: obeliscos, fragmentos leídos, bendición
+  tz: {obel: [], leidos: TZ.fragmentosLeidos(), bend: null, santuEn: {}, cofT: [], cofAbre: {}, secT: [], secEn: {}}, // las Tierras Calladas: obeliscos, fragmentos leídos, bendición
   mode: 'menu', sub: 'press', joined: false, me: null, map: 'plaza', players: new Map(), items: new Map(), chicks: new Map(),
   fx: [], floats: [], proj: [], stampede: null, sword: {pulls: 0, empty: false, shakeAt: 0, at: 0},
   inv: [], invUid: [], invN: [], bag: [], bagUsed: 0, stats: null, combat: null, coins: 0, own: [], look: null, weapon: null, pity: 40, roster: [], admin: false, name: '', logged: !!DEMO,
@@ -110,6 +110,7 @@ function onMsg(m) {
       S.sombras.clear(); S.cosas.clear(); S.trozos = []; S.tz.est = null; for (const x of m.sombras || []) addSombra(x, t, false); for (const x of m.cosas || []) addCosa(x, t, false);
       if (m.obel) { S.tz.obel = m.obel; INTER.tierras = interactables('tierras'); }
       if (m.cofT) { S.tz.cofT = m.cofT; INTER.tierras = interactables('tierras'); }
+      if (m.secT) { S.tz.secT = m.secT; INTER.tierras = interactables('tierras'); }
       if (m.zonas) S.tz.zonas = m.zonas;
       if (MAPS[m.map]?.mundo) TZ.cargarTierras();
       if (changed || MAPS[m.map]?.mundo) resize(); // el zoom depende del tamaño del mapa: al volver de las Tierras se recalcula (si no, la vista quedaba más ancha que la plaza)
@@ -225,7 +226,14 @@ function onMsg(m) {
       const c = TZ.cofrePorId(m.i); if (m.cerrado && c) { (S.tz.cofTiembla ||= {})[m.i] = t; Audio.play('cerrar', {vol: 0.7}); break; }
       if (!m.abre || !c) break;
       S.tz.cofAbre[m.i] = t; cargarPoderFx(); brillo('nubeOro', c.x, c.y - 12, 0.8, {ms: 30}, t); trozos(c.x, c.y - 10, ['#fff3a0', '#f7c548', '#ffffff'], 16, 1);
-      Audio.play('abrir'); setTimeout(() => Audio.play('monedas', {vol: 0.7}), 260); shake(2, 160); break;
+      Audio.play('abrir'); setTimeout(() => Audio.play('moneda', {vol: 0.7}), 260); shake(2, 160); break;
+    }
+    case 'secretoT': { // un secreto encontrado: se anima, nube dorada, el sonido de secreto y la cámara tiembla
+      S.tz.secT = m.l; INTER.tierras = interactables('tierras');
+      const s = TZ.SECRETOS_TIERRAS.find((k) => k.id === m.id); if (!m.nuevo || !s) break;
+      S.tz.secEn[m.id] = t; const [fx, fy] = m.id === 'aleta' ? [s.x, s.y - 8] : [s.x, s.y - 14];
+      cargarPoderFx(); brillo('nubeOro', fx, fy, 0.9, {ms: 30}, t); trozos(fx, fy, ['#fff3a0', '#f7c548', '#ffffff'], 18, 1);
+      Audio.play('secreto'); setTimeout(() => Audio.play('moneda', {vol: 0.7}), 420); shake(3, 220); break;
     }
     case 'campoLibre': { const me = meP(), c = TZ.CAMPOS.find((k) => k.id === m.id); if (c && me && Math.hypot(me.x - c.x, me.y - c.y) < 300) { Audio.play('victoria', {vol: 0.5}); const cf = TZ.COFRES.find((k) => k.campo === c.id); if (cf) trozos(cf.x, cf.y - 10, ['#fff3a0', '#f7c548'], 12, 0.9); } break; }
     case 'cofreTa': { const c = TZ.cofrePorId(m.i); if (c && m.id !== S.me) trozos(c.x, c.y - 10, ['#fff3a0', '#f7c548'], 6, 0.6); break; }
@@ -1554,7 +1562,7 @@ function interactables(map) {
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
   if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
-  if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel, S.tz?.cofT));
+  if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel, S.tz?.cofT, S.tz?.secT));
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
   return list;
 }
@@ -2572,6 +2580,7 @@ function interact(it) {
   else if (it.kind === 'obelisco') { if (!S.tz.obel.includes(it.o.id)) send({t: 'obelisco', i: it.o.id}); else openSheet('viaje'); }
   else if (it.kind === 'santuario') send({t: 'santuario', i: it.i});
   else if (it.kind === 'cofreT') send({t: 'cofreT', i: it.i});
+  else if (it.kind === 'secretoT') send({t: 'secretoT', id: it.id});
   else if (it.kind === 'fragmento') {
     const antes = S.tz.leidos.size; S.tz.leidos = TZ.leerFragmento(it.f.id); INTER.tierras = interactables('tierras'); escribirFragmento(it.f.txt, `fragmento ${S.tz.leidos.size} de 8`);
     if (antes === 7 && S.tz.leidos.size === 8) S.tz.recuerdo = 1; // el último: al cerrar el pergamino, las Tierras se acuerdan de ti

@@ -83,6 +83,14 @@ export const COFRE_CAMPO = {monedas: [24, 36], xp: 45, objeto: 1, cosas: ['pocio
 export const COFRES_ESCONDIDOS = [[2153, 1580], [2238, 1911], [1710, 1952], [931, 1836], [194, 2261], [225, 1648], [298, 236], [254, 623],
   [1257, 1061], [2599, 1142], [3025, 1378], [2407, 2268], [2855, 841], [2407, 383], [1621, 693]].map(([x, y], id) => ({id, x, y}));
 export const COFRE_ESC = {monedas: [10, 18], xp: 20, objeto: 0.45, cosas: ['pocion_roja', 'pocion_verde', 'mineral', 'madera', 'hierba_bruma'], cerca: 30};
+// Los cuatro secretos: sin cartel ni pista. (x, y) es donde se dibuja; (bx, by) donde hay que pararse. Una vez por persona, para siempre.
+export const SECRETOS_TIERRAS = [
+  {id: 'comedor', x: 210, y: 1300, bx: 210, by: 1312, premio: 'tazon'},     // una mesa de oficina con su almuerzo, perdida en la bruma
+  {id: 'reloj', x: 960, y: 2280, bx: 960, by: 2292, premio: 'trebol'},      // un reloj de control con su tarjeta, en medio del cementerio
+  {id: 'madriguera', x: 2010, y: 2030, bx: 2000, by: 2048, premio: 'llave_bronce'}, // un hoyo junto a la fogata: algo vive ahí
+  {id: 'aleta', x: 2620, y: 1995, bx: 2601, by: 2048, premio: 'diamante'},  // una aleta que da vueltas en el lago; se ve desde la orilla
+];
+export const SECRETO = {monedas: [12, 16], xp: 60, cerca: 34};
 
 // Fragmentos de historia: piedras con letras que alguien dejó. Ocho en todo el mundo.
 export const FRAGMENTOS = [
