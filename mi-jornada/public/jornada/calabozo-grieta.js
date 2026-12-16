@@ -30,7 +30,10 @@ export const EFECTOS = {bomba: [0, 0, 16, 24], roca: [32, 0, 21, 21], rocaG: [54
 const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 
 // Fondo de una sala: piso, muro de arriba, bordes, adornos y las lenguas de piso de las puertas. sal = {n, s, e, o} (las que hay).
-export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48) {
+// pu: dónde está cada puerta ({n, s}: su x; {o, e}: su y). Sin pu, al medio de cada lado, como en la sala de siempre.
+const puertasAlMedio = (W, H) => ({n: W / 2, s: W / 2, o: (40 + H) / 2, e: (40 + H) / 2});
+export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48, pu = null) {
+  pu = pu || puertasAlMedio(W, H);
   const M = MUNDOS[mundo], P = PIEZAS[mundo], r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
@@ -41,7 +44,7 @@ export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 
     else { g.fillStyle = M.piso[0]; g.fillRect(x0, y0, x1 - x0, y1 - y0); for (let i = 0, n = ((x1 - x0) * (y1 - y0)) / 90; i < n; i++) { g.fillStyle = M.piso[1 + (r() < 0.7 ? 0 : 1)]; g.fillRect(Math.floor(x0 + r() * (x1 - x0 - 2)), Math.floor(y0 + r() * (y1 - y0 - 1)), r() < 0.5 ? 2 : 1, 1); } }
   };
   piso(16, T, W - 16, H - 16);
-  if (P.camino) { const q = P.camino[0]; for (let y = T; y < H - 16; y += q[3]) g.drawImage(img, q[0], q[1], q[2], Math.min(q[3], H - 16 - y), 168, y, q[2], Math.min(q[3], H - 16 - y)); for (let x = 16; x < W - 16; x += q[2]) g.drawImage(img, q[0], q[1], Math.min(q[2], W - 16 - x), q[3], x, 116, Math.min(q[2], W - 16 - x), q[3]); }
+  if (P.camino) { const q = P.camino[0]; for (let y = T; y < H - 16; y += q[3]) g.drawImage(img, q[0], q[1], q[2], Math.min(q[3], H - 16 - y), pu.n - 24, y, q[2], Math.min(q[3], H - 16 - y)); for (let x = 16; x < W - 16; x += q[2]) g.drawImage(img, q[0], q[1], Math.min(q[2], W - 16 - x), q[3], x, pu.o - 16, Math.min(q[2], W - 16 - x), q[3]); }
   // muro de arriba en capas, con sus juntas
   let y = 0; for (const [h, col] of M.muro) { g.fillStyle = col; g.fillRect(0, y, W, h); y += h; }
   if (M.junta) { const [col, paso, y0, alto] = M.junta; g.fillStyle = col; for (let x = 8 + Math.floor(r() * 8); x < W; x += paso) g.fillRect(x, y0, 1, alto); }
@@ -51,17 +54,18 @@ export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 
   g.fillStyle = M.filo; g.fillRect(15, T, 1, H - T - 16); g.fillRect(W - 16, T, 1, H - T - 16); g.fillRect(16, H - 16, W - 32, 1);
   for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${(0.3 * (1 - i / 6)).toFixed(2)})`; g.fillRect(16 + i, T, 1, H - T - 16); g.fillRect(W - 17 - i, T, 1, H - T - 16); }
   // adornos del suelo (planos, no estorban): lejos de las puertas y del centro
-  const libre = (x, y, w, h) => !(Math.abs(x + w / 2 - 192) < 40 && (y < 90 || y + h > 176)) && !(Math.abs(y + h / 2 - 132) < 34 && (x < 60 || x + w > W - 60)) && Math.hypot(x + w / 2 - 192, y + h / 2 - 132) > 50;
-  const nS = 3 + Math.floor(r() * 5), puestos = [];
+  const libre = (x, y, w, h) => !(Math.abs(x + w / 2 - pu.n) < 40 && y < 90) && !(Math.abs(x + w / 2 - pu.s) < 40 && y + h > H - 48)
+    && !(Math.abs(y + h / 2 - pu.o) < 34 && x < 60) && !(Math.abs(y + h / 2 - pu.e) < 34 && x + w > W - 60) && Math.hypot(x + w / 2 - W / 2, y + h / 2 - (40 + H) / 2) > 50;
+  const area = (W * H) / (384 * 224), nS = Math.round((3 + Math.floor(r() * 5)) * area), puestos = []; // una pieza más grande lleva más adornos
   const choca = (x, y, w, h) => puestos.some(([a, b, c, d]) => x < a + c + 6 && a < x + w + 6 && y < b + d + 6 && b < y + h + 6);
-  for (let i = 0, k = 0; i < nS && k < 60; k++) { const q = P.suelo[Math.floor(r() * P.suelo.length)], x = 24 + r() * (W - 48 - q[2]), yy = T + 14 + r() * (H - T - 34 - q[3]); if (libre(x, yy, q[2], q[3]) && !choca(x, yy, q[2], q[3])) { puestos.push([x, yy, q[2], q[3]]); g.globalAlpha = 0.95; pz(q, x, yy); g.globalAlpha = 1; i++; } }
+  for (let i = 0, k = 0; i < nS && k < 60 * area; k++) { const q = P.suelo[Math.floor(r() * P.suelo.length)], x = 24 + r() * (W - 48 - q[2]), yy = T + 14 + r() * (H - T - 34 - q[3]); if (libre(x, yy, q[2], q[3]) && !choca(x, yy, q[2], q[3])) { puestos.push([x, yy, q[2], q[3]]); g.globalAlpha = 0.95; pz(q, x, yy); g.globalAlpha = 1; i++; } }
   // adornos altos contra el muro de arriba (detrás de todo): nunca tapan la puerta de arriba
-  const xs = []; for (let x = 18; x < W - 18;) { const q = P.fondo[Math.floor(r() * P.fondo.length)]; if (x + q[2] > W - 16) break; if (sal.n !== undefined && x + q[2] > 166 && x < 218) { x = 218; continue; } if (r() < 0.78) xs.push([q, x]); x += q[2] + 2 + Math.floor(r() * 14); }
+  const xs = []; for (let x = 18; x < W - 18;) { const q = P.fondo[Math.floor(r() * P.fondo.length)]; if (x + q[2] > W - 16) break; if (sal.n !== undefined && x + q[2] > pu.n - 26 && x < pu.n + 26) { x = pu.n + 26; continue; } if (r() < 0.78) xs.push([q, x]); x += q[2] + 2 + Math.floor(r() * 14); }
   for (const [q, x] of xs) pz(q, x, T + 10 - q[3]);
   // puertas: lengua de piso hacia afuera
-  if (sal.n !== undefined) { piso(176, 22, 208, T); for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(176, 22 + i, 32, 1); } g.fillStyle = M.filo; g.fillRect(175, 22, 1, T - 22); g.fillRect(208, 22, 1, T - 22); }
-  if (sal.s !== undefined) { g.fillStyle = M.negro; g.fillRect(176, H - 16, 32, 16); piso(178, H - 16, 206, H); }
-  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 16; piso(x, 116, x + 16, 148); g.fillStyle = M.filo; g.fillRect(x, 115, 16, 1); g.fillRect(x, 148, 16, 1); }
+  if (sal.n !== undefined) { const n = pu.n; piso(n - 16, 22, n + 16, T); for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(n - 16, 22 + i, 32, 1); } g.fillStyle = M.filo; g.fillRect(n - 17, 22, 1, T - 22); g.fillRect(n + 16, 22, 1, T - 22); }
+  if (sal.s !== undefined) { const sx = pu.s; g.fillStyle = M.negro; g.fillRect(sx - 16, H - 16, 32, 16); piso(sx - 14, H - 16, sx + 14, H); }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 16, py = pu[d]; piso(x, py - 16, x + 16, py + 16); g.fillStyle = M.filo; g.fillRect(x, py - 17, 16, 1); g.fillRect(x, py + 16, 16, 1); }
   return c;
 }
 // Pilares de la sala (estorban): una pieza alta del mundo con los pies en (x, y).
@@ -69,14 +73,14 @@ export function pilar(ctx, img, mundo, x, y, i) {
   const P = PIEZAS[mundo].pilar, q = P[i % P.length];
   ctx.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x - q[2] / 2), Math.round(y - q[3] + 3), q[2], q[3]);
 }
-// Reja de las puertas cerradas, del color del filo de cada mundo.
-export function rejas(ctx, mundo, sal, k, W = 384, H = 224) {
-  if (k <= 0) return; ctx.fillStyle = MUNDOS[mundo].filo;
+// Reja de las puertas cerradas, del color del filo de cada mundo. pu: como en pintarSala.
+export function rejas(ctx, mundo, sal, k, W = 384, H = 224, pu = null) {
+  if (k <= 0) return; ctx.fillStyle = MUNDOS[mundo].filo; pu = pu || puertasAlMedio(W, H);
   for (const d of Object.keys(sal)) {
     if (sal[d] === undefined) continue;
-    if (d === 'n') for (let i = 179; i < 206; i += 5) ctx.fillRect(i, 22, 2, Math.round(26 * k));
-    else if (d === 's') for (let i = 179; i < 206; i += 5) ctx.fillRect(i, H - 16, 2, Math.round(16 * k));
-    else { const x = d === 'o' ? 0 : W - 16; for (let i = 118; i < 147; i += 5) ctx.fillRect(d === 'o' ? x : x + 16 - Math.round(16 * k), i, Math.round(16 * k), 2); }
+    if (d === 'n') for (let i = pu.n - 13; i < pu.n + 14; i += 5) ctx.fillRect(i, 22, 2, Math.round(26 * k));
+    else if (d === 's') for (let i = pu.s - 13; i < pu.s + 14; i += 5) ctx.fillRect(i, H - 16, 2, Math.round(16 * k));
+    else { const x = d === 'o' ? 0 : W - 16; for (let i = pu[d] - 14; i < pu[d] + 15; i += 5) ctx.fillRect(d === 'o' ? x : x + 16 - Math.round(16 * k), i, Math.round(16 * k), 2); }
   }
 }
 
