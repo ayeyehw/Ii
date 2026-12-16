@@ -94,6 +94,9 @@ export function cargarTierras() {
 const esBestia = (k) => !!SOMBRAS[k]?.prep;
 const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFRES.find((c) => c.id === i);
 export {esBestia, COFRES, cofrePorId, CAMPOS, SECRETOS_TIERRAS};
+// La Grieta y la Guarida esperan su visto bueno: en el juego publicado no se ven; con ?prueba sí (para revisarlas).
+const PRUEBA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('prueba');
+const ENTRADAS = DUNGEONS.filter((d) => PRUEBA || !(d.grieta || d.guarida));
 const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
 const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
@@ -253,7 +256,7 @@ export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recR
 // ---------- lugares: entradas, obeliscos, santuarios, fragmentos ----------
 export function lugares(leidos, obel, cofT, secT) {
   const l = [];
-  for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
+  for (const d of ENTRADAS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
   for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'estrellita', rect: [o.x - 10, o.y - 40, 20, 42]});
   for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Descansar', icon: 'amor', rect: [s.x - 24, s.y - 24, 48, 28]});
   for (const c of COFRES) if (!cofT?.includes(c.id)) l.push({kind: 'cofreT', i: c.id, x: c.x, y: c.y + 8, label: 'Abrir', icon: 'estrellita', rect: [c.x - 11, c.y - 22, 22, 24]});
@@ -264,7 +267,7 @@ export function lugares(leidos, obel, cofT, secT) {
 // Objetos con profundidad que no son del atlas: se agregan a la lista ordenada de plaza.js.
 export function objetosTierras(lista, vista, t, ctx, estado) {
   const [vx, vy, vw, vh] = vista, dentro = (x, y, m) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m + 40;
-  for (const d of DUNGEONS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarEntrada(ctx, d, t)});
+  for (const d of ENTRADAS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarEntrada(ctx, d, t)});
   for (const o of OBELISCOS) if (dentro(o.x, o.y, 40)) lista.push({y: o.y, fn: () => dibujarObelisco(ctx, o, t, estado.obel?.includes(o.id))});
   for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
   for (const c of COFRES) if (dentro(c.x, c.y, 30)) lista.push({y: c.y, fn: () => dibujarCofre(ctx, c, t, estado.cofT?.includes(c.id), estado.cofAbre?.[c.id], estado.cofTiembla?.[c.id])});
@@ -535,7 +538,7 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
   ctx.save();
   // mazmorras (siempre visibles, pegadas al borde si están lejos), obeliscos descubiertos y santuarios
   const marca = (x, y, dib) => { const [ax, ay] = punto(x, y), [bx, by, borde] = enBorde(ax, ay); ctx.globalAlpha = borde ? 0.7 : 1; dib(Math.round(bx), Math.round(by)); ctx.globalAlpha = 1; };
-  for (const d of DUNGEONS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = d.color || ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
+  for (const d of ENTRADAS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = d.color || ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
   if (estado.est) marca(estado.est.x, estado.est.y, (x, y) => { const s = Math.round(3 * px), b = Math.max(1, Math.round(px)), on = Math.floor(Date.now() / 400) % 2; ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - b, y - b * 2, (s + b) * 2 + 1, b * 4 + 1); ctx.fillRect(x - b * 2, y - s - b, b * 4 + 1, (s + b) * 2 + 1); ctx.fillStyle = on ? '#fff3a0' : '#f7c548'; ctx.fillRect(x - s, y - b, s * 2 + 1, b * 2 + 1); ctx.fillRect(x - b, y - s, b * 2 + 1, s * 2 + 1); });
   for (const o of OBELISCOS) if (estado.obel?.includes(o.id)) marca(o.x, o.y, (x, y) => { const s = Math.round(2 * px); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(x - s / 2, y - s * 2, s, s * 3); });
   for (const s2 of SANTUARIOS) { const [ax, ay] = punto(s2.x, s2.y); if (Math.hypot(ax - cx, ay - cy) < R - 4) { ctx.fillStyle = BENDICIONES_MUNDO[s2.bend].color; ctx.fillRect(Math.round(ax - px), Math.round(ay - px), Math.round(2 * px), Math.round(2 * px)); } }
@@ -592,7 +595,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 8, (dormido ? 30 : 64) * pulso, '255,150,70', (dormido ? 0.2 : 0.5) * k); } // luz de fuego; en brasas, apenas
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id), c = vivo ? 0 : cer(o.x, o.y, 120); glow(o.x, o.y - 14, vivo ? 56 : 30 + 18 * c, '120,200,255', (vivo ? 0.45 : 0.16 + 0.2 * c * pulso) * k); }
   const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
-  for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(d.color || ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
+  for (const d of ENTRADAS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(d.color || ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
   fuegos ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'brasero' || kk === 'pilarFuego').map(([kk, x, y]) => [x, kk === 'brasero' ? y - 20 : y - 10]);
   for (const [x, y] of fuegos) if (ve(x, y, 40)) glow(x, y, 46 * (0.88 + 0.12 * Math.sin(t / 90 + x) * Math.sin(t / 37 + y)), '255,140,60', 0.5 * k); // el fuego titila
