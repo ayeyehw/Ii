@@ -62,6 +62,22 @@ export const BENDICIONES_MUNDO = {
   prisa: {nombre: 'Prisa del Viento', txt: 'Ruedas antes y caminas ligero.', vel: 1.15, ms: 180000, color: '#8fd3ff'},
 };
 export const SANTUARIO_ESPERA = 300000; // una vez cada cinco minutos por persona
+// Campamentos: guardias de su bioma que se quedan cerca (el que manda, élite) y un cofre que se abre solo cuando no queda
+// ninguno en pie; se llena de nuevo cada día para cada persona. Vacío, el campamento vuelve a poblarse a los CAMPO_VUELVE.
+export const CAMPOS = [
+  {id: 'forja', nombre: 'Forja del demonio', x: 1720, y: 500, guardias: ['demonio', 'brasa', 'brasa', 'demonio'], jefe: 'demonio',
+    cerco: [['pilarFuego', -62, -30], ['pilarFuego', 62, -30], ['brasero', -78, 18], ['brasero', 78, 18], ['brasero', -34, 56], ['brasero', 34, 56], ['muroBajo', -42, -64], ['muroBajo', 42, -64], ['roca', -92, -6], ['roca', 92, -6]]},
+  {id: 'perdido', nombre: 'Campamento perdido', x: 300, y: 820, guardias: ['zombiRojo', 'sangre', 'zombiRojo', 'sombra'], jefe: 'zombiRojo',
+    cerco: [['cerca', -66, -44], ['cerca', -38, -60], ['cerca', 38, -60], ['cerca', 66, -44], ['linterna', -82, 14], ['linterna', 82, 14], ['jarron', -42, 46], ['urna', -66, 40], ['jarron', 46, 42], ['pedestalRoto', 0, -74]]},
+  {id: 'fosa', nombre: 'Fosa de zombis', x: 480, y: 1440, guardias: ['zombi', 'zombi', 'calavera', 'zombiPiedra'], jefe: 'zombi',
+    cerco: [['sarcofago', 0, -74], ['candelabro', -34, -62], ['candelabro', 34, -62], ['lapida', -62, -30], ['lapida', 62, -30], ['cruz', -78, 10], ['cruz', 78, 10], ['lapida', -50, 46], ['lapida', 50, 46], ['rota', -84, 40], ['urna', 84, 40]]},
+  {id: 'fuerte', nombre: 'Fuerte orco', x: 2860, y: 1260, guardias: ['orco', 'arquero', 'orco', 'arquero', 'orco'], jefe: 'orco',
+    cerco: [['muro', -78, -72], ['muro', -46, -72], ['muro', 46, -72], ['muro', 78, -72], ['columna', -100, -40], ['columna', 100, -40], ['muroMedio', -100, 10], ['muroMedio', 100, 10], ['muroBajo', -62, 72], ['muroBajo', 62, 72], ['jarron', -30, -50], ['jarron', 30, -50]]},
+];
+export const CAMPO_VUELVE = 8 * 60000, CAMPO_CERCA = 650; // se vuelve a poblar a los 8 min, cuando alguien anda a menos de 650 px
+// el cofre de cada campamento, al norte de la fogata (ids desde 50, para no chocar con los escondidos)
+export const COFRES_CAMPO = CAMPOS.map((c, i) => ({id: 50 + i, campo: c.id, x: c.x, y: c.y - 34}));
+export const COFRE_CAMPO = {monedas: [24, 36], xp: 45, objeto: 1, cosas: ['pocion_roja', 'pocion_verde', 'pocion_azul', 'mineral', 'hierba_bruma', 'pergamino']};
 // Cofres escondidos: tres por bioma, lejos de los caminos y entre árboles o piedras. Cada persona abre cada uno una vez
 // al día (se llenan de nuevo a las 4 a. m.). Sin flechas ni avisos: se encuentran andando.
 export const COFRES_ESCONDIDOS = [[2153, 1580], [2238, 1911], [1710, 1952], [931, 1836], [194, 2261], [225, 1648], [298, 236], [254, 623],
@@ -558,6 +574,8 @@ function armar() {
   }
   // adornos chicos de prototipo (arte de CrossCode): cambian algunos de cada bioma según el lugar, sin tocar el azar del armado
   for (let i = 0; i < final.length; i++) final[i] = flora(final[i]) || final[i];
+  // los campamentos: su cerco con piezas del mismo mapa (lo que no cae en tierra firme o en un camino se salta)
+  for (const c of CAMPOS) for (const [k, dx, dy] of c.cerco) { const x = c.x + dx, y = c.y + dy; if (firme(x, y) && distCamino(x, y) >= 14) final.push([k, x, y]); }
   final.push(['arbolViejo', 1384, 1850]); // el Árbol Viejo, hito de la Pradera, con el santuario a sus pies (lo dibuja plaza-arbol.js)
   return {objects: final, recursos, fragmentos, ruinas, bruma};
 }

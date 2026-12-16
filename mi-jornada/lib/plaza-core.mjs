@@ -14,7 +14,7 @@ import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
-import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
@@ -94,7 +94,7 @@ export function cleanProfile(x, seedLook) {
     mundo: p.mundo && typeof p.mundo.d === 'string' && Number.isInteger(p.mundo.c) ? {d: p.mundo.d, c: p.mundo.c} : null,
     desm: p.desm && typeof p.desm.d === 'string' && Number.isInteger(p.desm.c) ? {d: p.desm.d, c: p.desm.c} : null, // monedas sacadas hoy desmontando
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
-    cofT: p.cofT && typeof p.cofT.d === 'string' && Array.isArray(p.cofT.l) ? {d: p.cofT.d, l: [...new Set(p.cofT.l.filter((i) => Number.isInteger(i) && i >= 0 && i < 64))]} : null, // cofres escondidos abiertos hoy
+    cofT: p.cofT && typeof p.cofT.d === 'string' && Array.isArray(p.cofT.l) ? {d: p.cofT.d, l: [...new Set(p.cofT.l.filter((i) => Number.isInteger(i) && i >= 0 && i < 100))]} : null, // cofres escondidos abiertos hoy
     obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
@@ -363,12 +363,30 @@ function tierrasStep(room, now) {
   }
   const bestias = sombrasIn(room, 'tierras');
   // se van las que quedaron lejos de todos (sin aviso de botín: solo se esfuman)
-  for (const m of bestias) if (!m.sigue && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
+  for (const m of bestias) if (!m.sigue && !m.campo && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
   // al amanecer las almas en pena se deshacen con la luz (cada una a su ritmo, en los primeros segundos del día)
   if (!esNoche(now)) for (const m of bestias) {
     if (m.k !== 'alma' || !room.sombras.has(m.id)) continue;
     if (!m.solAt) { m.solAt = now + Math.random() * ALBA_ALMAS; continue; }
     if (now >= m.solAt) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id, sol: 1}}); }
+  }
+  // campamentos: se pueblan cuando alguien se acerca (no en su cara) y, vaciados, descansan un rato
+  T.campo = T.campo || {};
+  for (const c of CAMPOS) {
+    const st = T.campo[c.id] || (T.campo[c.id] = {vuelve: 0, hay: false});
+    if (bestias.some((m) => m.campo === c.id && room.sombras.has(m.id))) { st.hay = true; continue; }
+    if (st.hay) { st.hay = false; st.vuelve = now + CAMPO_VUELVE; out.push({to: 'map', map: 'tierras', msg: {t: 'campoLibre', id: c.id}}); }
+    if (now < st.vuelve) continue;
+    const d = gente.map((q) => Math.hypot(q.x - c.x, q.y - c.y));
+    if (!d.some((v) => v < CAMPO_CERCA) || d.some((v) => v < 160)) continue;
+    c.guardias.forEach((k, i) => {
+      for (let n = 0; n < 8; n++) {
+        const a = (i / c.guardias.length + n * 0.13) * Math.PI * 2, r = 30 + (n % 3) * 12, x = Math.round(c.x + Math.cos(a) * r), y = Math.round(c.y + 8 + Math.sin(a) * r * 0.7);
+        if (!walkable('tierras', x, y)) continue;
+        const m = nuevaBestia(room, x, y, now, k, i === 0 && k === c.jefe); m.campo = c.id; st.hay = true;
+        out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}}); break;
+      }
+    });
   }
   // luna roja: al salir, aparecen todas de golpe alrededor de cada quien
   const luna = lunaRoja(now), sale = luna && !T.luna; T.luna = luna;
@@ -407,7 +425,7 @@ function tierrasStep(room, now) {
   }
   if (now < T.sig && !sale) return out;
   T.sig = now + (luna ? 600 : 1400);
-  let total = sombrasIn(room, 'tierras').length;
+  let total = sombrasIn(room, 'tierras').filter((m) => !m.campo).length; // los guardias de los campamentos van aparte
   for (const p of gente) {
     if (zonaSegura(p.x, p.y) && lejania(p) < 120) continue; // en pleno centro no se llena el mundo de gente quieta
     let cerca = sombrasIn(room, 'tierras').filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 650).length;
@@ -488,17 +506,19 @@ function santuario(room, p, i, now) {
 // Cofre escondido: de cerca, una vez al día por persona; suelta monedas, a veces algo, y da experiencia.
 const cofresHoy = (f, now) => (f.cofT && f.cofT.d === today(now) ? [...f.cofT.l] : []);
 function cofreEscondido(room, p, i, now) {
-  const c = COFRES_ESCONDIDOS[i]; if (p.map !== 'tierras' || !c || Math.hypot(p.x - c.x, p.y - c.y) > COFRE_ESC.cerca) return [];
+  const c = COFRES_ESCONDIDOS[i] || COFRES_CAMPO.find((k) => k.id === i), P = c?.campo ? COFRE_CAMPO : COFRE_ESC;
+  if (p.map !== 'tierras' || !c || Math.hypot(p.x - c.x, p.y - c.y) > COFRE_ESC.cerca) return [];
   const f = prof(room, p) || p, hoy = today(now);
   if (!f.cofT || f.cofT.d !== hoy) f.cofT = {d: hoy, l: []};
   if (f.cofT.l.includes(i)) return [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l]}}];
+  if (c.campo && [...room.sombras.values()].some((m) => m.campo === c.campo)) return [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l], cerrado: 1}}]; // con guardias en pie no se abre
   f.cofT.l.push(i);
   const out = [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l], abre: 1}}], de = [c.x, c.y];
   const suelta = (k) => { const [[x, y]] = abanico('tierras', c.x, c.y + 6, 1), sp = spawnItem(room, 'tierras', k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + DROP_VIDA; it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
-  const [a, b] = COFRE_ESC.monedas, n = a + Math.floor(Math.random() * (b - a + 1));
+  const [a, b] = P.monedas, n = a + Math.floor(Math.random() * (b - a + 1));
   for (let j = 0; j < n; j++) suelta('moneda');
-  if (Math.random() < COFRE_ESC.objeto) { const k = pick(COFRE_ESC.cosas.filter((x) => TEMPLATES[x])); if (k) suelta(k); }
-  if (p.owner) { out.push(...darXp(room, p, COFRE_ESC.xp, now)); out.push(...progreso(room, p, 'cofre', 1, now)); }
+  if (Math.random() < P.objeto) { const k = pick(P.cosas.filter((x) => TEMPLATES[x])); if (k) suelta(k); }
+  if (p.owner) { out.push(...darXp(room, p, P.xp, now)); out.push(...progreso(room, p, 'cofre', 1, now)); }
   out.push({to: 'map', map: 'tierras', msg: {t: 'cofreTa', i, id: p.id}}); // los demás ven que alguien lo abrió (un destello)
   return out;
 }

@@ -5,7 +5,7 @@ import * as core from '../lib/plaza-core.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {MAPS, SPRITES, walkable, exitAt, alcanzable, findPath} from '../lib/plaza-maps.mjs';
-import {DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, FRAGMENTOS_TIERRAS, LUGARES, SITIOS, PORTON, BRUMA, RUINAS, ARBOLES_ZONA, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
+import {CAMPOS, DUNGEONS, OBELISCOS, SANTUARIOS, RECURSOS_TIERRAS, FRAGMENTOS_TIERRAS, LUGARES, SITIOS, PORTON, BRUMA, RUINAS, ARBOLES_ZONA, zonaDe, zonaSegura, lunaRoja, LUNA_CADA, LUNA_DURA} from '../lib/plaza-tierras.mjs';
 import {pisable, sueloEn, SUELO, distCamino, PUENTES, TERRENO} from '../lib/tierras-geo.mjs';
 
 const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
@@ -514,10 +514,11 @@ test('nada que choque queda en agua, roca o lava (salvo la torre hundida)', () =
   assert.ok(MAPS.tierras.objects.some(([k, x, y]) => k === 'torre' && x === 2540 && y === 1515), 'la torre hundida en su lugar');
 });
 
-test('los sitios reservados y los caminos quedan despejados', () => {
+test('los sitios reservados y los caminos quedan despejados (salvo el cerco de cada campamento)', () => {
+  const cerco = new Set(CAMPOS.flatMap((c) => c.cerco.map(([k, dx, dy]) => `${k},${c.x + dx},${c.y + dy}`)));
   for (const [k, x, y] of MAPS.tierras.objects) {
     if (!choca(k)) continue;
-    for (const s of SITIOS) if (s.r) assert.ok(Math.hypot(x - s.x, y - s.y) >= s.r, `${k} ${x},${y} en el sitio ${s.id}`);
+    for (const s of SITIOS) if (s.r && !cerco.has(`${k},${x},${y}`)) assert.ok(Math.hypot(x - s.x, y - s.y) >= s.r, `${k} ${x},${y} en el sitio ${s.id}`);
     if (!(k === 'columna' && sueloEn(x, y) === SUELO.CALZADA)) assert.ok(distCamino(x, y) >= 14, `${k} ${x},${y} en un camino`);
   }
 });
