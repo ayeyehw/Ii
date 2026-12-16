@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {tramoGuarida, miembrosDe} from '../lib/plaza-guarida.mjs';
+import {tramoGuarida, miembrosDe, despiertan, enVista, VISTA, VECINO} from '../lib/plaza-guarida.mjs';
 import {geoSala, puertas} from '../lib/plaza-salas.mjs';
 import {generarPiso, semillaPiso, minPiso} from '../lib/plaza-descenso.mjs';
 import {MIN_SALA, MIN_JEFE, MIN_PACK} from '../lib/plaza-calabozo.mjs';
@@ -56,4 +56,25 @@ test('piso 21 es el tramo 1; los pisos 22 a 24 siguen como hoy', () => {
 test('minPiso del tramo 1: la pelea, un mínimo por grupo dormido y la Flor', () => {
   assert.equal(MIN_PACK, 3000);
   for (const s of [1, 77, 4242]) assert.equal(minPiso(s, 21), MIN_SALA + generarPiso(s, 21).salas[1].packs.length * MIN_PACK + MIN_JEFE);
+});
+test('grupos dormidos: despierta el tocado y sus vecinos en cadena, no los lejanos', () => {
+  const packs = [{x: 0, y: 0}, {x: 150, y: 0}, {x: 300, y: 50}, {x: 700, y: 0}];
+  assert.deepEqual([...despiertan(packs, new Set(), [0])].sort(), [0, 1, 2]);
+  assert.deepEqual([...despiertan(packs, new Set(), [3])], [3]);
+  assert.deepEqual([...despiertan(packs, new Set([3]), [])], [3]);
+  assert.equal(VECINO, 200);
+});
+test('grupos dormidos: la vista alcanza 150 px', () => {
+  const m = [{x: 0, y: 0}, {x: 40, y: 0}];
+  assert.equal(enVista(m, [{x: 189, y: 0}]), true); assert.equal(enVista(m, [{x: 191, y: 0}]), false);
+  assert.equal(enVista(m, [{x: 999, y: 0}, {x: -100, y: 0}]), true); assert.equal(VISTA, 150);
+});
+test('grupos dormidos: nadie te ve al llegar al pasillo, y cada versión tiene una pareja de vecinos', () => {
+  const parejas = new Map();
+  for (const s of SEMILLAS) {
+    const p = tramoGuarida(s, 1).salas[1], g = geoSala(p), llegas = [{x: g.pu.o.x + 26, y: g.pu.o.y}];
+    for (const pk of p.packs) assert.equal(enVista(miembrosDe(pk), llegas), false, JSON.stringify(pk));
+    parejas.set(p.w, p.packs.flatMap((a, i) => p.packs.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) <= VECINO)).length);
+  }
+  assert.deepEqual([...parejas.values()], [1, 1]);
 });

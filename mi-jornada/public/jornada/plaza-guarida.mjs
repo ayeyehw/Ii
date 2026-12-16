@@ -8,6 +8,21 @@ import {azar, geoSala} from './plaza-salas.mjs';
 const OFS = [[0, 0], [-22, 12], [22, 12], [0, 26]];
 export const miembrosDe = (pack) => [...pack.k].map((k, i) => ({k, x: pack.x + OFS[i][0], y: pack.y + OFS[i][1]}));
 
+// Grupos dormidos del pasillo: esperan quietos. Un grupo despierta cuando alguien entra en su vista (VISTA px de
+// cualquiera de sus miembros), cuando le pegan o cuando despierta un grupo vecino (centros a VECINO px o menos, en cadena).
+export const VISTA = 150, VECINO = 200;
+export const enVista = (miembros, jugadores, r = VISTA) => miembros.some((m) => jugadores.some((j) => Math.hypot(m.x - j.x, m.y - j.y) <= r));
+// Los despiertos de antes, los tocados ahora y todos los que se alcanzan desde un tocado saltando de vecino en vecino.
+export function despiertan(centros, despiertos, toques) {
+  const out = new Set(despiertos), visto = new Set(), cola = [];
+  for (const i of toques) if (!visto.has(i)) { visto.add(i); cola.push(i); }
+  while (cola.length) {
+    const i = cola.shift(); out.add(i);
+    centros.forEach((c, j) => { if (!visto.has(j) && Math.hypot(c.x - centros[i].x, c.y - centros[i].y) <= VECINO) { visto.add(j); cola.push(j); } });
+  }
+  return out;
+}
+
 // «las celdas de 3×2 desde [x, y]»: el formato de 16×16 de las grietas de siempre, fila por fila
 const celdas = (x, y, nx, ny) => { const out = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([x + 16 * i, y + 16 * j]); return out; };
 
