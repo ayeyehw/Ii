@@ -284,3 +284,53 @@ export function dibujarTele(ctx, img, x, y, t, pisando = 0) {
   ctx.fillRect(Math.round(x - 4), Math.round(y - 4), 8, 8); ctx.fillRect(Math.round(x - 1), Math.round(y - 10 - 10 * pisando), 2, Math.round(8 + 10 * pisando));
   ctx.restore();
 }
+
+// turista zanahoria (hoja karotto de CrossCode, cuadros de 56×56, pies abajo al centro; la hoja mira a la derecha)
+const TC = (c, f) => [c * 56, f * 56, 56, 56];
+export const TURISTA = {
+  anda: [0, 1, 2, 3, 4, 5, 6, 7].map((c) => TC(c, 1)),
+  foto: [TC(0, 5), TC(0, 3)],           // levanta la cámara y la tiene al ojo
+  lanza: [0, 1, 2, 3].map((c) => TC(c, 4)),
+  mira: [5, 6, 7].map((c) => TC(c, 4)), // el catalejo grande al hombro
+  hurt: TC(1, 3),
+};
+export const TUR_MS = {foto: 700, flash: 260, lanza: 420, mira: 700, tras: 300};
+export function dibujarTurista(ctx, img, m, t) {
+  if (!img) return;
+  const T = TURISTA, e = t - m.t;
+  let q, brilla = false;
+  if (m.hurt && t - m.hurt < 160 && !m.muerto) q = T.hurt;
+  else if (m.st === 'foto') { q = T.foto[0]; brilla = true; }
+  else if (m.st === 'flash') q = T.foto[1];
+  else if (m.st === 'lanza') q = T.lanza[Math.min(3, Math.floor(e / (TUR_MS.lanza / 4)))];
+  else if (m.st === 'mira') q = T.mira[Math.min(2, Math.floor(e / 160))];
+  else if (m.st === 'tras') q = T.mira[2];
+  else q = m.mueve ? T.anda[Math.floor((t + (m.fase || 0)) / 90) % 8] : T.anda[0];
+  if (m.st === 'mira' && !m.muerto) { // aviso del catalejo: una línea larga que parpadea
+    const al = 0.35 + 0.3 * Math.sin(t / 50), a = m.apuntaA || 0;
+    ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al.toFixed(2)})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(m.x, m.y - 14); ctx.lineTo(m.x + Math.cos(a) * 320, m.y - 14 + Math.sin(a) * 320); ctx.stroke(); ctx.restore();
+  }
+  ctx.save();
+  if (m.naciendo) ctx.globalAlpha = Math.min(1, (t - m.naciendo) / 450);
+  if (m.muerto) ctx.globalAlpha = Math.max(0, 1 - (t - m.muerto) / 420);
+  if (m.hurt && t - m.hurt < 90) ctx.filter = 'brightness(2.2)';
+  else if (m.dormido) ctx.filter = 'brightness(0.8)';
+  const [qx, qy, qw, qh] = q, x = Math.round(m.x), y = Math.round(m.y);
+  if (m.izq) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, qx, qy, qw, qh, -28, y - 55, qw, qh); }
+  else ctx.drawImage(img, qx, qy, qw, qh, x - 28, y - 55, qw, qh);
+  ctx.restore();
+  if (brilla && !m.muerto) { // el destello de la cámara antes del flash: crece y parpadea
+    const k = Math.min(1, e / TUR_MS.foto), lx = x + (m.izq ? -12 : 12), ly = y - 34;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.4 + 0.6 * k) * (Math.floor(t / 70) % 2 ? 1 : 0.6);
+    ctx.fillStyle = '#fff6d0'; const r = 1 + Math.round(k * 3);
+    ctx.fillRect(lx - r, ly, r * 2 + 1, 1); ctx.fillRect(lx, ly - r, 1, r * 2 + 1); ctx.fillRect(lx - 1, ly - 1, 3, 3); ctx.restore();
+  }
+}
+// lo que tira la turista en arco: cae donde estabas, con su sombra en el suelo
+export function dibujarLanzado(ctx, mk, t) {
+  const k = Math.min(1, (t - mk.t0) / mk.dur), x = mk.ox + (mk.x - mk.ox) * k, y0 = mk.oy + (mk.y - mk.oy) * k, y = y0 - Math.sin(k * Math.PI) * 46;
+  ctx.fillStyle = '#3b2a22'; ctx.fillRect(Math.round(x) - 3, Math.round(y) - 6, 6, 6);
+  ctx.fillStyle = '#e88a3a'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 5, 4, 4);
+  ctx.fillStyle = '#5fb04a'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 8, 2, 2);
+}
