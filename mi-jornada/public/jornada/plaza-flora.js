@@ -61,8 +61,9 @@ export function dibujar(ctx, o, t) {
   if (img) ctx.drawImage(img, sx, sy, w, h, x - Math.round(w / 2), y - h, w, h);
   if ((o.k === 'spLinterna' || o.k === 'spPoste') && esNoche(Date.now())) { // de noche la boca de la linterna alumbra
     const k = 0.5 + 0.5 * Math.sin(t / 700 + x), ly = y - (o.k === 'spLinterna' ? 15 : 50);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.16 + k * 0.08; ctx.fillStyle = '#c86cff';
-    ctx.beginPath(); ctx.ellipse(x, ly, 13, 10, 0, 0, 7); ctx.fill(); ctx.restore();
+    const g = ctx.createRadialGradient(x, ly, 0, x, ly, 16); g.addColorStop(0, 'rgba(200,108,255,.5)'); g.addColorStop(1, 'rgba(200,108,255,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + k * 0.3; ctx.fillStyle = g;
+    ctx.fillRect(x - 16, ly - 16, 32, 32); ctx.restore();
   }
   return true;
 }
