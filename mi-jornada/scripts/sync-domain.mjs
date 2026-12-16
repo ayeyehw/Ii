@@ -25,3 +25,4 @@ copyFileSync('lib/plaza-poderes.mjs','public/jornada/plaza-poderes.mjs');
 copyFileSync('lib/casa-core.mjs','public/jornada/casa-core.mjs');
 copyFileSync('lib/plaza-casas.mjs', 'public/jornada/plaza-casas.mjs');
 copyFileSync('lib/plaza-mascotas.mjs','public/jornada/plaza-mascotas.mjs');
+copyFileSync('lib/plaza-cliente.mjs','public/jornada/plaza-cliente.mjs');

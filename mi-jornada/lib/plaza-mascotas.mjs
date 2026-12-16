@@ -76,3 +76,34 @@ export function cuadroMascota(m, t) {
   const col = m.moving ? (largo ? 4 + (Math.floor(t / 110) % 4) : Math.floor(t / 110) % M.n) : largo ? Math.floor(t / 220) % 4 : 0;
   return [fila, col, m.face === 3];
 }
+
+// ---------- el olfato (Tierras) ----------
+// Cerca de algo escondido (un cofre sin abrir hoy, un secreto que no has hallado, un cristal callado) tu mascota
+// se adelanta un poco hacia allá, mira hacia el lugar y escarba. No hay flecha ni aviso: hay que mirarla.
+// lejos: desde dónde lo huele; correa: cuánto se aparta de ti; ganas: 0 (apenas) a 1 (lo tiene encima).
+export const OLFATO = {lejos: 150, correa: 46, junto: 14};
+export function pistaCercana(x, y, pistas) {
+  let mejor = null, md = OLFATO.lejos;
+  for (const p of pistas || []) { const d = Math.hypot(p.x - x, p.y - y); if (d < md) { md = d; mejor = p; } }
+  return mejor && {x: mejor.x, y: mejor.y, d: md, ganas: 1 - md / OLFATO.lejos};
+}
+// Hasta dónde se adelanta: por la línea que va de ti a la pista, sin pasar la correa ni pisar la pista.
+export function puntoOlfato(x, y, pista) {
+  const dx = pista.x - x, dy = pista.y - y, d = Math.hypot(dx, dy) || 1, a = Math.max(0, Math.min(OLFATO.correa, d - OLFATO.junto));
+  return {x: x + (dx / d) * a, y: y + (dy / d) * a};
+}
+// Como seguir(), pero con una pista: va a su punto, se para y escarba mirando hacia ella (m.escarba = ganas).
+export function olfatear(m, x, y, pista, dt) {
+  if (!pista) { m.escarba = 0; return seguir(m, x, y, dt); }
+  const o = puntoOlfato(x, y, pista), dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy);
+  if (Math.hypot(x - m.x, y - m.y) > LEJOS) { m.x = x - 14; m.y = y + 4; }
+  if (d > 3) {
+    const paso = Math.min(d, Math.min(200, 50 + d * 3) * dt);
+    m.x += (dx / d) * paso; m.y += (dy / d) * paso; m.moving = true; m.escarba = 0;
+    m.face = Math.abs(dx) > Math.abs(dy) * 1.2 ? (dx > 0 ? 1 : 3) : dy > 0 ? 0 : 2;
+  } else {
+    const px = pista.x - m.x, py = pista.y - m.y;
+    m.moving = false; m.escarba = pista.ganas; m.face = Math.abs(px) > Math.abs(py) * 1.2 ? (px > 0 ? 1 : 3) : py > 0 ? 0 : 2;
+  }
+  return m;
+}
