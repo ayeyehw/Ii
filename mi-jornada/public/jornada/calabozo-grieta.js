@@ -1,0 +1,81 @@
+// La Grieta de los Mundos: el arte de cada piso. Cada piso cruza un mundo de otro juego (arte temporal, solo para
+// prototipar; ver calabozo/grieta/LEEME.md): el Rombo y las Arenas de CrossCode, el Bosque Escarlata de Deltarune y
+// la Nieve de Omori. El fondo de cada sala se pinta una vez (piso, muro, bordes y adornos) y se guarda.
+// Al final espera la Fuente Oscura (Deltarune), el jefe.
+
+// Recortes de cada hoja calabozo/grieta/<mundo>.png: [x, y, ancho, alto]. Las arma scripts/grieta-hojas (fuera del repo).
+export const PIEZAS = {"rombo": {"piso": [[0, 0, 16, 16], [17, 0, 16, 16]], "fondo": [[34, 0, 31, 36], [66, 0, 22, 70], [89, 0, 54, 82], [144, 0, 42, 85], [187, 0, 23, 45], [211, 0, 21, 48], [233, 0, 30, 66]], "suelo": [[264, 0, 15, 26], [280, 0, 14, 32], [295, 0, 12, 32], [308, 0, 11, 12]], "pilar": [[320, 0, 22, 66]]}, "arenas": {"piso": [[0, 0, 32, 32], [33, 0, 32, 32]], "camino": [[66, 0, 48, 32]], "fondo": [[115, 0, 24, 92], [140, 0, 24, 61], [165, 0, 23, 28], [189, 0, 19, 30], [209, 0, 23, 30], [233, 0, 24, 29], [258, 0, 14, 29], [273, 0, 16, 20], [290, 0, 32, 31], [323, 0, 14, 29]], "suelo": [[338, 0, 25, 20], [364, 0, 31, 22], [396, 0, 17, 13], [414, 0, 22, 16], [437, 0, 21, 17], [459, 0, 17, 37], [477, 0, 27, 29], [0, 93, 20, 35], [21, 93, 14, 31]], "pilar": [[36, 93, 23, 31], [60, 93, 23, 28]]}, "escarlata": {"fondo": [[0, 0, 70, 82], [71, 0, 70, 82], [142, 0, 112, 63], [368, 0, 103, 91], [0, 0, 70, 82], [368, 0, 103, 91]], "suelo": [[83, 92, 37, 30], [121, 92, 37, 25], [159, 92, 16, 16]], "pilar": [[176, 92, 58, 44]]}, "nieve": {"fondo": [[0, 0, 61, 60], [62, 0, 61, 60], [124, 0, 61, 60], [186, 0, 32, 59], [219, 0, 32, 59], [252, 0, 32, 59], [285, 0, 58, 54], [344, 0, 61, 60], [406, 0, 61, 60], [468, 0, 20, 36]], "suelo": [[0, 61, 25, 23], [26, 61, 28, 21], [55, 61, 25, 32], [81, 61, 30, 28], [112, 61, 30, 28], [143, 61, 30, 28]], "pilar": [[174, 61, 40, 51]]}};
+
+// Colores de cada mundo. muro: capas del muro de arriba [alto, color]; junta: líneas del muro cada tanto.
+export const MUNDOS = {
+  rombo: {nombre: 'El Rombo', luz: '#9fd8ff', negro: '#0d1220', borde: '#1a2238', filo: '#3fb6ff',
+    muro: [[6, '#0d1220'], [2, '#1a2238'], [2, '#3fb6ff'], [22, '#e8edf3'], [2, '#b9c4d3'], [2, '#7aa0c4'], [12, '#2a3248']], junta: ['#c9d3e0', 24, 10, 22]},
+  arenas: {nombre: 'Las Arenas de Bakii', luz: '#ffd08a', negro: '#1c0f08', borde: '#6b3f22', filo: '#e0a85c',
+    muro: [[6, '#2a160c'], [3, '#6b3f22'], [9, '#e0a85c'], [3, '#b0723c'], [9, '#c98d4a'], [3, '#9a5f30'], [9, '#d79a52'], [6, '#7a4524']], junta: ['#a8692f', 32, 18, 9]},
+  escarlata: {nombre: 'El Bosque Escarlata', luz: '#ff6a8a', negro: '#050208', borde: '#22061a', filo: '#a01a64', piso: ['#851053', '#6a0c42', '#a01a64'],
+    muro: [[30, '#050208'], [6, '#12030c'], [6, '#22061a'], [6, '#3a0a2a']], junta: null},
+  nieve: {nombre: 'La Montaña de Nieve', luz: '#d9e8ff', negro: '#3c4f7a', borde: '#8fb3d9', filo: '#ffffff', piso: ['#ebf4ff', '#d6e6fb', '#ffffff'],
+    muro: [[6, '#ffffff'], [2, '#e6f2ff'], [14, '#b9d7f2'], [2, '#e6f2ff'], [12, '#a3c6ea'], [6, '#8fb3d9'], [6, '#7a9fcb']], junta: ['#cfe3f7', 40, 8, 26]},
+};
+const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
+
+// Fondo de una sala: piso, muro de arriba, bordes, adornos y las lenguas de piso de las puertas. sal = {n, s, e, o} (las que hay).
+export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48) {
+  const M = MUNDOS[mundo], P = PIEZAS[mundo], r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
+  g.fillStyle = M.negro; g.fillRect(0, 0, W, H);
+  // piso
+  const piso = (x0, y0, x1, y1) => {
+    if (P.piso) { const t = P.piso[0], tw = t[2], th = t[3]; for (let y = y0; y < y1; y += th) for (let x = x0; x < x1; x += tw) { const q = P.piso[r() < 0.8 ? 0 : P.piso.length - 1]; g.drawImage(img, q[0], q[1], Math.min(tw, x1 - x), Math.min(th, y1 - y), x, y, Math.min(tw, x1 - x), Math.min(th, y1 - y)); } }
+    else { g.fillStyle = M.piso[0]; g.fillRect(x0, y0, x1 - x0, y1 - y0); for (let i = 0, n = ((x1 - x0) * (y1 - y0)) / 90; i < n; i++) { g.fillStyle = M.piso[1 + (r() < 0.7 ? 0 : 1)]; g.fillRect(Math.floor(x0 + r() * (x1 - x0 - 2)), Math.floor(y0 + r() * (y1 - y0 - 1)), r() < 0.5 ? 2 : 1, 1); } }
+  };
+  piso(16, T, W - 16, H - 16);
+  if (P.camino) { const q = P.camino[0]; for (let y = T; y < H - 16; y += q[3]) g.drawImage(img, q[0], q[1], q[2], Math.min(q[3], H - 16 - y), 168, y, q[2], Math.min(q[3], H - 16 - y)); for (let x = 16; x < W - 16; x += q[2]) g.drawImage(img, q[0], q[1], Math.min(q[2], W - 16 - x), q[3], x, 116, Math.min(q[2], W - 16 - x), q[3]); }
+  // muro de arriba en capas, con sus juntas
+  let y = 0; for (const [h, col] of M.muro) { g.fillStyle = col; g.fillRect(0, y, W, h); y += h; }
+  if (M.junta) { const [col, paso, y0, alto] = M.junta; g.fillStyle = col; for (let x = 8 + Math.floor(r() * 8); x < W; x += paso) g.fillRect(x, y0, 1, alto); }
+  for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(0,0,0,${(0.4 * (1 - i / 8)).toFixed(2)})`; g.fillRect(16, T + i, W - 32, 1); }
+  // costados y abajo
+  g.fillStyle = M.borde; g.fillRect(0, T, 16, H - T); g.fillRect(W - 16, T, 16, H - T); g.fillRect(0, H - 16, W, 16);
+  g.fillStyle = M.filo; g.fillRect(15, T, 1, H - T - 16); g.fillRect(W - 16, T, 1, H - T - 16); g.fillRect(16, H - 16, W - 32, 1);
+  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${(0.3 * (1 - i / 6)).toFixed(2)})`; g.fillRect(16 + i, T, 1, H - T - 16); g.fillRect(W - 17 - i, T, 1, H - T - 16); }
+  // adornos del suelo (planos, no estorban): lejos de las puertas y del centro
+  const libre = (x, y, w, h) => !(Math.abs(x + w / 2 - 192) < 40 && (y < 90 || y + h > 176)) && !(Math.abs(y + h / 2 - 132) < 34 && (x < 60 || x + w > W - 60)) && Math.hypot(x + w / 2 - 192, y + h / 2 - 132) > 50;
+  const nS = 3 + Math.floor(r() * 5), puestos = [];
+  const choca = (x, y, w, h) => puestos.some(([a, b, c, d]) => x < a + c + 6 && a < x + w + 6 && y < b + d + 6 && b < y + h + 6);
+  for (let i = 0, k = 0; i < nS && k < 60; k++) { const q = P.suelo[Math.floor(r() * P.suelo.length)], x = 24 + r() * (W - 48 - q[2]), yy = T + 14 + r() * (H - T - 34 - q[3]); if (libre(x, yy, q[2], q[3]) && !choca(x, yy, q[2], q[3])) { puestos.push([x, yy, q[2], q[3]]); g.globalAlpha = 0.95; pz(q, x, yy); g.globalAlpha = 1; i++; } }
+  // adornos altos contra el muro de arriba (detrás de todo): nunca tapan la puerta de arriba
+  const xs = []; for (let x = 18; x < W - 18;) { const q = P.fondo[Math.floor(r() * P.fondo.length)]; if (x + q[2] > W - 16) break; if (sal.n !== undefined && x + q[2] > 166 && x < 218) { x = 218; continue; } if (r() < 0.78) xs.push([q, x]); x += q[2] + 2 + Math.floor(r() * 14); }
+  for (const [q, x] of xs) pz(q, x, T + 10 - q[3]);
+  // puertas: lengua de piso hacia afuera
+  if (sal.n !== undefined) { piso(176, 22, 208, T); for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(176, 22 + i, 32, 1); } g.fillStyle = M.filo; g.fillRect(175, 22, 1, T - 22); g.fillRect(208, 22, 1, T - 22); }
+  if (sal.s !== undefined) { g.fillStyle = M.negro; g.fillRect(176, H - 16, 32, 16); piso(178, H - 16, 206, H); }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 16; piso(x, 116, x + 16, 148); g.fillStyle = M.filo; g.fillRect(x, 115, 16, 1); g.fillRect(x, 148, 16, 1); }
+  return c;
+}
+// Pilares de la sala (estorban): una pieza alta del mundo con los pies en (x, y).
+export function pilar(ctx, img, mundo, x, y, i) {
+  const P = PIEZAS[mundo].pilar, q = P[i % P.length];
+  ctx.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x - q[2] / 2), Math.round(y - q[3] + 3), q[2], q[3]);
+}
+// Reja de las puertas cerradas, del color del filo de cada mundo.
+export function rejas(ctx, mundo, sal, k, W = 384, H = 224) {
+  if (k <= 0) return; ctx.fillStyle = MUNDOS[mundo].filo;
+  for (const d of Object.keys(sal)) {
+    if (sal[d] === undefined) continue;
+    if (d === 'n') for (let i = 179; i < 206; i += 5) ctx.fillRect(i, 22, 2, Math.round(26 * k));
+    else if (d === 's') for (let i = 179; i < 206; i += 5) ctx.fillRect(i, H - 16, 2, Math.round(16 * k));
+    else { const x = d === 'o' ? 0 : W - 16; for (let i = 118; i < 147; i += 5) ctx.fillRect(d === 'o' ? x : x + 16 - Math.round(16 * k), i, Math.round(16 * k), 2); }
+  }
+}
+
+// ---------- la Fuente Oscura ----------
+// Hojas calabozo/grieta/fuente-*.png: cuadros del mismo ancho, uno al lado del otro.
+export const FUENTE = {forma: [69, 167, 5], columna: [69, 165, 3], base: [62, 24, 3], zarcillo: [127, 165, 5], pilar: [53, 128, 6]};
+export function cuadroFuente(ctx, img, n, f, x, y, alfa = 1) { // pies en (x, y)
+  const [w, h, k] = FUENTE[n]; if (!img) return; const i = Math.max(0, Math.min(k - 1, f | 0));
+  if (alfa < 1) { ctx.save(); ctx.globalAlpha = Math.max(0, alfa); }
+  ctx.drawImage(img, i * w, 0, w, h, Math.round(x - w / 2), Math.round(y - h), w, h);
+  if (alfa < 1) ctx.restore();
+}
