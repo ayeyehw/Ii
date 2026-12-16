@@ -272,8 +272,11 @@ export function iniciarCalabozo(dep) {
   const GR = dep.grupo ? {yo: dep.grupo.yo, host: dep.grupo.g.host, m: dep.grupo.g.m, n0: Math.max(1, dep.grupo.g.n0 || 1)} : null;
   let soyHost = !GR || GR.host === GR.yo;
   const grupoK = GR ? 1 + 0.6 * (GR.n0 - 1) : 1;
-  // los avisos al servidor de una partida de grupo llevan g: 1 (es otra partida que la guardada)
-  const send = (m) => dep.send(GR && typeof m?.t === 'string' && m.t.startsWith('calabozo') ? {...m, g: 1} : m);
+  // la Guarida larga (por su arco, sin grupo) tiene su propia partida guardada en el servidor
+  const GU = !GR && dep.maz === 'guarida';
+  // los avisos al servidor de una partida de grupo llevan g: 1 (es otra partida que la guardada); los de la Guarida, gu: 1
+  const deRun = (m) => typeof m?.t === 'string' && m.t.startsWith('calabozo');
+  const send = (m) => dep.send(GR && deRun(m) ? {...m, g: 1} : GU && deRun(m) ? {...m, gu: 1} : m);
   const cv = document.createElement('canvas'); cv.className = 'calabozo';
   Object.assign(cv.style, {position: 'fixed', inset: '0', width: '100vw', height: '100vh', zIndex: 900, touchAction: 'none', background: '#120f1c'});
   document.body.append(cv);
@@ -528,7 +531,7 @@ export function iniciarCalabozo(dep) {
   // cruzar el portal: al piso siguiente con un fundido (el de la sala del jefe pregunta antes)
   function cruzarPortal() {
     if (portal.jefe) { menuJefe(); return; }
-    enviar('piso', {t: 'calabozoPiso', id: run, piso}); portal = null; cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8);
+    enviar('piso', {t: 'calabozoPiso', id: run, piso, ...(GU ? {armas: [...mochila.armas], bend: {...bend}} : {})}); portal = null; // la Guarida guarda en la fogata con qué llegas cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8);
   }
   function seguirBajando() {
     enviar('jefe', {t: 'calabozoEtapa', id: run, seguir: true, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp});
@@ -565,14 +568,14 @@ export function iniciarCalabozo(dep) {
   function menuPausa() {
     abrirMenu('Pausa', [op('seguir', 'Seguir', GR ? 'El grupo no se detiene: vuelve rápido.' : 'Todo quedó quieto donde lo dejaste.', '#9be7a0'),
       op('musica', Audio.musicOn ? 'Música: sí' : 'Música: no', 'Los efectos siguen sonando.', '#c8cde0'),
-      op('salir', 'Salir a la plaza', GR ? 'Dejas al grupo y vuelves a la plaza.' : 'Luego sigues desde el inicio de esta etapa.', '#e0544e')],
+      op('salir', 'Salir a la plaza', GR ? 'Dejas al grupo y vuelves a la plaza.' : GU ? 'Luego sigues desde la última fogata.' : 'Luego sigues desde el inicio de esta etapa.', '#e0544e')],
     (c) => { if (c.id === 'musica') { Audio.toggleMusic(); menuPausa(); eleccion.sel = 1; } else if (c.id === 'salir') cerrar(); }, {pausa: true});
   }
   function menuGuardada(etapa, seguro = false) {
-    abrirMenu('Tienes una partida a medias', [op('seguir', 'Seguir', `Vuelves al inicio de la etapa ${etapa + 1} con lo que tenías.`, '#9be7a0'),
-      seguro ? op('nuevo', '¿Seguro?', 'Toca otra vez para perder la partida guardada.', '#e0544e', {seguro: true}) : op('nuevo', 'Empezar de nuevo', 'Desde la etapa 1, con el arma inicial.', '#f7c548'),
+    abrirMenu('Tienes una partida a medias', [op('seguir', 'Seguir', GU ? 'Vuelves a la última fogata con lo que tenías.' : `Vuelves al inicio de la etapa ${etapa + 1} con lo que tenías.`, '#9be7a0'),
+      seguro ? op('nuevo', '¿Seguro?', 'Toca otra vez para perder la partida guardada.', '#e0544e', {seguro: true}) : op('nuevo', 'Empezar de nuevo', GU ? 'Desde la entrada de la Guarida.' : 'Desde la etapa 1, con el arma inicial.', '#f7c548'),
       op('salir', 'Volver', 'A la plaza, sin perder nada.', '#c8cde0')],
-    (c) => { if (c.id === 'seguir') send({t: 'calabozo', seguir: true}); else if (c.id === 'salir') cerrar(); else if (c.seguro) send({t: 'calabozo', nuevo: true, ...(dep.maz ? {maz: dep.maz} : {})}); else menuGuardada(etapa, true); }, {sel: seguro ? 1 : 0});
+    (c) => { if (c.id === 'seguir') send({t: 'calabozo', seguir: true, ...(dep.maz ? {maz: dep.maz} : {})}); else if (c.id === 'salir') cerrar(); else if (c.seguro) send({t: 'calabozo', nuevo: true, ...(dep.maz ? {maz: dep.maz} : {})}); else menuGuardada(etapa, true); }, {sel: seguro ? 1 : 0});
   }
   if (!GR) send({t: 'calabozo', ...(dep.maz ? {maz: dep.maz} : {})}); // por el arco de una mazmorra de las Tierras: empieza en su etapa
   son('portal', 0.8);
@@ -3033,7 +3036,7 @@ export function iniciarCalabozo(dep) {
     msg(m) {
       if (m.t === 'g') { recibirG(m.de, m.d); return; }
       if (m.t === 'grupo') { grupoCambio(m); return; }
-      if (m.t === 'calabozo' && !!m.g !== !!GR) return; // la partida de grupo y la guardada no se mezclan
+      if (m.t === 'calabozo' && (!!m.g !== !!GR || !!m.gu !== GU)) return; // la partida de grupo, la de la Guarida y la del descenso no se mezclan
       if (m.t === 'calabozo') { // la partida (nueva o la guardada, desde el inicio de su etapa)
         if (run !== m.id) { sangriaK = 0; segundaYa = false; monedasRun = 0; salasN = 0; }
         eleccion = null; for (const k in pend) delete pend[k]; cobradoEn = 0; run = m.id; seed = m.seed >>> 0; inicio = clock; fin = null; premio = null; objeto = null;

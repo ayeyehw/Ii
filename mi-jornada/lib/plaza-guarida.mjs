@@ -53,3 +53,6 @@ export function tramoGuarida(semilla, n = 1) {
     sala(4, 1, norte ? 0 : 2, 2, 'secreta', {cofre: true}),
   ]};
 }
+
+// Caídas: se perdonan tres; a la cuarta se acaba la vuelta.
+export const CAIDAS_MAX = 3;
