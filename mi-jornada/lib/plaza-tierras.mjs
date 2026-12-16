@@ -171,17 +171,13 @@ function forma(q) {
   return {c3: u / a, s3: v / a, c5: w / b, s5: z / b};
 }
 
-// Adornos chicos de prototipo de las Tierras, con arte de CrossCode: en la Tierra Quemada, matas de espinas y brasas vivas;
-// en la Bruma, flores moradas, bambú y rocas. Solo cosas chicas, que no peleen con los árboles y el suelo que ya hay.
+// Adornos chicos de prototipo de las Tierras, con arte de CrossCode: en la Bruma, flores moradas, bambú y rocas.
+// En la Tierra Quemada no va ninguno: sobre la lava y la piedra no pegaban.
+// Solo cosas chicas, que no peleen con los árboles y el suelo que ya hay.
 // Se eligen por la posición (no por el azar), así el resto del mapa queda donde estaba. Los dibuja plaza-flora.js.
-const FLORA_MATA = ['vmPlanta', 'vmGancho', 'vmMata', 'vmEspina', 'vmHongos', 'vmEspinaRoja', 'vmTorcidoChico'];
 const FLORA_FLOR = ['spMataMorada', 'spFlor', 'spFlorChica', 'spBrote'];
 function flora([k, x, y]) {
   const z = zonaDe(x, y).k, h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0, u = h % 100, i = h >>> 8;
-  if (z === 'quemada') {
-    if (k === 'hongoRojo') return u < 75 ? [FLORA_MATA[i % FLORA_MATA.length], x, y] : null;
-    if (k === 'rocaChica') return u < 30 ? ['brasaViva', x, y] : null;
-  }
   if (z === 'bruma') {
     if (k === 'hongo') return u < 45 ? [FLORA_FLOR[i % FLORA_FLOR.length], x, y] : null;
     if (k === 'pasto') return u < 14 ? [i % 2 ? 'spBambu1' : 'spBambu2', x, y] : null;

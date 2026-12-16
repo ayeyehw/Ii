@@ -27,8 +27,8 @@ export const SPRITES = {
   seco: [46, 76, 10, 6], secoAlto: [24, 54, 8, 5],
   hongo: [16, 16, 0, 0], hongoRojo: [16, 16, 0, 0], pasto: [16, 16, 0, 0], flores: [16, 16, 0, 0], floresRosa: [16, 16, 0, 0],
   // adornos chicos de prototipo de las Tierras, con arte de CrossCode (los dibuja plaza-flora.js)
-  spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0], vmPlanta: [32, 29, 0, 0], vmEspinaRoja: [22, 32, 0, 0], vmTorcidoChico: [29, 32, 0, 0], vmGancho: [27, 30, 0, 0], vmEspina: [21, 30, 0, 0],
-  spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], vmMata: [29, 28, 0, 0], spFlorChica: [23, 24, 0, 0], vmHongos: [24, 23, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7], brasaViva: [37, 33, 16, 6],
+  spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0],
+  spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], spFlorChica: [23, 24, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7],
 };
 
 // Ítems que se pueden recoger y usar.
