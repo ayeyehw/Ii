@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {tramoGuarida, miembrosDe, despiertan, enVista, VISTA, VECINO} from '../lib/plaza-guarida.mjs';
+import {tramoGuarida, miembrosDe, despiertan, enVista, VISTA, VECINO, trasCaida, CAIDAS_MAX} from '../lib/plaza-guarida.mjs';
 import {geoSala, puertas} from '../lib/plaza-salas.mjs';
 import {generarPiso, semillaPiso, minPiso} from '../lib/plaza-descenso.mjs';
 import {MIN_SALA, MIN_JEFE, MIN_PACK} from '../lib/plaza-calabozo.mjs';
@@ -77,4 +77,9 @@ test('grupos dormidos: nadie te ve al llegar al pasillo, y cada versión tiene u
     parejas.set(p.w, p.packs.flatMap((a, i) => p.packs.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) <= VECINO)).length);
   }
   assert.deepEqual([...parejas.values()], [1, 1]);
+});
+test('caídas: tres se perdonan y la cuarta cierra la vuelta', () => {
+  assert.equal(CAIDAS_MAX, 3);
+  assert.deepEqual(trasCaida(0), {caidas: 1, fin: false}); assert.deepEqual(trasCaida(2), {caidas: 3, fin: false});
+  assert.deepEqual(trasCaida(3), {caidas: 4, fin: true});
 });

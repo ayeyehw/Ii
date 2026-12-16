@@ -71,3 +71,4 @@ export function tramoGuarida(semilla, n = 1) {
 
 // Caídas: se perdonan tres; a la cuarta se acaba la vuelta.
 export const CAIDAS_MAX = 3;
+export const trasCaida = (caidas) => ({caidas: caidas + 1, fin: caidas + 1 > CAIDAS_MAX});
