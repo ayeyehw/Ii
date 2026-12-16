@@ -396,32 +396,17 @@ function dibujarObelisco(ctx, o, t, activo) {
   ctx.fillStyle = run; ctx.fillRect(x - 1, y - 31, 2, 2); ctx.fillRect(x - 2, y - 25, 4, 1); ctx.fillRect(x, y - 21, 1, 3); ctx.fillRect(x - 2, y - 15, 2, 2); ctx.fillRect(x + 1, y - 12, 1, 2);
   if (activo) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${0.08 + k * 0.08})`; ctx.beginPath(); ctx.ellipse(x, y - 20, 12, 24, 0, 0, 7); ctx.fill(); ctx.restore(); }
 }
-// Fogata (antes santuario): anillo de piedras, leños cruzados y dos troncos para sentarse. Arde naranja con la punta
-// del color de su bendición; recién usada queda en brasas hasta que se puede volver a descansar.
+// Fogata (antes santuario): el mismo fuego animado de la adopción (6 cuadros de 40x47). Recién usada queda en brasas,
+// oscura y quieta, hasta que se puede volver a descansar.
+let fuegoImg = null;
 function dibujarSantuario(ctx, s, t, gastado) {
-  const x = Math.round(s.x), y = Math.round(s.y), b = BENDICIONES_MUNDO[s.bend], col = b.color, R = (c, a, bb, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, bb, w, h); };
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 20, 5, 0, 0, 7); ctx.fill();
-  // troncos para sentarse, a cada lado
-  for (const d of [-1, 1]) { const tx = x + d * 18 - 6; R('#1d1724', tx, y - 5, 12, 6); R('#8a5a34', tx + 1, y - 4, 10, 4); R('#b07a48', tx + 1, y - 4, 10, 1); R('#d8b48a', d < 0 ? tx + 1 : tx + 9, y - 4, 2, 4); R('#5a3a22', tx + 1, y - 1, 10, 1); }
-  // anillo de piedras
-  const piedras = [[-9, -1], [-6, 1], [-2, 2], [2, 2], [6, 1], [9, -1], [-7, -4], [7, -4], [-3, -5], [3, -5]];
-  for (const [dx, dy] of piedras) { R('#1d1724', x + dx - 2, y + dy - 2, 4, 3); R('#8a8898', x + dx - 1, y + dy - 2, 2, 2); R('#b8b4c8', x + dx - 1, y + dy - 2, 1, 1); }
-  // leños cruzados y brasas
-  R('#1d1724', x - 7, y - 4, 14, 3); R('#6e4530', x - 6, y - 4, 12, 2); R('#1d1724', x - 3, y - 6, 6, 4); R('#8a5a34', x - 2, y - 6, 4, 2);
-  const br = Math.floor(t / 160) % 3; R('#ff6a3a', x - 4 + br, y - 3, 2, 1); R('#ffb050', x + 2 - br, y - 3, 1, 1);
-  if (gastado) { // solo brasas y un hilo de humo
-    for (let i = 0; i < 3; i++) { const q = ((t / 2600) + i / 3) % 1; ctx.globalAlpha = 0.35 * (1 - q); R('#b8b4c8', Math.round(x + Math.sin(q * 5 + i) * 2), Math.round(y - 8 - q * 22), 2, 2); }
-    ctx.globalAlpha = 1; return;
-  }
-  // la llama: base naranja, cuerpo amarillo y la punta del color de la bendición; parpadea por filas
-  const fy = y - 6;
-  const filas = [[9, '#e8542e'], [9, '#ff7a32'], [8, '#ff9b3a'], [7, '#ff9b3a'], [6, '#ffc850'], [5, '#ffc850'], [4, '#ffe890'], [3, col], [3, col], [2, col], [1, '#fffbe8']];
-  filas.forEach(([w, c], i) => { const ww = Math.max(1, w - (Math.floor(t / 110 + i * 1.7) % 3 === 0 ? 1 : 0)), dx = Math.round(Math.sin(t / 140 + i * 0.8) * (i > 4 ? 1 : 0)); R(c, x - Math.floor(ww / 2) + dx, fy - i, ww, 1); });
-  R('#fffbe8', x - 1, fy - 2, 2, 2);
-  for (let i = 0; i < 5; i++) { // chispas de su color que suben
-    const q = ((t / 1800) + i / 5 + s.x * 0.001) % 1; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.9; R(i % 2 ? col : '#ffc850', Math.round(x + Math.sin(q * 7 + i * 2) * (2 + i)), Math.round(fy - 10 - q * 24), 1, 1);
-  }
-  ctx.globalAlpha = 1;
+  if (!fuegoImg) { fuegoImg = new Image(); fuegoImg.src = './plaza/adopcion-fuego.png?v=1'; }
+  const x = Math.round(s.x), y = Math.round(s.y), k = 0.65, w = Math.round(40 * k), h = Math.round(47 * k);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 15, 4, 0, 0, 7); ctx.fill();
+  if (!fuegoImg.complete || !fuegoImg.naturalWidth) return;
+  if (gastado) { ctx.save(); ctx.filter = 'brightness(0.65) saturate(0.45)'; ctx.drawImage(fuegoImg, 0, 0, 40, 47, x - w / 2, y + 2 - h, w, h); ctx.restore(); return; }
+  const f = Math.floor(t / 100) % 6;
+  ctx.drawImage(fuegoImg, f * 40, 0, 40, 47, x - w / 2, y + 2 - h, w, h);
 }
 // Cofre escondido: el mismo cofre del calabozo (4 cuadros: cerrado ... abierto). Lleno brilla apenas; abierto hoy queda vacío.
 let cofreImg = null;
