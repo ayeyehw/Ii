@@ -9,7 +9,7 @@ const POS = {
   spBrote: [0, 0, 22, 61],
   spBambu1: [23, 0, 19, 50],
   spBambu2: [43, 0, 16, 45],
-  vmPlanta: [60, 0, 32, 36],
+  vmPlanta: [60, 0, 32, 29],
   vmEspinaRoja: [93, 0, 22, 32],
   vmTorcidoChico: [116, 0, 29, 32],
   vmGancho: [146, 0, 27, 30],
