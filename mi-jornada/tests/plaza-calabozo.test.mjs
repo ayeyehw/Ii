@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAZMORRAS, mazmorraDe, pagoTramo, CAL_POR_DIA} from '../lib/plaza-calabozo.mjs';
 
-test('las 4 etapas del descenso y la grieta, sin nivel para entrar', () => {
-  assert.deepEqual(Object.keys(MAZMORRAS), ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta']);
+test('las 4 etapas del descenso, la grieta y la guarida, sin nivel para entrar', () => {
+  assert.deepEqual(Object.keys(MAZMORRAS), ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta', 'guarida']);
   assert.ok(Object.values(MAZMORRAS).every((m) => !('req' in m)));
   assert.equal(mazmorraDe('nada'), 'cripta'); assert.equal(CAL_POR_DIA, 5);
 });

@@ -112,7 +112,7 @@ export const SENDAS = {
   faro: [[1700, 2180], [1950, 2080], [2200, 2120], [2420, 2140], [2700, 2170], [2990, 2190]],
   altar: [[2500, 2150], [2520, 2070]],
 };
-export const PUNTOS = {catedral: [430, 390], infierno: [2750, 300], fortaleza: [2790, 1690], cripta: [360, 2050], grieta: [960, 1040]};
+export const PUNTOS = {catedral: [430, 390], infierno: [2750, 300], fortaleza: [2790, 1690], cripta: [360, 2050], grieta: [960, 1040], guarida: [1060, 2140]};
 
 // lugares con nombre; `agua` marca los que no se pisan (la torre está en el lago y la cascada en el acantilado)
 export const LUGARES = [

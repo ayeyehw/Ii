@@ -37,3 +37,13 @@ test('grieta: cerrar con un arma válida la entrega como en el infierno', () => 
   const fin = etapa(m, {arma: ARMA_INICIAL});
   assert.equal(fin.gano, true); assert.equal(fin.arma, ARMA_INICIAL);
 });
+test('guarida: se entra en el piso 21 y botar al Guardián de los Faroles termina la partida como victoria', () => {
+  const {f, run, abrir, avanzar, etapa} = sala(), m = abrir({maz: 'guarida'});
+  assert.equal(m.piso, 21); assert.equal(run().etapa, 5); assert.equal(run().desde, 21);
+  assert.equal(cleanProfile(JSON.parse(JSON.stringify(f()))).calRun.etapa, 5);
+  avanzar(m, 24);
+  const pr = etapa(m, {});
+  assert.ok(pr.coins > 0 || pr.xp > 0); assert.equal(run().cobrado.etapa, 5);
+  const sigue = etapa(m, {seguir: true});
+  assert.equal(sigue.gano, true); assert.equal(sigue.sigue, false); assert.equal(f().calRun, null);
+});

@@ -5,13 +5,15 @@
 import {generarMazmorra} from './plaza-salas.mjs';
 
 // La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
-// en cada piso. Ganarle al jefe del infierno o al de la grieta termina la partida.
-export const ETAPAS = ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta'];
+// en cada piso. La Guarida de las Linternas (etapa 5) también va aparte: se entra por su arco en el Cementerio de los
+// Faroles. Ganarle al jefe del infierno, al de la grieta o al de la guarida termina la partida.
+export const ETAPAS = ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta', 'guarida'];
+export const APARTE = ['grieta', 'guarida']; // las que van aparte: arte propio, se entra de cero y su jefe cierra la partida
 export const PISOS_ETAPA = 4, PISOS = ETAPAS.length * PISOS_ETAPA;
 export const ULTIMA = ETAPAS.length - 1;
-export const esFinal = (etapa) => etapa === 3 || etapa === ULTIMA;
-// El botín de la grieta sale de las tablas del infierno (armas, calidades y legendarias).
-export const botinDe = (maz) => (maz === 'grieta' ? 'infierno' : maz);
+export const esFinal = (etapa) => etapa >= 3;
+// El botín de la grieta y de la guarida sale de las tablas del infierno (armas, calidades y legendarias).
+export const botinDe = (maz) => (APARTE.includes(maz) ? 'infierno' : maz);
 
 const pisoOk = (piso) => Math.max(1, Math.min(PISOS, Math.floor(Number(piso)) || 1));
 // etapa 0..3, la mazmorra de esa etapa y el número de piso dentro de ella (1..4)
@@ -29,6 +31,7 @@ export function escalaPiso(piso) {
   // vida: +0.12 por piso hasta la fortaleza, +0.32 por piso en el infierno; el jefe sigue su escala de antes
   const E = etapaDe(p);
   if (E.maz === 'grieta') return {hp: Math.round((3.2 + 0.4 * E.n) * 100) / 100, dano: 0.25, jefe: 1.7}; // se entra de cero: dura como la fortaleza alta
+  if (E.maz === 'guarida') return {hp: Math.round((3.4 + 0.45 * E.n) * 100) / 100, dano: 0.25, jefe: 1.8}; // un poco más dura que la grieta
   const hp = 2.6 + 0.12 * (Math.min(p, 12) - 1) + 0.32 * Math.max(0, p - 12);
   return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
@@ -36,7 +39,7 @@ export function escalaPiso(piso) {
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
-  return generarMazmorra(semilla, maz, {salas: maz === 'grieta' ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
+  return generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
 }
 
 // ---------- botín de la partida ----------

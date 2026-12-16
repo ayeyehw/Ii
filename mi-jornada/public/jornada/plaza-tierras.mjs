@@ -35,8 +35,8 @@ const firme = (x, y) => pisable(x, y) && pisable(x - 8, y) && pisable(x + 8, y) 
 // ---------- lugares ----------
 // Entradas a las mazmorras: una al fondo de cada zona de peligro, al final de su camino.
 // La última, la Grieta de los Mundos, se abrió en el borde del Bosque de Bruma, hacia el centro, y cambia de color.
-export const DUNGEONS = [['bruma', 'catedral'], ['quemada', 'infierno'], ['ruinas', 'fortaleza'], ['cementerio', 'cripta'], ['bruma', 'grieta']]
-  .map(([zona, maz]) => ({zona, maz, x: PUNTOS[maz][0], y: PUNTOS[maz][1], ...(maz === 'grieta' ? {grieta: true, color: '#b48cff'} : {})}));
+export const DUNGEONS = [['bruma', 'catedral'], ['quemada', 'infierno'], ['ruinas', 'fortaleza'], ['cementerio', 'cripta'], ['bruma', 'grieta'], ['cementerio', 'guarida']]
+  .map(([zona, maz]) => ({zona, maz, x: PUNTOS[maz][0], y: PUNTOS[maz][1], ...(maz === 'grieta' ? {grieta: true, color: '#b48cff'} : maz === 'guarida' ? {guarida: true, color: '#5fd6e0'} : {})}));
 // Busca, a 40 px o menos del punto pedido, el más cercano que queda al lado de un camino (a 30 px o más de su línea
 // central y a 120 o menos), en tierra firme y con tierra firme también donde se para la gente (pie px más abajo).
 function alLado(x0, y0, pie) {

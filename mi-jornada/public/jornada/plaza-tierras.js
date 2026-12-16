@@ -83,6 +83,8 @@ export function cargarTierras() {
       }
       const zc = [180, 140, 255]; // la grieta: violeta de base; al dibujarla le va girando el tono
       A.portalGrieta = todo(A.portal, (r, g, b) => { const l = Math.max(r, g, b) / 255, w = Math.max(0, Math.min(r, g, b) / 255 - 0.45) * 1.8 * 255; return zc.map((c) => Math.min(255, Math.round(c * (0.35 + l) + w))); });
+      const zg = [95, 214, 224]; // la guarida de las linternas: celeste de farol
+      A.portalGuarida = todo(A.portal, (r, g, b) => { const l = Math.max(r, g, b) / 255, w = Math.max(0, Math.min(r, g, b) / 255 - 0.45) * 1.8 * 255; return zg.map((c) => Math.min(255, Math.round(c * (0.35 + l) + w))); });
     }
     A.listo = true;
   })();
@@ -371,8 +373,8 @@ export function dibujarAdorno(ctx, o, t) {
   return true;
 }
 function dibujarEntrada(ctx, d, t) {
-  const img = (d.grieta && A.portalGrieta) || A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), tono = d.grieta ? (t / 16) % 360 : 0;
-  const col = d.grieta ? `hsl(${Math.round(tono + 260) % 360},80%,75%)` : ZONAS[d.zona].color;
+  const img = (d.grieta && A.portalGrieta) || (d.guarida && A.portalGuarida) || A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), tono = d.grieta ? (t / 16) % 360 : 0;
+  const col = d.grieta ? `hsl(${Math.round(tono + 260) % 360},80%,75%)` : d.color || ZONAS[d.zona].color;
   // escalones y túmulo de piedra
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 40, 10, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#2a2436'; ctx.beginPath(); ctx.ellipse(x, y, 36, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 36, y, 72, 5);

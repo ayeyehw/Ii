@@ -7,8 +7,8 @@ import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 import {RANGO_Q} from '../lib/plaza-botin.mjs';
 
 test('la grieta: etapa aparte al final, cuatro pisos y un mundo de arte por piso', () => {
-  assert.equal(ULTIMA, 4); assert.equal(etapaDe(17).maz, 'grieta'); assert.ok(MAZMORRAS.grieta.jefeHp > 0);
-  assert.ok(esFinal(3) && esFinal(4) && !esFinal(2));
+  assert.equal(ULTIMA, 5); assert.equal(etapaDe(17).maz, 'grieta'); assert.ok(MAZMORRAS.grieta.jefeHp > 0);
+  assert.ok(esFinal(3) && esFinal(4) && esFinal(5) && !esFinal(2));
   for (let s = 1; s < 40; s++) for (let n = 1; n <= 4; n++) {
     const m = generarPiso(s, 16 + n);
     assert.equal(m.mundo, MUNDOS[n - 1]);
@@ -51,4 +51,19 @@ test('la grieta: dura como la fortaleza alta y suelta botín del infierno', () =
   const jefe = armaJefeEtapa(99, 4); assert.ok(TEMPLATES[jefe]); assert.ok(armasPosibles(99, 20, true).has(jefe));
   assert.ok(armaValida(99, 20, jefe, {retirada: false, etapa: 4}));
   assert.deepEqual(RANGO_Q[botinDe('grieta')], RANGO_Q.infierno);
+});
+test('la guarida de las linternas: etapa aparte tras la grieta, sus propios bichos y sin fracturas', () => {
+  assert.equal(etapaDe(21).maz, 'guarida'); assert.equal(etapaDe(24).n, 4); assert.ok(MAZMORRAS.guarida.jefeHp > 0);
+  assert.equal(botinDe('guarida'), 'infierno');
+  const vistos = new Set();
+  for (let s = 1; s < 50; s++) for (let n = 1; n <= 4; n++) {
+    const m = generarPiso(s, 20 + n);
+    assert.equal(m.mundo, 'guarida');
+    const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;
+    assert.ok(normales === 7 || normales === 8, `piso ${20 + n} semilla ${s}: ${normales}`);
+    assert.equal(m.salas.some((x) => x.tipo === 'jefe'), n === 4);
+    for (const x of m.salas) { assert.equal(x.mundo, undefined); assert.deepEqual(x.jarrones, []); for (const k of x.monstruos) { vistos.add(k); assert.ok('qhLnkuafi'.includes(k), `${20 + n}: ${k}`); } }
+    assert.deepEqual(generarPiso(s, 20 + n), m);
+  }
+  for (const k of 'qhLu') assert.ok(vistos.has(k), k);
 });

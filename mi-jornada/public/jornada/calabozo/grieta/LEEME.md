@@ -2,7 +2,7 @@
 
 Arte prestado solo para prototipar. Hay que reemplazarlo antes de publicar el juego en serio.
 
-- `rombo.png`, `arenas.png`, `templo.png`, `paramo.png`, `efectos.png`, `e-tortuga.png`, `e-trigenbu.png`: CrossCode (Radical Fish Games).
+- `rombo.png`, `arenas.png`, `templo.png`, `paramo.png`, `efectos.png`, `guarida.png` (Old Hideout y efectos de hielo), `e-tortuga.png`, `e-trigenbu.png`: CrossCode (Radical Fish Games).
 - `escarlata.png`, `fuente-*.png`, `e-arbusto.png`: Deltarune (Toby Fox).
 - `nieve.png`: Omori (OMOCAT).
 

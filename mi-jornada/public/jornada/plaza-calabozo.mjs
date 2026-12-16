@@ -11,6 +11,7 @@ export const MAZMORRAS = {
   fortaleza: {nombre: 'Fortaleza', monedas: 1, xp: 2.5, jefeHp: 247},
   infierno: {nombre: 'Infierno', monedas: 1.3, xp: 4, jefeHp: 390},
   grieta: {nombre: 'Grieta de los Mundos', monedas: 1.5, xp: 4.5, jefeHp: 360},
+  guarida: {nombre: 'La Guarida de las Linternas', monedas: 1.6, xp: 4.8, jefeHp: 380},
 };
 export const mazmorraDe = (k) => (Object.hasOwn(MAZMORRAS, k) ? k : 'cripta');
 
