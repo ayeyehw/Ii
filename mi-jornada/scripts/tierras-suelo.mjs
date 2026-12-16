@@ -815,7 +815,7 @@ log('9. puentes, calzada y sombras');
   };
   for (const [k, ox, oy] of MAPA_TIERRAS.objects) {
     const sp = SPRITES[k];
-    if (sp[2] || sp[3]) continue;
+    if (sp[2] || sp[3] || !A.frames[k]) continue; // los adornos de prototipo (sp…) no van en el suelo: los dibuja plaza-flora.js
     const kk = Math.round(oy) * W + Math.round(ox);
     if (!pisaK(kk)) continue; // nada crece en el agua ni en el camino
     const z = Z[kk];

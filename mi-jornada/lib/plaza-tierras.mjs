@@ -502,7 +502,7 @@ function armar() {
         const p = ruido(x, y, 200, 37) > 0.7 ? 0.38 : 0.05;
         return u < p ? 'T' : u < p + 0.25 ? 'pasto' : u > 0.985 ? 'roca' : u > 0.97 ? 'rocaChica' : null;
       },
-      quemada: (x, y, u, w) => (u < 0.05 ? 'T' : u > 0.97 ? 'roca' : u > 0.93 ? 'rocaChica' : null), // sin hongos: sobre la piedra no pegaban
+      quemada: (x, y, u, w) => (u < 0.05 ? 'T' : u > 0.97 ? 'roca' : null), // sin hongos ni piedritas: sobre la piedra no pegaban
     };
     for (let j = 0, gy = 150; gy < TH - 40; j++, gy += 32) for (let gx = 16 + (j % 2) * 16; gx < TW - 16; gx += 32) {
       const x = Math.round(gx + (v() * 2 - 1) * 12), y = Math.round(gy + (v() * 2 - 1) * 10), u = v(), w = v();
