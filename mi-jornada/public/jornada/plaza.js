@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=37';
+import * as TZ from './plaza-tierras.js?v=38';
 import * as MASC from './plaza-mascotas.js?v=6';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -222,11 +222,13 @@ function onMsg(m) {
     case 'cristal': floatText('+1 cristal', m.x, m.y - 20, '#bfe3ff', true); Audio.play('brillo'); break;
     case 'cofreT': { // un cofre escondido: se abre en cuatro cuadros, estrella dorada y las monedas saltan solas
       S.tz.cofT = m.l; INTER.tierras = interactables('tierras');
-      const c = TZ.COFRES_ESCONDIDOS[m.i]; if (!m.abre || !c) break;
+      const c = TZ.cofrePorId(m.i); if (m.cerrado && c) { (S.tz.cofTiembla ||= {})[m.i] = t; Audio.play('cerrar', {vol: 0.7}); break; }
+      if (!m.abre || !c) break;
       S.tz.cofAbre[m.i] = t; cargarPoderFx(); brillo('nubeOro', c.x, c.y - 12, 0.8, {ms: 30}, t); trozos(c.x, c.y - 10, ['#fff3a0', '#f7c548', '#ffffff'], 16, 1);
       Audio.play('abrir'); setTimeout(() => Audio.play('monedas', {vol: 0.7}), 260); shake(2, 160); break;
     }
-    case 'cofreTa': { const c = TZ.COFRES_ESCONDIDOS[m.i]; if (c && m.id !== S.me) trozos(c.x, c.y - 10, ['#fff3a0', '#f7c548'], 6, 0.6); break; }
+    case 'campoLibre': { const me = meP(), c = TZ.CAMPOS.find((k) => k.id === m.id); if (c && me && Math.hypot(me.x - c.x, me.y - c.y) < 300) { Audio.play('victoria', {vol: 0.5}); const cf = TZ.COFRES.find((k) => k.campo === c.id); if (cf) trozos(cf.x, cf.y - 10, ['#fff3a0', '#f7c548'], 12, 0.9); } break; }
+    case 'cofreTa': { const c = TZ.cofrePorId(m.i); if (c && m.id !== S.me) trozos(c.x, c.y - 10, ['#fff3a0', '#f7c548'], 6, 0.6); break; }
     case 'obelisco': {
       S.tz.obel = m.l; INTER.tierras = interactables('tierras');
       const o = OBELISCOS[m.i]; if (m.nuevo && o) { const me = meP(); floatText('Obelisco despierto', o.x, o.y - 44, '#9fe0ff', true); trozos(o.x, o.y - 20, ['#9fe0ff', '#ffffff', '#5a8ac8'], 16, 0.9); Audio.play('secreto'); if (me) shake(2, 200); }

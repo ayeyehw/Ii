@@ -1,7 +1,7 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
-import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
+import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
@@ -87,7 +87,8 @@ export function cargarTierras() {
 }
 
 const esBestia = (k) => !!SOMBRAS[k]?.prep;
-export {esBestia, COFRES_ESCONDIDOS};
+const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFRES.find((c) => c.id === i);
+export {esBestia, COFRES, cofrePorId, CAMPOS};
 const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
 const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
@@ -250,7 +251,7 @@ export function lugares(leidos, obel, cofT) {
   for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
   for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'estrellita', rect: [o.x - 10, o.y - 40, 20, 42]});
   for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Rezar', icon: 'amor', rect: [s.x - 14, s.y - 30, 28, 32]});
-  for (const c of COFRES_ESCONDIDOS) if (!cofT?.includes(c.id)) l.push({kind: 'cofreT', i: c.id, x: c.x, y: c.y + 8, label: 'Abrir', icon: 'estrellita', rect: [c.x - 11, c.y - 22, 22, 24]});
+  for (const c of COFRES) if (!cofT?.includes(c.id)) l.push({kind: 'cofreT', i: c.id, x: c.x, y: c.y + 8, label: 'Abrir', icon: 'estrellita', rect: [c.x - 11, c.y - 22, 22, 24]});
   for (const f of FRAGMENTOS_TIERRAS) l.push({kind: 'fragmento', f, x: f.x, y: f.y + 8, label: leidos?.has(f.id) ? 'Releer' : 'Leer', icon: 'letrero', rect: [f.x - 8, f.y - 12, 16, 14]});
   return l;
 }
@@ -260,7 +261,7 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   for (const d of DUNGEONS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarEntrada(ctx, d, t)});
   for (const o of OBELISCOS) if (dentro(o.x, o.y, 40)) lista.push({y: o.y, fn: () => dibujarObelisco(ctx, o, t, estado.obel?.includes(o.id))});
   for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
-  for (const c of COFRES_ESCONDIDOS) if (dentro(c.x, c.y, 30)) lista.push({y: c.y, fn: () => dibujarCofre(ctx, c, t, estado.cofT?.includes(c.id), estado.cofAbre?.[c.id])});
+  for (const c of COFRES) if (dentro(c.x, c.y, 30)) lista.push({y: c.y, fn: () => dibujarCofre(ctx, c, t, estado.cofT?.includes(c.id), estado.cofAbre?.[c.id], estado.cofTiembla?.[c.id])});
   for (const f of FRAGMENTOS_TIERRAS) if (dentro(f.x, f.y, 20)) lista.push({y: f.y, fn: () => dibujarFragmento(ctx, f, t, estado.leidos?.has(f.id))});
   VIDA.bichos(lista, vista, t, ctx, yo.me);
   SEN.objetos(lista, vista, t, ctx, estado, yo.me);
@@ -406,13 +407,14 @@ function dibujarSantuario(ctx, s, t, gastado) {
 }
 // Cofre escondido: el mismo cofre del calabozo (4 cuadros: cerrado ... abierto). Lleno brilla apenas; abierto hoy queda vacío.
 let cofreImg = null;
-function dibujarCofre(ctx, c, t, abierto, abreT) {
+function dibujarCofre(ctx, c, t, abierto, abreT, tiembla) {
   if (!cofreImg) { cofreImg = new Image(); cofreImg.src = './calabozo/temporal/cofre/cofre.png?v=1'; }
   const x = Math.round(c.x), y = Math.round(c.y), k = 0.6;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3, 0, 0, 7); ctx.fill();
   if (!cofreImg.complete || !cofreImg.naturalWidth) return;
   const f = !abierto ? 0 : abreT ? Math.min(3, Math.floor((t - abreT) / 90)) : 3;
-  ctx.drawImage(cofreImg, f * 34, 0, 34, 47, Math.round(x - 17 * k), Math.round(y + 1 - 47 * k), 34 * k, 47 * k);
+  const sx = tiembla && t - tiembla < 420 ? Math.round(Math.sin((t - tiembla) / 22) * 1.5) : 0; // con guardias cerca, se sacude y no se abre
+  ctx.drawImage(cofreImg, f * 34, 0, 34, 47, Math.round(x - 17 * k) + sx, Math.round(y + 1 - 47 * k), 34 * k, 47 * k);
   if (!abierto && Math.floor(t / 700 + c.id * 1.7) % 4 === 0) { const b = Math.floor(t / 120) % 3; ctx.fillStyle = '#fff3a0'; ctx.fillRect(x + 6, y - 20 - b, 1, 3); ctx.fillRect(x + 5, y - 19 - b, 3, 1); }
 }
 function dibujarFragmento(ctx, f, t, leido) {
