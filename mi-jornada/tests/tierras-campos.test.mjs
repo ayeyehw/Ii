@@ -11,7 +11,7 @@ function entrar() {
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, T0, null);
   const p = room.players.get('c1'); p.x = 150; p.y = 6;
   core.handle(room, 'c1', {t: 'warp'}, T0);
-  p.hp = 1e6; // que no lo dejen K.O. mientras mira (las pruebas son del campamento, no de la pelea)
+  p.prot = T0 + 1e12; // que no le peguen mientras mira (las pruebas son del campamento, no de la pelea; la vida se topa en el máximo)
   return {room, p};
 }
 const guardias = (room, id) => [...room.sombras.values()].filter((m) => m.campo === id);

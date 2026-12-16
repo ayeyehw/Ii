@@ -81,6 +81,8 @@ export function cargarTierras() {
         const n = parseInt(z.color.slice(1), 16), zc = [n >> 16, (n >> 8) & 255, n & 255];
         A.portalZona[k] = todo(A.portal, (r, g, b) => { const l = Math.max(r, g, b) / 255, w = Math.max(0, Math.min(r, g, b) / 255 - 0.45) * 1.8 * 255; return zc.map((c) => Math.min(255, Math.round(c * (0.35 + l) + w))); });
       }
+      const zc = [180, 140, 255]; // la grieta: violeta de base; al dibujarla le va girando el tono
+      A.portalGrieta = todo(A.portal, (r, g, b) => { const l = Math.max(r, g, b) / 255, w = Math.max(0, Math.min(r, g, b) / 255 - 0.45) * 1.8 * 255; return zc.map((c) => Math.min(255, Math.round(c * (0.35 + l) + w))); });
     }
     A.listo = true;
   })();
@@ -369,13 +371,16 @@ export function dibujarAdorno(ctx, o, t) {
   return true;
 }
 function dibujarEntrada(ctx, d, t) {
-  const img = A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), col = ZONAS[d.zona].color;
+  const img = (d.grieta && A.portalGrieta) || A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), tono = d.grieta ? (t / 16) % 360 : 0;
+  const col = d.grieta ? `hsl(${Math.round(tono + 260) % 360},80%,75%)` : ZONAS[d.zona].color;
   // escalones y túmulo de piedra
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 40, 10, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#2a2436'; ctx.beginPath(); ctx.ellipse(x, y, 36, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 36, y, 72, 5);
   ctx.fillStyle = '#4a4660'; ctx.fillRect(x - 30, y - 2, 60, 3); ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 24, y + 2, 48, 2);
   // el portal gira encima del túmulo, con el color de su zona
-  if (img) { const f = (Math.floor(t / 100) + x) % 7; ctx.drawImage(img, (f % 4) * 64, Math.floor(f / 4) * 64, 64, 64, x - 32, y - 54, 64, 64); }
+  if (img) { const f = (Math.floor(t / 100) + x) % 7; if (tono) { ctx.save(); ctx.filter = `hue-rotate(${Math.round(tono)}deg)`; } ctx.drawImage(img, (f % 4) * 64, Math.floor(f / 4) * 64, 64, 64, x - 32, y - 54, 64, 64); if (tono) ctx.restore(); }
+  // la grieta suelta pedacitos de los cuatro mundos que tiene adentro (CrossCode, las arenas, el bosque escarlata y la nieve)
+  if (d.grieta) for (let i = 0; i < 4; i++) { const a = t / 900 + i * Math.PI / 2, r = 26 + Math.sin(t / 700 + i) * 3, px = Math.round(x + Math.cos(a) * r), py = Math.round(y - 24 + Math.sin(a) * r * 0.45); ctx.fillStyle = '#1d1724'; ctx.fillRect(px - 2, py - 2, 4, 4); ctx.fillStyle = ['#5fd0c8', '#e0a84a', '#d8324a', '#eef4ff'][i]; ctx.fillRect(px - 1, py - 1, 2, 2); }
   // motas que suben de adentro
   for (let i = 0; i < 4; i++) { const k = ((t / 1600) + i / 4) % 1, px = Math.round(x - 8 + ((i * 37) % 16) + Math.sin(t / 400 + i) * 2), py = Math.round(y - 8 - k * 34); ctx.globalAlpha = 1 - k; ctx.fillStyle = col; ctx.fillRect(px, py, 1, 1); }
   ctx.globalAlpha = 1;
@@ -539,7 +544,7 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
   ctx.save();
   // mazmorras (siempre visibles, pegadas al borde si están lejos), obeliscos descubiertos y santuarios
   const marca = (x, y, dib) => { const [ax, ay] = punto(x, y), [bx, by, borde] = enBorde(ax, ay); ctx.globalAlpha = borde ? 0.7 : 1; dib(Math.round(bx), Math.round(by)); ctx.globalAlpha = 1; };
-  for (const d of DUNGEONS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
+  for (const d of DUNGEONS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = d.color || ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
   if (estado.est) marca(estado.est.x, estado.est.y, (x, y) => { const s = Math.round(3 * px), b = Math.max(1, Math.round(px)), on = Math.floor(Date.now() / 400) % 2; ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - b, y - b * 2, (s + b) * 2 + 1, b * 4 + 1); ctx.fillRect(x - b * 2, y - s - b, b * 4 + 1, (s + b) * 2 + 1); ctx.fillStyle = on ? '#fff3a0' : '#f7c548'; ctx.fillRect(x - s, y - b, s * 2 + 1, b * 2 + 1); ctx.fillRect(x - b, y - s, b * 2 + 1, s * 2 + 1); });
   for (const o of OBELISCOS) if (estado.obel?.includes(o.id)) marca(o.x, o.y, (x, y) => { const s = Math.round(2 * px); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(x - s / 2, y - s * 2, s, s * 3); });
   for (const s2 of SANTUARIOS) { const [ax, ay] = punto(s2.x, s2.y); if (Math.hypot(ax - cx, ay - cy) < R - 4) { ctx.fillStyle = BENDICIONES_MUNDO[s2.bend].color; ctx.fillRect(Math.round(ax - px), Math.round(ay - px), Math.round(2 * px), Math.round(2 * px)); } }
@@ -596,7 +601,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 8, (dormido ? 30 : 64) * pulso, '255,150,70', (dormido ? 0.2 : 0.5) * k); } // luz de fuego; en brasas, apenas
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id), c = vivo ? 0 : cer(o.x, o.y, 120); glow(o.x, o.y - 14, vivo ? 56 : 30 + 18 * c, '120,200,255', (vivo ? 0.45 : 0.16 + 0.2 * c * pulso) * k); }
   const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
-  for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
+  for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(d.color || ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }
   for (const [x, y] of animas(vista, Date.now())) glow(x, y + 6, 26, '150,210,255', 0.3 * k);
   fuegos ||= MAPA_TIERRAS.objects.filter(([kk]) => kk === 'brasero' || kk === 'pilarFuego').map(([kk, x, y]) => [x, kk === 'brasero' ? y - 20 : y - 10]);
   for (const [x, y] of fuegos) if (ve(x, y, 40)) glow(x, y, 46 * (0.88 + 0.12 * Math.sin(t / 90 + x) * Math.sin(t / 37 + y)), '255,140,60', 0.5 * k); // el fuego titila
