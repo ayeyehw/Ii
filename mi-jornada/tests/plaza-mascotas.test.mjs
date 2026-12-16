@@ -87,7 +87,10 @@ test('en la escena: cada jugador con mascota la lleva detrás, y se cambia si ca
   const lista = []; ponerMascotas(lista, js, null, 0); assert.equal(lista.length, 0); // sin hoja (sin navegador) no dibuja nada
 });
 
-test('la hoja chica (plaza y Tierras) es la misma hoja al 60 %', () => {
-  const png = readFileSync(new URL('../public/jornada/plaza/mascotas-chicas.png', import.meta.url));
-  assert.equal(png.readUInt32BE(16), 8 * _p.CH); assert.equal(png.readUInt32BE(20), MASCOTAS.length * 3 * _p.CH);
+test('afuera la mascota queda a unos 3/4 y cada pixel cae entero en la pantalla', async () => {
+  const {escalaMascota} = await import('../public/jornada/plaza-mascotas.js');
+  for (const z of [1, 2, 3, 4, 5, 6, 7, 8, 10]) {
+    const k = escalaMascota(z), px = k * z;
+    assert.ok(Math.abs(px - Math.round(px)) < 1e-9, 'zoom ' + z); assert.ok(z < 3 || (k >= 0.6 && k <= 0.9), 'zoom ' + z + ' → ' + k);
+  }
 });
