@@ -86,3 +86,8 @@ test('en la escena: cada jugador con mascota la lleva detrás, y se cambia si ca
   js.get('a').masc = {id: 'orbe', nombre: 'Bip'}; seguirMascotas(js, 1 / 60); assert.equal(js.get('a').mascota.id, 'orbe');
   const lista = []; ponerMascotas(lista, js, null, 0); assert.equal(lista.length, 0); // sin hoja (sin navegador) no dibuja nada
 });
+
+test('la hoja chica (plaza y Tierras) es la misma hoja al 60 %', () => {
+  const png = readFileSync(new URL('../public/jornada/plaza/mascotas-chicas.png', import.meta.url));
+  assert.equal(png.readUInt32BE(16), 8 * _p.CH); assert.equal(png.readUInt32BE(20), MASCOTAS.length * 3 * _p.CH);
+});
