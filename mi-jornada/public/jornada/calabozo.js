@@ -1336,7 +1336,12 @@ export function iniciarCalabozo(dep) {
   }
   function nacer(k) {
     if (ENEM[k].fijo) { // brota del suelo en un lugar libre, lejos de ti y de las puertas
-      const D = ENEM[k]; let x = 192, y = 132; for (let i = 0; i < 40; i++) { x = X0 + 30 + Math.random() * (X1 - X0 - 60); y = Y0 + 24 + Math.random() * (Y1 - Y0 - 40); const c = {x, y}; chocar(c, D.r + 2); x = c.x; y = c.y; if (Math.hypot(x - yo.x, y - yo.y) > 90 && !PILARES.some(([px, py]) => Math.hypot(px - x, py - y) < 34) && !ene.some((o) => Math.hypot(o.x - x, o.y - y) < 34) && !PUERTAS.some((p) => Math.hypot(p.x - x, p.y - y) < 60)) break; }
+      const D = ENEM[k]; let x = 192, y = 132, mejor = -1e9;
+      for (let i = 0; i < 60; i++) { // se queda con el sitio más holgado
+        const c = {x: X0 + 30 + Math.random() * (X1 - X0 - 60), y: Y0 + 40 + Math.random() * (Y1 - Y0 - 52)}; chocar(c, D.r + 2);
+        const nota = Math.min(Math.hypot(c.x - yo.x, c.y - yo.y) - 90, ...PILARES.map(([px, py]) => Math.hypot((px - c.x) / 1.5, py - c.y) - 42), ...ene.map((o) => Math.hypot((o.x - c.x) / (ENEM[o.k]?.fijo ? 1.4 : 1), o.y - c.y) - (ENEM[o.k]?.fijo ? 52 : 34)), ...PUERTAS.map((p) => Math.hypot(p.x - c.x, p.y - c.y) - 60));
+        if (nota > mejor) { mejor = nota; x = c.x; y = c.y; } if (nota > 0) break;
+      }
       const hp = Math.round(D.hp * hordaHp(k) * hpEsc(D.hp) * (1 + Math.min(0.4, avance() * 0.04)) * 10) / 10;
       ene.push({k, x, y, hp, max: hp, r: D.r, esc: D.esc || 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 1800 + Math.random() * 1400});
       vfx('circulo', x, y, 0.5); brillo('humoAzul', x, y + 4, 0.6, {ms: 30}); son('gescupe', 0.5); return;
