@@ -26,6 +26,10 @@ export const SPRITES = {
   arbolViejo: [160, 160, 36, 10], // el Árbol Viejo de la Pradera: choca solo el tronco (lo dibuja plaza-arbol.js)
   seco: [46, 76, 10, 6], secoAlto: [24, 54, 8, 5],
   hongo: [16, 16, 0, 0], hongoRojo: [16, 16, 0, 0], pasto: [16, 16, 0, 0], flores: [16, 16, 0, 0], floresRosa: [16, 16, 0, 0],
+  // adornos de prototipo de las Tierras, con arte de CrossCode (los dibuja plaza-flora.js)
+  spArbolMorado: [117, 131, 20, 8], vmArbol1: [76, 93, 12, 6], vmArbol2: [76, 93, 12, 6], vmArbol3: [76, 93, 12, 6], vmArbolPelado: [62, 91, 10, 6], spArbolito: [63, 80, 12, 6], vmPilarB: [32, 78, 14, 6], spPoste: [24, 75, 8, 5],
+  spBambuMata: [40, 64, 14, 6], spBrote: [22, 61, 0, 0], vmPilarA: [32, 55, 14, 6], spBambu1: [19, 50, 0, 0], spLamparas: [30, 48, 0, 0], vmTorcido: [30, 47, 8, 5], spBambu2: [16, 45, 0, 0], spLinterna: [22, 40, 0, 0], vmPlanta: [32, 36, 0, 0], vmTorcidoChico: [29, 32, 0, 0],
+  vmEspinaRoja: [22, 32, 0, 0], vmGancho: [27, 30, 0, 0], vmEspina: [21, 30, 0, 0], spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], vmMata: [29, 28, 0, 0], spFlorChica: [23, 24, 0, 0], vmHongos: [24, 23, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7], spNenufar: [18, 20, 0, 0], brasaViva: [37, 33, 16, 6],
 };
 
 // Ítems que se pueden recoger y usar.

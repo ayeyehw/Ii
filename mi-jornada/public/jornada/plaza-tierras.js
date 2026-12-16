@@ -5,9 +5,11 @@ import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAG
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
-import * as SEN from './plaza-senales.js?v=2';
-import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as SEN from './plaza-senales.js?v=2'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas
 import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
+import * as BIC from './plaza-bichos.js?v=1'; // la tortuga de púas, el Trigenbu y el fantasma de la Bruma
+import * as FLO from './plaza-flora.js?v=1'; // adornos de prototipo: lo torcido de la Quemada y lo azul de la Bruma
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};
@@ -44,6 +46,7 @@ SPR.brujo = SPR.soldado;
 
 export function cargarTierras() {
   INTRO.primeraVez(); // solo la primera vez en este teléfono
+  BIC.cargar(); FLO.cargar();
   if (A.pide) return A.pide;
   A.pide = (async () => {
     const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
@@ -108,6 +111,7 @@ export function dibujarSueno(ctx, m, t) {
   }
   ctx.restore();
 }
+const FANTASMA_EN = new Set(['bruma', 'pradera']), ALTO_BICHO = {tortuga: 20, trigenbu: 30};
 export function dibujarBestia(ctx, m, t, muerta = 0) {
   const s = SOMBRAS[m.k]; if (!s) return false;
   const vis = muerta ? 1 : enBruma(m) * (m.vu ? 0.5 : 1); // si vuelve a su sitio (la soltó la correa) se ve desvaída
@@ -137,7 +141,9 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
   const herido = t < m.hurtUntil;
-  if (s.zarte || s.alma) {
+  const bk = s.bicho || (s.alma && FANTASMA_EN.has(zonaDe(m.x, m.y).k) ? 'fantasma' : null); // en la Bruma y la Pradera las almas son el fantasma
+  if (bk && BIC.dibujar(ctx, bk, m, t, {avisa, ataca, herido, muerta, fase, blanco: !muerta && t < m.blanco})) { /* listo */ }
+  else if (s.zarte || s.alma) {
     const S2 = s.alma ? (A.alma || (A.z && (A.alma = {q: todo(A.z.q, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), c: todo(A.z.c, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), g: A.z.g, m: A.z.m}))) : A[s.zarte];
     if (S2) {
       let img = m.moving ? S2.c : S2.q, col = Math.floor((t + fase) / (m.moving ? 90 : 140)) % 8;
@@ -171,7 +177,8 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (muerta || nace < 1) return true;
   ctx.globalAlpha = vis;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
-  const barY = Math.round(m.y - (m.el ? (s.spr ? 18 : 26) * 1.3 : 30) * esc - 3);
+  const alto = ALTO_BICHO[s.bicho] || 30;
+  const barY = Math.round(m.y - (m.el ? (s.spr ? 18 : s.bicho ? alto * 0.85 : 26) * 1.3 : alto) * esc - 3);
   if (m.el) { // corona dorada de píxeles y motas que suben: se distingue de lejos
     const cy = barY - 6, cx = Math.round(m.x);
     ctx.fillStyle = '#1d1724'; ctx.fillRect(cx - 5, cy - 1, 11, 5); ctx.fillStyle = '#f7c548'; ctx.fillRect(cx - 4, cy + 1, 9, 2); ctx.fillRect(cx - 4, cy - 1, 1, 2); ctx.fillRect(cx, cy - 2, 1, 3); ctx.fillRect(cx + 4, cy - 1, 1, 2); ctx.fillStyle = '#fff3a0'; ctx.fillRect(cx, cy + 1, 1, 1);
@@ -192,7 +199,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     ctx.globalAlpha = vis;
   }
   // marca de peligro: puntitos sobre la cabeza desde el tier 2
-  if ((m.t || 1) >= 2 && !m.el) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - 30 * esc - 7), 2, 2); }
+  if ((m.t || 1) >= 2 && !m.el) { ctx.fillStyle = COLOR_TIER[Math.min(4, m.t)]; for (let i = 0; i < m.t - 1; i++) ctx.fillRect(Math.round(m.x - (m.t - 2) * 2 + i * 4), Math.round(m.y - alto * esc - 7), 2, 2); }
   ctx.globalAlpha = 1;
   return true;
 }
@@ -261,6 +268,7 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   VIDA.bichos(lista, vista, t, ctx, yo.me);
   SEN.objetos(lista, vista, t, ctx, estado, yo.me);
   ARB.objetos(lista, vista, t, ctx, estado, yo.me);
+  FLO.objetos(lista, vista, t, ctx);
 }
 // Adornos de la Tierra Quemada que chocan (los pone el mapa como objetos): braseros que crepitan y pilares con fuego adentro.
 const BRASERO = [71, 102, 134, 165, 197];
@@ -317,6 +325,7 @@ export function dibujarArbol(ctx, k, x, y, ancho, alto, drawFrame) {
 }
 export function dibujarAdorno(ctx, o, t) {
   if (o.k === 'arbolViejo') return ARB.dibujar(ctx, o, t, yo.me);
+  if (FLO.es(o.k)) return FLO.dibujar(ctx, o, t);
   if (SECO[o.k] || /^(claro|otono|bruma[A-Z])/.test(o.k)) return dibujarArbol(ctx, o.k, o.x, o.y);
   if (ROCAS[o.k]) { // roca: solo cambia en la Tierra Quemada
     const id = o.x + ',' + o.y; let q = enQuemada.get(id); if (q === undefined) { q = zonaDe(o.x, o.y).k === 'quemada'; enQuemada.set(id, q); }
