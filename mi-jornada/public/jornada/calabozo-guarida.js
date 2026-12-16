@@ -334,3 +334,45 @@ export function dibujarLanzado(ctx, mk, t) {
   ctx.fillStyle = '#e88a3a'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 5, 4, 4);
   ctx.fillStyle = '#5fb04a'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 8, 2, 2);
 }
+
+// espíritu de fuego (hoja mizree de CrossCode): prendido flota; apagado es una forma oscura que rueda y embiste
+const EC = (c, y, h) => [c * 48, y, 48, h];
+export const ESPIRITU = {
+  prendido: [0, 1, 2, 3, 4, 5, 6, 7].map((c) => EC(c, 0, 74)),
+  dispara: [8, 9, 10].map((c) => EC(c, 74, 74)),
+  prende: [[195, 229, 57, 59], [257, 231, 62, 56]], // el aura al volver a prenderse
+  apagado: [0, 1, 2, 3].map((c) => EC(c, 290, 54)),
+  aviso: [EC(7, 346, 56), EC(8, 346, 56)],
+  embiste: [10, 11, 12, 13].map((c) => EC(c, 346, 56)),
+};
+export const APAGA = 0.4, VUELVE = 5000, ESP_MS = {dispara: 300, prende: 320, aviso: 500, embiste: 700};
+export function dibujarEspiritu(ctx, img, m, t) {
+  if (!img) return;
+  const S = ESPIRITU, e = t - m.t, f = (m.fase || 0);
+  let q, alto, bob = 0;
+  if (m.st === 'prende') { q = S.prende[Math.min(1, Math.floor(e / (ESP_MS.prende / 2)))]; alto = q[3] - 2; }
+  else if (m.st === 'apagado') { q = S.apagado[Math.floor((t + f) / 120) % 4]; alto = 50; }
+  else if (m.st === 'aviso') { q = S.aviso[Math.floor(t / 80) % 2]; alto = 52; }
+  else if (m.st === 'embiste') { q = S.embiste[Math.min(3, Math.floor(e / 90)) % 4]; alto = 52; }
+  else { // prendido: flota y, al disparar, se encoge
+    q = m.tiroT && t - m.tiroT < ESP_MS.dispara ? S.dispara[Math.min(2, Math.floor((t - m.tiroT) / 100))] : S.prendido[Math.floor((t + f) / 110) % 8];
+    alto = 72; bob = Math.round(Math.sin((t + f) / 260) * 2) - 4;
+  }
+  if (m.st === 'aviso' && !m.muerto) { // aviso de la embestida: la misma línea de los que embisten
+    const al = 0.35 + 0.3 * Math.sin(t / 50), a = m.apuntaA || 0;
+    ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al.toFixed(2)})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(a) * 110, m.y - 8 + Math.sin(a) * 110); ctx.stroke(); ctx.restore();
+  }
+  ctx.save();
+  if (m.naciendo) ctx.globalAlpha = Math.min(1, (t - m.naciendo) / 450);
+  if (m.muerto) ctx.globalAlpha = Math.max(0, 1 - (t - m.muerto) / 420);
+  const filtros = [];
+  if (m.k === 'C' && m.st !== 'apagado' && m.st !== 'aviso' && m.st !== 'embiste') filtros.push('hue-rotate(185deg) saturate(1.2)'); // la llama fría
+  if (m.hurt && t - m.hurt < 90) filtros.push('brightness(2.2)');
+  else if (m.dormido) filtros.push('brightness(0.8)');
+  if (filtros.length) ctx.filter = filtros.join(' ');
+  const [qx, qy, qw, qh] = q, x = Math.round(m.x), y = Math.round(m.y) + bob;
+  if (m.izq) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, qx, qy, qw, qh, -Math.round(qw / 2), y - alto, qw, qh); }
+  else ctx.drawImage(img, qx, qy, qw, qh, x - Math.round(qw / 2), y - alto, qw, qh);
+  ctx.restore();
+}
