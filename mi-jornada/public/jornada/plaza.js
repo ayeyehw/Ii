@@ -28,7 +28,7 @@ import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueb
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
 import * as TZ from './plaza-tierras.js?v=45';
-import * as MASC from './plaza-mascotas.js?v=6';
+import * as MASC from './plaza-mascotas.js?v=7';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -2417,6 +2417,17 @@ function drawGachaDiez(g, t, e, u, W, H, cx) {
 // ---------- movimiento e interacción ----------
 // Algo tapa el juego (mochila o una hoja abierta): no se camina ni se ataca debajo.
 const tapado = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])');
+// Lo que tu mascota puede oler en las Tierras: cofres escondidos que no abriste hoy, secretos que no hallaste y
+// cristales callados en pie. Se arma cada medio segundo (no cambia tan rápido).
+let pistasM = {t: -1e9, l: []};
+function pistasMascota(t) {
+  if (t - pistasM.t < 500) return pistasM.l;
+  const l = [];
+  for (const c of TZ.COFRES) if (!c.campo && !S.tz.cofT?.includes(c.id)) l.push(c);
+  for (const s of TZ.SECRETOS_TIERRAS) if (!S.tz.secT?.includes(s.id)) l.push({x: s.bx, y: s.by});
+  for (const c of S.cosas.values()) if (c.k === 'recCristal') l.push(c);
+  pistasM = {t, l}; return l;
+}
 function step(dt, t) {
   for (const p of scenePlayers().values()) {
     if (p.ko && t >= p.ko.start + 1300) { p.x = p.tx = p.ko.x; p.y = p.ty = p.ko.y; p.ko = null; p.hp = maxOf(p); p.hitAt = t; if (p.id === S.me) { S.sentX = p.x; S.sentY = p.y; S.path = null; Audio.play('revivir'); renderHearts(); snapCamera = true; S.flash = {start: t, color: '#000', dur: 600, hold: 160}; } addFx('chispas', p.x, p.y - 12, 600); }
@@ -2426,7 +2437,7 @@ function step(dt, t) {
     const s = Math.min(d, (t < p.starUntil ? 120 : REMOTE_SPEED) * dt); p.x += dx / d * s; p.y += dy / d * s; p.moving = true;
     if (Math.abs(dx) > 0.5) p.flip = dx < 0;
   }
-  MASC.seguirMascotas(scenePlayers(), dt);
+  MASC.seguirMascotas(scenePlayers(), dt, S.me, S.joined && S.map === 'tierras' ? pistasMascota(t) : null);
   if (!S.joined) stepMenuNPC(t);
   for (const m of S.sombras.values()) { // las sombras se deslizan hacia la última posición que mandó el servidor
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);

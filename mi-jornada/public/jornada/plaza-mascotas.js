@@ -1,7 +1,7 @@
 // Mascotas de regalo en el navegador: la hoja de cuadros y cómo se dibuja cada una detrás de su dueño. Para elegir
 // la tuya (una sola vez) se abre la adopción, el claro de noche de plaza-adopcion.js. Las reglas (lista, seguir,
 // qué cuadro toca) están en plaza-mascotas.mjs.
-import {cuadroMascota, nuevaMascota, seguir} from './plaza-mascotas.mjs?v=2';
+import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana} from './plaza-mascotas.mjs?v=3';
 
 const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota abajo al centro
 // Afuera van un poco más chicas que en la adopción (unos 3/4), pero sin reducir el arte: el lienzo ya está ampliado
@@ -21,19 +21,42 @@ export function dibujar(ctx, m, t) {
   const [fila, col, espejo] = c, x = Math.round(m.x), y = Math.round(m.y), k = escalaMascota(ctx.getTransform().a || 1);
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 7 * k, 2.5 * k, 0, 0, 7); ctx.fill();
   // el robotcito no tiene pasos: salta
-  const salto = m.id === 'robotcito' && m.moving ? -Math.round(Math.abs(Math.sin(t / 90)) * 3) : 0;
+  const salto = m.id === 'robotcito' && m.moving ? -Math.round(Math.abs(Math.sin(t / 90)) * 3) : m.escarba ? -(Math.floor(t / (150 - 60 * m.escarba)) % 2) : 0;
+  if (m.escarba) tierra(ctx, m, x, y, t, k);
   ctx.save(); ctx.translate(x, y); ctx.scale(espejo ? -k : k, k);
   ctx.drawImage(hoja, col * C, fila * C, C, C, -C / 2, salto - (PIE[m.id] ?? C), C, C);
   ctx.restore();
 }
 
+// Escarbando: la tierra salta hacia atrás en arquitos (más seguido cuanto más cerca está lo escondido) y, de vez
+// en cuando, un resoplido. Todo en pixeles del mundo, sin texto ni flechas.
+const TIERRA = ['#c89a64', '#a8783e', '#e2c08a', '#7a5430'];
+function tierra(ctx, m, x, y, t, k) {
+  const atras = m.face === 1 ? -1 : m.face === 3 ? 1 : 0, vert = m.face === 0 ? -1 : m.face === 2 ? 1 : 0, ciclo = 520 - 220 * m.escarba;
+  const z = Math.max(1, Math.round(k)), ox = (atras ? -atras * 6 : 0) * k; // la tierra sale de las patas de atrás
+  ctx.fillStyle = 'rgba(70,46,24,.45)'; ctx.fillRect(Math.round(x + ox - 4 * k), Math.round(y - 1), Math.round(8 * k), 2 * z); // el hoyito
+  for (let i = 0; i < 4; i++) {
+    const f = ((t + i * ciclo / 4) % ciclo) / ciclo, lado = (i - 1.5) * 1.6;
+    const dx = (atras || (i - 1.5) * 0.7) * (5 + f * 18) + lado * (atras ? 0 : 1), dy = vert * f * 6 - Math.sin(f * Math.PI) * (10 + 6 * m.escarba);
+    const g = f < 0.7 ? 2 : 1; // terrones que se deshacen al caer
+    ctx.fillStyle = TIERRA[i]; ctx.fillRect(Math.round(x + ox + dx * k), Math.round(y - 2 + dy * k), g * z, g * z);
+  }
+  if (Math.floor(t / 900) % 3 === 0) { // resoplido: dos puntitos blancos que se deshacen delante de la nariz
+    const f = (t % 900) / 900, n = m.face === 1 ? 1 : m.face === 3 ? -1 : 0, ny = m.face === 2 ? -1 : m.face === 0 ? 1 : 0;
+    ctx.fillStyle = `rgba(250,250,240,${(0.85 * (1 - f)).toFixed(2)})`;
+    for (let j = 0; j < 2; j++) ctx.fillRect(Math.round(x + (n * (10 + f * 6) + (j ? 1 : -1) * (1 + f * 3)) * k), Math.round(y + (ny * (4 + f * 3) - 7 - f * 3 - j * 2) * k), 2 * Math.max(1, Math.round(k)), Math.max(1, Math.round(k)));
+  }
+}
+
 // Las de todos los jugadores de la escena: cada uno con masc = {id, nombre} lleva la suya detrás.
-export function seguirMascotas(jugadores, dt) {
-  for (const p of jugadores.values()) {
+// pistas (solo para la tuya, la de yo): lo escondido cerca, en las Tierras; la mascota lo huele y escarba.
+export function seguirMascotas(jugadores, dt, yo = null, pistas = null) {
+  for (const [k, p] of jugadores) {
     const id = p.masc?.id;
     if (!id) { p.mascota = null; continue; }
     if (p.mascota?.id !== id) p.mascota = nuevaMascota(id, p.x, p.y);
-    seguir(p.mascota, p.x, p.y, dt);
+    if (k === yo && pistas) olfatear(p.mascota, p.x, p.y, pistaCercana(p.x, p.y, pistas), dt);
+    else { p.mascota.escarba = 0; seguir(p.mascota, p.x, p.y, dt); }
   }
 }
 // Las mete en la lista de la escena (la que se ordena por los pies), para que pasen por delante y por detrás de todo.
