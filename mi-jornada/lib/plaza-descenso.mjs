@@ -40,7 +40,7 @@ export function escalaPiso(piso) {
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
-  if (maz === 'guarida' && n === 1) return tramoGuarida(semilla, 1); // la Guarida larga: el tramo 1 va por piezas
+  if (maz === 'guarida' && (n === 1 || n === 2)) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1 y 2 van por piezas
   return generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
 }
 
@@ -106,7 +106,7 @@ import {MIN_SALA, MIN_JEFE, MIN_PACK} from './plaza-calabozo.mjs';
 export function minPiso(seedBase, piso) {
   let t = 0;
   for (const s of generarPiso(seedBase, piso).salas) {
-    if (s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal') t += MIN_SALA;
+    if (s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal' || s.tipo === 'pruebas') t += MIN_SALA;
     else if (s.tipo === 'jefe' || s.tipo === 'semijefe') t += MIN_JEFE;
     else if (s.tipo === 'pasillo') t += (s.packs || []).length * MIN_PACK;
   }

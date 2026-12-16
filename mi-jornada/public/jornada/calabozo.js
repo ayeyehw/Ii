@@ -6,10 +6,10 @@ import {RANGO_Q} from './plaza-botin.mjs?v=c13';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=3';
 import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
-import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c20';
+import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c27';
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=4';
 import {puertas as puertasDe, HOYO, enRect, geoSala} from './plaza-salas.mjs?v=c18';
-import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX} from './plaza-guarida.mjs?v=c25';
+import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX} from './plaza-guarida.mjs?v=c26';
 import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN} from './calabozo-guarida.js?v=7';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
@@ -441,7 +441,7 @@ export function iniciarCalabozo(dep) {
   const salaAct = () => mapa?.salas[salaId];
   const enCocina = () => COCINA && maz !== 'catedral' && !!A.coc?.sala && salaAct()?.tipo !== 'jefe';
   const temaAct = () => (mapa && salaId >= 0 ? salaAct()?.tema : null) || 'piedra';
-  const PELEA_T = ['pelea', 'elite', 'portal', 'pasillo', 'semijefe']; // salas donde se pelea (el pasillo y la Flor son de la Guarida larga)
+  const PELEA_T = ['pelea', 'elite', 'portal', 'pasillo', 'semijefe', 'pruebas']; // salas donde se pelea (el pasillo y la Flor son de la Guarida larga)
   const peleas = () => mapa ? mapa.salas.filter((x) => PELEA_T.includes(x.tipo)) : [];
   const avance = () => peleas().filter((x) => limpias.has(x.id)).length;
   // puertas visibles de la sala: las secretas solo después de romper el muro
@@ -484,7 +484,7 @@ export function iniciarCalabozo(dep) {
     decir(salaAct().tipo === 'elite' ? '¡ÉLITE DERROTADA!' : '¡SALA LIMPIA!', 1300); son('estrella', 0.8);
     if (cuota > 0) { soltarMonedas(clamp(yo.x, X0 + 20, X1 - 20), clamp(yo.y - 20, Y0 + 10, Y1), cuota); cuota = 0; }
     if (salaAct().tipo === 'elite') { items.push({k: 'cristal', x: CX, y: CY + 8, t0: clock}); const a = armaElite(seed, piso); if (a) items.push({k: 'arma', id: a, x: CX + 24, y: CY + 8, t0: clock}); despues(900, () => abrirEleccion(salaId * 13 + 5)); }
-    if (salaAct().tipo === 'portal') abrirPortal(CX, CY, false);
+    if (salaAct().tipo === 'portal' || salaAct().tipo === 'pruebas') abrirPortal(CX, CY, false); // la sala de pruebas del Taller cierra el tramo 2
     if ((bend.cristal || 0) >= 3 && yo.cristal < 2) { yo.cristal++; flotar('+1', yo.x, yo.y - 24, '#bfe3ff'); }
     rencorN = 0; combateS = 0; salasN++;
     if (bend.sangria && sangriaK < 0.3) { sangriaK = Math.min(0.3, sangriaK + bv('sangria')); recalcBend(); flotar(`Sangría +${Math.round(bv('sangria') * 100)} %`, yo.x, yo.y - 34, '#ff6878'); }

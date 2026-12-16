@@ -47,14 +47,62 @@ function espejo(p) {
   if (p.hielo) o.hielo = p.hielo.map(([x, y, w, h]) => [x, Y - y - h, w, h]);
   if (p.grietas) o.grietas = p.grietas.map(([x, y]) => [x, Y - y - 16]);
   if (p.pilares) o.pilares = p.pilares.map(([x, y]) => [x, Y - y]);
+  if (p.pinchos) o.pinchos = p.pinchos.map(([x, y, gr]) => [x, Y - y - 16, gr]);
+  if (p.bolas) o.bolas = p.bolas.map((b) => ({...b, y0: Y - b.y0, y1: Y - b.y1}));
+  for (const k of ['interruptor', 'tele']) if (p[k]) o[k] = [p[k][0], Y - p[k][1]];
   return o;
 }
 
 const sala = (id, gx, gy, dist, tipo, extra) => ({id, gx, gy, dist, tipo, w: 384, h: 224, tema: 'piedra', pilares: [], jarrones: [], monstruos: [], ...extra});
 
-// El tramo n de la Guarida (en este paso solo existe el 1). La semilla elige la versión del pasillo y de la pelea,
+// ---------- tramo 2: el Taller (laboratorio) ----------
+// Bolas de energía que ruedan: cada carril (x) suelta una bola en y0 cada `cada` ms (corrida `fase`), que rueda a
+// `vel` px/s hasta y1 y revienta. Radio BOLA_R. Las púas suben a ritmo por grupo g (0..3); las troneras disparan del muro.
+export const BOLA_R = 6;
+const banda = (x, y0, y1, gr, paso = 16) => { const out = []; for (let y = y0; y + 16 <= y1; y += paso) out.push([x, y, gr], [x + 16, y, gr]); return out; };
+const fila = (x0, x1, y, gr0) => { const out = []; for (let x = x0, i = 0; x + 16 <= x1; x += 32, i++) out.push([x, y, (gr0 + i) % 4]); return out; };
+const carril = (x, Y0, Y1, cada, vel, fase) => ({x, y0: Y0 - 8, y1: Y1 + 2, cada, vel, fase});
+// Pasillo de las púas: bandas de púas que cruzan el pasillo (suben juntas, la de al lado a destiempo) y troneras.
+const PUAS = [
+  {w: 1152, h: 224, tele: [520, 196], packs: [{x: 300, y: 100, k: 'KEE'}, {x: 580, y: 140, k: 'EKF'}, {x: 760, y: 96, k: 'FEK'}, {x: 1000, y: 130, k: 'KKEF'}],
+    pinchos: [...banda(440, 60, 204, 0), ...banda(880, 60, 204, 2)], troneras: [360, 640, 940], pilares: [[220, 100], [700, 190]]},
+  {w: 1344, h: 224, tele: [760, 76], packs: [{x: 320, y: 150, k: 'EKE'}, {x: 560, y: 100, k: 'KFE'}, {x: 820, y: 150, k: 'EEK'}, {x: 1060, y: 110, k: 'FKE'}, {x: 1220, y: 140, k: 'KF'}],
+    pinchos: [...banda(450, 60, 204, 1), ...banda(690, 60, 204, 3), ...banda(950, 60, 204, 0)], troneras: [400, 700, 1000, 1160], pilares: [[230, 110], [1150, 190]]},
+];
+// Pasillo del interruptor: grupos, después carriles de bolas y al fondo el interruptor que abre la reja.
+const INTERRUPTOR = [
+  {w: 1216, h: 256, tele: [420, 80], packs: [{x: 300, y: 120, k: 'KEF'}, {x: 520, y: 170, k: 'EEK'}, {x: 700, y: 110, k: 'FKE'}],
+    bolas: [carril(820, 60, 236, 1800, 110, 0), carril(890, 60, 236, 1600, 110, 600), carril(960, 60, 236, 2000, 110, 1200)], interruptor: [1100, 148], pilares: [[200, 200], [1100, 90]]},
+  {w: 1344, h: 224, tele: [440, 196], packs: [{x: 320, y: 100, k: 'EKE'}, {x: 560, y: 150, k: 'KFF'}, {x: 780, y: 110, k: 'EKFE'}, {x: 980, y: 150, k: 'KE'}],
+    bolas: [carril(1080, 60, 204, 1500, 120, 0), carril(1150, 60, 204, 1700, 120, 800)], interruptor: [1260, 132], pilares: [[230, 180], [660, 190]]},
+];
+// Sala de pruebas: pelea con todas las trampas del tramo a la vez.
+const PRUEBAS = [
+  {w: 448, h: 288, monstruos: [...'KKEEFFE'], pinchos: [...banda(120, 76, 252, 0, 32), ...banda(304, 76, 252, 2, 32)], troneras: [100, 220, 340],
+    bolas: [carril(212, 60, 268, 2200, 100, 0)], pilares: []},
+  {w: 448, h: 288, monstruos: [...'KEFKEFE'], pinchos: fila(64, 400, 200, 0), troneras: [160, 280],
+    bolas: [carril(140, 60, 268, 2000, 100, 0), carril(300, 60, 268, 2000, 100, 1000)], pilares: [[90, 96], [358, 96]]},
+];
+function tramoTaller(semilla) {
+  const r = azar(semilla), pv = r() < 0.5 ? 0 : 1, iv = r() < 0.5 ? 0 : 1, ev = r() < 0.5 ? 0 : 1, mp = r() < 0.5, mi = r() < 0.5, me = r() < 0.5, enPuas = r() < 0.5;
+  let pu = structuredClone(PUAS[pv]), it = structuredClone(INTERRUPTOR[iv]), pr = structuredClone(PRUEBAS[ev]);
+  if (mp) pu = espejo(pu);
+  if (mi) it = espejo(it);
+  if (me) pr = espejo(pr);
+  if (enPuas) delete it.tele; else delete pu.tele; // un solo teletransporte: la semilla elige de qué pasillo
+  return {seed: semilla, maz: 'guarida', mundo: 'taller', larga: true, inicio: 0, jefe: 3, salas: [
+    sala(0, 0, 1, 0, 'entrada', {fogata: [192, 104], pilares: [[112, 112], [272, 112]]}),
+    sala(1, 1, 1, 1, 'pasillo', pu),
+    sala(2, 2, 1, 2, 'pasillo', it),
+    sala(3, 3, 1, 3, 'pruebas', pr),
+    sala(4, 1, 3, 2, 'secreta', {cofre: true, vuelta: [192, 170]}), // sin puertas: se llega y se vuelve por teletransporte
+  ]};
+}
+
+// El tramo n de la Guarida (tramos 1 y 2). La semilla elige la versión del pasillo y de la pelea,
 // si van en espejo y de qué lado del pasillo cuelga la escondida; el orden del tramo no cambia.
 export function tramoGuarida(semilla, n = 1) {
+  if (n === 2) return tramoTaller(semilla);
   if (n !== 1) throw new Error('tramo ' + n);
   const r = azar(semilla), pv = r() < 0.5 ? 0 : 1, ev = r() < 0.5 ? 0 : 1, mp = r() < 0.5, me = r() < 0.5, norte = r() < 0.5;
   let {puerta, ...pas} = structuredClone(PASILLOS[pv]), pel = structuredClone(PELEAS[ev]); // copias: el juego no toca las tablas

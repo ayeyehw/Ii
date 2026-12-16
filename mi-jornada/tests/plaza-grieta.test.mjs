@@ -56,7 +56,7 @@ test('la guarida de las linternas: etapa aparte tras la grieta, sus propios bich
   assert.equal(etapaDe(21).maz, 'guarida'); assert.equal(etapaDe(24).n, 4); assert.ok(MAZMORRAS.guarida.jefeHp > 0);
   assert.equal(botinDe('guarida'), 'infierno');
   const vistos = new Set();
-  for (let s = 1; s < 50; s++) for (let n = 2; n <= 4; n++) { // el piso 21 es el tramo 1 por piezas (plaza-guarida.test.mjs)
+  for (let s = 1; s < 50; s++) for (let n = 3; n <= 4; n++) { // los pisos 21 y 22 son los tramos 1 y 2 por piezas (plaza-guarida.test.mjs)
     const m = generarPiso(s, 20 + n);
     assert.equal(m.mundo, 'guarida');
     const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;
