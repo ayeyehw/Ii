@@ -67,6 +67,14 @@ Los rectángulos de cada pieza dentro de cada atlas están en `PIEZAS` de `publi
   - `public/jornada/plaza-tierras.js`: portales de la grieta (`portalGrieta`) y la guarida (`portalGuarida`).
 - Pruebas: `tests/plaza-grieta.test.mjs`, `tests/plaza-grieta-core.test.mjs`, más ajustes en `plaza-calabozo`, `plaza-descenso` y `plaza-salas`.
 
+## Hojas nuevas para las dungeons largas (estilo Albion), sin usar todavía
+
+- `crosscode-enemigo-flor-punos.png`: flor morada con 2 filas de cuadros (quieta, se abre, se cierra en capullo) y puños morados que salen del suelo. Sirve de enemigo o semijefe.
+- `crosscode-puertas-escaleras-teleportes.png`: puertas, escaleras y teletransportes de muchos estilos (Rombo, laboratorio, templos, Bermellón, Zafiro, Ba'kii Kum). Para unir pasillos y salas y bajar de piso.
+- `crosscode-objetos-puzzle.png`: bolas de energía (sombra, fuego, hielo, morada), cristales, interruptores, aros y púas. Para trampas y balas.
+- `crosscode-lab-mazmorra.png`: laboratorio y mazmorra (suelos, muros, máquinas, lava, puertas grandes, sombras). Para pasillos largos.
+- La hoja del Páramo Bermellón que mandó de nuevo es igual a `crosscode-vermillion-wasteland.png`.
+
 ## Pendiente
 
 - Sin su visto bueno todavía: el portal de la Grieta, la presentación del jefe de la Grieta, el Templo Zafiro (y el Páramo Bermellón), el portal celeste de la Guarida y los círculos de aviso del hielo.
