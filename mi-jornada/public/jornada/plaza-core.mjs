@@ -14,7 +14,7 @@ import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
-import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
@@ -94,6 +94,7 @@ export function cleanProfile(x, seedLook) {
     mundo: p.mundo && typeof p.mundo.d === 'string' && Number.isInteger(p.mundo.c) ? {d: p.mundo.d, c: p.mundo.c} : null,
     desm: p.desm && typeof p.desm.d === 'string' && Number.isInteger(p.desm.c) ? {d: p.desm.d, c: p.desm.c} : null, // monedas sacadas hoy desmontando
     found: p.found && typeof p.found === 'object' ? Object.fromEntries(Object.entries(p.found).filter(([, v]) => typeof v === 'string').slice(0, 10)) : {},
+    cofT: p.cofT && typeof p.cofT.d === 'string' && Array.isArray(p.cofT.l) ? {d: p.cofT.d, l: [...new Set(p.cofT.l.filter((i) => Number.isInteger(i) && i >= 0 && i < 64))]} : null, // cofres escondidos abiertos hoy
     obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
@@ -200,6 +201,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
   obel: p.map === 'tierras' ? [...((prof(room, p)?.obel) || p.obel || [])] : undefined,
   zonas: p.map === 'tierras' ? [...((prof(room, p)?.zonas) || p.zonas || [])] : undefined,
+  cofT: p.map === 'tierras' ? cofresHoy(prof(room, p) || p, now) : undefined,
   jefeVivo: !jefeAhora(room, now).muerto,
   esp: {n: p.esp || 0, max: espMax(p)},
 }});
@@ -482,6 +484,23 @@ function santuario(room, p, i, now) {
   usado[i] = now + SANTUARIO_ESPERA; room.santu.set(llave, usado);
   const ms = BENDICIONES_MUNDO[s.bend].ms; p.bend = {k: s.bend, hasta: now + ms};
   return [{to: 'map', map: p.map, msg: {t: 'santuario', i, id: p.id, k: s.bend, ms}}];
+}
+// Cofre escondido: de cerca, una vez al día por persona; suelta monedas, a veces algo, y da experiencia.
+const cofresHoy = (f, now) => (f.cofT && f.cofT.d === today(now) ? [...f.cofT.l] : []);
+function cofreEscondido(room, p, i, now) {
+  const c = COFRES_ESCONDIDOS[i]; if (p.map !== 'tierras' || !c || Math.hypot(p.x - c.x, p.y - c.y) > COFRE_ESC.cerca) return [];
+  const f = prof(room, p) || p, hoy = today(now);
+  if (!f.cofT || f.cofT.d !== hoy) f.cofT = {d: hoy, l: []};
+  if (f.cofT.l.includes(i)) return [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l]}}];
+  f.cofT.l.push(i);
+  const out = [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l], abre: 1}}], de = [c.x, c.y];
+  const suelta = (k) => { const [[x, y]] = abanico('tierras', c.x, c.y + 6, 1), sp = spawnItem(room, 'tierras', k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + DROP_VIDA; it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
+  const [a, b] = COFRE_ESC.monedas, n = a + Math.floor(Math.random() * (b - a + 1));
+  for (let j = 0; j < n; j++) suelta('moneda');
+  if (Math.random() < COFRE_ESC.objeto) { const k = pick(COFRE_ESC.cosas.filter((x) => TEMPLATES[x])); if (k) suelta(k); }
+  if (p.owner) { out.push(...darXp(room, p, COFRE_ESC.xp, now)); out.push(...progreso(room, p, 'cofre', 1, now)); }
+  out.push({to: 'map', map: 'tierras', msg: {t: 'cofreTa', i, id: p.id}}); // los demás ven que alguien lo abrió (un destello)
+  return out;
 }
 function obelisco(room, p, i, now) {
   const o = OBELISCOS[i], f = prof(room, p); if (p.map !== 'tierras' || !o || Math.hypot(p.x - o.x, p.y - o.y) > 44) return [];
@@ -1434,6 +1453,7 @@ export function handle(room, connId, msg, now) {
       return done([meMsg(room, p), gearMsg(p), espMsg(room, p)]);
     }
     case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []);
+    case 'cofreT': return done(slow(p, 'cofreT', 400, now) ? [] : cofreEscondido(room, p, Number(msg.i), now));
     case 'santuario': return done(slow(p, 'santuario', 500, now) ? [] : santuario(room, p, Number(msg.i), now));
     case 'obelisco': return done(slow(p, 'obelisco', 500, now) ? [] : obelisco(room, p, Number(msg.i), now));
     case 'viaje': return done(slow(p, 'viaje', 500, now) ? [] : viaje(room, p, Number(msg.i), now));

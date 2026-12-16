@@ -62,6 +62,11 @@ export const BENDICIONES_MUNDO = {
   prisa: {nombre: 'Prisa del Viento', txt: 'Ruedas antes y caminas ligero.', vel: 1.15, ms: 180000, color: '#8fd3ff'},
 };
 export const SANTUARIO_ESPERA = 300000; // una vez cada cinco minutos por persona
+// Cofres escondidos: tres por bioma, lejos de los caminos y entre árboles o piedras. Cada persona abre cada uno una vez
+// al día (se llenan de nuevo a las 4 a. m.). Sin flechas ni avisos: se encuentran andando.
+export const COFRES_ESCONDIDOS = [[2153, 1580], [2238, 1911], [1710, 1952], [931, 1836], [194, 2261], [225, 1648], [298, 236], [254, 623],
+  [1257, 1061], [2599, 1142], [3025, 1378], [2407, 2268], [2855, 841], [2407, 383], [1621, 693]].map(([x, y], id) => ({id, x, y}));
+export const COFRE_ESC = {monedas: [10, 18], xp: 20, objeto: 0.45, cosas: ['pocion_roja', 'pocion_verde', 'mineral', 'madera', 'hierba_bruma'], cerca: 30};
 
 // Fragmentos de historia: piedras con letras que alguien dejó. Ocho en todo el mundo.
 export const FRAGMENTOS = [
