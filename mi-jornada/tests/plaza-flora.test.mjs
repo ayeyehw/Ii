@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAPA_TIERRAS, SANTUARIOS, zonaDe} from '../lib/plaza-tierras.mjs';
+import {MAPA_TIERRAS, zonaDe} from '../lib/plaza-tierras.mjs';
 import {SPRITES} from '../lib/plaza-maps.mjs';
 import {_p, es} from '../public/jornada/plaza-flora.js';
 
@@ -13,15 +13,8 @@ test('cada adorno de prototipo tiene su cuadro y su tamaño en el mapa', () => {
 });
 
 test('la Quemada y la Bruma tienen sus adornos, y cada uno en su bioma', () => {
-  const zonas = new Set(flora.filter(([k]) => k !== 'spLinterna').map(([k, x, y]) => (k.startsWith('sp') ? 'bruma' : 'quemada') + '=' + zonaDe(x, y).k));
+  const zonas = new Set(flora.map(([k, x, y]) => (k.startsWith('sp') ? 'bruma' : 'quemada') + '=' + zonaDe(x, y).k));
   assert.deepEqual([...zonas].sort(), ['bruma=bruma', 'quemada=quemada']);
-  assert.ok(flora.filter(([k]) => k.startsWith('vm') || k === 'brasaViva').length > 40);
-  assert.ok(flora.filter(([k]) => k.startsWith('sp')).length > 40);
-});
-
-test('cada santuario tiene una linterna a cada lado', () => {
-  for (const s of SANTUARIOS) {
-    const l = flora.filter(([k, x, y]) => k === 'spLinterna' && Math.abs(y - s.y) <= 12 && Math.abs(x - s.x) >= 26 && Math.abs(x - s.x) <= 42);
-    assert.equal(l.length, 2, 'santuario ' + s.id); assert.ok(l[0][1] < s.x && l[1][1] > s.x, 'una a cada lado');
-  }
+  assert.ok(flora.filter(([k]) => k.startsWith('vm') || k === 'brasaViva').length > 30);
+  assert.ok(flora.filter(([k]) => k.startsWith('sp')).length > 20);
 });

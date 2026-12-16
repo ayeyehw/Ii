@@ -86,8 +86,8 @@ const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba'], 
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
 export const BESTIAS_ZONA = {
-  pradera: ['sombrita', 'zombi', 'zombi', 'tortuga', 'tortuga'],
-  bruma: ['zombiRojo', 'sangre', 'sombra', 'zombiRojo', 'trigenbu'],
+  pradera: ['sombrita', 'zombi', 'zombi'],
+  bruma: ['zombiRojo', 'sangre', 'sombra', 'zombiRojo'],
   quemada: ['demonio', 'orco', 'sangre', 'brasa'],
   ruinas: ['orco', 'zombiPiedra', 'arquero', 'orco', 'arquero'],
   cementerio: ['zombi', 'zombiPiedra', 'calavera', 'zombi'],
@@ -171,25 +171,20 @@ function forma(q) {
   return {c3: u / a, s3: v / a, c5: w / b, s5: z / b};
 }
 
-// Adornos de prototipo de las Tierras, con arte de CrossCode: en la Tierra Quemada, árboles torcidos, matas de espinas,
-// pilares de hongo y brasas vivas; en la Bruma, bambú, flores moradas, rocas azules y árboles de neblina.
+// Adornos chicos de prototipo de las Tierras, con arte de CrossCode: en la Tierra Quemada, matas de espinas y brasas vivas;
+// en la Bruma, flores moradas, bambú y rocas. Solo cosas chicas, que no peleen con los árboles y el suelo que ya hay.
 // Se eligen por la posición (no por el azar), así el resto del mapa queda donde estaba. Los dibuja plaza-flora.js.
-const FLORA_ARBOL = ['vmArbol1', 'vmArbol2', 'vmArbol3', 'vmArbolPelado', 'vmTorcido'];
 const FLORA_MATA = ['vmPlanta', 'vmGancho', 'vmMata', 'vmEspina', 'vmHongos', 'vmEspinaRoja', 'vmTorcidoChico'];
 const FLORA_FLOR = ['spMataMorada', 'spFlor', 'spFlorChica', 'spBrote'];
 function flora([k, x, y]) {
   const z = zonaDe(x, y).k, h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0, u = h % 100, i = h >>> 8;
   if (z === 'quemada') {
-    if (k === 'seco' || k === 'secoAlto') return u < 60 ? [FLORA_ARBOL[i % FLORA_ARBOL.length], x, y] : null;
     if (k === 'hongoRojo') return u < 75 ? [FLORA_MATA[i % FLORA_MATA.length], x, y] : null;
-    if (k === 'roca') return u < 55 ? [i % 2 ? 'vmPilarA' : 'vmPilarB', x, y] : null;
     if (k === 'rocaChica') return u < 30 ? ['brasaViva', x, y] : null;
   }
   if (z === 'bruma') {
     if (k === 'hongo') return u < 45 ? [FLORA_FLOR[i % FLORA_FLOR.length], x, y] : null;
     if (k === 'pasto') return u < 14 ? [i % 2 ? 'spBambu1' : 'spBambu2', x, y] : null;
-    if (k === 'brumaAlto') return u < 30 ? ['spBambuMata', x, y] : null;
-    if (k === 'brumaGrande' || k === 'brumaGrande2') return u < 12 ? ['spArbolMorado', x, y] : u < 30 ? ['spArbolito', x, y] : null;
     if (k === 'roca' || k === 'rocaChica') return u < 60 ? [k === 'roca' ? 'spRoca1' : 'spRoca2', x, y] : null;
   }
   return null;
@@ -560,12 +555,8 @@ function armar() {
       banda.pon(x, y); final.push([lista[Math.floor(w * lista.length)], x, y]);
     }
   }
-  // adornos de prototipo (arte de CrossCode): cambian algunos de cada bioma según el lugar, sin tocar el azar del armado
+  // adornos chicos de prototipo (arte de CrossCode): cambian algunos de cada bioma según el lugar, sin tocar el azar del armado
   for (let i = 0; i < final.length; i++) final[i] = flora(final[i]) || final[i];
-  for (const s of SANTUARIOS) for (const lado of [-1, 1]) { // linternas de piedra a cada lado del santuario, fuera de la senda
-    const p = [26, 34, 42].flatMap((d) => [[s.x + lado * d, s.y + 2], [s.x + lado * d, s.y - 10]]).find(([x, y]) => pisable(x, y) && distCamino(x, y) >= 12);
-    if (p) final.push(['spLinterna', ...p]);
-  }
   final.push(['arbolViejo', 1384, 1850]); // el Árbol Viejo, hito de la Pradera, con el santuario a sus pies (lo dibuja plaza-arbol.js)
   return {objects: final, recursos, fragmentos, ruinas, bruma};
 }

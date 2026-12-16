@@ -23,9 +23,6 @@ export const SOMBRAS = {
   demonio: {hp: 26, vel: 24, dano: 2, espera: 1800, escala: 1, xp: 30, monedas: [8, 14], nombre: 'Demonio', spr: 'demonio', prep: 700, alcance: 30, area: 32},
   brasa: {hp: 9, vel: 30, dano: 1, espera: 1300, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Brujo de brasa', spr: 'brujo', prep: 650, alcance: 20, area: 26},
   arquero: {hp: 6, vel: 30, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero hundido', spr: 'soldado', prep: 700, alcance: 18, tiro: 120}, // guarda distancia y dispara en línea
-  // con arte de prototipo (plaza-bichos.js): la tortuga se esconde en el caparazón y sale rodando; el Trigenbu gira el tridente
-  tortuga: {hp: 8, vel: 24, dano: 1, espera: 1600, escala: 1, xp: 10, monedas: [2, 4], nombre: 'Tortuga de púas', bicho: 'tortuga', prep: 650, alcance: 16, embiste: 90},
-  trigenbu: {hp: 20, vel: 22, dano: 2, espera: 1800, escala: 1.4, xp: 26, monedas: [6, 10], nombre: 'Trigenbu', bicho: 'trigenbu', prep: 720, alcance: 28, area: 30},
   alma: {hp: 8, vel: 36, dano: 1, espera: 1300, look: 39, escala: 1.1, xp: 18, monedas: [5, 9], nombre: 'Alma en pena', prep: 450, alcance: 18, alma: 1}, // solo de noche
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
