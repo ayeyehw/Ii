@@ -75,6 +75,7 @@ Los rectángulos de cada pieza dentro de cada atlas están en `PIEZAS` de `publi
 - `crosscode-lab-mazmorra.png`: laboratorio y mazmorra (suelos, muros, máquinas, lava, puertas grandes, sombras). Para pasillos largos.
 - `crosscode-enemigo-magmanizer.png`: gólem de magma con cúpula de vidrio y llama adentro. Camina en 3 direcciones (frente, lado, espalda), se agacha, cae, se despedaza y tiene un ataque de garras giratorias (fila de abajo). Sirve de semijefe o jefe.
 - `crosscode-enemigo-karotto-turista.png`: bicho-zanahoria turista con falda de hojas y flor en la cabeza. Camina en varias direcciones, saca una cámara (flash), lanza cosas, levanta los brazos y tiene un cañón/catalejo. Sirve de tirador o de enemigo que deslumbra.
+- `crosscode-enemigo-mizree.png`: espíritu de fuego (encendido) y su forma apagada (sombra azul oscura). Flota en 3 direcciones, se enrolla y embiste girando, tiene un aura que se carga y dos llamas (naranja y celeste) para sus balas. Sirve de enemigo común que cambia de forma.
 - La hoja del Páramo Bermellón que mandó de nuevo es igual a `crosscode-vermillion-wasteland.png`.
 
 ## Pendiente
