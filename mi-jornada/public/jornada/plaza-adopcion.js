@@ -3,7 +3,7 @@
 // El claro se dibuja en un lienzo chico (334×187) y se agranda sin suavizar; el panel es HTML (plaza-adopcion.css).
 // Arte de prototipo: el jardín y la fogata salen de las hojas de CrossCode que el grupo pasó.
 import {MASCOTAS, MASCOTA} from './plaza-mascotas.mjs?v=2';
-import {_p} from './plaza-mascotas.js?v=5';
+import {_p} from './plaza-mascotas.js?v=6';
 
 const W = 334, H = 187, CEL = _p.C, PIE = _p.PIE;
 // Dónde vive cada una (los pies) y qué hace mientras nadie la elige. Todas alrededor de la fogata o de algo del claro.

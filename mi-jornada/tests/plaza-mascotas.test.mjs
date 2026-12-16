@@ -78,6 +78,27 @@ test('la adopción en la sala: una sola vez, la ven los demás y queda en el per
   assert.deepEqual(vista.masc, {id: 'shiba', nombre: 'Pancho'});
 });
 
+test('guardar la mascota en casa y sacarla: los demás dejan de verla, queda en el perfil y no se pierde', async () => {
+  const {createRoom, join, handle, cleanProfile} = await import('../lib/plaza-core.mjs');
+  const r = createRoom(), who = (owner, name) => ({owner, name, look: null, admin: false});
+  join(r, 'a', who('ana@x', 'Ana'), 0);
+  assert.deepEqual(handle(r, 'a', {t: 'mascCasa', on: true}, 5), []); // sin mascota no hay nada que guardar
+  handle(r, 'a', {t: 'mascota', id: 'lobo', nombre: 'Sombra'}, 10);
+  const out = handle(r, 'a', {t: 'mascCasa', on: true}, 1000);
+  assert.equal(out.find((o) => o.msg.t === 'masc').msg.masc, null);
+  const me = out.find((o) => o.msg.t === 'me').msg;
+  assert.deepEqual(me.masc, {id: 'lobo', nombre: 'Sombra'}); assert.equal(me.mascCasa, true);
+  assert.deepEqual(handle(r, 'a', {t: 'mascCasa', on: false}, 1200), []); // muy seguido: espera un poco
+  assert.deepEqual(handle(r, 'a', {t: 'mascCasa', on: true}, 2000), []); // ya estaba en casa
+  const prof = cleanProfile(JSON.parse(JSON.stringify(r.profiles.get('ana@x'))));
+  assert.equal(prof.mascCasa, true); assert.equal(prof.masc.id, 'lobo');
+  const vista = join(r, 'c', who('caro@x', 'Caro'), 2100).out.find((o) => o.msg.t === 'hello').msg.players.find((p) => p.name === 'Ana');
+  assert.equal(vista.masc, null);
+  const vuelta = handle(r, 'a', {t: 'mascCasa', on: false}, 3000);
+  assert.deepEqual(vuelta.find((o) => o.msg.t === 'masc').msg.masc, {id: 'lobo', nombre: 'Sombra'});
+  assert.equal(vuelta.find((o) => o.msg.t === 'me').msg.mascCasa, false);
+});
+
 test('en la escena: cada jugador con mascota la lleva detrás, y se cambia si cambia', async () => {
   const {seguirMascotas, ponerMascotas} = await import('../public/jornada/plaza-mascotas.js');
   const js = new Map([['a', {x: 100, y: 100, masc: {id: 'shiba', nombre: 'Pancho'}}], ['b', {x: 50, y: 50, masc: null}]]);

@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=27';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=28';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=19';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -28,7 +28,7 @@ import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueb
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
 import * as TZ from './plaza-tierras.js?v=36';
-import * as MASC from './plaza-mascotas.js?v=5';
+import * as MASC from './plaza-mascotas.js?v=6';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -134,7 +134,9 @@ function onMsg(m) {
       quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
-      S.masc = m.masc || null; if (me) me.masc = S.masc; quizaAdopcion();
+      { const antes = S.mascCasa; S.masc = m.masc || null; S.mascCasa = !!m.mascCasa; if (me) me.masc = S.mascCasa ? null : S.masc;
+        ponerMascBtn?.(S.masc, S.mascCasa); if (S.masc && antes !== undefined && antes !== S.mascCasa) toast(MASC.dichoCasa(S.masc, S.mascCasa), false, '', {icono: MASC.retrato(S.masc)}); }
+      quizaAdopcion();
       invMod?.redraw();
       if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
       renderHud(); if (!$('coleccion').hidden) renderCollection(); if (!$('fuente').hidden) renderWish(); if (!$('herrero').hidden) renderHerrero();
@@ -3081,6 +3083,8 @@ $('rodarBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); rodar
 $('espBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); especialYa(); });
 $('cambiarBtn').onclick = cambiarArma;
 function openChat() { $('chat').hidden = false; $('chatText').focus(); }
+// La mascota: el botoncito con su cara la guarda en casa o la vuelve a sacar (plaza-mascotas.js).
+const ponerMascBtn = MASC.botonMascota($('mascBtn'), (casa) => send({t: 'mascCasa', on: casa}));
 $('chatBtn').onclick = () => { if ($('chat').hidden) openChat(); else $('chat').hidden = true; };
 $('chat').onsubmit = (e) => { e.preventDefault(); const i = $('chatText'), t = i.value.trim(); if (t) send({t: 'say', text: t}); i.value = ''; i.blur(); $('chat').hidden = true; };
 for (const g of ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse']) { // gestos con íconos pixel

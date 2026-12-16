@@ -388,3 +388,5 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 .hud .hud-stats{border-image-width:8px;padding-right:16px}
 .hud .xp{bottom:7px}
 @media (max-height:500px){.hud .xp{bottom:6px}}
+/* El botoncito de la mascota (arriba a la derecha): su cara, que se mueve como ella. Guardada en casa queda en sombra. */
+#mascBtn canvas{width:80%;height:80%;image-rendering:pixelated}

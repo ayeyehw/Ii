@@ -97,6 +97,7 @@ export function cleanProfile(x, seedLook) {
     obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
+    mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
   };
 }
 
@@ -155,7 +156,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -235,7 +236,7 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar', 'mascota']);
+const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar', 'mascota', 'mascCasa']);
 const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -685,7 +686,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   const prevMap = prev ? prev.map : null;
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: f.look, masc: f.masc, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
+  Object.assign(p, {name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
   refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now));
@@ -1595,6 +1596,11 @@ export function handle(room, connId, msg, now) {
       if (f.masc || !m) return done([]);
       f.masc = m; p.masc = m;
       return done([{to: 'map', map: p.map, msg: {t: 'masc', id: p.id, masc: m}}, meMsg(room, p)]);
+    }
+    case 'mascCasa': { // guardar la mascota en casa o volver a sacarla (los demás dejan de verla o la ven volver)
+      if (!f.masc || !!msg.on === !!f.mascCasa || slow(p, 'mascCasa', 600, now)) return done([]);
+      f.mascCasa = !!msg.on; p.masc = f.mascCasa ? null : f.masc;
+      return done([{to: 'map', map: p.map, msg: {t: 'masc', id: p.id, masc: p.masc}}, meMsg(room, p)]);
     }
     // ---------- casas ----------
     case 'casa': {
