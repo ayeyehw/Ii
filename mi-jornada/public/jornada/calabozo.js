@@ -10,7 +10,7 @@ import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, 
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=4';
 import {puertas as puertasDe, HOYO, enRect, geoSala} from './plaza-salas.mjs?v=c18';
 import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX} from './plaza-guarida.mjs?v=c24';
-import {dibujarFogata, luzFogata, brasasHud} from './calabozo-guarida.js?v=1';
+import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro} from './calabozo-guarida.js?v=4';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
@@ -473,6 +473,7 @@ export function iniciarCalabozo(dep) {
       return;
     }
     fase = 'libre'; rejas = 0;
+    if (sa.tipo === 'secreta' && !limpias.has(id) && mapa.larga) { limpias.add(id); cofres++; decir('¡Sala secreta!', 1600); son('estrella'); cofre = {x: CX, y: CY - 8, abierto: 0, escondido: true, q: 2}; return; } // la Guarida larga: un cofre escondido
     if (sa.tipo === 'secreta' && !limpias.has(id)) { limpias.add(id); cofres++; decir('¡Sala secreta!', 1600); son('estrella'); const a = armaSecreta(seed, piso); for (let i = 0; i < 3; i++) items.push(!i && a ? {k: 'arma', id: a, x: CX - 20, y: CY + 8, t0: clock} : {k: i ? 'corazon' : 'cristal', x: CX - 20 + i * 20, y: CY + 8, t0: clock}); }
   }
   function limpiarSala() {
@@ -1403,6 +1404,8 @@ export function iniciarCalabozo(dep) {
     ctx.restore();
     if (!cri && !m.dormido && !m.muerto) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${(0.25 + 0.15 * Math.sin(clock / 90 + m.fase)).toFixed(2)})`; ctx.fillRect(Math.round(m.x - 4), Math.round(m.y - 25 + dy), 8, 6); ctx.restore(); } // el farol prendido
   }
+  const HIELO_K = 0.55; // sobre el hielo del suelo (Guarida larga) se camina más lento; rodar y los monstruos no
+  const enHielo = (o) => (salaAct()?.hielo || []).some((q) => enRect([o.x, o.y], q));
   function trampasPaso() {
     const sa = salaAct(); if (!sa || yo.hp <= 0) return;
     const pies = (o, x, y) => o.x > x + 1 && o.x < x + 15 && o.y > y + 1 && o.y < y + 16;
@@ -1431,8 +1434,9 @@ export function iniciarCalabozo(dep) {
       if (soyHost) balas.push({x: x + 8, y: T + 2, vx: 0, vy: 165, a: Math.PI / 2, dano: 1, mia: false, vida: 2400, t0: clock, r: 3, flecha: true, muro: 1}); son('aflecha', 0.7);
     }
   }
-  function sueloTrampas() { // todo sale de la hoja del calabozo: abismos, piso agrietado y pinchos
+  function sueloTrampas() { // todo sale de la hoja del calabozo: abismos, piso agrietado y pinchos (el hielo de la Guarida es dibujo propio)
     const sa = salaAct(); if (!sa) return;
+    for (const q of sa.hielo || []) dibujarHieloSuelo(ctx, q);
     for (const [x, y, w, h] of hoyosAct()) for (let j = 0; j < h; j += 16) for (let i = 0; i < w; i += 16) {
       if (j === 0) tile(64 + (((x + i) / 16) % 4) * 16, 80, 16, 16, x + i, y); else tile(128, 80, 16, 16, x + i, y + j);
     }
@@ -1867,7 +1871,7 @@ export function iniciarCalabozo(dep) {
       let [mx, my] = mover(); const m = Math.hypot(mx, my);
       if (yo.rodar && clock - yo.rodar.t0 < 250) { yo.mov = null; yo.x += yo.rodar.dx * 190 * dt; yo.y += yo.rodar.dy * 190 * dt; }
       else if (yo.mov) { const k = Math.min(1, (clock - yo.mov.t0) / yo.mov.dur), e = 1 - (1 - k) ** 2; yo.x += yo.mov.dx * (e - yo.mov.e); yo.y += yo.mov.dy * (e - yo.mov.e); yo.mov.e = e; yo.corre = false; if (k >= 1) yo.mov = null; }
-      else { if (yo.rodar) finRodar(); yo.rodar = null; if (m) { yo.x += mx * 72 * CB.vel * velEstado() * velBend() * dt; yo.y += my * 72 * CB.vel * velEstado() * velBend() * dt; yo.corre = true; if (!(mouse && !tocando) && !apunta) yo.a = Math.atan2(my, mx); } else yo.corre = false; }
+      else { if (yo.rodar) finRodar(); yo.rodar = null; if (m) { const vh = enHielo(yo) ? HIELO_K : 1; yo.x += mx * 72 * CB.vel * velEstado() * velBend() * vh * dt; yo.y += my * 72 * CB.vel * velEstado() * velBend() * vh * dt; yo.corre = true; if (!(mouse && !tocando) && !apunta) yo.a = Math.atan2(my, mx); } else yo.corre = false; }
       if (yo.kx) { yo.x += yo.kx * dt; yo.y += yo.ky * dt; yo.kx *= 0.8; yo.ky *= 0.8; if (Math.abs(yo.kx) < 2) yo.kx = yo.ky = 0; }
       const yy = yo.y, porPuerta = fin?.gano && !fin.panel && !rejas && Math.abs(yo.x - 192) < 12 && yy > Y1 - 1;
       chocar(yo, 6); if (mapa) cruzarPuertas();
@@ -2151,6 +2155,7 @@ export function iniciarCalabozo(dep) {
   }
   function abrirTesoro() {
     const q = cofre.q ?? 2; cofre.abierto = clock; cofres++; if (!cofre.duende) limpias.add(salaId); son('estrella'); brillo('estrellaOro', cofre.x, cofre.y - 8, 1.2, {ms: 30}); vfx('vasija', cofre.x, cofre.y - 6, 0.7);
+    if (cofre.escondido) { soltarMonedas(cofre.x, cofre.y, 15); despues(650, () => abrirEleccion(salaId * 13 + 7)); return; } // el de la sala escondida de la Guarida larga (su material llega en el paso 5)
     const lista = ['corazon', 'corazon', 'medio', 'cristal', ...(q >= 4 ? ['cristal'] : []), ...(q >= 5 ? ['corazon', 'cristal'] : [])];
     lista.forEach((k, i) => despues(120 + i * 70, () => items.push({k, x: cofre.x - (lista.length - 1) * 8 + i * 16, y: cofre.y + 14, t0: clock})));
   }
@@ -2277,6 +2282,7 @@ export function iniciarCalabozo(dep) {
     const pu = {n: DIR_PUERTA.n.x, s: DIR_PUERTA.s.x, o: DIR_PUERTA.o.y, e: DIR_PUERTA.e.y};
     let f = fondoCri.get(k); if (!f) { f = pintarGrieta(document, A.gri[mu], mu, ((mapa.seed >>> 0) * 31 + salaId * 977) >>> 0, vis, W, H, T, pu); fondoCri.set(k, f); }
     ctx.drawImage(f, 0, 0); sueloTrampas(); rejasGrieta(ctx, mu, vis, rejas, W, H, pu);
+    for (const [d] of secretaJunto()) { const p = DIR_PUERTA[d]; rajaMuro(ctx, p.x, p.dy > 0 ? 38 : p.dy < 0 ? H - 8 : p.y); } // el muro de una sala escondida se ve rajado
     if (A.gef) for (const [x, y] of salaAct()?.telas || []) { const [qx, qy, qw, qh] = EFECTOS.tela; ctx.globalAlpha = 0.85; ctx.drawImage(A.gef, qx, qy, qw, qh, x - (qw >> 1), y - (qh >> 1), qw, qh); ctx.globalAlpha = 1; }
   }
   function sala() {
