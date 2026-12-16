@@ -1,5 +1,5 @@
-// La Guarida larga: el dibujo de sus cosas propias (fogata y brasas de las caídas).
-// La fogata es arte prestado que solo se ve dentro de la Guarida: ver calabozo/guarida/LEEME.md.
+// La Guarida larga: el dibujo de sus cosas propias (fogata, brasas de las caídas, hielo, pared rajada y escarabajo lunar).
+// La fogata y el escarabajo son arte prestado que solo se ve dentro de la Guarida: ver calabozo/guarida/LEEME.md.
 
 // fogata.png: 6 cuadros de 40×47 en una fila; las piedras tocan el suelo en la fila 45 y el centro está en x = 20
 export const FOGATA = {w: 40, h: 47, n: 6};
@@ -88,5 +88,98 @@ export function rajaMuro(ctx, x, y) {
   ctx.save(); ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(190,210,255,0.5)'; ctx.beginPath(); for (const [a, b, c, d] of L) { ctx.moveTo(x + a + 1.5, y + b + 0.5); ctx.lineTo(x + c + 1.5, y + d + 0.5); } ctx.stroke();
   ctx.strokeStyle = '#05040a'; ctx.beginPath(); for (const [a, b, c, d] of L) { ctx.moveTo(x + a + 0.5, y + b + 0.5); ctx.lineTo(x + c + 0.5, y + d + 0.5); } ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- el escarabajo lunar ----------
+// escarabajo.png (CrossCode): una grilla de 56×56 en la que ningún cuadro se sale de su celda (las estelas de las hoces
+// quedan en la celda de su cuerpo). Cada cuadro es la celda entera y en todos los pies van en (28, 53): así la animación
+// no salta y nada se corta. Todo mira a la derecha; hacia la izquierda se dibuja al revés, sin escalar.
+const celda = (f, c) => [c * 56, f * 56, 56, 56];
+const fila = (f, c0, c1) => Array.from({length: c1 - c0 + 1}, (_, i) => celda(f, c0 + i));
+export const ESC_PIE = [28, 53];
+// Por dirección [arriba, de lado, abajo]: de bicho son diagonales; de pie, espalda, perfil y frente.
+export const ESCARABAJO = {
+  bicho: [fila(0, 0, 4), fila(1, 0, 4), fila(2, 0, 4)], // corre como bicho
+  entierra: [[celda(0, 5)], [celda(1, 5)], [celda(2, 5)]], // se hunde en la tierra
+  levanta: [...fila(3, 0, 4), celda(3, 6), celda(3, 7)], // de bicho a de pie; al revés, se agacha
+  sale: [celda(3, 5)], // sale del suelo cortando en media luna
+  quieto: [fila(4, 0, 3), fila(5, 0, 3), fila(6, 0, 3)],
+  anda: [fila(4, 4, 9), fila(5, 4, 9), fila(6, 4, 9)], // de pie con las dos hoces
+  prepara: [fila(7, 7, 10), fila(8, 7, 10), fila(9, 7, 10)], // levanta las hoces: viene el giro
+  carga: [[celda(4, 10)], [celda(5, 9), celda(5, 10)], [celda(6, 10)]], // se agazapa con las hoces abiertas: viene la embestida
+  giro: [celda(7, 4), celda(8, 4), celda(9, 4)], // espalda, perfil y frente: con el perfil al revés da la vuelta entera
+  corte: [fila(7, 5, 6), fila(8, 5, 6), fila(9, 5, 6)], // termina el giro con las hoces afuera
+  embiste: [fila(7, 0, 3), fila(8, 0, 3), fila(9, 0, 3)],
+};
+// Cuánto dura cada momento (ms). El cerebro (calabozo.js) y el dibujo usan los mismos.
+export const ESC_MS = {entierra: 400, bajo: 1200, aviso: 600, sale: 250, levanta: 300, prepara: 420, carga: 500, giro: 480, dash: 380};
+
+const cuadroN = (e, dur, n) => Math.min(n - 1, Math.max(0, Math.floor(e / dur * n)));
+// Un cuadro con los pies en (x, y). `hundido`: lo que queda bajo el suelo no se ve (al enterrarse y al salir).
+function cuadroEsc(ctx, img, [sx, sy, sw, sh], x, y, izq, dy, hundido) {
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (izq) ctx.scale(-1, 1);
+  if (hundido) { ctx.beginPath(); ctx.rect(-ESC_PIE[0], -ESC_PIE[1] - 4, sw, ESC_PIE[1] + 5); ctx.clip(); }
+  ctx.drawImage(img, sx, sy, sw, sh, -ESC_PIE[0], Math.round(dy) - ESC_PIE[1], sw, sh);
+  ctx.restore();
+}
+
+// El escarabajo con los pies en (m.x, m.y). Bajo tierra no se ve; mientras avisa solo se ven las grietas en m.sale.
+// Usa de m: st y t (el estado y cuándo empezó), dir (0 arriba, 1 de lado, 2 abajo), izq, mueve, ataque, apuntaA, lev0,
+// atras, sale, fase, dormido, naciendo, hurt y muerto.
+export function dibujarEscarabajo(ctx, img, m, t) {
+  if (m.st === 'aviso') return avisoEscarabajo(ctx, m.sale, t - m.t);
+  if (!img || m.bajo) return;
+  const E = ESCARABAJO, e = t - m.t, dir = m.dir ?? 1;
+  let q, dy = 0, hundido = false, izq = !!m.izq, flash = false;
+  if (m.dormido) q = E.levanta[0]; // dormido en su grupo: hecho bolita
+  else if (m.st === 'bicho' || m.st === 'anda') q = E.bicho[dir][Math.floor((t + (m.fase || 0)) / 70) % 5];
+  else if (m.st === 'entierra') { q = E.entierra[dir][0]; dy = Math.min(1, e / ESC_MS.entierra) * 46; hundido = true; }
+  else if (m.st === 'sale') { q = E.sale[0]; dy = Math.max(0, 1 - e / 90) * 34; hundido = true; }
+  else if (m.st === 'levanta') { const L = E.levanta, i0 = m.atras ? 0 : m.lev0 || 0, k = cuadroN(e, ESC_MS.levanta, L.length - i0); q = L[m.atras ? L.length - 1 - k : i0 + k]; }
+  else if (m.st === 'prepara') { const giro = m.ataque === 'giro', P = (giro ? E.prepara : E.carga)[dir]; q = P[cuadroN(e, giro ? ESC_MS.prepara : ESC_MS.carga, P.length)]; flash = Math.floor(t / 60) % 2 === 1; }
+  else if (m.st === 'giro') { if (e < 360) { const i = Math.floor(e / 60) % 4; q = E.giro[[0, 1, 2, 1][i]]; if (i === 3) izq = !izq; } else q = E.corte[dir][cuadroN(e - 360, 120, 2)]; }
+  else if (m.st === 'dash') q = E.embiste[dir][cuadroN(e, ESC_MS.dash, 4)];
+  else q = m.mueve ? E.anda[dir][Math.floor((t + (m.fase || 0)) / 100) % 6] : E.quieto[dir][Math.floor((t + (m.fase || 0)) / 150) % 4];
+  if (m.st === 'prepara' && m.ataque === 'carga' && !m.muerto) { // aviso de la embestida: la misma línea roja de los que embisten
+    const al = 0.35 + 0.3 * Math.sin(t / 50), a = m.apuntaA || 0;
+    ctx.save(); ctx.strokeStyle = `rgba(255,80,90,${al.toFixed(2)})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(a) * 75, m.y - 8 + Math.sin(a) * 75); ctx.stroke(); ctx.restore();
+  }
+  ctx.save();
+  if (m.naciendo) ctx.globalAlpha = Math.min(1, (t - m.naciendo) / 450);
+  if (m.muerto) ctx.globalAlpha = Math.max(0, 1 - (t - m.muerto) / 420);
+  if (m.hurt && t - m.hurt < 90) ctx.filter = 'brightness(2.2)';
+  else if (flash) ctx.filter = 'brightness(1.8)';
+  else if (m.dormido) ctx.filter = 'brightness(0.8)';
+  cuadroEsc(ctx, img, q, m.x, m.y, izq, dy, hundido);
+  ctx.restore();
+}
+
+// El suelo avisa dónde va a salir: la tierra se abomba en el centro, se raja hacia afuera (grietas oscuras con un filo
+// de luz, como la pared rajada) y saltan terrones. Sale justo donde estás parado, así que las grietas pasan bien por
+// fuera de tus pies. El suelo se ve en perspectiva: todo se aplasta en vertical.
+const RAJAS = [[0.15, 24, 1], [0.95, 17, -1], [1.75, 21, 1], [2.6, 25, -1], [3.35, 19, 1], [4.2, 23, -1], [5.05, 18, 1], [5.75, 22, -1]]; // ángulo, largo y hacia dónde se tuerce
+function avisoEscarabajo(ctx, p, e) {
+  if (!p) return;
+  const k = Math.min(1, e / (ESC_MS.aviso * 0.7)), x = Math.round(p.x), y = Math.round(p.y);
+  const tb = e > ESC_MS.aviso * 0.55 ? (Math.floor(e / 45) % 2 ? 1 : -1) : 0; // al final tiembla
+  ctx.save();
+  ctx.fillStyle = 'rgba(6,5,14,0.6)'; ctx.beginPath(); ctx.ellipse(x + tb, y, 3 + 7 * k, (3 + 7 * k) * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 1;
+  for (const pase of [0, 1]) {
+    ctx.strokeStyle = pase ? '#05040a' : 'rgba(190,210,255,0.5)'; ctx.beginPath();
+    for (const [g, L, b] of RAJAS) {
+      const l = L * (0.25 + 0.75 * k), dx = Math.cos(g), dy = Math.sin(g) * 0.55, px = -Math.sin(g), py = Math.cos(g) * 0.55, o = (pase ? 0.5 : 1.5) + tb;
+      const pt = (f, t) => [Math.round(x + dx * l * f + px * t) + o, Math.round(y + dy * l * f + py * t) + 0.5];
+      const [a0, a1] = pt(0.15, 0), [b0, b1] = pt(0.45, 2 * b), [c0, c1] = pt(0.75, -1.5 * b), [d0, d1] = pt(1, 0.5 * b);
+      ctx.moveTo(a0, a1); ctx.lineTo(b0, b1); ctx.lineTo(c0, c1); ctx.lineTo(d0, d1);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) { // terrones que saltan
+    const f = (e / 230 + i / 9) % 1, g = i * 0.7 + 0.3, r = 6 + (i % 4) * 4, alto = Math.sin(f * Math.PI) * (3 + k * 7), tx = Math.round(x + Math.cos(g) * r), ty = Math.round(y + Math.sin(g) * r * 0.55 - alto), w = i % 2 ? 1 : 2;
+    ctx.fillStyle = '#9aa0c0'; ctx.fillRect(tx, ty, w, w); ctx.fillStyle = '#2e3048'; ctx.fillRect(tx, ty + w, w, 1);
+  }
   ctx.restore();
 }

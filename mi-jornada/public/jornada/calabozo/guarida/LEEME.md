@@ -6,5 +6,9 @@ juego en serio.
 - `fogata.png`: CrossCode (Radical Fish Games), de la hoja del templo de Sapphire Ridge
   (`sprites-prototipo/crosscode-sapphire-ridge-templo.png`). Son 6 cuadros de 40×47 tomados en `x = 272 + 40·i`,
   `y = 980`, sin el fondo plano, sin la línea guía de la hoja y sin las dos columnas de la figura vecina. Tamaño original.
+- `escarabajo.png`: CrossCode (Radical Fish Games), copia sin cambios de
+  `sprites-prototipo/crosscode-enemigo-escarabajo-lunar.png` (616×560, una grilla de 56×56). Ningún cuadro se sale de
+  su celda, así que cada cuadro es la celda entera, con los pies en (28, 53). Las animaciones (bicho, se entierra, se
+  levanta, de pie, prepara, giro y embestida) están en la tabla `ESCARABAJO`. Tamaño original.
 
 El dibujo de estas piezas está en `calabozo-guarida.js`.
