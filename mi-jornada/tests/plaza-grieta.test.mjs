@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {etapaDe, escalaPiso, generarPiso, esFinal, ULTIMA, botinDe, armaDescenso, armaJefeEtapa, armaValida, armasPosibles} from '../lib/plaza-descenso.mjs';
-import {MUNDOS, azar} from '../lib/plaza-salas.mjs';
+import {MUNDOS, FRACTURAS, azar} from '../lib/plaza-salas.mjs';
 import {MAZMORRAS} from '../lib/plaza-calabozo.mjs';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 import {RANGO_Q} from '../lib/plaza-botin.mjs';
@@ -24,6 +24,23 @@ test('la grieta: los bichos de cada mundo', () => {
   assert.ok(de(1).has('n') && de(1).has('u') && !de(1).has('w'));
   assert.ok(de(3).has('w') && de(4).has('w'));
   for (let n = 1; n <= 4; n++) for (const k of de(n)) assert.ok('nuwaekfcbi'.includes(k), `${n}: ${k}`);
+});
+test('la grieta: cada piso tiene salas fracturadas de otro mundo', () => {
+  const vistos = new Set();
+  for (let s = 1; s < 60; s++) for (let n = 1; n <= 4; n++) {
+    const m = generarPiso(s, 16 + n), rotas = m.salas.filter((x) => x.mundo);
+    assert.ok(rotas.length >= 1, `piso ${16 + n} semilla ${s}`);
+    for (const x of rotas) {
+      vistos.add(x.mundo);
+      assert.ok(x.tipo === 'pelea' || x.tipo === 'elite'); assert.notEqual(x.mundo, m.mundo);
+      assert.equal(!!x.telas, x.mundo === 'templo'); assert.equal(!!x.lluvia, x.mundo === 'paramo');
+      if (x.lluvia) assert.ok(x.monstruos.filter((k) => k === 'k').length >= 2);
+      for (const [tx, ty] of x.telas || []) { assert.ok(tx >= 56 && tx <= 328 && ty >= 84 && ty <= 188); assert.ok(Math.hypot(tx - 192, ty - 132) > 40); }
+    }
+    assert.deepEqual(generarPiso(s, 16 + n), m); // igual en el cliente y el servidor
+  }
+  for (const w of [...MUNDOS, ...FRACTURAS]) assert.ok(vistos.has(w), w);
+  for (const x of generarPiso(5, 13).salas) assert.equal(x.mundo, undefined);
 });
 test('la grieta: dura como la fortaleza alta y suelta botín del infierno', () => {
   assert.deepEqual(escalaPiso(17), {hp: 3.6, dano: 0.25, jefe: 1.7});

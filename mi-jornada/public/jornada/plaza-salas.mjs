@@ -15,6 +15,9 @@ const BANDO = {
 // La grieta cambia de mundo en cada piso, y con él cambia quién vive ahí. n tortuga de concha (rueda), u Trigenbu
 // (élite con tridente), w arbusto escarlata (escupe rombos); los demás son de las mazmorras de siempre, de paso.
 export const MUNDOS = ['rombo', 'arenas', 'escarlata', 'nieve'];
+// Fracturas: algunas salas de cada piso se cuelan de otro mundo. El Templo Zafiro (telarañas que te frenan) y el Páramo
+// Bermellón (llueven rocas de lava y ruedan bombitas) solo aparecen así; a veces se cuela un mundo de otro piso.
+export const FRACTURAS = ['templo', 'paramo', 'paramo', 'templo'];
 const GRIETA = [
   {pelea: 'nnnnaek', elite: 'u'},
   {pelea: 'nnnafkc', elite: 'u'},
@@ -117,6 +120,23 @@ function formaYTrampas(seed, s) {
   if (r() < 0.35) s.troneras = barajar(r, [...TRONERAS]).slice(0, entre(r, 1, 2)).sort((a, b) => a - b); // flechas que salen del muro de arriba
   if (r() < 0.3) { const g = tira(entre(r, 2, 3), r() < 0.5).filter(([x, y]) => !(s.pinchos || []).some(([a, b]) => a === x && b === y)); if (g.length) s.grietas = g; }
 }
+// Con su propio azar, para no mover nada de lo que ya sale con la semilla. Al menos una fractura por piso.
+function fracturas(seed, m, n) {
+  const r = azar(((seed >>> 0) * 53 + n * 7919 + 5) >>> 0), nuevo = FRACTURAS[Math.max(0, Math.min(3, n - 1))];
+  const cand = m.salas.filter((s) => s.tipo === 'pelea' || s.tipo === 'elite');
+  let rotas = cand.filter(() => r() < 0.4); if (!rotas.length && cand.length) rotas = [uno(r, cand)];
+  for (const s of rotas) {
+    s.mundo = r() < 0.7 ? nuevo : uno(r, MUNDOS.filter((w) => w !== m.mundo));
+    if (s.mundo === 'templo') {
+      s.telas = [];
+      for (let i = 0, k = entre(r, 3, 5); i < 40 && s.telas.length < k; i++) {
+        const p = [56 + Math.floor(r() * 272), 84 + Math.floor(r() * 104)];
+        if (lejosPuerta(p[0], p[1], 46) && Math.hypot(p[0] - 192, p[1] - 132) > 40 && [...s.pilares, ...s.telas].every(([x, y]) => Math.hypot(x - p[0], y - p[1]) > 40)) s.telas.push(p);
+      }
+    }
+    if (s.mundo === 'paramo') { s.lluvia = true; s.monstruos = [...s.monstruos, ...Array(entre(r, 2, 3)).fill('k')]; }
+  }
+}
 function temas(r, m) {
   const especial = ESPECIAL[m.maz] || ESPECIAL.otra, lista = TEMAS[m.maz] || TEMAS.cripta;
   let bolsa = [];
@@ -194,6 +214,7 @@ export function generarMazmorra(seed, maz = 'cripta', opts = {}) {
       s.monstruos = s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal' ? monstruosDe(r, maz, s.tipo === 'portal' ? 'pelea' : s.tipo, s.dist, opts.n) : [];
     }
     if (maz === 'cripta' || maz === 'fortaleza') for (const s of salas) if (s.tipo === 'pelea' || s.tipo === 'elite' || s.tipo === 'portal') formaYTrampas(seed, s);
+    if (maz === 'grieta') fracturas(seed, m, opts.n || 1);
     return m;
   }
 }
