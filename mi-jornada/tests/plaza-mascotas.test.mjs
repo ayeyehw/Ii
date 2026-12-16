@@ -51,3 +51,38 @@ test('el claro de adopción se carga sin DOM y cada mascota tiene su sitio dentr
     assert.ok(Math.abs(p.x - q.x) > 12 || Math.abs(p.y - q.y) > 12, `${a} pisa a ${b}`);
   }
 });
+
+test('limpiarMasc: solo mascotas de la lista, nombre corto y sin cosas raras', async () => {
+  const {limpiarMasc, NOMBRE_MAX} = await import('../lib/plaza-mascotas.mjs');
+  assert.equal(limpiarMasc(null), null); assert.equal(limpiarMasc({id: 'gato'}), null); assert.equal(limpiarMasc({id: '__proto__'}), null);
+  assert.deepEqual(limpiarMasc({id: 'shiba', nombre: '  Pan\ncho  '}), {id: 'shiba', nombre: 'Pan cho'});
+  assert.deepEqual(limpiarMasc({id: 'orbe', nombre: '   '}), {id: 'orbe', nombre: 'Orbe'});
+  assert.equal([...limpiarMasc({id: 'zorro', nombre: 'x'.repeat(40)}).nombre].length, NOMBRE_MAX);
+  assert.ok(!limpiarMasc({id: 'zorro', nombre: '<b>hola</b>'}).nombre.includes('<'));
+});
+
+test('la adopción en la sala: una sola vez, la ven los demás y queda en el perfil', async () => {
+  const {createRoom, join, handle, cleanProfile} = await import('../lib/plaza-core.mjs');
+  const r = createRoom(), who = (owner, name) => ({owner, name, look: null, admin: false});
+  const hola = join(r, 'a', who('ana@x', 'Ana'), 0).out, me0 = hola.find((o) => o.to === 'self' && o.msg.t === 'me')?.msg;
+  if (me0) assert.equal(me0.masc, null);
+  join(r, 'b', who('beto@x', 'Beto'), 0);
+  assert.deepEqual(handle(r, 'a', {t: 'mascota', id: 'gato', nombre: 'X'}, 10), []);
+  const out = handle(r, 'a', {t: 'mascota', id: 'shiba', nombre: 'Pancho'}, 20);
+  assert.deepEqual(out.find((o) => o.msg.t === 'masc')?.msg.masc, {id: 'shiba', nombre: 'Pancho'});
+  assert.deepEqual(out.find((o) => o.msg.t === 'me')?.msg.masc, {id: 'shiba', nombre: 'Pancho'});
+  assert.deepEqual(handle(r, 'a', {t: 'mascota', id: 'orbe', nombre: 'Otro'}, 30), []); // no se cambia
+  assert.equal(r.profiles.get('ana@x').masc.id, 'shiba');
+  assert.deepEqual(cleanProfile(JSON.parse(JSON.stringify(r.profiles.get('ana@x')))).masc, {id: 'shiba', nombre: 'Pancho'});
+  const vista = join(r, 'c', who('caro@x', 'Caro'), 40).out.find((o) => o.msg.t === 'hello').msg.players.find((p) => p.name === 'Ana');
+  assert.deepEqual(vista.masc, {id: 'shiba', nombre: 'Pancho'});
+});
+
+test('en la escena: cada jugador con mascota la lleva detrás, y se cambia si cambia', async () => {
+  const {seguirMascotas, ponerMascotas} = await import('../public/jornada/plaza-mascotas.js');
+  const js = new Map([['a', {x: 100, y: 100, masc: {id: 'shiba', nombre: 'Pancho'}}], ['b', {x: 50, y: 50, masc: null}]]);
+  for (let i = 0; i < 60; i++) { js.get('a').x += 1; seguirMascotas(js, 1 / 60); }
+  const m = js.get('a').mascota; assert.equal(m.id, 'shiba'); assert.ok(Math.hypot(160 - m.x, 104 - m.y) < 40); assert.equal(js.get('b').mascota, null);
+  js.get('a').masc = {id: 'orbe', nombre: 'Bip'}; seguirMascotas(js, 1 / 60); assert.equal(js.get('a').mascota.id, 'orbe');
+  const lista = []; ponerMascotas(lista, js, null, 0); assert.equal(lista.length, 0); // sin hoja (sin navegador) no dibuja nada
+});

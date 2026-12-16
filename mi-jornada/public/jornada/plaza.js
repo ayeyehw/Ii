@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=26';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=27';
 import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=19';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -28,6 +28,7 @@ import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueb
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
 import * as TZ from './plaza-tierras.js?v=36';
+import * as MASC from './plaza-mascotas.js?v=3';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -133,6 +134,7 @@ function onMsg(m) {
       quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
+      S.masc = m.masc || null; if (me) me.masc = S.masc; quizaAdopcion();
       invMod?.redraw();
       if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
       renderHud(); if (!$('coleccion').hidden) renderCollection(); if (!$('fuente').hidden) renderWish(); if (!$('herrero').hidden) renderHerrero();
@@ -260,6 +262,7 @@ function onMsg(m) {
     case 'fx': useFx(m); break;
     case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) Audio.play('espadazo', {vol: 0.6}); } break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
+    case 'masc': { const p = S.players.get(m.id); if (p) p.masc = m.masc; break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } Audio.play('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
     case 'prepara': { const p = S.players.get(m.id); if (p) { p.prepara = {a: m.a, t0: t, until: t + m.ms}; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; } break; }
@@ -1602,6 +1605,7 @@ function render(t) {
   if (S.map === HERRERO.map) list.push({y: HERRERO.y, herrero: 1});
   // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
   for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
+  MASC.ponerMascotas(list, scenePlayers(), ctx, t);
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   for (const m of S.sombras.values()) if (!grande || enVista(m.x, m.y)) list.push({y: m.y, sm: m});
   for (const c of S.cosas.values()) if (!grande || enVista(c.x, c.y)) list.push({y: c.y, cs: c});
@@ -2248,7 +2252,15 @@ function enterGame(toque = true) {
   connect(); send({t: 'pausa', on: 0});
   if (toque) pantallaCompleta();
   novedadesAlEntrar();
-  snapCamera = true;
+  snapCamera = true; quizaAdopcion();
+}
+// La adopción (plaza-adopcion.js): la primera vez que entras sin mascota se abre el claro y eliges una, una sola vez.
+// La ventana no se cierra hasta sellar el pacto; si alguien recarga sin elegir, vuelve a salir al entrar.
+function quizaAdopcion() {
+  if (S.adopcion || S.adopcionVista || S.masc || !S.joined || S.mode !== 'game' || S.cal || S.antesala?.abierta || firstMe) return;
+  S.adopcionVista = true; S.adopcion = true; S.keys.clear(); S.joy = null;
+  MASC.cargar();
+  MASC.abrirRegalo((id, nombre) => send({t: 'mascota', id, nombre}), {alCerrar: () => { S.adopcion = false; S.keys.clear(); }}).catch((e) => { console.error(e); S.adopcion = false; });
 }
 // En celular: pantalla completa y horizontal (donde el navegador lo permite; solo después de un toque).
 function pantallaCompleta() {
@@ -2380,6 +2392,7 @@ function step(dt, t) {
     const s = Math.min(d, (t < p.starUntil ? 120 : REMOTE_SPEED) * dt); p.x += dx / d * s; p.y += dy / d * s; p.moving = true;
     if (Math.abs(dx) > 0.5) p.flip = dx < 0;
   }
+  MASC.seguirMascotas(scenePlayers(), dt);
   if (!S.joined) stepMenuNPC(t);
   for (const m of S.sombras.values()) { // las sombras se deslizan hacia la última posición que mandó el servidor
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
@@ -2809,7 +2822,7 @@ function tapAt(cx, cy) {
 }
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
 addEventListener('keydown', (e) => {
-  if (S.cal) return; // el calabozo maneja sus propias teclas
+  if (S.cal || S.adopcion) return; // el calabozo y la adopción manejan sus propias teclas
   if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') { e.target.blur(); $('chat').hidden = true; } return; }
   const k = e.key.toLowerCase();
   S.konami = [...S.konami, k].slice(-10);

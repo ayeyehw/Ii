@@ -45,6 +45,14 @@ export const MASCOTA = Object.fromEntries(MASCOTAS.map((m, i) => [m.id, {...m, i
 export const esMascota = (id) => typeof id === 'string' && Object.hasOwn(MASCOTA, id);
 // Lo que guarda el perfil: el id si es válido, si no nada (null = todavía no eligió y le toca la ventana).
 export const mascotaValida = (id) => (esMascota(id) ? id : null);
+// La mascota adoptada tal como va en el perfil: {id, nombre}. El nombre lo pone el dueño al sellar el pacto
+// (hasta 12 letras); si viene vacío o raro, se queda con el de la especie. Cualquier otra cosa = todavía no adopta.
+export const NOMBRE_MAX = 12;
+export function limpiarMasc(x) {
+  const id = mascotaValida(x && typeof x === 'object' ? x.id : null); if (!id) return null;
+  const t = String(x.nombre ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  return {id, nombre: [...t].slice(0, NOMBRE_MAX).join('').trim() || MASCOTA[id].nombre};
+}
 
 // Cómo sigue a su dueño. Se queda a unos pasos detrás; si se aleja, corre más; si queda muy lejos (un portal, otro
 // mapa, un salto), aparece de nuevo al lado. face: 0 abajo, 1 derecha, 2 arriba, 3 izquierda (como los jugadores).

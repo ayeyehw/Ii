@@ -1,7 +1,7 @@
 // Mascotas de regalo en el navegador: la hoja de cuadros y cómo se dibuja cada una detrás de su dueño. Para elegir
 // la tuya (una sola vez) se abre la adopción, el claro de noche de plaza-adopcion.js. Las reglas (lista, seguir,
 // qué cuadro toca) están en plaza-mascotas.mjs.
-import {cuadroMascota} from './plaza-mascotas.mjs?v=2';
+import {cuadroMascota, nuevaMascota, seguir} from './plaza-mascotas.mjs?v=2';
 
 const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota abajo al centro
 // Dónde quedan los pies dentro del cuadro (la fila de abajo con píxeles), para pararlas en el suelo.
@@ -24,11 +24,29 @@ export function dibujar(ctx, m, t) {
   ctx.restore();
 }
 
+// Las de todos los jugadores de la escena: cada uno con masc = {id, nombre} lleva la suya detrás.
+export function seguirMascotas(jugadores, dt) {
+  for (const p of jugadores.values()) {
+    const id = p.masc?.id;
+    if (!id) { p.mascota = null; continue; }
+    if (p.mascota?.id !== id) p.mascota = nuevaMascota(id, p.x, p.y);
+    seguir(p.mascota, p.x, p.y, dt);
+  }
+}
+// Las mete en la lista de la escena (la que se ordena por los pies), para que pasen por delante y por detrás de todo.
+export function ponerMascotas(lista, jugadores, ctx, t) {
+  for (const p of jugadores.values()) {
+    const m = p.mascota; if (!m) continue;
+    if (!hoja) { cargar(); continue; } // la hoja se pide la primera vez que alguien en la escena trae mascota
+    lista.push({y: m.y, fn: () => dibujar(ctx, m, t)});
+  }
+}
+
 // La adopción. elegir(id, nombre) la llama la ventana al sellar (plaza.js manda la elección al servidor).
-// Mientras no elijas, vuelve a salir la próxima vez que entres.
+// Mientras no elijas, vuelve a salir la próxima vez que entres (plaza.js lo decide).
 export function abrirRegalo(elegir, opciones) {
   if (typeof document === 'undefined') return Promise.resolve();
-  return import('./plaza-adopcion.js?v=1').then((m) => m.abrirAdopcion(elegir, opciones));
+  return import('./plaza-adopcion.js?v=2').then((m) => m.abrirAdopcion(elegir, opciones));
 }
 
 export const _p = {PIE, C};
