@@ -12,7 +12,7 @@ import {armasDelDia, precioArma} from './plaza-botin.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
-import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS} from './plaza-descenso.mjs';
+import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
@@ -1186,12 +1186,12 @@ const armasOk = (l, ok) => { const out = (Array.isArray(l) ? l : []).filter((id)
 const bendOk = (b) => Object.fromEntries(Object.entries(b && typeof b === 'object' ? b : {}).filter(([k, n]) => Object.hasOwn(BENDICIONES, k) && Number.isInteger(n) && n >= 1).map(([k, n]) => [k, Math.min(BEND_MAX, n)]));
 const hpOk = (h) => (Number.isFinite(h) ? Math.max(1, Math.min(20, Math.round(h * 4) / 4)) : null);
 function limpiarRun(r) {
-  if (!r || typeof r.id !== 'string' || !Number.isInteger(r.seedBase) || !Number.isInteger(r.etapa) || r.etapa < 0 || r.etapa > 3) return null;
+  if (!r || typeof r.id !== 'string' || !Number.isInteger(r.seedBase) || !Number.isInteger(r.etapa) || r.etapa < 0 || r.etapa > ULTIMA) return null;
   const n = (v) => (Number.isFinite(v) ? v : 0), g = r.guardado || {};
   return {id: r.id.slice(0, 12), seedBase: r.seedBase >>> 0, etapa: r.etapa, piso: Math.max(r.etapa * PISOS_ETAPA + 1, Math.min((r.etapa + 1) * PISOS_ETAPA, Math.floor(n(r.piso)) || 1)),
     pisoT0: n(r.pisoT0), tramoT0: n(r.tramoT0), ultimoT: n(r.ultimoT), jugadoMs: Math.max(0, n(r.jugadoMs)),
-    cobrado: r.cobrado && Number.isInteger(r.cobrado.etapa) ? {etapa: Math.max(0, Math.min(3, r.cobrado.etapa)), piso: (Math.max(0, Math.min(3, r.cobrado.etapa)) + 1) * PISOS_ETAPA, pago: {coins: n(r.cobrado.pago?.coins), xp: n(r.cobrado.pago?.xp), cristales: n(r.cobrado.pago?.cristales), sube: 0}} : null,
-    traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, 3 * PISOS_ETAPA + 1)} : {}),
+    cobrado: r.cobrado && Number.isInteger(r.cobrado.etapa) ? {etapa: Math.max(0, Math.min(ULTIMA, r.cobrado.etapa)), piso: (Math.max(0, Math.min(ULTIMA, r.cobrado.etapa)) + 1) * PISOS_ETAPA, pago: {coins: n(r.cobrado.pago?.coins), xp: n(r.cobrado.pago?.xp), cristales: n(r.cobrado.pago?.cristales), sube: 0}} : null,
+    traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, ULTIMA * PISOS_ETAPA + 1)} : {}),
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)}};
 }
 // La partida empieza con el arma equipada en la plaza (sin ella, la inicial). Va prestada: sigue en la mochila y no cuenta como botín.
@@ -1212,12 +1212,12 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
   run.jugadoMs += Math.max(0, now - run.tramoT0); run.cobrado = {etapa, piso, pago};
   const ok = armasPosibles(run.seedBase, piso, true);
   run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
-  if (etapa < 3) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
+  if (!esFinal(etapa)) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
   return recordRun(room, p, run, 'hondo', piso, now);
 }
 // Se vuelve a la plaza (o ganó): el arma elegida si la partida pudo dársela; la partida termina.
 function cerrarRun(room, p, f, run, armaPedida, now, slot = 'calRun') {
-  const {etapa, piso, pago} = run.cobrado, gano = etapa === 3;
+  const {etapa, piso, pago} = run.cobrado, gano = esFinal(etapa);
   const arma = armaValida(run.seedBase, piso, armaPedida, {retirada: !gano, etapa}) ? armaPedida : null;
   f[slot] = null;
   const tiempo = gano ? recordRun(room, p, run, 'tiempo', run.jugadoMs, now) : [];
@@ -1372,7 +1372,7 @@ export function handle(room, connId, msg, now) {
     case 'calabozo': { // abre o retoma la partida del descenso (una por jugador; sobrevive a reconexiones)
       if (!msg.seguir && !msg.nuevo && slow(p, 'calabozo', 1500, now)) return done([]); // seguir y nuevo responden a un menú: van siempre
       let run = f.calRun = limpiarRun(f.calRun), antes = [];
-      if (run?.cobrado?.etapa === 3) { antes = cerrarRun(room, p, f, run, run.guardado.armas[0], now); run = null; } // ganó y cerró antes de elegir arma
+      if (run?.cobrado && esFinal(run.cobrado.etapa)) { antes = cerrarRun(room, p, f, run, run.guardado.armas[0], now); run = null; } // ganó y cerró antes de elegir arma
       if (run && !msg.seguir && !msg.nuevo) return done([...antes, {to: 'self', msg: {t: 'calabozoGuardada', etapa: run.etapa}}]);
       if (run && msg.seguir) { // vuelve al inicio de su etapa con lo que tenía al empezarla; el tramo abandonado igual cuenta
         run.jugadoMs += Math.max(0, run.ultimoT - run.tramoT0);
@@ -1428,7 +1428,7 @@ export function handle(room, connId, msg, now) {
       if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); }
       else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
-      if (msg.seguir === true && etapa < 3) {
+      if (msg.seguir === true && !esFinal(etapa)) {
         if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
         return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
