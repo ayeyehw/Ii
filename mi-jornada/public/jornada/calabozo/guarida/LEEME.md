@@ -16,3 +16,4 @@ juego en serio.
 
 El dibujo de estas piezas está en `calabozo-guarida.js`.
 - `puzzle.png`: CrossCode (Radical Fish Games), objetos de puzzle sin tocar (`sprites-prototipo/crosscode-objetos-puzzle.png`). Púas del Taller: el taladro oscuro que sale del suelo, 4 cuadros de la punta a entero en `PUAS_Q` (pies al centro de su baldosa de 16x16).
+- `teles.png`: CrossCode (Radical Fish Games), recorte del bloque «Lab» de `sprites-prototipo/crosscode-puertas-escaleras-teleportes.png` (x 746, y 356, 160x58). Fila de arriba: el interruptor, 5 cuadros de 32x20 de apagado a encendido. Abajo: tres placas en rombo de 31x32 (gris, azul, roja); el teletransporte usa la azul (x 33, y 26).

@@ -256,3 +256,31 @@ export function dibujarPua(ctx, img, x, y, n) {
 }
 // del estado de la púa de siempre (pincho(g): fila 272 sube, fila 256 baja; f 0..7) a cuánto salió el taladro
 export const nivelPua = (p) => (p.fila === 256 ? Math.max(0, 4 - Math.floor(p.f / 2)) : p.f === 0 ? 0 : p.f <= 2 ? 1 : p.f >= 7 ? 4 : p.f <= 4 ? 2 : 3);
+
+// Bolas de energía del Taller (puzzle.png: el orbe morado, 4 cuadros de 25x25). Ruedan por el suelo: el centro va 6 px
+// sobre su punto (x, y) y deja una estela. carga: 0..1 mientras se arma en la boca del carril (todavía no rueda).
+export const BOLA_Q = [[132, 173, 25, 25], [164, 173, 25, 25], [196, 173, 25, 25], [228, 173, 25, 25]];
+export function dibujarBola(ctx, img, b, t, carga = 1) {
+  const q = BOLA_Q[Math.floor(t / 70) % 4], cx = Math.round(b.x), cy = Math.round(b.y - 6);
+  ctx.save();
+  if (carga >= 1) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(cx - 5, Math.round(b.y) - 1, 10, 2); }
+  if (carga >= 1 && b.v) for (let i = 1; i <= 3; i++) { ctx.globalAlpha = 0.18 * (4 - i) / 3; ctx.drawImage(img, q[0], q[1], q[2], q[3], cx - 12, cy - 12 - Math.sign(b.v) * i * 6, q[2], q[3]); }
+  ctx.globalAlpha = Math.min(1, 0.25 + 0.75 * carga);
+  ctx.drawImage(img, q[0], q[1], q[2], q[3], cx - 12, cy - 12, q[2], q[3]);
+  ctx.restore();
+}
+// Interruptor y teletransportes del Taller (teles.png: recorte de la hoja de puertas y teletransportes de CrossCode,
+// bloque «Lab»). Interruptor: 5 cuadros de 32x20 de apagado (0) a encendido (4). Placa: el rombo azul de 31x32.
+export function dibujarInterruptor(ctx, img, x, y, on, t0, t) {
+  const f = !on ? 0 : Math.min(4, 1 + Math.floor((t - t0) / 60));
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(x - 13), Math.round(y), 26, 3);
+  ctx.drawImage(img, f * 32, 0, 32, 20, Math.round(x - 16), Math.round(y - 18), 32, 20);
+  if (!on && Math.floor(t / 600) % 2) { ctx.fillStyle = 'rgba(224,138,44,0.5)'; ctx.fillRect(Math.round(x - 2), Math.round(y - 13), 4, 4); } // una luz que parpadea: está apagado
+}
+export function dibujarTele(ctx, img, x, y, t, pisando = 0) {
+  ctx.drawImage(img, 33, 26, 31, 32, Math.round(x - 15), Math.round(y - 16), 31, 32);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const a = 0.18 + 0.12 * Math.sin(t / 220) + 0.5 * pisando; ctx.fillStyle = `rgba(120,200,255,${Math.min(0.8, a).toFixed(2)})`;
+  ctx.fillRect(Math.round(x - 4), Math.round(y - 4), 8, 8); ctx.fillRect(Math.round(x - 1), Math.round(y - 10 - 10 * pisando), 2, Math.round(8 + 10 * pisando));
+  ctx.restore();
+}
