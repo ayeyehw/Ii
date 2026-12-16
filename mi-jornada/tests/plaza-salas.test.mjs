@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generarMazmorra, SALAS_POR, vecinos, TEMAS, HOYO} from '../lib/plaza-salas.mjs';
+import {generarMazmorra, SALAS_POR, vecinos, TEMAS, HOYO, geoSala, PUNTOS_PUERTA} from '../lib/plaza-salas.mjs';
 
 const conectada = (m) => { // todas las salas no secretas se alcanzan desde la entrada sin pasar por la secreta
   const porId = new Map(m.salas.map((s) => [s.id, s])), vistas = new Set([m.inicio]), cola = [m.inicio];
@@ -117,4 +117,16 @@ test('formas y trampas: solo en peleas de cripta y fortaleza, lejos de las puert
 test('las formas no cambian el resto del mapa de la misma semilla', () => {
   const m = generarMazmorra(4321, 'catedral');
   assert.deepEqual(m, generarMazmorra(4321, 'catedral'));
+});
+
+test('geoSala: una sala sin medida es la de siempre', () => {
+  assert.deepEqual(geoSala({}), {W: 384, H: 224, X0: 26, X1: 358, Y0: 60, Y1: 204, CX: 192, CY: 132,
+    pu: {n: {x: 192, y: 52, dx: 0, dy: 1}, o: {x: 18, y: 132, dx: 1, dy: 0}, e: {x: 366, y: 132, dx: -1, dy: 0}, s: {x: 192, y: 210, dx: 0, dy: -1}}});
+  const g = geoSala({gx: 2, gy: 3, tipo: 'pelea'});
+  assert.deepEqual(['n', 'o', 'e', 's'].map((d) => [g.pu[d].x, g.pu[d].y]), PUNTOS_PUERTA);
+});
+test('geoSala: pieza larga con la puerta de arriba corrida', () => {
+  const g = geoSala({w: 1152, h: 288, pn: 760});
+  assert.equal(g.W, 1152); assert.equal(g.H, 288); assert.equal(g.X1, 1126); assert.equal(g.Y1, 268); assert.equal(g.CY, 164);
+  assert.deepEqual(g.pu.n, {x: 760, y: 52, dx: 0, dy: 1}); assert.deepEqual(g.pu.e, {x: 1134, y: 164, dx: -1, dy: 0}); assert.deepEqual(g.pu.s, {x: 576, y: 274, dx: 0, dy: -1});
 });

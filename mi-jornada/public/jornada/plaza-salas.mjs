@@ -109,6 +109,14 @@ const FORMAS = {
 };
 export const TRONERAS = [64, 112, 128, 256, 272]; // huecos del muro de arriba libres de antorchas, cascadas y la puerta
 export const PUNTOS_PUERTA = [[192, 52], [18, 132], [366, 132], [192, 210]];
+// medida, suelo y puertas de una pieza: sin w/h es la sala de siempre (384×224); las piezas largas de la Guarida
+// traen su propia medida y pueden correr la puerta de arriba o la de abajo (pn, ps)
+export function geoSala(s) {
+  const W = s.w ?? 384, H = s.h ?? 224, X0 = 26, X1 = W - 26, Y0 = 60, Y1 = H - 20, CX = W / 2, CY = (Y0 + Y1) / 2;
+  return {W, H, X0, X1, Y0, Y1, CX, CY, pu: {
+    n: {x: s.pn ?? CX, y: 52, dx: 0, dy: 1}, o: {x: 18, y: CY, dx: 1, dy: 0},
+    e: {x: W - 18, y: CY, dx: -1, dy: 0}, s: {x: s.ps ?? CX, y: H - 14, dx: 0, dy: -1}}};
+}
 const lejosPuerta = (x, y, d) => PUNTOS_PUERTA.every(([px, py]) => Math.hypot(px - x, py - y) > d);
 export const enRect = ([x, y], [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
 function formaYTrampas(seed, s) {

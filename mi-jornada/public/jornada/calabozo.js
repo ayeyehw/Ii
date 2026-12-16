@@ -8,7 +8,7 @@ import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
 import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c16';
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=3';
-import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c17';
+import {puertas as puertasDe, HOYO, enRect} from './plaza-salas.mjs?v=c18';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
