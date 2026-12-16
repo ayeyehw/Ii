@@ -402,7 +402,11 @@ let fuegoImg = null;
 function dibujarSantuario(ctx, s, t, gastado) {
   if (!fuegoImg) { fuegoImg = new Image(); fuegoImg.src = './plaza/adopcion-fuego.png?v=1'; }
   const x = Math.round(s.x), y = Math.round(s.y), k = 0.65, w = Math.round(40 * k), h = Math.round(47 * k);
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 15, 4, 0, 0, 7); ctx.fill();
+  // la base: un claro de tierra pisada, con el centro chamuscado y un borde de ceniza, dibujado por filas (pixel)
+  const fila = (rx, ry, c) => { for (let dy = -ry; dy <= ry; dy++) { const hw = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2)); ctx.fillStyle = c; ctx.fillRect(x - hw, y - 3 + dy, hw * 2, 1); } };
+  fila(21, 7, '#3b2a22'); fila(20, 6, '#7a5a3e'); fila(17, 5, '#5e4430'); fila(12, 3, '#3a2a26'); fila(7, 2, '#2a1e1e');
+  ctx.fillStyle = '#9a7a56'; for (const [dx, dy] of [[-17, -5], [-12, -8], [9, -8], [15, -6], [-18, -1], [17, 0]]) ctx.fillRect(x + dx, y - 3 + dy + 3, 2, 1); // tierra suelta en el borde
+  ctx.fillStyle = '#8a8898'; for (const [dx, dy] of [[-13, 2], [11, 3], [-6, 4], [4, 4]]) ctx.fillRect(x + dx, y - 3 + dy, 1, 1); // ceniza
   if (!fuegoImg.complete || !fuegoImg.naturalWidth) return;
   if (gastado) { ctx.save(); ctx.filter = 'brightness(0.65) saturate(0.45)'; ctx.drawImage(fuegoImg, 0, 0, 40, 47, x - w / 2, y + 2 - h, w, h); ctx.restore(); return; }
   const f = Math.floor(t / 100) % 6;
