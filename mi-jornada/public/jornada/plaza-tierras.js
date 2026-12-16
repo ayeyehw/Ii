@@ -5,7 +5,9 @@ import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAG
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
-import * as SEN from './plaza-senales.js?v=1'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as SEN from './plaza-senales.js?v=2';
+import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
 
 const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const A = {listo: false};
@@ -41,6 +43,7 @@ const SPR = {
 SPR.brujo = SPR.soldado;
 
 export function cargarTierras() {
+  INTRO.primeraVez(); // solo la primera vez en este teléfono
   if (A.pide) return A.pide;
   A.pide = (async () => {
     const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
@@ -257,6 +260,7 @@ export function objetosTierras(lista, vista, t, ctx, estado) {
   for (const f of FRAGMENTOS_TIERRAS) if (dentro(f.x, f.y, 20)) lista.push({y: f.y, fn: () => dibujarFragmento(ctx, f, t, estado.leidos?.has(f.id))});
   VIDA.bichos(lista, vista, t, ctx, yo.me);
   SEN.objetos(lista, vista, t, ctx, estado, yo.me);
+  ARB.objetos(lista, vista, t, ctx, estado, yo.me);
 }
 // Adornos de la Tierra Quemada que chocan (los pone el mapa como objetos): braseros que crepitan y pilares con fuego adentro.
 const BRASERO = [71, 102, 134, 165, 197];
@@ -312,6 +316,7 @@ export function dibujarArbol(ctx, k, x, y, ancho, alto, drawFrame) {
   return !!drawFrame;
 }
 export function dibujarAdorno(ctx, o, t) {
+  if (o.k === 'arbolViejo') return ARB.dibujar(ctx, o, t, yo.me);
   if (SECO[o.k] || /^(claro|otono|bruma[A-Z])/.test(o.k)) return dibujarArbol(ctx, o.k, o.x, o.y);
   if (ROCAS[o.k]) { // roca: solo cambia en la Tierra Quemada
     const id = o.x + ',' + o.y; let q = enQuemada.get(id); if (q === undefined) { q = zonaDe(o.x, o.y).k === 'quemada'; enQuemada.set(id, q); }
@@ -581,7 +586,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
     glow(m.x, m.y - 15 * (s.escala || 1) * (m.el ? 1.3 : 1), 8, m.lu || m.cor ? '255,70,60' : m.el ? '255,215,90' : '200,255,170', 0.45 * k);
   }
   for (const c of cosas.values()) if (ve(c.x, c.y, 40)) { if (c.k === 'recCristal') glow(c.x, c.y - 6, 26, '150,210,255', 0.4 * k); else if (c.est) glow(c.x, c.y - 6, 46 * pulso, '255,230,140', 0.55 * k); }
-  SEN.luces(glow, k, vista); // la fogata de los campamentos y las setas de la Bruma
+  SEN.luces(glow, k, vista); ARB.luces(glow, k, vista); // la fogata de los campamentos y las setas de la Bruma
   // la lava brilla de noche: una luz por cada celda de lava de 24 px que se ve
   for (let gy = Math.floor(vy / 24) * 24 + 12; gy < vy + vh + 24; gy += 24) for (let gx = Math.floor(vx / 24) * 24 + 12; gx < vx + vw + 24; gx += 24) {
     if (sueloEn(gx, gy) === SUELO.LAVA) glow(gx, gy, 28, '255,120,40', 0.35 * k);
@@ -652,7 +657,7 @@ export function polillas(ctx, vista, t, noche, faroles) {
 // Estrellas fugaces de noche: de vez en cuando una cruza lo alto de la vista (se dibuja encima de la luz, así brilla).
 // De día, sobre la pradera y las afueras pasan bandadas: solo se ve su sombra cruzando el suelo (todos la ven igual).
 export function pajaros(ctx, vista, ahora, noche) {
-  SEN.encima(ctx, vista, ahora, noche, yo.me); // rayos de luz, humo, cuervos y las hojitas que saltan
+  SEN.encima(ctx, vista, ahora, noche, yo.me); ARB.encima(ctx, vista, ahora, noche, yo.me); // rayos de luz, humo, cuervos y las hojitas que saltan
   VIDA.dibujarClima(ctx, vista, ahora, yo.me); // lluvia, ceniza y rayos encima de todo
   if (noche > 0.3 || VIDA.climaEn(ahora, 'pradera').f > 0.5) return; // con lluvia no pasan bandadas
   const [vx, vy, vw, vh] = vista, C = 700, P = 26000;

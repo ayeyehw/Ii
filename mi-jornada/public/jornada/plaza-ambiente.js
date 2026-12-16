@@ -230,6 +230,34 @@ function seta(c, capa) { // la seta se mete en la tierra: un pup bajito
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.04, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
   o.connect(g).connect(paneo(c, capa.voz)); o.start(t); o.stop(t + 0.12);
 }
+// el Árbol Viejo: cada hojita que le llega suena como una gota de madera; cuando el árbol cambia, un acorde que se abre
+const PENTA = [523.3, 587.3, 659.3, 784, 880, 1046.5];
+let notaOfrenda = 0;
+function ofrenda(c, capa) {
+  if (c.currentTime - (ofrenda.ult || 0) > 1.2) notaOfrenda = 0; // cada tanda empieza abajo y va subiendo
+  ofrenda.ult = c.currentTime;
+  const t = c.currentTime + 0.01, f = PENTA[notaOfrenda++ % PENTA.length], o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), sal = paneo(c, capa.voz);
+  o.type = 'sine'; o.frequency.setValueAtTime(f, t); o2.type = 'triangle'; o2.frequency.setValueAtTime(f * 2, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.04, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+  const g2 = c.createGain(); g2.gain.value = 0.25; o.connect(g); o2.connect(g2).connect(g); g.connect(sal); o.start(t); o2.start(t); o.stop(t + 0.4); o2.stop(t + 0.4);
+}
+function crece(c, capa) {
+  const t = c.currentTime + 0.02;
+  [392, 523.3, 659.3, 784, 1046.5].forEach((f, i) => {
+    const a = t + i * 0.11, o = c.createOscillator(), g = c.createGain(); o.type = i === 4 ? 'triangle' : 'sine'; o.frequency.setValueAtTime(f, a);
+    g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(i === 4 ? 0.02 : 0.035, a + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a + 2.2);
+    o.connect(g).connect(capa.voz); o.start(a); o.stop(a + 2.3);
+  });
+}
+// cerca de un secreto: un roce de hojas, bajito y de un lado
+function susurro(c, capa, rosa) {
+  const t = c.currentTime + 0.02, s = c.createBufferSource(); s.buffer = rosa; s.playbackRate.value = 1.2;
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.7;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t);
+  for (let k = 0; k < 4; k++) { const a = t + k * 0.14 + Math.random() * 0.04; g.gain.linearRampToValueAtTime(0.035 * (1 - k / 6), a + 0.05); g.gain.linearRampToValueAtTime(0.006, a + 0.12); }
+  g.gain.linearRampToValueAtTime(0, t + 0.75);
+  s.connect(bp).connect(g).connect(paneo(c, capa.voz)); s.start(t, Math.random() * 2); s.stop(t + 0.8);
+}
 function despertar() {
   removeEventListener('pointerdown', despertar); removeEventListener('keydown', despertar);
   setTimeout(() => { try { ctx = AU?.ctx || ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); const rosa = ruido(ctx); red = {ruinas: capaRuinas(ctx, rosa), cienaga: capaCienaga(ctx, rosa), quemada: capaQuemada(ctx, rosa), cementerio: capaCementerio(ctx, rosa), pradera: capaPradera(ctx, rosa), lluvia: capaLluvia(ctx, rosa), rosa}; } catch { ctx = null; } }, 0);
@@ -257,7 +285,7 @@ export function ambienteZona(Audio, z) {
   const rayo = cielo.k === 'tormenta' ? rayoEn(Date.now()) : 0;
   if (rayo > 0 && !L.rayo) setTimeout(() => red && trueno(ctx, L, 0.5 + cielo.f * 0.5), 600 + Math.random() * 1300); // primero el destello, después el trueno
   L.rayo = rayo;
-  if (!red.oye) { red.oye = (k) => { if (!red || !ctx || (AU?.ctx && AU.sfxOn === false)) return; if (k === 'rana') chapuzon(ctx, L); else if (k === 'hojita') hojita(ctx, L); else if (k === 'seta') seta(ctx, L); else if (k !== 'conejo' && k !== 'lagartija') aleteo(ctx, L, red.rosa, k === 'cuervos' ? 2 : 4, k === 'cuervos' || k === 'palomas'); }; oidos.add(red.oye); }
+  if (!red.oye) { red.oye = (k) => { if (!red || !ctx || (AU?.ctx && AU.sfxOn === false)) return; if (k === 'rana') chapuzon(ctx, L); else if (k === 'hojita') hojita(ctx, L); else if (k === 'seta') seta(ctx, L); else if (k === 'ofrenda') ofrenda(ctx, L); else if (k === 'crece') crece(ctx, L); else if (k === 'susurro') susurro(ctx, L, red.rosa); else if (k !== 'conejo' && k !== 'lagartija') aleteo(ctx, L, red.rosa, k === 'cuervos' ? 2 : 4, k === 'cuervos' || k === 'palomas'); }; oidos.add(red.oye); }
   if (mP >= 0.05) {
     if (!noche && moja < 0.4 && ahora > P.pajaro) { if (P.pajaro) { pajaro(ctx, P); if (Math.random() < 0.35) setTimeout(() => red && pajaro(ctx, P), 400 + Math.random() * 900); } P.pajaro = ahora + 2.5 + Math.random() * 6; }
     if (noche && ahora > P.grillo) { if (P.grillo) grillo(ctx, P, 0.5 + Math.random() * 0.4); P.grillo = ahora + 0.6 + Math.random() * 1.6; }
