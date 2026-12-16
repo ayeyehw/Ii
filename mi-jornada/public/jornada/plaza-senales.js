@@ -1,5 +1,5 @@
 // Lo que se ve de lejos y lo que se esconde cerca, sin flechas ni avisos en la pantalla:
-//  - un rayo de luz sube de cada santuario listo para rezar y de cada obelisco que sigue dormido. Como sube hacia el
+//  - un rayo de luz sube de cada obelisco que sigue dormido. Como sube hacia el
 //    cielo, se ve aunque la piedra quede fuera de la vista (más abajo). Se apaga cuando llegas, o cuando ya lo usaste.
 //  - de cada campamento sale una columna de humo: tiene su fogata, un tronco para sentarse y una carpa.
 //  - sobre cada fragmento sin leer dan vueltas unos cuervos, con su sombra en el suelo. De noche o con lluvia no vuelan.
@@ -91,7 +91,7 @@ let estadoTierras = {};
 const ALTO = 560; // lo que sube el rayo
 function fuentesDeLuz() {
   const l = [], ahora = Date.now();
-  for (const [i, s] of (T.SANTUARIOS || []).entries()) if (!(estadoTierras.santuEn?.[i] > ahora)) l.push({x: s.x, base: s.y - 28, pie: s.y, col: rgb(T.BENDICIONES_MUNDO?.[s.bend]?.color || '#ffe6a0'), sem: 11 + i * 7});
+  // las fogatas (antes santuarios) no tiran rayo: se ven por su fuego y su luz
   for (const o of T.OBELISCOS || []) if (!estadoTierras.obel?.includes(o.id)) l.push({x: o.x, base: o.y - 38, pie: o.y, col: [130, 205, 255], sem: 31 + o.id * 5});
   return l;
 }

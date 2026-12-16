@@ -503,7 +503,8 @@ function santuario(room, p, i, now) {
   if (now < (usado[i] || 0)) return [{to: 'self', msg: {t: 'santuario', i, falta: usado[i] - now}}];
   usado[i] = now + SANTUARIO_ESPERA; room.santu.set(llave, usado);
   const ms = BENDICIONES_MUNDO[s.bend].ms; p.bend = {k: s.bend, hasta: now + ms};
-  return [{to: 'map', map: p.map, msg: {t: 'santuario', i, id: p.id, k: s.bend, ms}}];
+  p.hp = maxOf(p); p.lastHit = 0; // junto al fuego se descansa: vida llena
+  return [{to: 'map', map: p.map, msg: {t: 'santuario', i, id: p.id, k: s.bend, ms, hp: p.hp}}];
 }
 // Cofre escondido: de cerca, una vez al día por persona; suelta monedas, a veces algo, y da experiencia.
 const cofresHoy = (f, now) => (f.cofT && f.cofT.d === today(now) ? [...f.cofT.l] : []);

@@ -156,6 +156,20 @@ test('un santuario bendice por un rato y después descansa', () => {
   assert.ok(out.find((x) => x.msg.t === 'santuario').msg.falta > 0);
 });
 
+test('descansar en una fogata cura del todo además de bendecir', () => {
+  const {room, p} = entrar(); const s = SANTUARIOS[1]; p.x = s.x; p.y = s.y + 20; p.hp = 1; p.lastHit = T0;
+  const m = core.handle(room, 'c1', {t: 'santuario', i: 1}, T0 + 100).find((x) => x.msg.t === 'santuario').msg;
+  assert.equal(m.k, 'piel');
+  assert.equal(p.hp, p.maxHp || 5); assert.equal(m.hp, p.hp);
+});
+test('hay más recursos y las Ruinas y el Cementerio ya no quedan pelados', () => {
+  assert.ok(RECURSOS_TIERRAS.length >= 170, 'recursos: ' + RECURSOS_TIERRAS.length);
+  const por = (k) => RECURSOS_TIERRAS.filter((r) => zonaDe(r.x, r.y).k === k).length;
+  assert.ok(por('ruinas') >= 24, 'ruinas: ' + por('ruinas'));
+  assert.ok(por('cementerio') >= 26, 'cementerio: ' + por('cementerio'));
+  assert.equal(new Set(RECURSOS_TIERRAS.map((r) => r.id)).size, RECURSOS_TIERRAS.length);
+});
+
 test('la luna roja dura tres minutos cada cuarenta', () => {
   assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA - 1), false);
   assert.equal(lunaRoja(LUNA_CADA - LUNA_DURA + 1), true);

@@ -52,7 +52,7 @@ function alLado(x0, y0, pie) {
 export const OBELISCOS = [['afueras', 'de las Afueras', 1720, 2170], ['bruma', 'de la Bruma', 900, 740], ['quemada', 'de la Ceniza', 2210, 650],
   ['ruinas', 'de las Ruinas', 2280, 1520], ['cementerio', 'de los Faroles', 750, 1800], ['pradera', 'del Cruce', 1720, 1330]]
   .map(([zona, nombre, x0, y0], id) => { const [x, y] = alLado(x0, y0, 26); return {id, zona, nombre: 'Obelisco ' + nombre, x, y}; });
-// Santuarios: piedras viejas que todavía escuchan. Dan una bendición por un rato.
+// Fogatas (antes santuarios): descansar junto al fuego cura del todo y deja una bendición por un rato.
 // En el Altar del lago, junto al Árbol Viejo y en el Claro de luciérnagas, cada uno al lado de su senda.
 export const SANTUARIOS = [['filo', 2520, 2050], ['piel', 1400, 1880], ['prisa', 1060, 620]]
   .map(([bend, x0, y0], id) => { const [x, y] = alLado(x0, y0, 16); return {id, x, y, bend}; });
@@ -498,6 +498,17 @@ function armar() {
       if (!lista?.length || zonaSegura(x, y) || !firme(x, y) || distCamino(x, y) <= 22 || enSitio(x, y, 10) || !lejosDeLugares(x, y)) continue;
       if (x < bordeBosque(y) + 70 || enReservado(x, y, 16) || cosas.cerca(x, y, 70) || duro(x, y, 22)) continue;
       recursos.push({id: 'n' + recursos.length, k: lista[Math.floor(r() * lista.length)], x, y, tier: z.tier}); cosas.pon(x, y);
+    }
+  }
+  // más recursos (parte 2): una segunda pasada con su propia semilla, que no mueve los 130 de antes; las Ruinas y el
+  // Cementerio, que quedaban pelados, reciben la mayoría
+  { const r = azar(20261216), cupo = {ruinas: 14, cementerio: 14, bruma: 8, pradera: 6, quemada: 6}, puesto = {};
+    for (let i = 0; i < 40000 && Object.keys(cupo).some((k) => (puesto[k] || 0) < cupo[k]); i++) {
+      const x = 60 + Math.round(r() * (TW - 120)), y = 140 + Math.round(r() * (TH - 200)), z = zonaDe(x, y), lista = REC_ZONA[z.k];
+      if (!lista?.length || (puesto[z.k] || 0) >= (cupo[z.k] || 0)) continue;
+      if (zonaSegura(x, y) || !firme(x, y) || distCamino(x, y) <= 22 || enSitio(x, y, 10) || !lejosDeLugares(x, y)) continue;
+      if (x < bordeBosque(y) + 70 || enReservado(x, y, 16) || cosas.cerca(x, y, 52) || duro(x, y, 22)) continue;
+      recursos.push({id: 'n' + recursos.length, k: lista[Math.floor(r() * lista.length)], x, y, tier: z.tier}); cosas.pon(x, y); puesto[z.k] = (puesto[z.k] || 0) + 1;
     }
   }
   // fragmentos: cada uno en su zona, a 120 px o menos de un lugar con nombre o del final de una senda, nunca en un camino

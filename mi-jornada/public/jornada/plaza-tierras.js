@@ -1,12 +1,12 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
-// entradas a las mazmorras, obeliscos, santuarios, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
+// entradas a las mazmorras, obeliscos, fogatas, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
 import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
-import * as SEN from './plaza-senales.js?v=2'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
-import * as ARB from './plaza-arbol.js?v=1'; // el Árbol Viejo y su espíritu, que recibe las hojitas
+import * as SEN from './plaza-senales.js?v=3'; // rayos de los santuarios, humo de campamentos, cuervos y secretos chicos
+import * as ARB from './plaza-arbol.js?v=2'; // el Árbol Viejo y su espíritu, que recibe las hojitas
 import * as INTRO from './plaza-intro.js?v=1'; // el video de la primera salida al mundo abierto
 import * as FLO from './plaza-flora.js?v=4';
 import * as SEC from './plaza-secretos.js?v=1'; // los cuatro secretos: comedor perdido, reloj de control, madriguera y aleta // adornos chicos de prototipo: matas y brasas de la Quemada, flores y bambú de la Bruma
@@ -251,7 +251,7 @@ export function lugares(leidos, obel, cofT, secT) {
   const l = [];
   for (const d of DUNGEONS) l.push({kind: 'dungeon', d, x: d.x, y: d.y + 14, label: 'Bajar', icon: 'flecha', rect: [d.x - 32, d.y - 40, 64, 48]});
   for (const o of OBELISCOS) l.push({kind: 'obelisco', o, x: o.x, y: o.y + 10, label: obel?.includes(o.id) ? 'Viajar' : 'Tocar', icon: 'estrellita', rect: [o.x - 10, o.y - 40, 20, 42]});
-  for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Rezar', icon: 'amor', rect: [s.x - 14, s.y - 30, 28, 32]});
+  for (const [i, s] of SANTUARIOS.entries()) l.push({kind: 'santuario', i, s, x: s.x, y: s.y + 10, label: 'Descansar', icon: 'amor', rect: [s.x - 24, s.y - 24, 48, 28]});
   for (const c of COFRES) if (!cofT?.includes(c.id)) l.push({kind: 'cofreT', i: c.id, x: c.x, y: c.y + 8, label: 'Abrir', icon: 'estrellita', rect: [c.x - 11, c.y - 22, 22, 24]});
   l.push(...SEC.lugares(secT));
   for (const f of FRAGMENTOS_TIERRAS) l.push({kind: 'fragmento', f, x: f.x, y: f.y + 8, label: leidos?.has(f.id) ? 'Releer' : 'Leer', icon: 'letrero', rect: [f.x - 8, f.y - 12, 16, 14]});
@@ -391,20 +391,30 @@ function dibujarObelisco(ctx, o, t, activo) {
   ctx.fillStyle = run; ctx.fillRect(x - 1, y - 31, 2, 2); ctx.fillRect(x - 2, y - 25, 4, 1); ctx.fillRect(x, y - 21, 1, 3); ctx.fillRect(x - 2, y - 15, 2, 2); ctx.fillRect(x + 1, y - 12, 1, 2);
   if (activo) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${0.08 + k * 0.08})`; ctx.beginPath(); ctx.ellipse(x, y - 20, 12, 24, 0, 0, 7); ctx.fill(); ctx.restore(); }
 }
+// Fogata (antes santuario): anillo de piedras, leños cruzados y dos troncos para sentarse. Arde naranja con la punta
+// del color de su bendición; recién usada queda en brasas hasta que se puede volver a descansar.
 function dibujarSantuario(ctx, s, t, gastado) {
-  const x = Math.round(s.x), y = Math.round(s.y), b = BENDICIONES_MUNDO[s.bend], col = b.color, k = 0.5 + 0.5 * Math.sin(t / 450);
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 14, 4, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 12, y - 6, 24, 7); ctx.fillRect(x - 9, y - 24, 4, 19); ctx.fillRect(x + 5, y - 24, 4, 19); ctx.fillRect(x - 11, y - 27, 22, 4);
-  ctx.fillStyle = '#8a8470'; ctx.fillRect(x - 11, y - 5, 22, 5); ctx.fillRect(x - 8, y - 23, 2, 18); ctx.fillRect(x + 6, y - 23, 2, 18); ctx.fillRect(x - 10, y - 26, 20, 2);
-  ctx.fillStyle = '#b8b098'; ctx.fillRect(x - 11, y - 5, 22, 1); ctx.fillRect(x - 10, y - 26, 20, 1);
-  // la llama de la bendición (apagada mientras espera)
-  const fy = y - 12 - Math.round(Math.sin(t / 180) * 1);
-  if (!gastado) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col; ctx.globalAlpha = 0.15 + k * 0.15; ctx.beginPath(); ctx.ellipse(x, fy, 9, 11, 0, 0, 7); ctx.fill(); ctx.restore(); }
-  ctx.fillStyle = gastado ? '#3a3448' : col; ctx.fillRect(x - 2, fy - 3, 4, 6); ctx.fillRect(x - 1, fy - 5, 2, 2);
-  ctx.fillStyle = gastado ? '#2a2436' : '#fffbe8'; ctx.fillRect(x - 1, fy, 2, 2);
-  if (!gastado) for (let i = 0; i < 4; i++) { // chispas de su color que suben despacio desde la llama
-    const q = ((t / 2200) + i / 4 + s.x * 0.001) % 1; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.8; ctx.fillStyle = i % 2 ? col : '#fffbe8';
-    ctx.fillRect(Math.round(x + Math.sin(q * 7 + i * 2) * (3 + i)), Math.round(fy - 6 - q * 20), 1, 1);
+  const x = Math.round(s.x), y = Math.round(s.y), b = BENDICIONES_MUNDO[s.bend], col = b.color, R = (c, a, bb, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, bb, w, h); };
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 20, 5, 0, 0, 7); ctx.fill();
+  // troncos para sentarse, a cada lado
+  for (const d of [-1, 1]) { const tx = x + d * 18 - 6; R('#1d1724', tx, y - 5, 12, 6); R('#8a5a34', tx + 1, y - 4, 10, 4); R('#b07a48', tx + 1, y - 4, 10, 1); R('#d8b48a', d < 0 ? tx + 1 : tx + 9, y - 4, 2, 4); R('#5a3a22', tx + 1, y - 1, 10, 1); }
+  // anillo de piedras
+  const piedras = [[-9, -1], [-6, 1], [-2, 2], [2, 2], [6, 1], [9, -1], [-7, -4], [7, -4], [-3, -5], [3, -5]];
+  for (const [dx, dy] of piedras) { R('#1d1724', x + dx - 2, y + dy - 2, 4, 3); R('#8a8898', x + dx - 1, y + dy - 2, 2, 2); R('#b8b4c8', x + dx - 1, y + dy - 2, 1, 1); }
+  // leños cruzados y brasas
+  R('#1d1724', x - 7, y - 4, 14, 3); R('#6e4530', x - 6, y - 4, 12, 2); R('#1d1724', x - 3, y - 6, 6, 4); R('#8a5a34', x - 2, y - 6, 4, 2);
+  const br = Math.floor(t / 160) % 3; R('#ff6a3a', x - 4 + br, y - 3, 2, 1); R('#ffb050', x + 2 - br, y - 3, 1, 1);
+  if (gastado) { // solo brasas y un hilo de humo
+    for (let i = 0; i < 3; i++) { const q = ((t / 2600) + i / 3) % 1; ctx.globalAlpha = 0.35 * (1 - q); R('#b8b4c8', Math.round(x + Math.sin(q * 5 + i) * 2), Math.round(y - 8 - q * 22), 2, 2); }
+    ctx.globalAlpha = 1; return;
+  }
+  // la llama: base naranja, cuerpo amarillo y la punta del color de la bendición; parpadea por filas
+  const fy = y - 6;
+  const filas = [[9, '#e8542e'], [9, '#ff7a32'], [8, '#ff9b3a'], [7, '#ff9b3a'], [6, '#ffc850'], [5, '#ffc850'], [4, '#ffe890'], [3, col], [3, col], [2, col], [1, '#fffbe8']];
+  filas.forEach(([w, c], i) => { const ww = Math.max(1, w - (Math.floor(t / 110 + i * 1.7) % 3 === 0 ? 1 : 0)), dx = Math.round(Math.sin(t / 140 + i * 0.8) * (i > 4 ? 1 : 0)); R(c, x - Math.floor(ww / 2) + dx, fy - i, ww, 1); });
+  R('#fffbe8', x - 1, fy - 2, 2, 2);
+  for (let i = 0; i < 5; i++) { // chispas de su color que suben
+    const q = ((t / 1800) + i / 5 + s.x * 0.001) % 1; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.9; R(i % 2 ? col : '#ffc850', Math.round(x + Math.sin(q * 7 + i * 2) * (2 + i)), Math.round(fy - 10 - q * 24), 1, 1);
   }
   ctx.globalAlpha = 1;
 }
@@ -576,14 +586,14 @@ export function leerFragmento(id) { const s = fragmentosLeidos(); s.add(id); try
 export {A as arteTierras};
 
 // ---------- de noche ----------
-// Las Tierras se encienden solas: santuarios de su color, obeliscos (más si ya despertaron), arcos de las mazmorras,
+// Las Tierras se encienden solas: fogatas de fuego, obeliscos (más si ya despertaron), arcos de las mazmorras,
 // cristales y el cofre de una estrella. Se pintan en el mapa de luz, así que solo se notan cuando oscurece.
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 let hongos = null, fuegos = null, velas = null, torres = null, linternas = null, capillas = null;
 export function lucesTierras(glow, k, vista, estado, cosas, t) {
   const [vx, vy, vw, vh] = vista, ve = (x, y, m = 90) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m, pulso = 0.85 + 0.15 * Math.sin(t / 900);
   const cer = (x, y, r) => (yo.me ? Math.max(0, 1 - Math.hypot(yo.me.x - x, yo.me.y - y) / r) : 0); // lo que está cerca de ti se enciende un poco más
-  for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 10, (dormido ? 34 : 62) * pulso, rgb(BENDICIONES_MUNDO[s.bend].color), (dormido ? 0.18 : 0.45) * k); } // recién usado, se apaga hasta poder rezar otra vez
+  for (const [i, s] of SANTUARIOS.entries()) if (ve(s.x, s.y)) { const dormido = estado.santuEn?.[i] > Date.now(); glow(s.x, s.y - 8, (dormido ? 30 : 64) * pulso, '255,150,70', (dormido ? 0.2 : 0.5) * k); } // luz de fuego; en brasas, apenas
   for (const o of OBELISCOS) if (ve(o.x, o.y)) { const vivo = estado.obel?.includes(o.id), c = vivo ? 0 : cer(o.x, o.y, 120); glow(o.x, o.y - 14, vivo ? 56 : 30 + 18 * c, '120,200,255', (vivo ? 0.45 : 0.16 + 0.2 * c * pulso) * k); }
   const luna = lunaRoja(Date.now()); // bajo la luna roja los arcos de las mazmorras laten en rojo
   for (const d of DUNGEONS) if (ve(d.x, d.y)) { const c = cer(d.x, d.y, 140), late = luna ? 0.75 + 0.25 * Math.sin(t / 380) : 1; glow(d.x, d.y - 8, (72 + 26 * c) * (luna ? late : pulso), luna ? '255,70,60' : rgb(ZONAS[d.zona].color), (0.4 + 0.2 * c) * k); }

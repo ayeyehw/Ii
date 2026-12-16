@@ -3,7 +3,7 @@
 // cuando te paras frente al hueco, el espíritu sale y tus hojitas vuelan solas hasta él. Con cada tanto, el árbol cambia:
 // le salen flores, frutos que alumbran de noche, motas de luz, pétalos que caen y al final una corona dorada.
 // Todo se guarda en este teléfono, como las hojitas. Sin ventanas ni avisos: solo el árbol y un contador chico.
-import * as SEN from './plaza-senales.js?v=2';
+import * as SEN from './plaza-senales.js?v=3';
 import * as VIDA from './plaza-vida.js?v=2';
 
 const {mezcla, numero, sombra, pinta} = SEN;

@@ -27,7 +27,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c14';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=39';
+import * as TZ from './plaza-tierras.js?v=40';
 import * as MASC from './plaza-mascotas.js?v=6';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -251,10 +251,11 @@ function onMsg(m) {
       break;
     }
     case 'santuario': {
-      if (m.falta) { toast(`La piedra todavía descansa. Vuelve en ${Math.ceil(m.falta / 60000)} min.`); break; }
+      if (m.falta) { toast(`El fuego está bajito. Vuelve en ${Math.ceil(m.falta / 60000)} min.`); break; }
       const sa = SANTUARIOS[m.i], b = BENDICIONES_MUNDO[m.k], p = S.players.get(m.id);
-      if (sa) { trozos(sa.x, sa.y - 12, [b.color, '#fffbe8'], 18, 1); addFx('pilar', sa.x, sa.y, 1100, {col: b.color}); S.tz.santuEn[m.i] = Date.now() + 300000; }
-      if (m.id === S.me) { S.tz.bend = {k: m.k, hasta: Date.now() + m.ms}; floatText(b.nombre, p?.x ?? sa.x, (p?.y ?? sa.y) - 34, b.color, true); toast(b.txt); Audio.play('curar'); }
+      if (sa) { trozos(sa.x, sa.y - 12, [b.color, '#fffbe8'], 18, 1); trozos(sa.x, sa.y - 8, ['#ff9b3a', '#ffc850', '#fff3a0'], 14, 1.2); S.tz.santuEn[m.i] = Date.now() + 300000; }
+      if (p && m.hp != null) p.hp = m.hp; // junto al fuego: vida llena
+      if (m.id === S.me) { S.tz.bend = {k: m.k, hasta: Date.now() + m.ms}; floatText(b.nombre, p?.x ?? sa.x, (p?.y ?? sa.y) - 34, b.color, true); toast(b.txt); Audio.play('fuego', {vol: 0.6}); Audio.play('curar'); }
       break;
     }
     case 'xp': { const me2 = meP(); if (me2) floatText('+' + m.n + ' XP', me2.x + 10, me2.y - 40, '#c9a8ff'); if (m.sube) fiestaNivel(m.sube, t); break; }
