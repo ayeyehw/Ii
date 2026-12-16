@@ -147,6 +147,9 @@ const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, 
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1, ...(i.de ? {de: i.de} : {})});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
+// quienes están de verdad en el mapa: el que juega una mazmorra (abajo) no está, ni para pegarle ni para verlo
+const enJuego = (room, map) => inMap(room, map).filter((p) => !p.abajo);
+const visibles = (room, p) => inMap(room, p.map).filter((q) => q === p || !q.abajo);
 const itemsIn = (room, map) => [...room.items.values()].filter((i) => i.map === map);
 const chicksIn = (room, map) => [...room.chicks.values()].filter((c) => c.map === map);
 const roster = (room) => ({to: 'all', msg: {t: 'roster', list: [...room.players.values()].map((p) => ({id: p.id, name: p.name, map: p.map, rosas: room.profiles.get(p.owner)?.rosas || 0}))}});
@@ -196,7 +199,7 @@ function award(room, owner, tplId, now) {
   return out;
 }
 const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', msg: {
-  t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
+  t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
@@ -218,7 +221,7 @@ const para = (room, p, msg, mine) => (mine ? {to: 'self', msg} : {to: 'conn', co
 const others = (room, map, but, msg) => [...room.players].filter(([, q]) => q.map === map && q !== but).map(([c]) => ({to: 'conn', conn: c, msg}));
 const helloCasa = (room, p, casa, now, mine = true) => {
   const mia = casa.owner === p.owner;
-  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: inMap(room, p.map).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida, estreno: casa.estreno, precio: PRECIOS_AMPLIAR[casa.nivel] ?? null} : {})}, mia}, mine);
+  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida, estreno: casa.estreno, precio: PRECIOS_AMPLIAR[casa.nivel] ?? null} : {})}, mia}, mine);
 };
 const AVISO = {cerrada: (c) => `${c.nombre} cerró su casa.`, llena: (c) => `La casa de ${c.nombre} está llena.`, vetado: (c) => `${c.nombre} te pidió salir un rato.`, echado: (c) => `${c.nombre} te pidió salir de su casa.`};
 const aviso = (k, casa) => ({t: 'aviso', k, txt: AVISO[k](casa)});
@@ -355,7 +358,7 @@ function nuevaBestia(room, x, y, now, fija, elite = false) {
   return m;
 }
 function tierrasStep(room, now) {
-  const out = [], gente = inMap(room, 'tierras'), T = room.tierras || (room.tierras = {rec: new Map(), luna: false, sig: 0});
+  const out = [], gente = enJuego(room, 'tierras'), T = room.tierras || (room.tierras = {rec: new Map(), luna: false, sig: 0});
   // recursos: todos en su lugar salvo los que alguien sacó y aún no vuelven a crecer
   for (const n of RECURSOS_TIERRAS) {
     if (room.cosas.has(n.id) || now < (T.rec.get(n.id) || 0)) continue;
@@ -579,7 +582,7 @@ function jefeStep(room, now, dt) {
   const j = jefeAhora(room, now), out = [];
   if (j.muerto) return out;
   const x0 = j.x, y0 = j.y, ataco = j.ataque;
-  const blancos = inMap(room, JEFE.map).filter((q) => !tranqOn(q, now) && now >= (q.prot || 0));
+  const blancos = enJuego(room, JEFE.map).filter((q) => !tranqOn(q, now) && now >= (q.prot || 0));
   const ev = pasoJefe(j, blancos, now, dt);
   for (const e of ev) {
     if (e.k === 'pega') {
@@ -807,7 +810,7 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   // rodando, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
   if (now < (target.rodar || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
   // con el menú de pausa abierto nadie te toca (y al primer gesto la pausa se suelta sola)
-  if ((target.pausa || target.abajo) && by !== target) return {hit: null, out};
+  if (target.abajo || (target.pausa && by !== target)) return {hit: null, out}; // abajo ni sus propias bombas le llegan: no está aquí
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
   if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
   if (bendDe(target, now) === 'piel' && by !== target) dmg = Math.floor(dmg * BENDICIONES_MUNDO.piel.defensa + Math.random());
@@ -909,7 +912,7 @@ function eggStep(room, now) {
   const due = g.drops.filter((d) => d.at <= now); g.drops = g.drops.filter((d) => d.at > now);
   for (const d of due) {
     let best = null, bd = EGG_CATCH;
-    for (const q of inMap(room, 'huerto')) { const dd = Math.hypot(q.x - d.x, q.y - d.y); if (dd <= bd) { bd = dd; best = q; } }
+    for (const q of enJuego(room, 'huerto')) { const dd = Math.hypot(q.x - d.x, q.y - d.y); if (dd <= bd) { bd = dd; best = q; } }
     if (best) {
       const s = g.scores.get(best.owner) || {id: best.id, name: best.name, n: 0};
       s.n = Math.max(0, s.n + EGG_PTS[d.k]); s.id = best.id; g.scores.set(best.owner, s);
@@ -967,7 +970,7 @@ function evStep(room, now) {
     if (e.nextDrop < now - 2000) e.nextDrop = now; // la sala estuvo callada: no lanzar todas las atrasadas
     while (e.nextDrop <= now) {
       const k = Math.min(1, (e.nextDrop - (e.end - (e.n0 >= 2 ? EV_MAX : EV_SOLO))) / 40000);
-      const n = 1 + (k > 0.5 ? 1 : 0) + (k > 0.85 ? 1 : 0), alive = inMap(room, 'plaza').filter((q) => e.alive.has(q.id));
+      const n = 1 + (k > 0.5 ? 1 : 0) + (k > 0.85 ? 1 : 0), alive = enJuego(room, 'plaza').filter((q) => e.alive.has(q.id));
       for (let i = 0; i < n; i++) {
         let x, y;
         const t = alive.length && Math.random() < 0.45 ? pick(alive) : null;
@@ -1032,7 +1035,7 @@ function almasTras(room, p, hits, base, now) {
 // a quién puede tocar un poder: otras personas, sombras y cosas, y el pollo
 function blancosPoder(room, p, x, y, now) {
   const j = jefeVivo(room, p.map, now);
-  return [...inMap(room, p.map).filter((o) => o !== p).map((o) => ({o, tipo: 'p', x: o.x, y: o.y})),
+  return [...enJuego(room, p.map).filter((o) => o !== p).map((o) => ({o, tipo: 'p', x: o.x, y: o.y})),
     ...blancosMundo(room, p.map).map((o) => ({o, tipo: 'm', x: o.x, y: o.y})),
     ...(j ? [{o: j, tipo: 'j', ...puntoJefe(j, x, y)}] : [])];
 }
@@ -1057,7 +1060,7 @@ function resolverPoder(room, p, g, now) {
 // Golpe cuerpo a cuerpo (corte, estocada o giro) desde g.x, g.y hacia g.a.
 function golpear(room, p, g, now) {
   const f = FAM[g.fam], cb = combatOf(g.st), out = [], hits = [];
-  for (const o of inMap(room, p.map)) {
+  for (const o of enJuego(room, p.map)) {
     if (o === p) continue;
     const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
     if (!toca) continue;
@@ -1113,7 +1116,7 @@ function especial(room, p, a, now) {
     }
   } else {
     const emp = (o) => { const d = Math.hypot(o.x - z.cx, o.y - z.cy) || 1; return [(o.x - z.cx) / d * (e.empuje || 10), (o.y - z.cy) / d * (e.empuje || 10)]; };
-    for (const o of inMap(room, p.map)) if (o !== p && tocaZona(z, o.x, o.y)) { const r = damage(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+    for (const o of enJuego(room, p.map)) if (o !== p && tocaZona(z, o.x, o.y)) { const r = damage(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
     for (const o of blancosMundo(room, p.map)) if (tocaZona(z, o.x, o.y)) { const r = golpeMundo(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
     const j = jefeVivo(room, p.map, now);
     if (j) { const pt = puntoJefe(j, z.cx, z.cy); if (tocaZona(z, pt.x, pt.y)) { const r = golpeJefe(room, p, dano, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } }
@@ -1160,7 +1163,7 @@ function balasStep(room, now) {
     let fin = cur.fin, impacto = null, desviada = false;
     const hits = [], mas = [];
     const jb = jefeVivo(room, b.map, now), jp = jb ? {id: 'jefe', jefe: 1, ...puntoJefe(jb, ini.x, ini.y)} : null;
-    const cerca = [...inMap(room, b.map), ...blancosMundo(room, b.map), ...(jp ? [jp] : [])].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
+    const cerca = [...enJuego(room, b.map), ...blancosMundo(room, b.map), ...(jp ? [jp] : [])].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
       .sort((o1, o2) => Math.hypot(o1.x - ini.x, o1.y - ini.y) - Math.hypot(o2.x - ini.x, o2.y - ini.y));
     for (const o of cerca) {
       const viene = Math.atan2(-b.dy, -b.dx);
@@ -1181,7 +1184,7 @@ function balasStep(room, now) {
     if (!fin) continue;
     const pt = impacto || cur;
     const jr = b.radio && jefeVivo(room, b.map, now);
-    if (b.radio) for (const o of [...inMap(room, b.map), ...blancosMundo(room, b.map), ...(jr ? [{id: 'jefe', jefe: 1, ...puntoJefe(jr, pt.x, pt.y)}] : [])]) {
+    if (b.radio) for (const o of [...enJuego(room, b.map), ...blancosMundo(room, b.map), ...(jr ? [{id: 'jefe', jefe: 1, ...puntoJefe(jr, pt.x, pt.y)}] : [])]) {
       const d = Math.hypot(o.x - pt.x, o.y - pt.y);
       if (o.id === b.por || d > b.radio) continue;
       const empuja = d > 1 ? [(o.x - pt.x) / d * FAM[b.fam].empuje, (o.y - pt.y) / d * FAM[b.fam].empuje] : [0, 0];
@@ -1275,7 +1278,8 @@ export function handle(room, connId, msg, now) {
   const p = room.players.get(connId);
   if (!p || !msg || typeof msg !== 'object') return [];
   const pre = tick(room, now);
-  const done = (out) => (out.length ? [...pre, ...out] : pre.length ? pre : []);
+  let vuelve = []; // quien vuelve de una mazmorra reaparece para los demás antes de lo que haga
+  const done = (out) => { if (vuelve.length) out = [...vuelve, ...out]; return out.length ? [...pre, ...out] : pre.length ? pre : []; };
   const f = prof(room, p), bag = bagOf(room, p.owner);
   const mine = (uid) => (typeof uid === 'string' ? bag.get(uid) : undefined);
   const full = (k) => done([{to: 'self', msg: {t: 'full', k}}]);
@@ -1285,8 +1289,14 @@ export function handle(room, connId, msg, now) {
   if (msg.t === 'pausa') { p.pausa = !!msg.on; if (!p.pausa) p.prot = Math.max(p.prot || 0, now + 600); return done([]); }
   if (p.pausa && msg.t !== 'tic') p.pausa = false;
   // abajo: mientras juega una mazmorra, su cuerpo queda en la entrada; nadie de afuera lo toca. Al moverse afuera, se suelta.
-  if (msg.t === 'abajo') { p.abajo = !!msg.on; if (!p.abajo) p.prot = Math.max(p.prot || 0, now + 1500); return done([]); }
-  if (p.abajo && (msg.t === 'move' || msg.t === 'hit' || msg.t === 'warp')) p.abajo = false;
+  // Para los demás se va (se deshace en luz) y al volver reaparece donde entró.
+  if (msg.t === 'abajo') {
+    const on = !!msg.on, antes = !!p.abajo; p.abajo = on;
+    if (!on) p.prot = Math.max(p.prot || 0, now + 1500);
+    if (on === antes) return done([]);
+    return done([{to: 'mapOthers', map: p.map, msg: on ? {t: 'leave', id: p.id} : {t: 'join', p: pub(p, now)}}]);
+  }
+  if (p.abajo && (msg.t === 'move' || msg.t === 'hit' || msg.t === 'warp')) { p.abajo = false; if (msg.t !== 'warp') vuelve = [{to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}]; }
   switch (msg.t) {
     case 'move': {
       const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
@@ -1537,7 +1547,7 @@ export function handle(room, connId, msg, now) {
       tx = Math.round(tx); ty = Math.round(ty);
       takeOne(room, p.owner, it.uid);
       const flight = Math.round(250 + Math.min(d, max) * 3), {r, dmg} = tp, out = [], hits = [];
-      for (const o of inMap(room, p.map)) {
+      for (const o of enJuego(room, p.map)) {
         const dd = Math.hypot(o.x - tx, o.y - ty);
         if (dd > r) continue;
         const res = damage(room, p, o, dmg, now, dd > 1 ? [(o.x - tx) / dd * 10, (o.y - ty) / dd * 10] : [0, 0], flight);
@@ -1560,7 +1570,7 @@ export function handle(room, connId, msg, now) {
       const fx = (extra = {}) => ({to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k, ...extra}});
       if (it.tpl === 'rosa') {
         // Se la regala a quien esté más cerca: la rosa se gasta, le cura la vida y le suma una rosa recibida (una por amigo al día).
-        const to = inMap(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+        const to = enJuego(room, p.map).filter((o) => o !== p && near(o, p, 44)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
         if (!to) return done([fx()]);
         takeOne(room, p.owner, it.uid);
         const tf = prof(room, to), dia = (room.rosasDia ||= new Map()), clave = p.owner + '>' + to.owner, cuenta = dia.get(clave) !== today(now);

@@ -281,6 +281,43 @@ test('mientras juega una mazmorra, su cuerpo en la entrada no recibe golpes; al 
   assert.ok(!p.abajo, 'moverse afuera suelta la protección');
 });
 
+test('al bajar a una mazmorra se va del mapa para los demás y al volver reaparece donde entró', () => {
+  const {room, p} = entrar(); const now = T0 + 1000;
+  core.join(room, 'c2', {owner: 'o2', name: 'Beto', look: {c: 1}}, now, null);
+  const q = room.players.get('c2'); q.x = 150; q.y = 6; core.handle(room, 'c2', {t: 'warp'}, now);
+  assert.equal(q.map, 'tierras');
+  const d = DUNGEONS[1]; p.x = d.x; p.y = d.y + 40;
+  const baja = core.handle(room, 'c1', {t: 'abajo', on: 1}, now);
+  assert.ok(baja.some((o) => o.to === 'mapOthers' && o.map === 'tierras' && o.msg.t === 'leave' && o.msg.id === p.id), 'los demás lo dejan de ver');
+  assert.ok(!core.handle(room, 'c1', {t: 'abajo', on: 1}, now).some((o) => o.msg?.t === 'leave'), 'avisar dos veces no repite');
+  // quien llega mientras él juega abajo no lo ve parado en la entrada
+  core.join(room, 'c3', {owner: 'o3', name: 'Caro', look: {c: 2}}, now, null);
+  const r = room.players.get('c3'); r.x = 150; r.y = 6;
+  const hola = core.handle(room, 'c3', {t: 'warp'}, now).find((o) => o.msg?.t === 'hello')?.msg;
+  assert.ok(hola && !hola.players.some((x) => x.id === p.id), 'no aparece en la lista');
+  assert.ok(hola.players.some((x) => x.id === q.id));
+  const sube = core.handle(room, 'c1', {t: 'abajo', on: 0}, now + 5000);
+  const vuelve = sube.find((o) => o.to === 'mapOthers' && o.msg.t === 'join')?.msg;
+  assert.ok(vuelve && vuelve.p.id === p.id && vuelve.p.x === d.x && vuelve.p.y === d.y + 40, 'reaparece en la entrada');
+  assert.ok(p.prot > now + 5000, 'con un momento de protección');
+  // si su pantalla se pierde el aviso y se mueve, igual reaparece antes de moverse
+  core.handle(room, 'c1', {t: 'abajo', on: 1}, now + 6000);
+  const mueve = core.handle(room, 'c1', {t: 'move', x: p.x + 2, y: p.y}, now + 6100);
+  assert.ok(mueve.some((o) => o.to === 'mapOthers' && o.msg.t === 'join' && o.msg.p.id === p.id));
+});
+
+test('abajo, ni la lluvia de bombas de la plaza ni el jefe lo encuentran', () => {
+  const room = core.createRoom(); let now = T0;
+  core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
+  const p = room.players.get('c1');
+  core.handle(room, 'c1', {t: 'abajo', on: 1}, now);
+  room.ev = {phase: 'live', alive: new Set([p.id]), n0: 1, end: now + 60000, nextDrop: now, drops: [{id: 'bx', x: p.x, y: p.y, at: now}], seq: 1};
+  const hp0 = p.hp, hits = [];
+  for (let i = 0; i < 30; i++) { now += 200; for (const o of core.tick(room, now)) if (o.msg?.t === 'boom') hits.push(...o.msg.hits); }
+  assert.equal(p.hp, hp0, 'las bombas no le llegan');
+  assert.ok(!hits.some((h) => h.id === p.id));
+});
+
 test('cada tanto cae una estrella lejos del centro y deja un cofre que todos ven; no cae otra mientras siga ahí', () => {
   const {room, p} = entrar(); let now = T0;
   [p.x, p.y] = PRADERA(); p.prot = Infinity; // explorando lejos, sin que las bestias lo molesten
