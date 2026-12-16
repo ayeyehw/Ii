@@ -10,7 +10,7 @@ import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
 import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
-import {dibujarGolpe, dibujarEstallido, estiloGolpe} from './calabozo-golpe.mjs?v=4';
+import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
@@ -943,7 +943,7 @@ function applyHits(hits, t, by, por) {
     if (h.jefe) { // el Pollo de Hule
       const j = S.jefe; if (!j) continue;
       const lost = j.hp - h.hp; j.hp = h.hp; j.blanco = t + 80; j.hurtUntil = t + 220;
-      if (lost > 0) floatText('-' + lost, j.x + (Math.random() * 16 - 8), j.y - 50, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
+      if (lost > 0) numDano(lost, j.x + (Math.random() * 16 - 8), j.y - 50, h.crit);
       if (h.crit) critFx(j.x, j.y - 40, t, 0.8);
       if (por === S.me && lost > 0) { sumarRacha(1, t); if (Math.random() < 0.3) Audio.play('cloc', {vol: 0.5, rate: 1.6 + Math.random() * 0.4}); }
       continue;
@@ -952,7 +952,7 @@ function applyHits(hits, t, by, por) {
       const o = S.sombras.get(h.id) || S.cosas.get(h.id); if (!o) continue;
       const lost = o.hp - h.hp; o.hp = h.hp; o.blanco = t + 80; o.hurtUntil = t + 260;
       if (S.sombras.has(h.id)) { o.tx = h.x; o.ty = h.y; }
-      if (lost > 0) floatText('-' + lost, o.x, o.y - 26, h.crit ? '#ffd84a' : '#ffffff', !!h.crit);
+      if (lost > 0) numDano(lost, o.x, o.y - 26, h.crit);
       // cada golpe deja algo: astillas, piedritas u hojas en los recursos; chispas en las bestias (más en un crítico)
       if (lost > 0 && TZ.TROZOS_RECURSO[o.k]) { trozos(o.x, o.y - 10, TZ.TROZOS_RECURSO[o.k], 4, 0.7); if (por === S.me) Audio.play(o.k === 'recHierba' ? 'recoger' : 'crack', {vol: 0.35, rate: (o.k === 'recCristal' ? 1.8 : o.k === 'recRoca' ? 0.9 : 1.2) + Math.random() * 0.2}); }
       else if (lost > 0 && S.sombras.has(h.id)) trozos(o.x, o.y - 12, h.crit ? ['#ffd84a', '#ff9b2f', '#fff3a0'] : ['#fff3a0', '#ffffff'], h.crit ? 7 : 3, h.crit ? 1 : 0.6);
@@ -968,7 +968,7 @@ function applyHits(hits, t, by, por) {
     const lost = hpOf(p, t) - h.hp;
     p.hp = h.hp; p.hitAt = t; p.hurtUntil = t + 380; p.sit = false; p.blanco = t + 80;
     p.tx = h.x; p.ty = h.y;
-    if (lost > 0) floatText('-' + lost, p.x, p.y - 30, h.crit ? '#ffd84a' : '#ff6b6b', !!h.crit);
+    if (lost > 0) { if (h.id === S.me) floatText('-' + lost, p.x, p.y - 30, h.crit ? '#ffd84a' : '#ff6b6b', !!h.crit); else numDano(lost, p.x, p.y - 30, h.crit); }
     if (h.crit) { critFx(p.x, p.y - 14, t); if (por === S.me || h.id === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; shake(4, 220); } }
     if (h.id === S.me) { p.x = h.x; p.y = h.y; S.path = null; S.sentX = h.x; S.sentY = h.y; shake(3, 250); Audio.play('dolor'); renderHearts(); if (lost > 0) perderRacha(); }
     else if (por === S.me && lost > 0) sumarRacha(1, t);
@@ -976,7 +976,7 @@ function applyHits(hits, t, by, por) {
   if (hits.length) Audio.play(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
 // El crítico, como en el calabozo: el estallido del golpe fuerte y la nube dorada encima (el número ya sale grande).
-function critFx(x, y, t, esc = 0.55) { cargarPoderFx(); pvFx('crit', x, y, {esc}); brillo('nubeOro', x, y, esc, {ms: 28}, t); }
+function critFx(x, y, t, esc = 0.55) { cargarPoderFx(); pvFx('crit', x, y, {esc}); brillo('nubeOro', x, y, esc, {ms: 28}, t); addGolpeFx('estallido', x, y + 3, t, null, 220, {s: esc / 0.55 * 1.25}); }
 const oyeA = (p) => { const me = meP(); return p.id === S.me || (me && Math.hypot(me.x - p.x, me.y - p.y) < 200); }; // solo suena lo de quien está a la vista
 const cerca = (x, y) => { const me = meP(); return me ? Math.max(0.15, 1 - Math.hypot(me.x - x, me.y - y) / 200) : 0.5; };
 // Efectos en pixel del golpe: impacto, crítico si es fuerte y el elemento del set.
@@ -1442,6 +1442,8 @@ const pvFx = (n, x, y, o = {}) => {
   cargarPv(); addFx('pv', x, y, durPv(n), {n, ...o});
   if (PV_SON[n]) { const me = meP(), d = me ? Math.hypot(me.x - x, me.y - y) : 0; if (d < 280) Audio.playFile('p-' + n, {vol: PV_SON[n] * Math.max(0.2, 1 - d / 280)}); }
 };
+// número de daño como en el calabozo: cursiva dorada con pincelada negra; el crítico, más grande y anaranjado
+const numDano = (n, x, y, crit) => { const f = floatText(String(n), x, y, '#ffd84a', !!crit); f.dano = true; return f; };
 function floatText(text, x, y, color, grande = false) { const t = now0(), f = {text, x, y, color, start: t, until: t + (grande ? 1300 : 1100), grande, vx: (Math.random() - 0.5) * 18}; S.floats.push(f); return f; }
 // Racha de golpes (como en el calabozo): cada golpe que das suma; se corta si pasan 3 s o si te pegan. Colores por escalón y arcoíris desde x20.
 const RACHA_TXT = [[25, '¡DIVINO!'], [20, '¡INHUMANO!'], [16, '¡DESATADO!'], [12, '¡LEYENDA!'], [8, '¡IMPARABLE!'], [5, '¡MASACRE!'], [3, '¡COMBO!']];
@@ -1696,10 +1698,11 @@ function render(t) {
       ctx.globalAlpha = 1; continue;
     }
     ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.grande ? 0.35 : 0.2) : 1;
+    const pop = k < 0.1 ? 1 + (1 - k / 0.1) * (f.dano ? (f.grande ? 0.8 : 0.45) : f.grande ? 0.35 : 0.2) : 1;
     // tamaño con tope según la pantalla: un crítico se nota, pero nunca tapa medio juego
     const tam = Math.min(zoom * (f.grande ? 9 : 7), cv.height * (f.grande ? 0.055 : 0.04)) * pop;
-    pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), tam, {fill: f.color, stroke: '#10141a', px: Math.max(1, tam / 14)});
+    if (f.dano) dibujarNumero(ctx, pixelText, {txt: f.text, x: SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), y: SY(f.y - 16 * (1 - (1 - k) ** 2)), size: tam * (f.dano && f.grande ? 1.5 : 1), crit: f.grande});
+    else pixelText(ctx, f.text, SX(f.x + (f.vx || 0) * Math.min(k, 0.3)), SY(f.y - 16 * (1 - (1 - k) ** 2)), tam, {fill: f.color, stroke: '#10141a', px: Math.max(1, tam / 14)});
     ctx.globalAlpha = 1;
   }
   if (S.mode === 'game' && grande) { TZ.dibujarCieloTierras(ctx, cv.width, cv.height, t, meP()); TZ.dibujarHudTierras(ctx, cv.width, cv.height, t, meP(), zoom / 2 * Math.max(1, dpr / 1.5), FONT, S.tz); }
