@@ -411,3 +411,56 @@ export function dibujarPuente(ctx, img, q, piedra = false, sin = null, t = 0) {
     else { ctx.fillRect(x, r[1], 2, r[3]); ctx.fillRect(x + w - 2, r[1], 2, r[3]); ctx.fillStyle = piedra ? '#c8a098' : '#a38178'; ctx.fillRect(x + 2, r[1], 1, r[3]); }
   }
 }
+
+// ---------- el Gólem de magma (CrossCode, ver calabozo/guarida/LEEME.md): semijefe del tramo 3 ----------
+// Celdas de 72×72 con los pies en (36, 66). La fila 3 mira a la derecha y la fila 4 a la izquierda (se dan vuelta según la embestida).
+const celdaG = (f, c) => [c * 72, f * 72, 72, 72];
+export const GOLEM_PIE = [36, 66];
+export const GOLEM = {
+  anda: [0, 1, 2, 3, 4, 5, 6, 7].map((c) => celdaG(2, c)), agacha: [1, 2, 3].map((c) => celdaG(3, c)), carga: [celdaG(3, 3), celdaG(3, 4)],
+  aturdido: celdaG(4, 5), alza: [0, 1, 2, 3, 4].map((c) => celdaG(5, c)), gira: [3, 4, 5, 6, 7, 8].map((c) => celdaG(6, c)),
+  piernas: [80, 434, 32, 24], muere: [5, 6, 7, 8, 9].map((c) => celdaG(5, c)),
+};
+export const GOLEM_MS = {agacha: 700, carga: 900, aturdido: 900, alza: 600, gira: 900, vel: 240, garras: 34};
+
+// El aviso bajo el Gólem: la línea roja de la embestida (j.ax, j.ay hasta j.hasta) o el anillo de las garras.
+export function avisoGolem(ctx, j, t) {
+  const e = t - j.t, x = Math.round(j.x), y = Math.round(j.y);
+  ctx.save();
+  if (j.st === 'agacha') {
+    const k = Math.min(1, e / GOLEM_MS.agacha), L = j.hasta || 200, bl = e > GOLEM_MS.agacha - 220 && Math.floor(e / 50) % 2;
+    ctx.translate(x, y); ctx.rotate(Math.atan2(j.ay, j.ax));
+    ctx.fillStyle = `rgba(255,60,40,${(0.10 + 0.15 * k).toFixed(2)})`; ctx.fillRect(0, -9, L * k, 18);
+    ctx.fillStyle = bl ? '#ffe2c8' : '#ff4a2a'; ctx.fillRect(0, -9, L * k, 2); ctx.fillRect(0, 7, L * k, 2);
+  } else if (j.st === 'garras') {
+    const R = GOLEM_MS.garras, fuera = e >= GOLEM_MS.alza, k = Math.min(1, e / GOLEM_MS.alza);
+    ctx.fillStyle = fuera ? 'rgba(255,80,30,0.22)' : `rgba(255,70,40,${(0.08 + 0.14 * k).toFixed(2)})`;
+    ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    if (!fuera) { ctx.lineWidth = 2; ctx.strokeStyle = e > GOLEM_MS.alza - 220 && Math.floor(e / 50) % 2 ? '#ffe2c8' : '#ff5a2a'; ctx.beginPath(); ctx.ellipse(x, y, R * (0.4 + 0.6 * k), R * 0.55 * (0.4 + 0.6 * k), 0, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+// El Gólem con los pies en (j.x, j.y). Usa de j: st, t, ax (hacia dónde embiste), mueve (si camina), hurt y muerto.
+export function dibujarGolem(ctx, img, j, t) {
+  ctx.save(); ctx.fillStyle = 'rgba(10,8,20,0.35)'; ctx.beginPath(); ctx.ellipse(Math.round(j.x), Math.round(j.y), 18, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  if (!img) return;
+  const G = GOLEM, e = t - j.t, x = Math.round(j.x), y = Math.round(j.y); let q, voltea = false, dx = 0;
+  if (j.muerto) q = G.muere[Math.min(4, Math.floor((t - j.muerto) / 110))];
+  else if (j.st === 'agacha') { q = G.agacha[Math.min(2, Math.floor(e / 160))]; voltea = j.ax < 0; }
+  else if (j.st === 'carga') { q = G.carga[Math.floor(e / 90) % 2]; voltea = j.ax < 0; }
+  else if (j.st === 'aturdido') { q = G.aturdido; dx = e < 300 ? Math.round(Math.sin(e / 18) * 2) : 0; voltea = j.ax > 0; }
+  else if (j.st === 'garras' && e < GOLEM_MS.alza) q = G.alza[Math.min(4, Math.floor(e / 120))];
+  else if (j.st === 'garras') q = 'gira';
+  else q = G.anda[j.mueve ? Math.floor(t / 110) % 8 : 0];
+  ctx.save();
+  if (j.muerto) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - j.muerto - 550) / 500);
+  if (j.hurt && t - j.hurt < 90) ctx.filter = 'brightness(2)';
+  ctx.translate(x + dx, y); if (voltea) ctx.scale(-1, 1);
+  if (q === 'gira') {
+    const [px, py, pw, ph] = G.piernas, [sx, sy, sw, sh] = G.gira[Math.floor(e / 60) % 6];
+    ctx.drawImage(img, px, py, pw, ph, -16, -ph + 1, pw, ph);
+    ctx.drawImage(img, sx, sy, sw, sh, -GOLEM_PIE[0], -69, sw, sh);
+  } else { const [sx, sy, sw, sh] = q; ctx.drawImage(img, sx, sy, sw, sh, -GOLEM_PIE[0], -GOLEM_PIE[1], sw, sh); }
+  ctx.restore();
+}
