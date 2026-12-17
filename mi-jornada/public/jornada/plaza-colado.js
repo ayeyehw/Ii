@@ -21,6 +21,7 @@ function calor(h) { for (let i = 0; i < CAL_STOPS.length - 1; i++) { const [a, c
 const cargar = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 const cruza = (a, b, x) => a < x && b >= x;
 let abierto = null;
+const VEL = 20; // cuadros de la película por segundo en las partes que se miran (antes 12: se sentía lento)
 
 // pieza: canvas con el ícono del objeto (a su tamaño). onFin(cal) se llama una sola vez, al quedar la nota; cerrar antes de verter no gasta nada.
 export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null, sonido = true, onFin}) {
@@ -175,11 +176,11 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null
     S.t += dt; S.msgT -= dt; S.shake = Math.max(0, S.shake - dt * 14); if (S.ham >= 0) { S.ham += dt; if (S.ham > 0.32) S.ham = -1; }
     if (S.leccion) return;
     const F = S.fase, f0 = S.f;
-    if (F === 'intro') { S.f += dt * 12; if (S.f >= 43) { S.f = 43; S.fase = 'verter'; aprender('verter'); } }
+    if (F === 'intro') { S.f += dt * VEL; if (S.f >= 43) { S.f = 43; S.fase = 'verter'; aprender('verter'); } }
     else if (F === 'verter') {
       vertido(held && S.f < 75.5);
       if (held) {
-        S.yaVertio = true; S.f = Math.min(75, S.f + dt * 11);
+        S.yaVertio = true; S.f = Math.min(75, S.f + dt * 16);
         RUNAS.forEach((r, i) => { if (cruza(f0, S.f, r)) { S.runas++; sfx('brillo', 0.7, 0.9 + i * 0.12); } });
         if (S.f >= 75) {
           S.derrame += dt;
@@ -190,12 +191,12 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null
         }
       }
     }
-    else if (F === 'enfriar') { S.f += dt * 12; if (S.f >= 101) { S.f = 101; S.fase = 'templar'; S.heat = 1; aprender('templar'); } }
-    else if (F === 'templar') { S.heat -= dt / 5; if (S.heat <= 0.04) juzgarTemple(); }
-    else if (F === 'sumergir') { S.f += dt * 12; if (S.f >= 145) { S.f = 145; S.fase = 'martillo'; S.bt = -0.5; aprender('martillo'); } }
+    else if (F === 'enfriar') { S.f += dt * VEL; if (S.f >= 101) { S.f = 101; S.fase = 'templar'; S.heat = 1; aprender('templar'); } }
+    else if (F === 'templar') { S.heat -= dt / 3.6; if (S.heat <= 0.04) juzgarTemple(); }
+    else if (F === 'sumergir') { S.f += dt * VEL; if (S.f >= 145) { S.f = 145; S.fase = 'martillo'; S.bt = -0.3; aprender('martillo'); } }
     else if (F === 'martillo') { S.bt += dt; if (S.bt > 1.12) golpe(false); }
     else if (F === 'romper') {
-      S.f += dt * 12;
+      S.f += dt * VEL;
       if (S.f >= 172 && S.cal === null) { const p = puntos(); S.cal = p >= 11 ? 2 : p >= 7 ? 1 : 0; avisar(S.cal); }
       if (S.f >= 196) { S.f = 196; S.fase = 'fin'; aprender('fin'); if (tuto) try { localStorage.setItem(TUTO, '1'); } catch {} }
     }
@@ -215,7 +216,7 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null
     S.golpes.push(pts); S.ham = 0;
     if (pts > 0) { sfx(pts === 2 ? 'golpe' : 'golpe2', 1, pts === 2 ? 1 : 0.9); chispas(128, 78, pts === 2 ? 22 : 12); S.shake = pts === 2 ? 4 : 2; S.msg = pts === 2 ? 'Perfecto' : 'Bien'; }
     else { sfx('golpe2', 0.5, 0.55); S.shake = 1; S.msg = tocado ? 'Fuera de ritmo' : 'Se te pasó'; }
-    S.msgT = 0.8; S.f = [149, 153, 155][S.beat]; S.beat++; S.bt = -0.4;
+    S.msgT = 0.8; S.f = [149, 153, 155][S.beat]; S.beat++; S.bt = -0.25;
     if (S.beat >= 3) { S.fase = 'romper'; S.f = 155; }
   }
   function apretar() {
