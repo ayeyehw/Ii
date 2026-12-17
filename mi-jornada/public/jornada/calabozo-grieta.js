@@ -52,7 +52,7 @@ const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 
 const puertasAlMedio = (W, H) => ({n: W / 2, s: W / 2, o: (40 + H) / 2, e: (40 + H) / 2});
 export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48, pu = null) {
   pu = pu || puertasAlMedio(W, H);
-  if (mundo === 'fraguas') return pintarFraguas(doc, img, semilla, sal, W, H, T, pu);
+  if (PLATAF[mundo]) return pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo);
   const M = MUNDOS[mundo], P = PIEZAS[mundo], r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
@@ -100,51 +100,59 @@ const FR = {
   penas: [[97, 241, 32, 21], [131, 242, 17, 13], [155, 241, 17, 14], [98, 266, 26, 20]],
   arbol: [[2, 778, 76, 93], [82, 778, 76, 93], [162, 778, 76, 93]],
 };
-function pintarFraguas(doc, img, semilla, sal, W, H, T, pu) {
+// Salas armadas como plataforma en alto (Fraguas y Taller): de qué piezas de la hoja salen y de qué color van.
+const PLATAF = {
+  fraguas: {piso: [[16, 336]], muro: [0, 16, 32], muroY: 256, cara: [[80, 352], [96, 352]], linea: '#ff3d5e', halo: '#ff2850', penumbra: '#9a7e9e',
+    luz: 'rgba(255,190,200,.32)', luzB: 'rgba(255,120,150,.25)', lampara: '#ffe6ee', lamparaB: '#ff9db0', canto: '#140a16', borde: 'rgba(255,225,235,.55)'},
+  taller: {piso: [[224, 16], [208, 16], [240, 16], [256, 16], [208, 32], [224, 32]], muro: [352, 368], muroY: 144, cara: [[304, 144], [320, 144]], linea: '#ff9a3a', halo: '#ff6a10', penumbra: '#9a96a8',
+    luz: 'rgba(255,200,140,.3)', luzB: 'rgba(255,150,70,.22)', lampara: '#fff0d8', lamparaB: '#ffb060', canto: '#0e0c16', borde: 'rgba(235,235,245,.5)'},
+};
+function pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo) {
+  const K = PLATAF[mundo];
   // La sala es una plataforma de metal en alto (al modo de las del Bermellón): placas grandes con juntas y líneas
   // rojas, un muro de metal con luces atrás, y el canto de la plataforma cayendo a la oscuridad por los bordes.
-  const M = MUNDOS.fraguas, c = doc.createElement('canvas'); c.width = W; c.height = H;
+  const M = MUNDOS[mundo], c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const t16 = (sx, sy, x, y, w = 16, h = 16) => g.drawImage(img, sx, sy, w, h, Math.round(x), Math.round(y), w, h);
   const hs = (x, y) => { let h = (x * 374761393 + y * 668265263 + semilla * 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   g.fillStyle = M.negro; g.fillRect(0, 0, W, H);
   const y0 = T - 4, y1 = H - 22; // superficie de la plataforma
-  for (let y = y0; y < y1; y += 16) for (let x = 0; x < W; x += 16) t16(16, 336, x, y, Math.min(16, W - x), Math.min(16, y1 - y));
+  for (let y = y0; y < y1; y += 16) for (let x = 0; x < W; x += 16) { const q = K.piso[hs(x, y) < 0.7 ? 0 : Math.floor(hs(y, x) * K.piso.length)]; t16(q[0], q[1], x, y, Math.min(16, W - x), Math.min(16, y1 - y)); }
   // juntas de las placas grandes (48 px): sombra y brillo, como placas atornilladas
   for (let x = 48; x < W; x += 48) { g.fillStyle = 'rgba(40,18,40,.55)'; g.fillRect(x, y0, 1, y1 - y0); g.fillStyle = 'rgba(255,235,240,.22)'; g.fillRect(x + 1, y0, 1, y1 - y0); }
   for (let y = y0 + 48; y < y1; y += 48) { g.fillStyle = 'rgba(40,18,40,.55)'; g.fillRect(0, y, W, 1); g.fillStyle = 'rgba(255,235,240,.22)'; g.fillRect(0, y + 1, W, 1); }
   // muro de metal del fondo con sus paneles (bloque alto de la hoja) y lámparas
-  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = [0, 16, 32][k % 3], w = Math.min(16, W - x); t16(sx, 256, x, y0 - 48, w); t16(sx, 272, x, y0 - 32, w); t16(sx, 288, x, y0 - 16, w); }
-  g.fillStyle = '#140a16'; g.fillRect(0, y0 - 2, W, 2);
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = K.muro[k % K.muro.length], w = Math.min(16, W - x); for (let r = 0; r < 3; r++) t16(sx, K.muroY + 16 * r, x, y0 - 48 + 16 * r, w); }
+  g.fillStyle = K.canto; g.fillRect(0, y0 - 2, W, 2);
   for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(20,6,20,${(0.4 * (1 - i / 8)).toFixed(2)})`; g.fillRect(0, y0 + i, W, 1); }
   const luces = [];
   for (let x = 72; x < W - 40; x += 144) { if (sal.n !== undefined && Math.abs(x - pu.n) < 40) continue; luces.push([x, y0 - 22]); }
   // canto de abajo: borde claro, cara de la plataforma con ventanitas de luz y la caída a lo oscuro
-  g.fillStyle = 'rgba(255,225,235,.55)'; g.fillRect(0, y1 - 1, W, 1);
-  for (let x = 0, k = 0; x < W; x += 16, k++) { const w = Math.min(16, W - x); t16(k % 2 ? 96 : 80, 352, x, y1, w, 14); }
+  g.fillStyle = K.borde; g.fillRect(0, y1 - 1, W, 1);
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const w = Math.min(16, W - x); t16(K.cara[k % 2][0], K.cara[k % 2][1], x, y1, w, 14); }
   g.fillStyle = '#0c060e'; g.fillRect(0, y1 + 14, W, H - y1 - 14);
   for (let x = 40; x < W - 20; x += 64) luces.push([x, y1 + 6, 1]);
   // costados: canto oscuro con filo rojo
-  for (const x of [0, W - 6]) { g.fillStyle = '#140a16'; g.fillRect(x, y0, 6, y1 - y0 + 14); }
+  for (const x of [0, W - 6]) { g.fillStyle = K.canto; g.fillRect(x, y0, 6, y1 - y0 + 14); }
   // líneas rojas de circuito que corren por las juntas
   const rojas = [];
   for (let x = 0; x < W; x += 96) { const a = Math.floor(y0 + 24 + Math.floor(hs(x, 1) * 3) * 48), b = x + 48 + Math.floor(hs(x, 2) * 2) * 48;
     rojas.push([x + 8, a, b, a]); if (hs(x, 3) < 0.5) rojas.push([b, a, b, Math.min(y1 - 10, a + 48)]); }
   // puertas
-  if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 18, 0, 36, y0); for (let y = 0; y < y0; y += 16) { t16(16, 336, n - 16, y); t16(16, 336, n, y); } g.fillStyle = '#ff3d5e'; g.fillRect(n - 18, 0, 1, y0); g.fillRect(n + 17, 0, 1, y0); }
-  if (sal.s !== undefined) { const n = pu.s; g.fillStyle = M.negro; g.fillRect(n - 18, y1, 36, H - y1); for (let y = y1; y < H; y += 16) { t16(16, 336, n - 16, y); t16(16, 336, n, y); } }
-  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 6; for (let y = pu[d] - 18; y < pu[d] + 18; y += 16) t16(16, 336, x, y, 6, Math.min(16, pu[d] + 18 - y)); }
+  if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 18, 0, 36, y0); for (let y = 0; y < y0; y += 16) { t16(K.piso[0][0], K.piso[0][1], n - 16, y); t16(K.piso[0][0], K.piso[0][1], n, y); } g.fillStyle = K.linea; g.fillRect(n - 18, 0, 1, y0); g.fillRect(n + 17, 0, 1, y0); }
+  if (sal.s !== undefined) { const n = pu.s; g.fillStyle = M.negro; g.fillRect(n - 18, y1, 36, H - y1); for (let y = y1; y < H; y += 16) { t16(K.piso[0][0], K.piso[0][1], n - 16, y); t16(K.piso[0][0], K.piso[0][1], n, y); } }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 6; for (let y = pu[d] - 18; y < pu[d] + 18; y += 16) t16(K.piso[0][0], K.piso[0][1], x, y, 6, Math.min(16, pu[d] + 18 - y)); }
   // penumbra con charcos de luz
-  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#9a7e9e'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = K.penumbra; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'screen';
   const charco = (x, y, rad, col) => { const gr = g.createRadialGradient(x, y, 2, x, y, rad); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, 2 * rad, 2 * rad); };
-  for (const [x, y, abajo] of luces) charco(x, y + (abajo ? -10 : 30), abajo ? 40 : 80, abajo ? 'rgba(255,120,150,.25)' : 'rgba(255,190,200,.32)');
+  for (const [x, y, abajo] of luces) charco(x, y + (abajo ? -10 : 30), abajo ? 40 : 80, abajo ? K.luzB : K.luz);
   for (const d of ['n', 's', 'o', 'e']) if (sal[d] !== undefined) charco(d === 'o' ? 0 : d === 'e' ? W : pu[d], d === 'n' ? y0 : d === 's' ? y1 : pu[d], 70, 'rgba(255,170,160,.22)');
   g.globalCompositeOperation = 'source-over';
-  g.shadowColor = '#ff2850'; g.shadowBlur = 5; g.fillStyle = '#ff3d5e';
+  g.shadowColor = K.halo; g.shadowBlur = 5; g.fillStyle = K.linea;
   for (const [a, b, cc, d] of rojas) g.fillRect(Math.min(a, cc), Math.min(b, d), Math.abs(cc - a) + 1, Math.abs(d - b) + 1);
   for (const x of [5, W - 6]) g.fillRect(x, y0, 1, y1 - y0);
-  for (const [x, y, abajo] of luces) { g.fillStyle = abajo ? '#ff9db0' : '#ffe6ee'; abajo ? g.fillRect(x - 3, y, 6, 2) : g.fillRect(x - 1, y - 5, 3, 10); }
+  for (const [x, y, abajo] of luces) { g.fillStyle = abajo ? K.lamparaB : K.lampara; abajo ? g.fillRect(x - 3, y, 6, 2) : g.fillRect(x - 1, y - 5, 3, 10); }
   g.shadowBlur = 0;
   return c;
 }
