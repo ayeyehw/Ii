@@ -101,43 +101,51 @@ const FR = {
   arbol: [[2, 778, 76, 93], [82, 778, 76, 93], [162, 778, 76, 93]],
 };
 function pintarFraguas(doc, img, semilla, sal, W, H, T, pu) {
-  const M = MUNDOS.fraguas, r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
+  // La sala es una plataforma de metal en alto (al modo de las del Bermellón): placas grandes con juntas y líneas
+  // rojas, un muro de metal con luces atrás, y el canto de la plataforma cayendo a la oscuridad por los bordes.
+  const M = MUNDOS.fraguas, c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const t16 = (sx, sy, x, y, w = 16, h = 16) => g.drawImage(img, sx, sy, w, h, Math.round(x), Math.round(y), w, h);
-  const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
   const hs = (x, y) => { let h = (x * 374761393 + y * 668265263 + semilla * 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  // manchas suaves: ruido de valor con celdas de 64 px
-  const mancha = (x, y) => { const cx = Math.floor(x / 64), cy = Math.floor(y / 64), fx = x / 64 - cx, fy = y / 64 - cy, l = (a, b, k) => a + (b - a) * k * k * (3 - 2 * k);
-    return l(l(hs(cx, cy), hs(cx + 1, cy), fx), l(hs(cx, cy + 1), hs(cx + 1, cy + 1), fx), fy); };
   g.fillStyle = M.negro; g.fillRect(0, 0, W, H);
-  // suelo
-  const piso = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y += 16) for (let x = x0; x < x1; x += 16) {
-    const m = mancha(x, y), l = m > 0.62 ? FR.piedras : FR.liso, q = l[Math.floor(hs(x, y + 7) * l.length)], w = Math.min(16, x1 - x), h = Math.min(16, y1 - y);
-    g.drawImage(img, q[0], q[1], w, h, x, y, w, h); } };
-  piso(0, T - 8, W, H);
-  // camino de losas entre las puertas: horizontal a la altura de las puertas de los lados (o al medio)
-  const cy = Math.round(((sal.o !== undefined ? pu.o : sal.e !== undefined ? pu.e : (T + H) / 2) - 16) / 16) * 16;
-  g.globalAlpha = 0.6; for (let x = 0; x < W; x += 16) for (let j = 0; j < 2; j++) { const q = FR.losa[Math.floor(hs(x, j + 99) * FR.losa.length)]; t16(q[0], q[1], x, cy + j * 16, Math.min(16, W - x)); }
-  g.globalAlpha = 1; g.fillStyle = 'rgba(30,6,18,.2)'; g.fillRect(0, cy - 1, W, 1); g.fillRect(0, cy + 32, W, 1);
-  if (sal.n !== undefined || sal.s !== undefined) { g.globalAlpha = 0.6; const nx = Math.round(((sal.n !== undefined ? pu.n : pu.s) - 16) / 16) * 16; for (let y = T; y < H; y += 16) for (let i = 0; i < 2; i++) { const q = FR.losa[Math.floor(hs(nx + i, y) * FR.losa.length)]; t16(q[0], q[1], nx + i * 16, y, 16, Math.min(16, H - y)); } g.globalAlpha = 1; }
-  // muro de arriba: la meseta alta (superficie, labio, acantilado) con la base dentada sobre el suelo
-  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = FR.sup[k % 4], w = Math.min(16, W - x);
-    t16(sx, 96, x, -6, w); t16(sx, 112, x, 10, w); t16(sx, 128, x, 26, w, 8); t16(sx, 144, x, 30, w); t16(sx, 176, x, T - 4, w); }
-  for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(20,2,10,${(0.38 * (1 - i / 10)).toFixed(2)})`; g.fillRect(0, T + 8 + i, W, 1); } // sombra al pie del acantilado
-  // costados: la meseta termina en un borde de roca sobre el vacío; abajo, el labio y el acantilado que cae
-  for (let y = T; y < H - 16; y += 16) { const h = Math.min(16, H - 16 - y); g.fillStyle = M.negro; g.fillRect(0, y, 10, h); g.fillRect(W - 10, y, 10, h); t16(0, 96, 2, y, 16, h); t16(80, 96, W - 18, y, 16, h); }
-  g.fillStyle = M.negro; g.fillRect(0, H - 14, W, 14);
-  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = FR.sup[k % 4], w = Math.min(16, W - x); t16(sx, 112, x, H - 20, w, 8); t16(sx, 176, x, H - 12, w, 12); }
-  // plantas y peñascos contra los bordes (no estorban: van pegados al acantilado y a los lados, nunca en el camino)
-  const libreP = (x, w) => (sal.n === undefined || x + w < pu.n - 30 || x > pu.n + 30);
-  for (let x = 20; x < W - 40;) { const q = FR.plantas[Math.floor(r() * FR.plantas.length)]; if (libreP(x, q[2]) && r() < 0.5) pz(q, x, T + 2 - q[3] * 0.35); x += q[2] + 12 + Math.floor(r() * 40); }
-  for (let x = 30; x < W - 40;) { const q = r() < 0.5 ? FR.penas[Math.floor(r() * FR.penas.length)] : FR.plantas[Math.floor(r() * FR.plantas.length)]; if ((sal.s === undefined || x + q[2] < pu.s - 30 || x > pu.s + 30) && r() < 0.45) pz(q, x, H - 18 - q[3]); x += q[2] + 16 + Math.floor(r() * 60); }
-  // árboles del páramo detrás del acantilado (se asoman por encima)
-  for (let x = 40; x < W - 90;) { const q = FR.arbol[Math.floor(r() * FR.arbol.length)]; if (libreP(x, q[2]) && r() < 0.35) { g.save(); g.beginPath(); g.rect(0, 0, W, 14); g.clip(); pz(q, x, 14 - q[3]); g.restore(); } x += q[2] + 30 + Math.floor(r() * 120); }
-  // puertas: abertura en el acantilado de arriba, pasos en los lados
-  if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 16, 0, 32, T); for (let y = 8; y < T; y += 16) for (let i = 0; i < 2; i++) { const q = FR.losa[(i + y) % FR.losa.length]; t16(q[0], q[1], n - 16 + i * 16, y); } for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(n - 16, 8 + i, 32, 1); } }
-  if (sal.s !== undefined) { const sx = pu.s; g.fillStyle = M.negro; g.fillRect(sx - 16, H - 20, 32, 20); for (let i = 0; i < 2; i++) { const q = FR.losa[i]; t16(q[0], q[1], sx - 16 + i * 16, H - 20, 16, 20); } }
-  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 18, py = pu[d]; for (let j = 0; j < 2; j++) { const q = FR.losa[j + 2]; t16(q[0], q[1], x, py - 16 + j * 16); t16(q[0], q[1], x + 2, py - 16 + j * 16); } }
+  const y0 = T - 4, y1 = H - 22; // superficie de la plataforma
+  for (let y = y0; y < y1; y += 16) for (let x = 0; x < W; x += 16) t16(16, 336, x, y, Math.min(16, W - x), Math.min(16, y1 - y));
+  // juntas de las placas grandes (48 px): sombra y brillo, como placas atornilladas
+  for (let x = 48; x < W; x += 48) { g.fillStyle = 'rgba(40,18,40,.55)'; g.fillRect(x, y0, 1, y1 - y0); g.fillStyle = 'rgba(255,235,240,.22)'; g.fillRect(x + 1, y0, 1, y1 - y0); }
+  for (let y = y0 + 48; y < y1; y += 48) { g.fillStyle = 'rgba(40,18,40,.55)'; g.fillRect(0, y, W, 1); g.fillStyle = 'rgba(255,235,240,.22)'; g.fillRect(0, y + 1, W, 1); }
+  // muro de metal del fondo con sus paneles (bloque alto de la hoja) y lámparas
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = [0, 16, 32][k % 3], w = Math.min(16, W - x); t16(sx, 256, x, y0 - 48, w); t16(sx, 272, x, y0 - 32, w); t16(sx, 288, x, y0 - 16, w); }
+  g.fillStyle = '#140a16'; g.fillRect(0, y0 - 2, W, 2);
+  for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(20,6,20,${(0.4 * (1 - i / 8)).toFixed(2)})`; g.fillRect(0, y0 + i, W, 1); }
+  const luces = [];
+  for (let x = 72; x < W - 40; x += 144) { if (sal.n !== undefined && Math.abs(x - pu.n) < 40) continue; luces.push([x, y0 - 22]); }
+  // canto de abajo: borde claro, cara de la plataforma con ventanitas de luz y la caída a lo oscuro
+  g.fillStyle = 'rgba(255,225,235,.55)'; g.fillRect(0, y1 - 1, W, 1);
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const w = Math.min(16, W - x); t16(k % 2 ? 96 : 80, 352, x, y1, w, 14); }
+  g.fillStyle = '#0c060e'; g.fillRect(0, y1 + 14, W, H - y1 - 14);
+  for (let x = 40; x < W - 20; x += 64) luces.push([x, y1 + 6, 1]);
+  // costados: canto oscuro con filo rojo
+  for (const x of [0, W - 6]) { g.fillStyle = '#140a16'; g.fillRect(x, y0, 6, y1 - y0 + 14); }
+  // líneas rojas de circuito que corren por las juntas
+  const rojas = [];
+  for (let x = 0; x < W; x += 96) { const a = Math.floor(y0 + 24 + Math.floor(hs(x, 1) * 3) * 48), b = x + 48 + Math.floor(hs(x, 2) * 2) * 48;
+    rojas.push([x + 8, a, b, a]); if (hs(x, 3) < 0.5) rojas.push([b, a, b, Math.min(y1 - 10, a + 48)]); }
+  // puertas
+  if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 18, 0, 36, y0); for (let y = 0; y < y0; y += 16) { t16(16, 336, n - 16, y); t16(16, 336, n, y); } g.fillStyle = '#ff3d5e'; g.fillRect(n - 18, 0, 1, y0); g.fillRect(n + 17, 0, 1, y0); }
+  if (sal.s !== undefined) { const n = pu.s; g.fillStyle = M.negro; g.fillRect(n - 18, y1, 36, H - y1); for (let y = y1; y < H; y += 16) { t16(16, 336, n - 16, y); t16(16, 336, n, y); } }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 6; for (let y = pu[d] - 18; y < pu[d] + 18; y += 16) t16(16, 336, x, y, 6, Math.min(16, pu[d] + 18 - y)); }
+  // penumbra con charcos de luz
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#9a7e9e'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'screen';
+  const charco = (x, y, rad, col) => { const gr = g.createRadialGradient(x, y, 2, x, y, rad); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, 2 * rad, 2 * rad); };
+  for (const [x, y, abajo] of luces) charco(x, y + (abajo ? -10 : 30), abajo ? 40 : 80, abajo ? 'rgba(255,120,150,.25)' : 'rgba(255,190,200,.32)');
+  for (const d of ['n', 's', 'o', 'e']) if (sal[d] !== undefined) charco(d === 'o' ? 0 : d === 'e' ? W : pu[d], d === 'n' ? y0 : d === 's' ? y1 : pu[d], 70, 'rgba(255,170,160,.22)');
+  g.globalCompositeOperation = 'source-over';
+  g.shadowColor = '#ff2850'; g.shadowBlur = 5; g.fillStyle = '#ff3d5e';
+  for (const [a, b, cc, d] of rojas) g.fillRect(Math.min(a, cc), Math.min(b, d), Math.abs(cc - a) + 1, Math.abs(d - b) + 1);
+  for (const x of [5, W - 6]) g.fillRect(x, y0, 1, y1 - y0);
+  for (const [x, y, abajo] of luces) { g.fillStyle = abajo ? '#ff9db0' : '#ffe6ee'; abajo ? g.fillRect(x - 3, y, 6, 2) : g.fillRect(x - 1, y - 5, 3, 10); }
+  g.shadowBlur = 0;
   return c;
 }
 // Pilares de la sala (estorban): una pieza alta del mundo con los pies en (x, y).

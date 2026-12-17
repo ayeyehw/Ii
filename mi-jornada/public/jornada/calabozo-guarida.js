@@ -380,7 +380,7 @@ export function dibujarEspiritu(ctx, img, m, t) {
 // ---------- las Fraguas (tramo 3) ----------
 // Hoja calabozo/grieta/fraguas.png (Páramo Bermellón): lava (lisa y con vetas), placas de metal de los puentes y la
 // piedra agrietada del puente que se cae.
-export const LAVA_Q = {orilla: [[208, 192, 16, 16], [224, 192, 16, 16], [240, 192, 16, 16], [256, 192, 16, 16]], lisa: [224, 176, 16, 16], vetas: [272, 192, 16, 16], placa: [192, 0, 16, 16], placa2: [208, 16, 16, 16], piedra: [16, 32, 16, 16]};
+export const LAVA_Q = {orilla: [[208, 192, 16, 16], [224, 192, 16, 16], [240, 192, 16, 16], [256, 192, 16, 16]], lisa: [224, 176, 16, 16], vetas: [272, 192, 16, 16], placa: [16, 336, 16, 16], placa2: [80, 320, 16, 16], piedra: [16, 32, 16, 16]};
 // Un rectángulo [x, y, w, h] relleno con baldosas de 16, recortadas al borde.
 function rellenar(ctx, img, [x, y, w, h], elige) {
   for (let j = 0; j < h; j += 16) for (let i = 0; i < w; i += 16) { const q = elige(x + i, y + j), cw = Math.min(16, w - i), ch = Math.min(16, h - j); ctx.drawImage(img, q[0], q[1], cw, ch, x + i, y + j, cw, ch); }
@@ -398,17 +398,19 @@ export function dibujarLava(ctx, img, q, t) {
   for (let k = 0; k < Math.max(1, (w * h) / 2600); k++) { const sx = (x * 13 + k * 53) % 997, cyc = (t / 1400 + sx / 97) % 1, bx = x + 9 + (sx * 7) % Math.max(1, w - 18), by = y + 22 + (sx * 11) % Math.max(1, h - 30), r = 1 + cyc * 3;
     ctx.fillStyle = `rgba(255,200,170,${(0.55 * (1 - cyc)).toFixed(2)})`; ctx.fillRect(bx - r, by, 2 * r, 1); ctx.fillRect(bx, by - r, 1, 2 * r); }
   ctx.restore();
-  // un foso, al modo de CrossCode: arriba la pared de roca baja hasta la lava (con su sombra), a los lados el borde
-  // de la meseta y abajo el labio del suelo. Piezas del bloque de meseta de la hoja (0..96 × 64..192).
+  // un foso en la plataforma: arriba la cara de metal de la plataforma cae al fango (con la orilla de roca rosada),
+  // a los lados el canto oscuro, y todo el hueco va enmarcado con el filo rojo encendido.
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-  const alto = Math.min(18, h >> 1);
-  for (let i = -16; i < w + 16; i += 16) { const sx = 16 + (((x + i) / 16 | 0) & 3) * 16; ctx.drawImage(img, sx, 144, 16, alto, x + i, y, 16, alto); ctx.drawImage(img, sx, 176, 16, 10, x + i, y + alto - 2, 16, 10); }
-  for (let k = 0; k < 8; k++) { ctx.fillStyle = `rgba(30,2,14,${(0.45 * (1 - k / 8)).toFixed(2)})`; ctx.fillRect(x, y + alto + 6 + k, w, 1); }
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,150,120,${(0.3 + 0.12 * Math.sin(t / 300)).toFixed(2)})`; ctx.fillRect(x, y + alto + 6, w, 1); ctx.restore();
-  for (let j = 0; j < h; j += 16) { const ch = Math.min(16, h - j); ctx.drawImage(img, 0, 96, 7, ch, x, y + j, 7, ch); ctx.drawImage(img, 89, 96, 7, ch, x + w - 7, y + j, 7, ch); }
+  const alto = Math.min(20, h >> 1);
+  for (let i = 0; i < w; i += 16) { const sx = ((x + i) / 16 | 0) % 2 ? 96 : 80; ctx.drawImage(img, sx, 352, 16, alto, x + i, y, 16, alto); ctx.drawImage(img, (i / 16 | 0) % 5 * 16, 400, 16, 12, x + i, y + alto - 4, 16, 12); }
+  for (let k = 0; k < 8; k++) { ctx.fillStyle = `rgba(30,2,14,${(0.4 * (1 - k / 8)).toFixed(2)})`; ctx.fillRect(x, y + alto + 8 + k, w, 1); }
+  ctx.fillStyle = '#140a16'; ctx.fillRect(x, y, 4, h); ctx.fillRect(x + w - 4, y, 4, h);
   ctx.restore();
-  for (let i = 0; i < w; i += 16) { const sx = 16 + (((x + i) / 16 | 0) & 3) * 16, cw = Math.min(16, w - i); ctx.drawImage(img, sx, 64, cw, 6, x + i, y + h - 3, cw, 6); }
-  ctx.fillStyle = 'rgba(30,2,14,.5)'; ctx.fillRect(x, y + h - 4, w, 1);
+  ctx.save(); ctx.shadowColor = '#ff2850'; ctx.shadowBlur = 5; ctx.fillStyle = '#ff3d5e';
+  ctx.fillRect(x + 3, y - 1, w - 6, 1); ctx.fillRect(x + 3, y + h, w - 6, 1); ctx.fillRect(x - 1, y + 3, 1, h - 6); ctx.fillRect(x + w, y + 3, 1, h - 6);
+  for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) for (let k = 0; k < 3; k++) ctx.fillRect(cx + dx * k - (dx < 0 ? 1 : 0) - dx, cy + dy * (2 - k) - (dy < 0 ? 1 : 0) - dy, 1, 1);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,225,235,.5)'; ctx.fillRect(x + 3, y + h + 1, w - 6, 1);
 }
 // Puente: placas de metal con baranda en los lados largos. piedra: el puente angosto de la escondida (piedra agrietada).
 // sin(i): el tramo i de 16 px (contando desde arriba o desde la izquierda) ya se cayó y ahí se ve la lava.
