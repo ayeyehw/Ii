@@ -53,6 +53,7 @@ const puertasAlMedio = (W, H) => ({n: W / 2, s: W / 2, o: (40 + H) / 2, e: (40 +
 export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48, pu = null) {
   pu = pu || puertasAlMedio(W, H);
   if (PLATAF[mundo]) return pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo);
+  if (mundo === 'guarida') return pintarBosque(doc, img, semilla, sal, W, H, T, pu);
   const M = MUNDOS[mundo], P = PIEZAS[mundo], r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
@@ -182,6 +183,76 @@ function pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo) {
   for (const x of [5, W - 6]) g.fillRect(x, y0, 1, y1 - y0);
   for (const [x, y, abajo] of luces) { g.fillStyle = abajo ? K.lamparaB : K.lampara; abajo ? g.fillRect(x - 3, y, 6, 2) : g.fillRect(x - 1, y - 5, 3, 10); }
   g.shadowBlur = 0;
+  return c;
+}
+// El tramo 1 de la Guarida: un claro del bosque de noche. La hoja solo trae árboles, bambú, rocas, linternas y
+// cristales, así que el suelo (tierra, losas del camino y pasto en sus orillas) se pinta aquí.
+const BQ = {arbolG: [0, 0, 120, 130], arbolC: [118, 0, 62, 79], bambuG: [180, 0, 92, 80], linternaA: [268, 0, 27, 75], bambu: [294, 0, 41, 50], roca: [334, 0, 76, 52],
+  arbusto: [408, 0, 67, 48], piedra: [470, 0, 31, 32], piedra2: [0, 132, 32, 25], bambu2: [28, 129, 55, 48], linternita: [81, 132, 22, 35], linternita2: [105, 132, 24, 35],
+  linternaB: [127, 132, 27, 75], farolito: [153, 132, 23, 34], cristal: [177, 132, 42, 49], cristal2: [215, 132, 28, 25], astilla: [240, 132, 14, 41]};
+function pintarBosque(doc, img, semilla, sal, W, H, T, pu) {
+  const c = doc.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const hs = (x, y) => { let h = (x * 374761393 + y * 668265263 + semilla * 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
+  const lejos = (d, x, w, m = 34) => sal[d] === undefined || x + w < pu[d] - m || x > pu[d] + m;
+  // tierra: más oscura al pie del bosque (la sombra de los árboles) y aclarando hacia el medio
+  g.fillStyle = '#121a36'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(4,6,16,${(0.5 * (1 - i / 24)).toFixed(2)})`; g.fillRect(0, T + i, W, 1); g.fillRect(0, H - 24 + (23 - i), W, 1); }
+  // camino de losas: a la altura de las puertas de los lados, y hacia la puerta de arriba o de abajo
+  const cy = sal.o !== undefined ? pu.o : sal.e !== undefined ? pu.e : (T + H) / 2;
+  const losas = (x0, y0, x1, y1, vert) => { let k = 0;
+    for (let a = vert ? y0 : x0; a < (vert ? y1 : x1); k++) { const largo = 12 + Math.floor(hs(a, k) * 12);
+      for (let fila = 0; fila < 2; fila++) { const desf = fila ? Math.floor(hs(k, 9) * 6) : 0, x = vert ? x0 + fila * 14 : a + desf, y = vert ? a + desf : y0 + fila * 14, w = vert ? 13 : largo - 2, h = vert ? largo - 2 : 13;
+        const musgo = hs(a + fila, 31) < 0.25;
+        g.fillStyle = '#0a0f22'; g.fillRect(x - 1, y - 1, w + 2, h + 2);
+        g.fillStyle = musgo ? '#2c4c5c' : '#323e62'; g.fillRect(x, y, w, h);
+        g.fillStyle = musgo ? '#3f7070' : '#4a5a86'; g.fillRect(x, y, w, 1); g.fillRect(x, y, 1, h);
+        g.fillStyle = '#20284a'; g.fillRect(x, y + h - 1, w, 1); g.fillRect(x + w - 1, y, 1, h);
+        if (hs(a, fila + 50) < 0.3) { g.fillStyle = '#20284a'; g.fillRect(x + 3, y + 4, Math.max(2, w >> 2), 1); } }
+      a += largo; } };
+  losas(-6, cy - 14, W + 6, 0, false);
+  const vx = sal.n !== undefined ? pu.n : sal.s !== undefined ? pu.s : null;
+  if (vx !== null) losas(vx - 14, sal.n !== undefined ? T - 4 : cy, 0, sal.s !== undefined ? H + 6 : cy, true);
+  // pasto en las orillas del camino (crece donde la losa deja tierra)
+  const mata = (x, y) => { for (let i = 0; i < 5; i++) { const hx = x + i * 2 - 4 + Math.floor(hs(x + i, y) * 2), al = 2 + Math.floor(hs(x, y + i) * 4);
+    g.fillStyle = i % 2 ? '#2b8a86' : '#46c2a8'; g.fillRect(hx, y - al, 1, al); } };
+  for (let x = 4; x < W; x += 9 + Math.floor(hs(x, 3) * 14)) { if (hs(x, 4) < 0.7) mata(x, cy - 15); if (hs(x, 5) < 0.7) mata(x, cy + 17); }
+  if (vx !== null) for (let y = T + 4; y < H; y += 10 + Math.floor(hs(y, 6) * 12)) { mata(vx - 17, y); mata(vx + 18, y); }
+  // matorrales de pasto: manchas donde crece apretado (alrededor de las piedras y lejos del camino)
+  for (let k = 0; k < W / 40; k++) { const mx = hs(k, 60) * W, my = T + 14 + hs(k, 61) * (H - T - 40);
+    if (Math.abs(my - cy) < 26 || (vx !== null && Math.abs(mx - vx) < 30)) continue;
+    g.fillStyle = 'rgba(20,48,60,.55)'; g.beginPath(); g.ellipse(mx, my, 14 + hs(k, 62) * 12, 5 + hs(k, 63) * 4, 0, 0, 7); g.fill();
+    for (let i = 0; i < 9; i++) mata(Math.round(mx - 14 + hs(k, 70 + i) * 28), Math.round(my - 3 + hs(k, 80 + i) * 8)); }
+  // piedras y cristales sueltos cerca de los bordes (nunca en el camino)
+  const sueltos = [BQ.piedra, BQ.piedra2, BQ.cristal2, BQ.astilla, BQ.bambu];
+  for (let x = 20 + Math.floor(hs(1, 1) * 40), k = 0; x < W - 40; k++, x += 34 + Math.floor(hs(k, 2) * 60)) {
+    const q = sueltos[Math.floor(hs(k, 3) * sueltos.length)], arriba = hs(k, 4) < 0.5, y = arriba ? T + 18 + Math.floor(hs(k, 5) * (cy - T - 50)) : cy + 36 + Math.floor(hs(k, 5) * Math.max(1, H - cy - 70));
+    if (Math.abs((y + q[3] / 2) - cy) < 30 || (vx !== null && Math.abs(x + q[2] / 2 - vx) < 40)) continue;
+    g.fillStyle = 'rgba(2,4,12,.4)'; g.fillRect(x + 2, y + q[3] - 2, q[2] - 4, 3); pz(q, x, y - q[3] + q[3]); }
+  // el bosque de arriba: árboles grandes al fondo y una fila de bambú, rocas, linternas y cristales delante
+  const fondo = [BQ.arbolG, BQ.arbolC, BQ.bambuG, BQ.arbusto, BQ.arbolG, BQ.roca];
+  for (let x = -30 + Math.floor(hs(2, 2) * 20), k = 0; x < W; k++) { const q = fondo[Math.floor(hs(k, 20) * fondo.length)];
+    if (lejos('n', x, q[2], 30)) pz(q, x, T + 6 - q[3]); x += Math.floor(q[2] * (0.55 + hs(k, 21) * 0.25)); }
+  const delante = [BQ.bambu, BQ.linternaA, BQ.piedra, BQ.cristal, BQ.bambu2, BQ.linternaB, BQ.farolito, BQ.roca];
+  const luces = [];
+  for (let x = 4 + Math.floor(hs(4, 4) * 20), k = 0; x < W - 20; k++) { const q = delante[Math.floor(hs(k, 30) * delante.length)];
+    if (lejos('n', x, q[2], 30)) { pz(q, x, T + 12 - q[3]); if (q === BQ.linternaA || q === BQ.linternaB || q === BQ.farolito) luces.push([x + q[2] / 2, T + 12 - q[3] * 0.55]); if (q === BQ.cristal) luces.push([x + q[2] / 2, T - 8, 1]); }
+    x += q[2] + 4 + Math.floor(hs(k, 31) * 30); }
+  // abajo: copas de arbustos y árboles en primer plano (se ven de la mitad para arriba)
+  const frente = [BQ.arbusto, BQ.arbolC, BQ.bambuG, BQ.arbusto];
+  for (let x = -20, k = 0; x < W; k++) { const q = frente[Math.floor(hs(k, 40) * frente.length)];
+    if (lejos('s', x, q[2], 30)) pz(q, x, H - 16 - Math.floor(hs(k, 41) * 8)); x += Math.floor(q[2] * (0.6 + hs(k, 42) * 0.3)); }
+  for (let x = 60 + Math.floor(hs(6, 6) * 60), k = 0; x < W - 40; k++, x += 150 + Math.floor(hs(k, 50) * 80)) { const q = k % 2 ? BQ.linternita : BQ.linternita2;
+    if (!lejos('s', x, q[2], 30)) continue; pz(q, x, H - 22 - q[3]); luces.push([x + q[2] / 2, H - 22 - q[3] * 0.6]); }
+  // los costados: más bosque cerrando el claro
+  if (sal.o === undefined) { g.fillStyle = '#05081a'; g.fillRect(0, T, 6, H - T); }
+  if (sal.e === undefined) { g.fillStyle = '#05081a'; g.fillRect(W - 6, T, 6, H - T); }
+  // noche: todo en penumbra azul y charcos de luz cálida bajo las linternas, fríos en los cristales
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#a8b4dc'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'screen';
+  for (const [x, y, frio] of luces) { const rad = frio ? 46 : 70, gr = g.createRadialGradient(x, y, 2, x, y, rad); gr.addColorStop(0, frio ? 'rgba(110,190,255,.35)' : 'rgba(255,200,120,.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, 2 * rad, 2 * rad); }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W, gr = g.createRadialGradient(x, pu[d], 2, x, pu[d], 60); gr.addColorStop(0, 'rgba(140,220,255,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 60, pu[d] - 60, 120, 120); }
+  g.globalCompositeOperation = 'source-over';
   return c;
 }
 // Pilares de la sala (estorban): una pieza alta del mundo con los pies en (x, y).
