@@ -64,23 +64,23 @@ const fila = (x0, x1, y, gr0) => { const out = []; for (let x = x0, i = 0; x + 1
 const carril = (x, Y0, Y1, cada, vel, fase) => ({x, y0: Y0 - 8, y1: Y1 + 2, cada, vel, fase});
 // Pasillo de las púas: bandas de púas que cruzan el pasillo (suben juntas, la de al lado a destiempo) y troneras.
 const PUAS = [
-  {w: 1152, h: 224, tele: [520, 196], packs: [{x: 300, y: 100, k: 'KEE'}, {x: 580, y: 140, k: 'EKF'}, {x: 760, y: 96, k: 'FEK'}, {x: 1000, y: 130, k: 'KKEF'}],
+  {w: 1152, h: 224, tele: [520, 196], packs: [{x: 300, y: 100, k: 'KEEF'}, {x: 580, y: 140, k: 'EKFE'}, {x: 760, y: 96, k: 'FEKE'}, {x: 1000, y: 130, k: 'KKEF'}, {x: 1080, y: 170, k: 'EFKE'}],
     pinchos: [...banda(440, 60, 204, 0), ...banda(880, 60, 204, 2)], troneras: [360, 640, 940], pilares: [[220, 100], [700, 190]]},
-  {w: 1344, h: 224, tele: [760, 76], packs: [{x: 320, y: 150, k: 'EKE'}, {x: 560, y: 100, k: 'KFE'}, {x: 820, y: 150, k: 'EEK'}, {x: 1060, y: 110, k: 'FKE'}, {x: 1220, y: 140, k: 'KF'}],
+  {w: 1344, h: 224, tele: [760, 76], packs: [{x: 320, y: 150, k: 'EKEF'}, {x: 560, y: 100, k: 'KFEE'}, {x: 820, y: 150, k: 'EEKF'}, {x: 1060, y: 110, k: 'FKEE'}, {x: 1220, y: 140, k: 'KFEK'}],
     pinchos: [...banda(450, 60, 204, 1), ...banda(690, 60, 204, 3), ...banda(950, 60, 204, 0)], troneras: [400, 700, 1000, 1160], pilares: [[230, 110], [1150, 190]]},
 ];
 // Pasillo del interruptor: grupos, después carriles de bolas y al fondo el interruptor que abre la reja.
 const INTERRUPTOR = [
-  {w: 1216, h: 256, tele: [420, 80], packs: [{x: 300, y: 120, k: 'KEF'}, {x: 520, y: 170, k: 'EEK'}, {x: 700, y: 110, k: 'FKE'}],
+  {w: 1216, h: 256, tele: [420, 80], packs: [{x: 280, y: 120, k: 'KEFE'}, {x: 430, y: 180, k: 'EEKF'}, {x: 580, y: 100, k: 'FKEE'}, {x: 720, y: 170, k: 'EKFK'}, {x: 380, y: 100, k: 'KEFE'}],
     bolas: [carril(820, 60, 236, 1800, 110, 0), carril(890, 60, 236, 1600, 110, 600), carril(960, 60, 236, 2000, 110, 1200)], interruptor: [1100, 148], pilares: [[200, 200], [1100, 90]]},
-  {w: 1344, h: 224, tele: [440, 196], packs: [{x: 320, y: 100, k: 'EKE'}, {x: 560, y: 150, k: 'KFF'}, {x: 780, y: 110, k: 'EKFE'}, {x: 980, y: 150, k: 'KE'}],
+  {w: 1344, h: 224, tele: [440, 196], packs: [{x: 320, y: 100, k: 'EKEF'}, {x: 560, y: 150, k: 'KFFE'}, {x: 780, y: 110, k: 'EKFE'}, {x: 980, y: 150, k: 'KEEF'}, {x: 880, y: 90, k: 'FKEE'}],
     bolas: [carril(1080, 60, 204, 1500, 120, 0), carril(1150, 60, 204, 1700, 120, 800)], interruptor: [1260, 132], pilares: [[230, 180], [660, 190]]},
 ];
 // Sala de pruebas: pelea con todas las trampas del tramo a la vez.
 const PRUEBAS = [
-  {w: 448, h: 288, monstruos: [...'KKEEFFE'], pinchos: [...banda(120, 76, 252, 0, 32), ...banda(304, 76, 252, 2, 32)], troneras: [100, 220, 340],
+  {w: 448, h: 288, monstruos: [...'KKEEFFEKEFEKFE'], pinchos: [...banda(120, 76, 252, 0, 32), ...banda(304, 76, 252, 2, 32)], troneras: [100, 220, 340],
     bolas: [carril(212, 60, 268, 2200, 100, 0)], pilares: []},
-  {w: 448, h: 288, monstruos: [...'KEFKEFE'], pinchos: fila(64, 400, 200, 0), troneras: [160, 280],
+  {w: 448, h: 288, monstruos: [...'KEFKEFEKEFEFKE'], pinchos: fila(64, 400, 200, 0), troneras: [160, 280],
     bolas: [carril(140, 60, 268, 2000, 100, 0), carril(300, 60, 268, 2000, 100, 1000)], pilares: [[90, 96], [358, 96]]},
 ];
 function tramoTaller(semilla) {
