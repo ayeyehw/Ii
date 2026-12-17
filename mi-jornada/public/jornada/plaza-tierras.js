@@ -104,7 +104,9 @@ const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFR
 export {esBestia, COFRES, cofrePorId, CAMPOS, SECRETOS_TIERRAS};
 // La Grieta y la Guarida esperan su visto bueno: en el juego publicado no se ven; con ?prueba sí (para revisarlas).
 const PRUEBA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('prueba');
-const ENTRADAS = DUNGEONS.filter((d) => PRUEBA || !(d.grieta || d.guarida));
+// De momento solo el arco de la Guarida está abierto; los otros quedan sellados (apagados, sin botón, grises en el mapa).
+// La Grieta sigue escondida fuera de las pruebas.
+const ENTRADAS = DUNGEONS.filter((d) => d.guarida), SELLADAS = DUNGEONS.filter((d) => !d.guarida && (PRUEBA || !d.grieta));
 const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
 const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
@@ -286,6 +288,7 @@ export function lugares(leidos, obel, cofT, secT) {
 export function objetosTierras(lista, vista, t, ctx, estado) {
   const [vx, vy, vw, vh] = vista, dentro = (x, y, m) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m + 40;
   for (const d of ENTRADAS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarEntrada(ctx, d, t)});
+  for (const d of SELLADAS) if (dentro(d.x, d.y, 80)) lista.push({y: d.y, fn: () => dibujarSellada(ctx, d)});
   for (const o of OBELISCOS) if (dentro(o.x, o.y, 40)) lista.push({y: o.y, fn: () => dibujarObelisco(ctx, o, t, estado.obel?.includes(o.id))});
   for (const [i, s] of SANTUARIOS.entries()) if (dentro(s.x, s.y, 40)) lista.push({y: s.y, fn: () => dibujarSantuario(ctx, s, t, estado.santuEn?.[i] > Date.now())});
   for (const c of COFRES) if (dentro(c.x, c.y, 30)) lista.push({y: c.y, fn: () => dibujarCofre(ctx, c, t, estado.cofT?.includes(c.id), estado.cofAbre?.[c.id], estado.cofTiembla?.[c.id])});
@@ -392,6 +395,14 @@ export function dibujarAdorno(ctx, o, t) {
   if (o.k === 'brasero') ctx.drawImage(img, BRASERO[(Math.floor(t / 110) + x) % 5], 225, 21, 28, x - 10, y - 27, 21, 28);
   else ctx.drawImage(img, (Math.floor(t / 170) + x) % 2 ? 39 : 10, 192, 22, 57, x - 11, y - 56, 22, 57);
   return true;
+}
+// arco sellado: el túmulo y el portal quieto, en gris y apagado (sin remolino ni motas)
+function dibujarSellada(ctx, d) {
+  const img = (d.grieta && A.portalGrieta) || A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 40, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a2436'; ctx.beginPath(); ctx.ellipse(x, y, 36, 12, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(x - 36, y, 72, 5);
+  ctx.fillStyle = '#4a4660'; ctx.fillRect(x - 30, y - 2, 60, 3); ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 24, y + 2, 48, 2);
+  if (img) { ctx.save(); ctx.filter = 'grayscale(1) brightness(0.45)'; ctx.drawImage(img, 0, 0, 64, 64, x - 32, y - 54, 64, 64); ctx.restore(); }
 }
 function dibujarEntrada(ctx, d, t) {
   const img = (d.grieta && A.portalGrieta) || (d.guarida && A.portalGuarida) || A.portalZona?.[d.zona] || A.portal, x = Math.round(d.x), y = Math.round(d.y), tono = d.grieta ? (t / 16) % 360 : 0;
@@ -556,6 +567,7 @@ export function dibujarHudTierras(ctx, W, H, t, me, px, font, estado) {
   ctx.save();
   // mazmorras (siempre visibles, pegadas al borde si están lejos), obeliscos descubiertos y santuarios
   const marca = (x, y, dib) => { const [ax, ay] = punto(x, y), [bx, by, borde] = enBorde(ax, ay); ctx.globalAlpha = borde ? 0.7 : 1; dib(Math.round(bx), Math.round(by)); ctx.globalAlpha = 1; };
+  for (const d of SELLADAS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = '#5a5866'; ctx.fillRect(x - s, y - s, s * 2, s * 2); });
   for (const d of ENTRADAS) marca(d.x, d.y, (x, y) => { const s = Math.round(3 * px); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2); ctx.fillStyle = d.color || ZONAS[d.zona].color; ctx.fillRect(x - s, y - s, s * 2, s * 2); ctx.fillStyle = '#1d1724'; ctx.fillRect(x - Math.round(px), y - Math.round(px), Math.round(2 * px), Math.round(3 * px)); });
   if (estado.est) marca(estado.est.x, estado.est.y, (x, y) => { const s = Math.round(3 * px), b = Math.max(1, Math.round(px)), on = Math.floor(Date.now() / 400) % 2; ctx.fillStyle = '#1d1724'; ctx.fillRect(x - s - b, y - b * 2, (s + b) * 2 + 1, b * 4 + 1); ctx.fillRect(x - b * 2, y - s - b, b * 4 + 1, (s + b) * 2 + 1); ctx.fillStyle = on ? '#fff3a0' : '#f7c548'; ctx.fillRect(x - s, y - b, s * 2 + 1, b * 2 + 1); ctx.fillRect(x - b, y - s, b * 2 + 1, s * 2 + 1); });
   for (const o of OBELISCOS) if (estado.obel?.includes(o.id)) marca(o.x, o.y, (x, y) => { const s = Math.round(2 * px); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(x - s / 2, y - s * 2, s, s * 3); });
