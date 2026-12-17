@@ -102,10 +102,20 @@ const FR = {
 };
 // Salas armadas como plataforma en alto (Fraguas y Taller): de qué piezas de la hoja salen y de qué color van.
 const PLATAF = {
-  fraguas: {piso: [[16, 336]], muro: [0, 16, 32], muroY: 256, cara: [[80, 352], [96, 352]], linea: '#ff3d5e', halo: '#ff2850', penumbra: '#9a7e9e',
-    luz: 'rgba(255,190,200,.32)', luzB: 'rgba(255,120,150,.25)', lampara: '#ffe6ee', lamparaB: '#ff9db0', canto: '#140a16', borde: 'rgba(255,225,235,.55)'},
-  taller: {piso: [[224, 16], [208, 16], [240, 16], [256, 16], [208, 32], [224, 32]], muro: [352, 368], muroY: 144, cara: [[304, 144], [320, 144]], linea: '#ff9a3a', halo: '#ff6a10', penumbra: '#9a96a8',
-    luz: 'rgba(255,200,140,.3)', luzB: 'rgba(255,150,70,.22)', lampara: '#fff0d8', lamparaB: '#ffb060', canto: '#0e0c16', borde: 'rgba(235,235,245,.5)'},
+  fraguas: {piso: [[16, 336]], muro: [0, 16, 32], muroY: 256, placa: [[96, 0], [112, 0], [128, 0], [96, 16], [112, 16], [128, 16]], cara: [[80, 352], [96, 352]], linea: '#ff3d5e', halo: '#ff2850', penumbra: '#9a7e9e',
+    luz: 'rgba(255,190,200,.32)', luzB: 'rgba(255,120,150,.25)', lampara: '#ffe6ee', lamparaB: '#ff9db0', canto: '#140a16', borde: 'rgba(255,225,235,.55)',
+    pared: [[48, 644, 32, 28], [80, 644, 29, 28], [146, 641, 30, 47], [181, 642, 26, 24], [211, 643, 27, 23], [86, 674, 21, 30], [117, 672, 22, 32], [183, 674, 22, 29], [97, 241, 32, 21], [98, 266, 26, 20], [272, 230, 16, 58], [2, 778, 76, 93], [82, 778, 76, 93]],
+    grupos: [[11, 0, 8], [10, 2], [12, 3, 9], [5, 6, 7], [10, 4], [1, 8, 0]],
+    suelo: [[289, 240, 11, 13], [339, 243, 8, 10], [353, 245, 9, 10], [131, 242, 17, 13], [155, 241, 17, 14]],
+    borde: [[178, 709, 26, 25], [213, 708, 26, 25], [98, 266, 26, 20]]},
+  taller: {piso: [[224, 16], [208, 16], [240, 16], [256, 16], [208, 32], [224, 32]], muro: [208, 224, 240], muroY: 128, placa: [[336, 16], [352, 16], [368, 16]], cara: [[208, 144], [224, 144]], linea: '#ff9a3a', halo: '#ff6a10', penumbra: '#9a96a8',
+    luz: 'rgba(255,200,140,.3)', luzB: 'rgba(255,150,70,.22)', lampara: '#fff0d8', lamparaB: '#ffb060', canto: '#0e0c16', borde: 'rgba(235,235,245,.5)',
+    // contra el muro (de pie), en el suelo (planas) y al borde de abajo
+    pared: [[384, 322, 62, 64], [391, 469, 39, 31], [436, 487, 27, 26], [482, 466, 32, 62], [466, 335, 16, 67], [492, 360, 22, 42], [160, 386, 16, 47], [148, 436, 27, 32],
+      [83, 441, 31, 27], [82, 465, 26, 23], [104, 465, 28, 24], [130, 372, 32, 58], [2, 514, 66, 34], [113, 788, 64, 29], [113, 815, 50, 70], [48, 770, 34, 58], [134, 724, 60, 52], [4, 901, 27, 29], [4, 933, 27, 29]],
+    grupos: [[0, 2, 6], [11, 7], [3, 4, 3], [15, 13], [12, 9, 10], [16, 17], [14, 5, 18], [1, 8]],
+    suelo: [[355, 531, 30, 29], [418, 570, 96, 72], [403, 499, 30, 30]],
+    borde: [[2, 720, 80, 30], [34, 882, 49, 32]]},
 };
 function pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo) {
   const K = PLATAF[mundo];
@@ -142,6 +152,23 @@ function pintarPlataforma(doc, img, semilla, sal, W, H, T, pu, mundo) {
   if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 18, 0, 36, y0); for (let y = 0; y < y0; y += 16) { t16(K.piso[0][0], K.piso[0][1], n - 16, y); t16(K.piso[0][0], K.piso[0][1], n, y); } g.fillStyle = K.linea; g.fillRect(n - 18, 0, 1, y0); g.fillRect(n + 17, 0, 1, y0); }
   if (sal.s !== undefined) { const n = pu.s; g.fillStyle = M.negro; g.fillRect(n - 18, y1, 36, H - y1); for (let y = y1; y < H; y += 16) { t16(K.piso[0][0], K.piso[0][1], n - 16, y); t16(K.piso[0][0], K.piso[0][1], n, y); } }
   for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 6; for (let y = pu[d] - 18; y < pu[d] + 18; y += 16) t16(K.piso[0][0], K.piso[0][1], x, y, 6, Math.min(16, pu[d] + 18 - y)); }
+  // paneles grandes embutidos en el suelo (otra placa, con marco), como los de las salas de referencia
+  for (let x = 24 + Math.floor(hs(3, 3) * 40), k = 0; x < W - 80; k++) { const w = 64 + 16 * Math.floor(hs(k, 11) * 5), h = 32 + 16 * Math.floor(hs(k, 12) * 3), y = y0 + 16 + 16 * Math.floor(hs(k, 13) * Math.max(1, (y1 - y0 - 32 - h) / 16));
+    if (x + w > W - 16) break;
+    for (let j = 0; j < h; j += 16) for (let i = 0; i < w; i += 16) { const q = K.placa[(i / 16 + j / 16) % K.placa.length]; t16(q[0], q[1], x + i, y + j); }
+    g.fillStyle = K.canto; g.fillRect(x - 2, y - 2, w + 4, 2); g.fillRect(x - 2, y + h, w + 4, 2); g.fillRect(x - 2, y, 2, h); g.fillRect(x + w, y, 2, h);
+    g.fillStyle = K.borde; g.fillRect(x, y, w, 1); x += w + 48 + Math.floor(hs(k, 14) * 120); }
+  // decorado: grupos de cosas de pie contra el muro, cosas planas en el suelo y barandas/plantas al borde de abajo
+  const r = azarDe(semilla), pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
+  const libre = (d, x, w) => sal[d] === undefined || x + w < pu[d] - 34 || x > pu[d] + 34;
+  for (let x = 6 + Math.floor(r() * 20), n = 0; x < W - 30; n++) { const gr = K.grupos[Math.floor(hs(n, 77) * K.grupos.length)]; let ancho = gr.reduce((a, i) => a + K.pared[i][2] + 3, 0);
+    if (x + ancho > W - 10 || !libre('n', x, ancho)) { x += 40; continue; }
+    for (const i of gr) { const q = K.pared[i]; g.fillStyle = 'rgba(10,4,12,.35)'; g.fillRect(x + 2, y0 + 3, q[2] - 2, 3); pz(q, x, y0 + 5 - q[3]); x += q[2] + 3; }
+    x += 6 + Math.floor(hs(n, 78) * 34); }
+  for (let x = 40 + Math.floor(r() * 60); x < W - 40; x += 110 + Math.floor(r() * 120)) { const q = K.suelo[Math.floor(r() * K.suelo.length)], y = y0 + 20 + Math.floor(r() * Math.max(1, y1 - y0 - 40 - q[3]));
+    g.globalAlpha = 0.85; pz(q, Math.min(x, W - q[2] - 8), y); g.globalAlpha = 1; }
+  for (let x = 8 + Math.floor(r() * 20); x < W - 40;) { const q = K.borde[Math.floor(r() * K.borde.length)];
+    if (libre('s', x, q[2]) && r() < 0.6) pz(q, x, y1 + 2 - q[3]); x += q[2] + 6 + Math.floor(r() * 80); }
   // penumbra con charcos de luz
   g.globalCompositeOperation = 'multiply'; g.fillStyle = K.penumbra; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'screen';
