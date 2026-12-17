@@ -390,13 +390,25 @@ export function dibujarLava(ctx, img, q, t) {
   const f = Math.floor(t / 650) % 2;
   rellenar(ctx, img, q, (x, y) => ((x * 7 + y * 13) / 16 + f) % 2 === 0 ? LAVA_Q.vetas : LAVA_Q.lisa);
   const [x, y, w, h] = q;
-  if (h >= 32) for (let i = 0; i < w; i += 16) { // la costra de la orilla, abajo y (dada vuelta) arriba
-    const o = LAVA_Q.orilla[((x + i) / 16) % 4 | 0], cw = Math.min(16, w - i);
-    ctx.drawImage(img, o[0], o[1] + 8, cw, 8, x + i, y + h - 8, cw, 8);
-    ctx.save(); ctx.translate(0, 2 * y + 8); ctx.scale(1, -1); ctx.drawImage(img, o[0], o[1] + 8, cw, 8, x + i, y, cw, 8); ctx.restore();
-  }
-  ctx.fillStyle = 'rgba(40,6,20,0.55)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,90,120,${(0.16 + 0.07 * Math.sin(t / 420)).toFixed(3)})`; ctx.fillRect(x, y, w, h); ctx.fillStyle = 'rgba(255,170,110,0.35)'; ctx.fillRect(x + 1, y + 2, w - 2, 1); ctx.fillRect(x + 1, y + h - 2, w - 2, 1); ctx.restore(); // la orilla brilla
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,90,120,${(0.14 + 0.07 * Math.sin(t / 420)).toFixed(3)})`; ctx.fillRect(x, y, w, h);
+  // corrientes: vetas claras que avanzan despacio y burbujas que se inflan y revientan
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  for (let j = 0; j < h; j += 12) { const ph = (x * 31 + j * 17) % 97, d = ((t / 90 + ph) % (w + 40)) - 20;
+    ctx.fillStyle = 'rgba(255,170,150,.28)'; ctx.fillRect(x + d, y + j + (ph % 7), 14, 1); ctx.fillRect(x + d + 5, y + j + (ph % 7) + 1, 6, 1); }
+  for (let k = 0; k < Math.max(1, (w * h) / 2600); k++) { const sx = (x * 13 + k * 53) % 997, cyc = (t / 1400 + sx / 97) % 1, bx = x + 9 + (sx * 7) % Math.max(1, w - 18), by = y + 22 + (sx * 11) % Math.max(1, h - 30), r = 1 + cyc * 3;
+    ctx.fillStyle = `rgba(255,200,170,${(0.55 * (1 - cyc)).toFixed(2)})`; ctx.fillRect(bx - r, by, 2 * r, 1); ctx.fillRect(bx, by - r, 1, 2 * r); }
+  ctx.restore();
+  // un foso, al modo de CrossCode: arriba la pared de roca baja hasta la lava (con su sombra), a los lados el borde
+  // de la meseta y abajo el labio del suelo. Piezas del bloque de meseta de la hoja (0..96 × 64..192).
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  const alto = Math.min(18, h >> 1);
+  for (let i = -16; i < w + 16; i += 16) { const sx = 16 + (((x + i) / 16 | 0) & 3) * 16; ctx.drawImage(img, sx, 144, 16, alto, x + i, y, 16, alto); ctx.drawImage(img, sx, 176, 16, 10, x + i, y + alto - 2, 16, 10); }
+  for (let k = 0; k < 8; k++) { ctx.fillStyle = `rgba(30,2,14,${(0.45 * (1 - k / 8)).toFixed(2)})`; ctx.fillRect(x, y + alto + 6 + k, w, 1); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,150,120,${(0.3 + 0.12 * Math.sin(t / 300)).toFixed(2)})`; ctx.fillRect(x, y + alto + 6, w, 1); ctx.restore();
+  for (let j = 0; j < h; j += 16) { const ch = Math.min(16, h - j); ctx.drawImage(img, 0, 96, 7, ch, x, y + j, 7, ch); ctx.drawImage(img, 89, 96, 7, ch, x + w - 7, y + j, 7, ch); }
+  ctx.restore();
+  for (let i = 0; i < w; i += 16) { const sx = 16 + (((x + i) / 16 | 0) & 3) * 16, cw = Math.min(16, w - i); ctx.drawImage(img, sx, 64, cw, 6, x + i, y + h - 3, cw, 6); }
+  ctx.fillStyle = 'rgba(30,2,14,.5)'; ctx.fillRect(x, y + h - 4, w, 1);
 }
 // Puente: placas de metal con baranda en los lados largos. piedra: el puente angosto de la escondida (piedra agrietada).
 // sin(i): el tramo i de 16 px (contando desde arriba o desde la izquierda) ya se cayó y ahí se ve la lava.

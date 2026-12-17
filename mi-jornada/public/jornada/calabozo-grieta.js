@@ -52,6 +52,7 @@ const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 
 const puertasAlMedio = (W, H) => ({n: W / 2, s: W / 2, o: (40 + H) / 2, e: (40 + H) / 2});
 export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 48, pu = null) {
   pu = pu || puertasAlMedio(W, H);
+  if (mundo === 'fraguas') return pintarFraguas(doc, img, semilla, sal, W, H, T, pu);
   const M = MUNDOS[mundo], P = PIEZAS[mundo], r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
@@ -84,6 +85,59 @@ export function pintarSala(doc, img, mundo, semilla, sal, W = 384, H = 224, T = 
   if (sal.n !== undefined) { const n = pu.n; piso(n - 16, 22, n + 16, T); for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(n - 16, 22 + i, 32, 1); } g.fillStyle = M.filo; g.fillRect(n - 17, 22, 1, T - 22); g.fillRect(n + 16, 22, 1, T - 22); }
   if (sal.s !== undefined) { const sx = pu.s; g.fillStyle = M.negro; g.fillRect(sx - 16, H - 16, 32, 16); piso(sx - 14, H - 16, sx + 14, H); }
   for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 16, py = pu[d]; piso(x, py - 16, x + 16, py + 16); g.fillStyle = M.filo; g.fillRect(x, py - 17, 16, 1); g.fillRect(x, py + 16, 16, 1); }
+  return c;
+}
+// ---------- las Fraguas, al modo de las salas de CrossCode ----------
+// La sala es una meseta de roca rosada: arriba, el acantilado de una meseta más alta; a los lados y abajo, el borde
+// de la meseta sobre el vacío. El suelo mezcla roca lisa, manchones de piedritas y un camino de losas entre las puertas.
+// Todo sale de la hoja fraguas.png (bloque de meseta 0..96 × 64..192, suelos de la fila 0..48, plantas y peñascos).
+const FR = {
+  liso: [[16, 0], [32, 0], [48, 0], [64, 0], [80, 0], [16, 16], [32, 16], [48, 16], [64, 16], [80, 16]],
+  piedras: [[96, 0], [112, 0], [128, 0], [144, 0], [96, 16], [112, 16], [128, 16], [144, 16]],
+  losa: [[176, 0], [192, 0], [208, 0], [224, 0], [176, 16], [192, 16], [208, 16], [224, 16]],
+  sup: [16, 32, 48, 64], // columnas del medio de la meseta (se repiten cada 64 px)
+  plantas: [[48, 644, 32, 28], [80, 644, 29, 28], [146, 641, 30, 47], [181, 642, 26, 24], [211, 643, 27, 23], [86, 674, 21, 30], [117, 672, 22, 32], [183, 674, 22, 29], [178, 709, 26, 25], [213, 708, 26, 25]],
+  penas: [[97, 241, 32, 21], [131, 242, 17, 13], [155, 241, 17, 14], [98, 266, 26, 20]],
+  arbol: [[2, 778, 76, 93], [82, 778, 76, 93], [162, 778, 76, 93]],
+};
+function pintarFraguas(doc, img, semilla, sal, W, H, T, pu) {
+  const M = MUNDOS.fraguas, r = azarDe(semilla), c = doc.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const t16 = (sx, sy, x, y, w = 16, h = 16) => g.drawImage(img, sx, sy, w, h, Math.round(x), Math.round(y), w, h);
+  const pz = (q, x, y) => g.drawImage(img, q[0], q[1], q[2], q[3], Math.round(x), Math.round(y), q[2], q[3]);
+  const hs = (x, y) => { let h = (x * 374761393 + y * 668265263 + semilla * 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // manchas suaves: ruido de valor con celdas de 64 px
+  const mancha = (x, y) => { const cx = Math.floor(x / 64), cy = Math.floor(y / 64), fx = x / 64 - cx, fy = y / 64 - cy, l = (a, b, k) => a + (b - a) * k * k * (3 - 2 * k);
+    return l(l(hs(cx, cy), hs(cx + 1, cy), fx), l(hs(cx, cy + 1), hs(cx + 1, cy + 1), fx), fy); };
+  g.fillStyle = M.negro; g.fillRect(0, 0, W, H);
+  // suelo
+  const piso = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y += 16) for (let x = x0; x < x1; x += 16) {
+    const m = mancha(x, y), l = m > 0.62 ? FR.piedras : FR.liso, q = l[Math.floor(hs(x, y + 7) * l.length)], w = Math.min(16, x1 - x), h = Math.min(16, y1 - y);
+    g.drawImage(img, q[0], q[1], w, h, x, y, w, h); } };
+  piso(0, T - 8, W, H);
+  // camino de losas entre las puertas: horizontal a la altura de las puertas de los lados (o al medio)
+  const cy = Math.round(((sal.o !== undefined ? pu.o : sal.e !== undefined ? pu.e : (T + H) / 2) - 16) / 16) * 16;
+  g.globalAlpha = 0.6; for (let x = 0; x < W; x += 16) for (let j = 0; j < 2; j++) { const q = FR.losa[Math.floor(hs(x, j + 99) * FR.losa.length)]; t16(q[0], q[1], x, cy + j * 16, Math.min(16, W - x)); }
+  g.globalAlpha = 1; g.fillStyle = 'rgba(30,6,18,.2)'; g.fillRect(0, cy - 1, W, 1); g.fillRect(0, cy + 32, W, 1);
+  if (sal.n !== undefined || sal.s !== undefined) { g.globalAlpha = 0.6; const nx = Math.round(((sal.n !== undefined ? pu.n : pu.s) - 16) / 16) * 16; for (let y = T; y < H; y += 16) for (let i = 0; i < 2; i++) { const q = FR.losa[Math.floor(hs(nx + i, y) * FR.losa.length)]; t16(q[0], q[1], nx + i * 16, y, 16, Math.min(16, H - y)); } g.globalAlpha = 1; }
+  // muro de arriba: la meseta alta (superficie, labio, acantilado) con la base dentada sobre el suelo
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = FR.sup[k % 4], w = Math.min(16, W - x);
+    t16(sx, 96, x, -6, w); t16(sx, 112, x, 10, w); t16(sx, 128, x, 26, w, 8); t16(sx, 144, x, 30, w); t16(sx, 176, x, T - 4, w); }
+  for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(20,2,10,${(0.38 * (1 - i / 10)).toFixed(2)})`; g.fillRect(0, T + 8 + i, W, 1); } // sombra al pie del acantilado
+  // costados: la meseta termina en un borde de roca sobre el vacío; abajo, el labio y el acantilado que cae
+  for (let y = T; y < H - 16; y += 16) { const h = Math.min(16, H - 16 - y); g.fillStyle = M.negro; g.fillRect(0, y, 10, h); g.fillRect(W - 10, y, 10, h); t16(0, 96, 2, y, 16, h); t16(80, 96, W - 18, y, 16, h); }
+  g.fillStyle = M.negro; g.fillRect(0, H - 14, W, 14);
+  for (let x = 0, k = 0; x < W; x += 16, k++) { const sx = FR.sup[k % 4], w = Math.min(16, W - x); t16(sx, 112, x, H - 20, w, 8); t16(sx, 176, x, H - 12, w, 12); }
+  // plantas y peñascos contra los bordes (no estorban: van pegados al acantilado y a los lados, nunca en el camino)
+  const libreP = (x, w) => (sal.n === undefined || x + w < pu.n - 30 || x > pu.n + 30);
+  for (let x = 20; x < W - 40;) { const q = FR.plantas[Math.floor(r() * FR.plantas.length)]; if (libreP(x, q[2]) && r() < 0.5) pz(q, x, T + 2 - q[3] * 0.35); x += q[2] + 12 + Math.floor(r() * 40); }
+  for (let x = 30; x < W - 40;) { const q = r() < 0.5 ? FR.penas[Math.floor(r() * FR.penas.length)] : FR.plantas[Math.floor(r() * FR.plantas.length)]; if ((sal.s === undefined || x + q[2] < pu.s - 30 || x > pu.s + 30) && r() < 0.45) pz(q, x, H - 18 - q[3]); x += q[2] + 16 + Math.floor(r() * 60); }
+  // árboles del páramo detrás del acantilado (se asoman por encima)
+  for (let x = 40; x < W - 90;) { const q = FR.arbol[Math.floor(r() * FR.arbol.length)]; if (libreP(x, q[2]) && r() < 0.35) { g.save(); g.beginPath(); g.rect(0, 0, W, 14); g.clip(); pz(q, x, 14 - q[3]); g.restore(); } x += q[2] + 30 + Math.floor(r() * 120); }
+  // puertas: abertura en el acantilado de arriba, pasos en los lados
+  if (sal.n !== undefined) { const n = pu.n; g.fillStyle = M.negro; g.fillRect(n - 16, 0, 32, T); for (let y = 8; y < T; y += 16) for (let i = 0; i < 2; i++) { const q = FR.losa[(i + y) % FR.losa.length]; t16(q[0], q[1], n - 16 + i * 16, y); } for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(0,0,0,${(0.9 * (1 - i / 12)).toFixed(2)})`; g.fillRect(n - 16, 8 + i, 32, 1); } }
+  if (sal.s !== undefined) { const sx = pu.s; g.fillStyle = M.negro; g.fillRect(sx - 16, H - 20, 32, 20); for (let i = 0; i < 2; i++) { const q = FR.losa[i]; t16(q[0], q[1], sx - 16 + i * 16, H - 20, 16, 20); } }
+  for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W - 18, py = pu[d]; for (let j = 0; j < 2; j++) { const q = FR.losa[j + 2]; t16(q[0], q[1], x, py - 16 + j * 16); t16(q[0], q[1], x + 2, py - 16 + j * 16); } }
   return c;
 }
 // Pilares de la sala (estorban): una pieza alta del mundo con los pies en (x, y).
