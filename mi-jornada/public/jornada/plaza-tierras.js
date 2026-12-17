@@ -104,9 +104,9 @@ const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFR
 export {esBestia, COFRES, cofrePorId, CAMPOS, SECRETOS_TIERRAS};
 // La Grieta y la Guarida esperan su visto bueno: en el juego publicado no se ven; con ?prueba sí (para revisarlas).
 const PRUEBA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('prueba');
-// De momento solo el arco de la Guarida está abierto; los otros quedan sellados (apagados, sin botón, grises en el mapa).
-// La Grieta sigue escondida fuera de las pruebas.
-const ENTRADAS = DUNGEONS.filter((d) => d.guarida), SELLADAS = DUNGEONS.filter((d) => !d.guarida && (PRUEBA || !d.grieta));
+// De momento solo el arco de la Guarida existe en el mundo y en el mapa; los otros portales no se dibujan (con ?prueba
+// se ven sellados, para revisarlos).
+const ENTRADAS = DUNGEONS.filter((d) => d.guarida), SELLADAS = PRUEBA ? DUNGEONS.filter((d) => !d.guarida) : [];
 const cara = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2));
 const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 
