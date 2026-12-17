@@ -6,10 +6,10 @@ import {RANGO_Q} from './plaza-botin.mjs?v=c13';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=3';
 import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
-import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c27';
+import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c34';
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=6';
 import {puertas as puertasDe, HOYO, enRect, geoSala} from './plaza-salas.mjs?v=c18';
-import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './plaza-guarida.mjs?v=c32';
+import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './plaza-guarida.mjs?v=c33';
 import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS} from './calabozo-guarida.js?v=11';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
@@ -446,7 +446,7 @@ export function iniciarCalabozo(dep) {
   const salaAct = () => mapa?.salas[salaId];
   const enCocina = () => COCINA && maz !== 'catedral' && !!A.coc?.sala && salaAct()?.tipo !== 'jefe';
   const temaAct = () => (mapa && salaId >= 0 ? salaAct()?.tema : null) || 'piedra';
-  const PELEA_T = ['pelea', 'elite', 'portal', 'pasillo', 'semijefe', 'pruebas']; // salas donde se pelea (el pasillo y la Flor son de la Guarida larga)
+  const PELEA_T = ['pelea', 'elite', 'portal', 'pasillo', 'semijefe', 'pruebas', 'puentes']; // salas donde se pelea (el pasillo, la Flor, las pruebas y los puentes son de la Guarida larga)
   const peleas = () => mapa ? mapa.salas.filter((x) => PELEA_T.includes(x.tipo)) : [];
   const avance = () => peleas().filter((x) => limpias.has(x.id)).length;
   // puertas visibles de la sala: las secretas solo después de romper el muro

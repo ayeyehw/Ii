@@ -4,6 +4,7 @@ import {geoSala, puertas} from '../lib/plaza-salas.mjs';
 import {generarPiso, semillaPiso, minPiso} from '../lib/plaza-descenso.mjs';
 import {MIN_SALA, MIN_JEFE, MIN_PACK} from '../lib/plaza-calabozo.mjs';
 const HUELLA_T1 = [2626354953, 2789622348, 499190718, 232967923, 2909969231]; // el tramo 1 antes del tramo 2
+const HUELLA_T2 = [280623726, 1279730959, 278702379, 1458051912, 3736879629]; // el tramo 2 antes del tramo 3
 const SEMILLAS = Array.from({length: 200}, (_, i) => i * 7919 + 1);
 
 test('tramo 1: vestíbulo, pasillo, pelea y la Flor en fila; la escondida cuelga del pasillo', () => {
@@ -48,11 +49,12 @@ test('tramo 1: trampas y pilares dentro del suelo; trampas, pilares y fogata lej
     }
   }
 });
-test('piso 21 es el tramo 1, el 22 el tramo 2; los pisos 23 y 24 siguen como hoy', () => {
+test('piso 21 es el tramo 1, el 22 el tramo 2, el 23 el tramo 3; el 24 sigue como hoy', () => {
   for (const s of [1, 77, 4242]) {
     assert.deepEqual(generarPiso(s, 21), tramoGuarida(semillaPiso(s, 21), 1));
     assert.deepEqual(generarPiso(s, 22), tramoGuarida(semillaPiso(s, 22), 2));
-    for (const p of [23, 24]) assert.equal(generarPiso(s, p).larga, undefined);
+    assert.deepEqual(generarPiso(s, 23), tramoGuarida(semillaPiso(s, 23), 3));
+    assert.equal(generarPiso(s, 24).larga, undefined);
   }
 });
 test('minPiso del tramo 1: la pelea, un mínimo por grupo dormido y la Flor', () => {
@@ -169,4 +171,81 @@ test('tramo 2: nadie te ve al llegar a cada pasillo', () => {
 });
 test('minPiso del tramo 2: un mínimo por grupo dormido de los dos pasillos y la sala de pruebas', () => {
   for (const s of [1, 77, 4242]) { const sa = generarPiso(s, 22).salas; assert.equal(minPiso(s, 22), (sa[1].packs.length + sa[2].packs.length) * MIN_PACK + MIN_SALA); }
+});
+
+// ---------- tramo 3: las Fraguas ----------
+import {enRect} from '../lib/plaza-salas.mjs';
+const firme = (sa, x, y) => !(sa.lava || []).some((q) => enRect([x, y], q)) || [...(sa.puentes || []), ...(sa.cae ? [sa.cae] : [])].some((q) => enRect([x, y], q)); // el puente que cae está entero hasta que lo pisas
+test('tramo 3: vestíbulo, pasillo de lava, puentes, gólem y escondida', () => {
+  for (const s of SEMILLAS) {
+    const m = tramoGuarida(s, 3), [v, p, pu, go, se] = m.salas;
+    assert.deepEqual(m.salas.map((x) => x.tipo), ['entrada', 'pasillo', 'puentes', 'semijefe', 'secreta']);
+    assert.equal(m.mundo, 'fraguas'); assert.equal(m.maz, 'guarida'); assert.equal(m.larga, true); assert.equal(m.inicio, 0); assert.equal(m.jefe, 3);
+    assert.equal(go.semi, 'golem'); assert.deepEqual(v.fogata, [192, 104]); assert.equal(se.cofre, true);
+    assert.equal(pu.w, 448); assert.equal(pu.h, 288); assert.equal(go.w, 448); assert.equal(go.h, 288);
+    assert.deepEqual(puertas(m, v), {e: 1}); assert.deepEqual(puertas(m, pu), {o: 1, e: 3}); assert.deepEqual(puertas(m, go), {o: 2});
+    assert.deepEqual(puertas(m, p), {o: 0, e: 2, [se.gy < p.gy ? 'n' : 's']: 4});
+    assert.ok(p.packs.length >= 4 && p.packs.length <= 5 && p.lava.length && p.puentes.length && p.rocas.length && p.cae);
+    assert.ok(pu.monstruos.length >= 9 && pu.monstruos.length <= 11 && pu.lava.length && pu.puentes.length && pu.geiseres.length);
+    assert.ok(go.lava.length);
+  }
+});
+test('tramo 3: todo cae sobre suelo firme', () => {
+  for (const s of SEMILLAS) {
+    const m = tramoGuarida(s, 3);
+    for (const sa of m.salas) {
+      const g = geoSala(sa), ok = (x, y, que) => assert.ok(x >= g.X0 && x <= g.X1 && y >= g.Y0 && y <= g.Y1 && firme(sa, x, y), `${s} ${sa.tipo} ${que} ${x},${y}`);
+      for (const pk of sa.packs || []) for (const mb of miembrosDe(pk)) ok(mb.x, mb.y, 'pack');
+      for (const gz of sa.geiseres || []) ok(gz.x, gz.y, 'géiser');
+      for (const [x, y] of sa.pilares) ok(x, y, 'pilar');
+      if (sa.fogata) ok(...sa.fogata, 'fogata');
+      for (const [d, id] of Object.entries(puertas(m, sa))) { const q = g.pu[d], x = q.x + q.dx * 14, y = q.y + q.dy * 14; ok(x, Math.min(Math.max(y, g.Y0), g.Y1), 'llegada ' + d); } // por las puertas entras tú y nacen los monstruos
+      for (const z of sa.rocas || []) { const [x, y, w, h] = z; assert.ok(x >= g.X0 && x + w <= g.X1 && y >= g.Y0 && y + h <= g.Y1, 'rocas'); }
+    }
+  }
+});
+test('tramo 3: hay camino de puerta a puerta por suelo firme', () => {
+  for (const s of SEMILLAS) for (const sa of tramoGuarida(s, 3).salas.filter((x) => x.lava)) {
+    const g = geoSala(sa), nx = Math.floor((g.X1 - g.X0) / 8), ny = Math.floor((g.Y1 - g.Y0) / 8), ce = (i, j) => [g.X0 + 4 + 8 * i, g.Y0 + 4 + 8 * j];
+    const libre = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && firme(sa, ...ce(i, j)), visto = new Set(), cola = [[0, Math.floor((g.CY - g.Y0) / 8)]];
+    assert.ok(libre(...cola[0]), 'la entrada es lava');
+    while (cola.length) { const [i, j] = cola.pop(), k = i + ',' + j; if (visto.has(k) || !libre(i, j)) continue; visto.add(k); cola.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+    if (sa.tipo !== 'semijefe') assert.ok(visto.has((nx - 1) + ',' + Math.floor((g.CY - g.Y0) / 8)), `${s} ${sa.tipo}: no se llega a la puerta del este`);
+    if (sa.cae) { const [x, y, w, h] = sa.cae, j = Math.floor(((y < g.CY ? y + h + 4 : y - 4) - g.Y0) / 8); assert.ok(visto.has(Math.floor((x + w / 2 - g.X0) / 8) + ',' + j), `${s}: no se llega al pie del puente que cae`); }
+  }
+});
+test('tramo 3: el puente que cae cruza lava y lleva a la puerta de la escondida', () => {
+  for (const s of SEMILLAS) {
+    const m = tramoGuarida(s, 3), p = m.salas[1], [x, y, w, h] = p.cae, g = geoSala(p), norte = m.salas[4].gy < p.gy;
+    const enLava = (px, py) => p.lava.some((q) => enRect([px, py], q));
+    for (let yy = y + 4; yy < y + h - 2; yy += 8) assert.ok(enLava(x - 4, yy) && enLava(x + w + 4, yy), `lava a los lados del puente ${s}`);
+    assert.ok(Math.abs(x + w / 2 - (norte ? p.pn : p.ps)) <= 24, 'el puente no llega a la puerta');
+    assert.equal(norte, y < g.CY); assert.ok(norte ? y <= g.Y0 : y + h >= g.Y1, 'el puente toca el muro de la puerta');
+    assert.ok(!p.puentes.some((q) => enRect([x + w / 2, y + h / 2], q)), 'el puente que cae no es un puente fijo');
+  }
+});
+test('tramo 3: solo espíritus, escarabajos y turistas', () => {
+  for (const s of SEMILLAS) for (const sa of tramoGuarida(s, 3).salas) {
+    for (const pk of sa.packs || []) assert.match(pk.k, /^[FCEK]{2,4}$/);
+    for (const k of sa.monstruos || []) assert.ok('FCEK'.includes(k), k);
+  }
+});
+test('tramo 3: misma semilla, mismo tramo; versiones y espejos cambian con la semilla', () => {
+  const formas = new Set(), lados = new Set();
+  for (const s of SEMILLAS) {
+    const m = tramoGuarida(s, 3); assert.deepEqual(tramoGuarida(s, 3), m);
+    formas.add(JSON.stringify([m.salas[1].w, m.salas[1].packs[0].y, m.salas[2].lava[0], m.salas[3].lava[0]])); lados.add(m.salas[4].gy);
+  }
+  assert.ok(formas.size >= 16, `formas ${formas.size}`); assert.deepEqual([...lados].sort(), [0, 2]);
+});
+test('tramo 3: nadie te ve al llegar al pasillo', () => {
+  for (const s of SEMILLAS) { const p = tramoGuarida(s, 3).salas[1], g = geoSala(p); for (const pk of p.packs) assert.equal(enVista(miembrosDe(pk), [{x: g.pu.o.x + 26, y: g.pu.o.y}]), false); }
+});
+test('los tramos 1 y 2 no cambian con el tramo 3', () => {
+  const h = (o) => { let a = 0; for (const c of JSON.stringify(o)) a = (a * 31 + c.charCodeAt(0)) >>> 0; return a; };
+  assert.deepEqual([1, 77, 4242, 9, 123456].map((s) => h(tramoGuarida(s, 1))), HUELLA_T1);
+  assert.deepEqual([1, 77, 4242, 9, 123456].map((s) => h(tramoGuarida(s, 2))), HUELLA_T2);
+});
+test('minPiso del tramo 3: los grupos del pasillo, la sala de puentes y el Gólem', () => {
+  for (const s of [1, 77, 4242]) assert.equal(minPiso(s, 23), generarPiso(s, 23).salas[1].packs.length * MIN_PACK + MIN_SALA + MIN_JEFE);
 });

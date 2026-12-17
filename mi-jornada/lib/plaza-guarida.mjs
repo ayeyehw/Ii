@@ -50,6 +50,9 @@ function espejo(p) {
   if (p.pinchos) o.pinchos = p.pinchos.map(([x, y, gr]) => [x, Y - y - 16, gr]);
   if (p.bolas) o.bolas = p.bolas.map((b) => ({...b, y0: Y - b.y0, y1: Y - b.y1}));
   for (const k of ['interruptor', 'tele']) if (p[k]) o[k] = [p[k][0], Y - p[k][1]];
+  for (const k of ['lava', 'puentes', 'rocas']) if (p[k]) o[k] = p[k].map(([x, y, w, h]) => [x, Y - y - h, w, h]);
+  if (p.cae) { const [x, y, w, h] = p.cae; o.cae = [x, Y - y - h, w, h]; }
+  if (p.geiseres) o.geiseres = p.geiseres.map((q) => ({...q, y: Y - q.y}));
   return o;
 }
 
@@ -99,10 +102,50 @@ function tramoTaller(semilla) {
   ]};
 }
 
-// El tramo n de la Guarida (tramos 1 y 2). La semilla elige la versión del pasillo y de la pelea,
+// ---------- tramo 3: las Fraguas ----------
+// lava: rectángulos que no se pisan (te queman y te devuelven al último suelo firme); puentes: suelo firme encima de
+// la lava; rocas: zonas donde caen rocas con aviso; geiseres: avisan y escupen fuego cada `cada` ms (corrida `fase`);
+// cae: el puente angosto a la escondida, que se cae detrás de ti. `puerta` es la x de la puerta de la escondida.
+const LAVA = [
+  {w: 1280, h: 256, puerta: 1096, packs: [{x: 300, y: 110, k: 'FKEC'}, {x: 600, y: 100, k: 'EKFE'}, {x: 640, y: 180, k: 'CEKF'}, {x: 940, y: 130, k: 'KFEC'}, {x: 1180, y: 164, k: 'EFKE'}],
+    lava: [[400, 60, 96, 66], [400, 172, 96, 64], [760, 60, 80, 176], [1040, 60, 112, 64]], puentes: [[760, 130, 80, 36]], cae: [1080, 60, 32, 64],
+    rocas: [[520, 70, 200, 156], [880, 70, 140, 156]], pilares: [[240, 190], [1220, 96]]},
+  {w: 1408, h: 224, puerta: 1228, packs: [{x: 300, y: 100, k: 'FECK'}, {x: 660, y: 140, k: 'EKFE'}, {x: 840, y: 100, k: 'KCEF'}, {x: 1100, y: 140, k: 'EFKE'}, {x: 1320, y: 120, k: 'CKEF'}],
+    lava: [[480, 60, 80, 144], [920, 60, 80, 144], [700, 60, 80, 50], [1180, 60, 96, 60]], puentes: [[480, 116, 80, 32], [920, 84, 80, 32]], cae: [1212, 60, 32, 60],
+    rocas: [[600, 70, 300, 124], [1020, 70, 140, 124]], pilares: [[230, 170], [1060, 80]]},
+];
+// Sala de puentes: pelea alrededor (y encima) de un lago de lava, con géiseres.
+const PUENTES = [
+  {w: 448, h: 288, monstruos: [...'FKECEKFEC'], lava: [[150, 110, 148, 108]], puentes: [[150, 148, 148, 32], [208, 110, 32, 108]],
+    geiseres: [{x: 96, y: 96, cada: 3200, fase: 0}, {x: 352, y: 232, cada: 3200, fase: 1600}, {x: 352, y: 96, cada: 4000, fase: 800}], pilares: []},
+  {w: 448, h: 288, monstruos: [...'KEFCKEFCE'], lava: [[120, 90, 208, 50], [120, 188, 208, 50], [120, 140, 56, 48], [272, 140, 56, 48]], puentes: [[120, 148, 56, 32], [272, 148, 56, 32]],
+    geiseres: [{x: 224, y: 164, cada: 3000, fase: 0}, {x: 70, y: 100, cada: 3600, fase: 1200}, {x: 380, y: 230, cada: 3600, fase: 2400}], pilares: []},
+];
+// La sala del Gólem: lava solo en los bordes (la embestida se para antes).
+const GOLEM = [
+  {w: 448, h: 288, lava: [[26, 60, 396, 24], [26, 244, 396, 24]]},
+  {w: 448, h: 288, lava: [[26, 60, 80, 60], [342, 60, 80, 60], [26, 208, 80, 60], [342, 208, 80, 60]]},
+];
+function tramoFraguas(semilla) {
+  const r = azar(semilla), lv = r() < 0.5 ? 0 : 1, pv = r() < 0.5 ? 0 : 1, gv = r() < 0.5 ? 0 : 1, ml = r() < 0.5, mp = r() < 0.5;
+  let {puerta, ...pas} = structuredClone(LAVA[lv]), pu = structuredClone(PUENTES[pv]);
+  if (ml) pas = espejo(pas);
+  if (mp) pu = espejo(pu);
+  const norte = !ml; // el puente que cae cuelga del muro de arriba; en espejo, del de abajo
+  return {seed: semilla, maz: 'guarida', mundo: 'fraguas', larga: true, inicio: 0, jefe: 3, salas: [
+    sala(0, 0, 1, 0, 'entrada', {fogata: [192, 104], pilares: [[112, 112], [272, 112]]}),
+    sala(1, 1, 1, 1, 'pasillo', {...pas, [norte ? 'pn' : 'ps']: puerta}),
+    sala(2, 2, 1, 2, 'puentes', pu),
+    sala(3, 3, 1, 3, 'semijefe', {...structuredClone(GOLEM[gv]), semi: 'golem'}),
+    sala(4, 1, norte ? 0 : 2, 2, 'secreta', {cofre: true}),
+  ]};
+}
+
+// El tramo n de la Guarida (tramos 1, 2 y 3). La semilla elige la versión del pasillo y de la pelea,
 // si van en espejo y de qué lado del pasillo cuelga la escondida; el orden del tramo no cambia.
 export function tramoGuarida(semilla, n = 1) {
   if (n === 2) return tramoTaller(semilla);
+  if (n === 3) return tramoFraguas(semilla);
   if (n !== 1) throw new Error('tramo ' + n);
   const r = azar(semilla), pv = r() < 0.5 ? 0 : 1, ev = r() < 0.5 ? 0 : 1, mp = r() < 0.5, me = r() < 0.5, norte = r() < 0.5;
   let {puerta, ...pas} = structuredClone(PASILLOS[pv]), pel = structuredClone(PELEAS[ev]); // copias: el juego no toca las tablas
