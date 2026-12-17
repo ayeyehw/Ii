@@ -14,11 +14,11 @@ import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
-import {CAIDAS_MAX} from './plaza-guarida.mjs';
+import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
 import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
-import {recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords} from './plaza-records.mjs';
+import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc} from './plaza-mascotas.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
@@ -89,6 +89,7 @@ export function cleanProfile(x, seedLook) {
     rosas: Number.isInteger(p.rosas) && p.rosas > 0 ? Math.min(p.rosas, 99999) : 0, // rosas recibidas
     // la partida del calabozo en curso y las cobradas hoy: van en el perfil porque la sala se duerme mientras juegas
     calRun: limpiarRun(p.calRun), // la partida del descenso guardada (la del formato viejo se descarta)
+    gu: limpiarGuPerfil(p.gu), // lo ganado en la Guarida larga: set del Coloso, materiales, seguro, cofre del día y marcas
     calGu: limpiarGu(p.calGu), // la partida de la Guarida larga: va en su propio lugar y no toca la del descenso
     calDia: p.calDia && typeof p.calDia.d === 'string' && Number.isInteger(p.calDia.n) ? {d: p.calDia.d, n: p.calDia.n} : null,
     // encargos de los vecinos (del día) y monedas que ya soltó el mundo hoy para esta persona (tope diario)
@@ -1247,7 +1248,29 @@ function cerrarRun(room, p, f, run, armaPedida, now, slot = 'calRun') {
   f[slot] = null;
   const tiempo = gano ? recordRun(room, p, run, 'tiempo', run.jugadoMs, now) : [];
   const obj = arma ? premioJefe(room, p, now, arma) : [];
-  return [{to: 'self', msg: {t: 'calabozoPremio', ...pago, sube: 0, etapa, sigue: false, gano, arma}}, meMsg(room, p), ...obj, ...tiempo];
+  const gu = gano && slot === 'calGu' ? premiosGuarida(room, p, f, run, now) : null;
+  return [{to: 'self', msg: {t: 'calabozoPremio', ...pago, sube: 0, etapa, sigue: false, gano, arma, ...(gu ? {gu: gu.msg} : {})}}, meMsg(room, p), ...obj, ...tiempo, ...(gu ? gu.out : [])];
+}
+// Ganó la Guarida larga: nota, materiales de los semijefes, cofre grande (una vez al día), primera vez, mascota rara y récord.
+function premiosGuarida(room, p, f, run, now, rnd = Math.random) {
+  const g = f.gu = limpiarGuPerfil(f.gu), nota = notaGuarida(run.jugadoMs, run.caidas || 0), v = premioVuelta(g, rnd), hoy = today(now);
+  g.mat.petalo = Math.min(9999, g.mat.petalo + v.petalo); g.mat.nucleo = Math.min(9999, g.mat.nucleo + v.nucleo);
+  if (v.trofeo) g.vencedor = true; if (v.mascota) g.mascota = true;
+  let cofre = null;
+  if (g.cofreDia !== hoy) {
+    cofre = cofreGrande(nota, g.set, g.sinPieza, rnd); g.cofreDia = hoy; g.sinPieza = cofre.sinPieza;
+    f.cristales = Math.min(9999, (f.cristales || 0) + cofre.cristales);
+    for (const t of cofre.tiradas) {
+      if (t.k === 'pieza') g.set[t.pieza] = Math.max(g.set[t.pieza] || 0, t.q);
+      else if (t.k === 'material') g.mat[t.mat] = Math.min(9999, g.mat[t.mat] + t.n);
+      else if (t.k === 'cristales') f.cristales = Math.min(9999, f.cristales + t.n);
+      else f.coins += t.n;
+    }
+  }
+  room.records = recordsDeSemana(room.records, now);
+  const puesto = anotarGuarida(room.records, p.owner, p.name || '', p.look || null, nota, run.jugadoMs), out = [];
+  if (puesto) { room.jefeSucio = true; out.push({to: 'self', msg: {t: 'recordCal', tipo: 'guarida', puesto, nota, ms: run.jugadoMs}}); if (puesto === 1) out.push({to: 'all', msg: {t: 'recordCal', tipo: 'guarida', nuevo: true, name: p.name || '', nota, ms: run.jugadoMs}}); }
+  return {msg: {nota, ms: run.jugadoMs, caidas: run.caidas || 0, ...v, cofre: cofre && {tiradas: cofre.tiradas, cristales: cofre.cristales}}, out};
 }
 // Paga un tramo: monedas solo dentro del tope del día; experiencia y cristales siempre.
 function pagarTramo(room, p, f, maz, pisos, jefe, now) {

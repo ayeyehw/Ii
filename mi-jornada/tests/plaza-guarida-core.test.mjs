@@ -53,3 +53,20 @@ test('guarida: botar al jefe del piso 24 cierra la vuelta como victoria desde su
   const pr = s.etapa(g, {}); assert.ok(pr.coins > 0 || pr.xp > 0);
   const fin = s.etapa(g, {seguir: true}); assert.equal(fin.gano, true); assert.equal(s.gu(), null); assert.equal(s.des(), null);
 });
+
+test('guarida: al botar al Coloso da nota, materiales, cofre grande una vez al día, primera vez y récord', () => {
+  const s = sala(), g = s.abrir({maz: 'guarida'});
+  s.cruzar(g); s.cruzar(g); s.cruzar(g); s.caer(g, 1);
+  const c0 = s.f().cristales || 0;
+  s.etapa(g); const p = s.etapa(g, {arma: null, seguir: false});
+  assert.ok(p.gano && p.gu, 'no trajo los premios de la Guarida: ' + JSON.stringify(p));
+  assert.ok(['A', 'B', 'C'].includes(p.gu.nota), 'con una caída no puede ser S');
+  assert.equal(p.gu.caidas, 1); assert.equal(p.gu.trofeo, true); assert.equal(p.gu.titulo, true);
+  assert.ok(p.gu.cofre && p.gu.cofre.tiradas.length >= 1);
+  const gu = s.f().gu; assert.equal(gu.vencedor, true); assert.ok(gu.mat.petalo >= 1 && gu.mat.nucleo >= 1);
+  assert.ok((s.f().cristales || 0) >= c0 + p.gu.cofre.cristales);
+  // segunda vuelta el mismo día: sin cofre grande ni trofeo, pero sí materiales
+  const g2 = s.abrir({maz: 'guarida', nuevo: true}); s.cruzar(g2); s.cruzar(g2); s.cruzar(g2);
+  s.etapa(g2); const q = s.etapa(g2, {arma: null, seguir: false});
+  assert.equal(q.gu.cofre, null); assert.equal(q.gu.trofeo, false); assert.ok(s.f().gu.mat.petalo >= 2);
+});

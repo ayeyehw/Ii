@@ -7,7 +7,7 @@ export const RECORDS_TOP = 5;
 // Cartel de récords junto a la entrada del calabozo (el portal está en el bosque, 352,122).
 export const CARTEL_RECORDS = {map: 'bosque', x: 390, y: 126};
 
-export const nuevosRecords = (sem) => ({sem, hondo: [], tiempo: []});
+export const nuevosRecords = (sem) => ({sem, hondo: [], tiempo: [], guarida: []});
 // Los de esta semana (si cambió la semana, la tabla parte en blanco).
 export const recordsDeSemana = (r, now) => (r && r.sem === semanaDe(now) && r.hondo ? r : nuevosRecords(semanaDe(now)));
 
@@ -24,9 +24,13 @@ function anotar(lista, owner, name, look, campo, v, mejor) {
 export const anotarHondo = (r, owner, name, look, piso) => anotar(r.hondo, owner, name, look, 'piso', Math.floor(piso), (a, b) => a > b);
 export const anotarTiempo = (r, owner, name, look, ms) => anotar(r.tiempo, owner, name, look, 'ms', Math.round(ms), (a, b) => a < b);
 
+// La Guarida larga: mejor nota primero (S > A > B > C) y, a igual nota, menos tiempo. Se guarda como un solo número.
+const NOTAS_R = ['S', 'A', 'B', 'C'];
+export const anotarGuarida = (r, owner, name, look, nota, ms) => anotar(r.guarida ||= [], owner, name, look, 'pt', Math.max(0, NOTAS_R.indexOf(nota)) * 1e8 + Math.min(1e8 - 1, Math.round(ms)), (a, b) => a < b);
+const pubGu = (l) => (l || []).map((e) => ({name: e.name, nota: NOTAS_R[Math.floor(e.pt / 1e8)] || 'C', ms: e.pt % 1e8, ...(e.look ? {look: e.look} : {})}));
 // Lo que ve el cliente (sin el owner).
 const pub = (l, campo) => l.map((e) => ({name: e.name, [campo]: e[campo], ...(e.look ? {look: e.look} : {})}));
-export const pubRecords = (r) => ({hondo: pub(r.hondo, 'piso'), tiempo: pub(r.tiempo, 'ms')});
+export const pubRecords = (r) => ({hondo: pub(r.hondo, 'piso'), tiempo: pub(r.tiempo, 'ms'), guarida: pubGu(r.guarida)});
 
 const lookOk = (l) => (l && typeof l === 'object' && Number.isInteger(l.c) ? {c: l.c, ...(Number.isInteger(l.h) ? {h: l.h} : {})} : null);
 const lista = (l, campo) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e.owner === 'string' && Number.isFinite(e[campo]) && e[campo] > 0)
@@ -34,5 +38,5 @@ const lista = (l, campo) => (Array.isArray(l) ? l : []).filter((e) => e && typeo
 // Del guardado. El formato viejo (récords por mazmorra) se descarta.
 export function importRecords(w) {
   if (!w || typeof w !== 'object' || !Number.isInteger(w.sem) || !Array.isArray(w.hondo)) return null;
-  return {sem: w.sem, hondo: lista(w.hondo, 'piso'), tiempo: lista(w.tiempo, 'ms')};
+  return {sem: w.sem, hondo: lista(w.hondo, 'piso'), tiempo: lista(w.tiempo, 'ms'), guarida: lista(w.guarida, 'pt')};
 }

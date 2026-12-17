@@ -167,3 +167,41 @@ export function tramoGuarida(semilla, n = 1) {
 // Caídas: se perdonan tres; a la cuarta se acaba la vuelta.
 export const CAIDAS_MAX = 3;
 export const trasCaida = (caidas) => ({caidas: caidas + 1, fin: caidas + 1 > CAIDAS_MAX});
+
+// ---------- premios de la Guarida larga (paso 5) ----------
+// La nota sale de las caídas (las cuenta el teléfono) y del tiempo jugado que mide el servidor.
+export const NOTAS = {S: {caidas: 0, ms: 12 * 60000, tiradas: 4, cristales: 5}, A: {caidas: 1, ms: 16 * 60000, tiradas: 3, cristales: 4}, B: {caidas: 2, ms: 25 * 60000, tiradas: 2, cristales: 3}, C: {caidas: 99, ms: Infinity, tiradas: 1, cristales: 2}};
+export const ORDEN_NOTA = ['S', 'A', 'B', 'C'];
+export const notaGuarida = (ms, caidas) => ORDEN_NOTA.find((k) => caidas <= NOTAS[k].caidas && ms < NOTAS[k].ms) || 'C';
+export const PIEZAS_COLOSO = ['martillo', 'anillo', 'capa'];
+export const PROB_PIEZA = 0.12, SEGURO_PIEZA = 10, PROB_MASCOTA = 0.01;
+// rareza de la pieza según la nota: [azul (q3), morado (q4), naranja (q5)] en %
+export const RAREZA_NOTA = {S: [30, 50, 20], A: [50, 42, 8], B: [75, 25, 0], C: [100, 0, 0]};
+const rareza = (nota, x) => { const [a, m] = RAREZA_NOTA[nota]; return x * 100 < a ? 3 : x * 100 < a + m ? 4 : 5; };
+// El cofre grande (una vez al día): tantas tiradas como la nota; cada una trae una pieza del set (12 %, primero las que
+// faltan) o un premio menor. Tras 10 cofres sin pieza, la primera tirada la trae sí o sí. Siempre los cristales seguros.
+export function cofreGrande(nota, tiene = {}, sinPieza = 0, rnd = Math.random) {
+  const n = NOTAS[nota] || NOTAS.C, tiradas = [];
+  let salio = false;
+  for (let i = 0; i < n.tiradas; i++) {
+    const forzada = i === 0 && sinPieza >= SEGURO_PIEZA, r = rnd();
+    if (forzada || r < PROB_PIEZA) {
+      const q = rareza(nota in RAREZA_NOTA ? nota : 'C', rnd()), faltan = PIEZAS_COLOSO.filter((k) => !tiene[k]), de = faltan.length ? faltan : PIEZAS_COLOSO;
+      const pieza = de[Math.min(de.length - 1, Math.floor(rnd() * de.length))];
+      tiradas.push({k: 'pieza', pieza, q}); tiene = {...tiene, [pieza]: Math.max(tiene[pieza] || 0, q)}; salio = true;
+    } else {
+      const x = rnd();
+      tiradas.push(x < 1 / 6 ? {k: 'material', mat: 'petalo', n: 2} : x < 1 / 3 ? {k: 'material', mat: 'nucleo', n: 2} : x < 2 / 3 ? {k: 'cristales', n: 2} : {k: 'monedas', n: 30});
+    }
+  }
+  return {nota, tiradas, cristales: n.cristales, sinPieza: salio ? 0 : sinPieza + 1};
+}
+// Cada vuelta ganada: los materiales de los semijefes, el trofeo y el título la primera vez, y el 1 % de la mascota rara.
+export const premioVuelta = (g, rnd = Math.random) => ({petalo: 1, nucleo: 1, trofeo: !g.vencedor, titulo: !g.vencedor, mascota: !g.mascota && rnd() < PROB_MASCOTA});
+// Lo que la Guarida guarda en el perfil: piezas del set (calidad), materiales, el seguro, el día del cofre grande y las marcas.
+const entero = (v, max) => (Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0);
+export function limpiarGuPerfil(g) {
+  g = g && typeof g === 'object' ? g : {};
+  const set = {}; for (const k of PIEZAS_COLOSO) { const q = g.set?.[k]; if (Number.isInteger(q) && q >= 3 && q <= 5) set[k] = q; }
+  return {set, mat: {petalo: entero(g.mat?.petalo, 9999), nucleo: entero(g.mat?.nucleo, 9999)}, sinPieza: entero(g.sinPieza, 99), cofreDia: typeof g.cofreDia === 'string' ? g.cofreDia.slice(0, 10) : '', vencedor: !!g.vencedor, mascota: !!g.mascota};
+}
