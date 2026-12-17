@@ -2,8 +2,11 @@
 // La nota (0 buena, 1 excelente, 2 rara) la aplica el servidor al fabricar. La primera vez, el herrero explica cada paso.
 const CUADROS = './plaza/colado-cuadros.webp?v=1', PIEZAS = './plaza/colado-piezas.png?v=1', TUTO = 'pz-colado-tuto';
 const POS = {156: [0.5, 0.5195], 157: [0.5, 0.5219], 158: [0.5, 0.5117], 159: [0.4701, 0.4913], 160: [0.5241, 0.5435], 161: [0.4909, 0.531], 162: [0.4954, 0.5364], 163: [0.5, 0.5413], 164: [0.5, 0.5454], 165: [0.5, 0.5483], 166: [0.5, 0.5501], 167: [0.5, 0.5508], 168: [0.5, 0.5505], 169: [0.5, 0.5492], 170: [0.5, 0.5469], 171: [0.5, 0.5437], 172: [0.5, 0.5397], 173: [0.5, 0.5349], 174: [0.5, 0.5293], 175: [0.5, 0.5283], 176: [0.5, 0.5267], 177: [0.5, 0.5246], 178: [0.5, 0.522], 179: [0.5, 0.519], 180: [0.5, 0.5156], 181: [0.5, 0.5119], 182: [0.5, 0.5081], 183: [0.5, 0.504], 184: [0.5, 0.4999], 185: [0.5, 0.4957], 186: [0.5, 0.4916], 187: [0.5, 0.4875], 188: [0.5, 0.4836], 189: [0.5, 0.48], 190: [0.5, 0.4766], 191: [0.5, 0.4736], 192: [0.5, 0.4709], 193: [0.5, 0.4688], 194: [0.5, 0.4672], 195: [0.5, 0.4662], 196: [0.5, 0.4658]};
-const CAL = [['Buena', '#ece5d8', 'Sale como siempre'], ['Excelente', '#8fd07a', '+1 a cada estadística'], ['Rara', '#78b4ff', 'Todo al máximo y +1']];
-const ORO = '#b49a6c', CREMA = '#f0dfae', TXT = '#c8c2b4', FONDO = '#141624';
+// La interfaz va con el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
+const K = window.PX?.C || {tinta: '#4a3226', crema: '#fff7e2', crema2: '#f6e8c8', labio: '#ecd6aa', luz: '#ffffff', hueco: '#f2e2bf', huecoD: '#dcc394', huecoL: '#fffaea', huecoB: '#b99467',
+  oro: ['#ffe48f', '#f7c548', '#d6962a'], durazno: ['#ffd6c6', '#ffac92', '#de7a64'], menta: ['#d2f4df', '#94d9b3', '#5aa985'], cielo: ['#d8f1fb', '#9dd5ee', '#5aa9cf'], lila: ['#e6defd', '#bdaaf0', '#8b77cf']};
+const CAL = [['Buena', 'oro', 'Sale como siempre'], ['Excelente', 'menta', '+1 a cada estadística'], ['Rara', 'cielo', 'Todo al máximo y +1']];
+const TINTA = K.tinta, SUAVE = '#8a6a52', ORO = K.oro[2];
 const RUNAS = [54, 59, 64, 69], ZONA = [0.30, 0.48], CENTRO = 0.39;
 const LECCION = {
   verter: ['Primero, el metal.', 'Mantén apretado para llenar el molde', 'y suelta cuando brillen las 4 runas.'],
@@ -18,15 +21,22 @@ const cruza = (a, b, x) => a < x && b >= x;
 let abierto = null;
 
 // pieza: canvas con el ícono del objeto (a su tamaño). onFin(cal) se llama una sola vez, al quedar la nota; cerrar antes de verter no gasta nada.
-export function abrirColado({nombre, linea = '', pieza, sonido = true, onFin}) {
+export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido = true, onFin}) {
   if (abierto) return;
   const caja = document.createElement('div'), cv = document.createElement('canvas'), x = document.createElement('button');
   caja.className = 'colado'; caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-label', 'Colado');
   caja.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(8,9,16,.94);display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none';
   cv.width = 256; cv.height = 160; cv.style.cssText = 'image-rendering:pixelated;width:min(100vw,160vh);height:auto;aspect-ratio:256/160;display:block;cursor:pointer';
   x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Cerrar');
-  x.style.cssText = 'position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:40px;height:40px;border:2px solid #b49a6c;border-radius:6px;background:#141624;color:#f0dfae;font:24px Pixelify,monospace;line-height:1;cursor:pointer';
+  x.style.cssText = 'position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer';
   caja.append(cv, x); document.body.append(caja);
+  if (window.PX) { // el mismo botón de cerrar que el tablón del herrero
+    const b = document.createElement('canvas'), ic = document.createElement('canvas'), U = 4; x.textContent = '';
+    const r = window.PX.pintar(b, 11, 10, {r: 5, relleno: K.durazno[1], rellenoL: K.durazno[0], labio: K.durazno[2], labioAlto: 1, borde: TINTA, alzado: 2, corte: 0.5});
+    b.style.cssText = `position:absolute;left:0;top:0;width:${r.w * U}px;height:${r.H * U}px;image-rendering:pixelated`;
+    const f = window.PX.ICONOS.cerrar; if (f) { ic.width = f[0].length; ic.height = f.length; window.PX.icono(ic.getContext('2d'), 'cerrar', 0, 0); ic.style.cssText = `position:absolute;left:${(11 - f[0].length) / 2 * U}px;top:${(10 - f.length) / 2 * U}px;width:${f[0].length * U}px;height:${f.length * U}px;image-rendering:pixelated`; }
+    x.append(b, ic);
+  } else { x.style.cssText += ';color:#fff7e2;font:28px Pixelify,monospace'; }
   const g = cv.getContext('2d');
   let A = null, P = null, blanco = null, raf = 0, held = false, last = performance.now(), avisado = false;
   const iw = pieza?.width || 16, ih = pieza?.height || 16, lado = Math.max(iw, ih);
@@ -65,20 +75,43 @@ export function abrirColado({nombre, linea = '', pieza, sonido = true, onFin}) {
     let ox = 0, oy = 0; if (S.shake > 0) { ox = Math.round((Math.random() * 2 - 1) * S.shake); oy = Math.round((Math.random() * 2 - 1) * S.shake); }
     g.drawImage(A, (i % 10) * 256, Math.floor(i / 10) * 160, 256, 160, ox, oy, 256, 160);
   }
-  function panel(x0, y0, x1, y1) {
-    g.fillStyle = FONDO; g.fillRect(x0 + 1, y0, x1 - x0 - 1, y1 - y0 + 1); g.fillRect(x0, y0 + 1, x1 - x0 + 1, y1 - y0 - 1);
-    g.fillStyle = ORO; g.fillRect(x0 + 2, y0 + 2, x1 - x0 - 3, 1); g.fillRect(x0 + 2, y1 - 2, x1 - x0 - 3, 1); g.fillRect(x0 + 2, y0 + 2, 1, y1 - y0 - 3); g.fillRect(x1 - 2, y0 + 2, 1, y1 - y0 - 3);
-    g.fillStyle = CREMA; for (const [cx, cy] of [[x0 + 2, y0 + 2], [x1 - 2, y0 + 2], [x0 + 2, y1 - 2], [x1 - 2, y1 - 2]]) { g.fillRect(cx, cy - 1, 1, 3); g.fillRect(cx - 1, cy, 3, 1); }
+  // cajas del kit pixel, pintadas una vez y guardadas
+  const cajas = new Map();
+  const ESTILO = {
+    papel: {r: 5, relleno: K.crema, patron: K.crema2, borde: TINTA, luz: K.luz, labio: K.labio, alzado: 2},
+    hueco: {r: 4, relleno: K.hueco, hueco: true, borde: K.huecoB, alzado: 0},
+    ...Object.fromEntries(['oro', 'menta', 'cielo', 'durazno', 'lila'].map((t) => [t, {r: 5, relleno: K[t][1], rellenoL: K[t][0], labio: K[t][2], labioAlto: 1, borde: TINTA, alzado: 2, corte: 0.5}])),
+  };
+  function cajita(x0, y0, w, h, estilo = 'papel') {
+    const k = `${estilo}:${w}x${h}`; let c = cajas.get(k);
+    if (!c) {
+      c = document.createElement('canvas');
+      if (window.PX) { const r = window.PX.pintar(c, w, h, ESTILO[estilo]); c.top = r.top; }
+      else { c.width = w; c.height = h; const x2 = c.getContext('2d'); x2.fillStyle = TINTA; x2.fillRect(0, 0, w, h); x2.fillStyle = ESTILO[estilo].relleno; x2.fillRect(1, 1, w - 2, h - 2); c.top = 0; }
+      cajas.set(k, c);
+    }
+    g.drawImage(c, Math.round(x0), Math.round(y0 - (c.top || 0)));
   }
-  function txt(s, x0, y, col = TXT, al = 'left') { g.font = '10px Pixelify, monospace'; g.textBaseline = 'top'; g.textAlign = al; g.fillStyle = '#000'; g.fillText(s, x0 + 1, y + 1); g.fillStyle = col; g.fillText(s, x0, y); }
+  function panel(x0, y0, x1, y1, estilo) { cajita(x0, y0, x1 - x0 + 1, y1 - y0 + 1, estilo); }
+  function txt(s, x0, y, col = TINTA, al = 'left') { g.font = '10px Pixelify, monospace'; g.textBaseline = 'top'; g.textAlign = al; g.fillStyle = col; g.fillText(s, x0, y); }
   function ancho(s) { g.font = '10px Pixelify, monospace'; return Math.ceil(g.measureText(s).width); }
-  function pista(s) { const w = ancho(s) + 16, x0 = Math.round(128 - w / 2); panel(x0, 141, x0 + w, 158); txt(s, 128, 145, CREMA, 'center'); }
-  function mensaje() { if (S.msgT <= 0) return; g.globalAlpha = Math.min(1, S.msgT * 3); const w = ancho(S.msg) + 14, x0 = Math.round(128 - w / 2); panel(x0, 4, x0 + w, 20); txt(S.msg, 128, 7, CREMA, 'center'); g.globalAlpha = 1; }
+  function pista(s) { const w = ancho(s) + 18, x0 = Math.round(128 - w / 2); panel(x0, 141, x0 + w, 156); txt(s, 128, 143, TINTA, 'center'); }
+  function mensaje() {
+    if (S.msgT <= 0) return; g.globalAlpha = Math.min(1, S.msgT * 3);
+    const malo = /Se |Fuera|frío|caliente|rebalsa/.test(S.msg), w = ancho(S.msg) + 16, x0 = Math.round(128 - w / 2);
+    panel(x0, 22, x0 + w, 36, malo ? 'durazno' : 'oro'); txt(S.msg, 128, 24, TINTA, 'center'); g.globalAlpha = 1;
+  }
+  // contador (runas o golpes): fila de rombos sobre papel
+  function contador(n, lleno, color) { const w = n * 10 + 10, x0 = Math.round(128 - w / 2); panel(x0, 3, x0 + w, 16); for (let i = 0; i < n; i++) rombo(x0 + 10 + i * 10, 9, lleno(i), color(i)); }
   // la pieza a escala entera: esc es el tamaño en "piezas de 16"
   function dibPieza(img, cx, cy, esc) { if (!img) return; const k = Math.max(1, Math.round(esc * 16 / lado)); g.drawImage(img, 0, 0, iw, ih, Math.round(cx - iw * k / 2), Math.round(cy - ih * k / 2), iw * k, ih * k); }
   function anillo(cx, cy, r, col) { g.fillStyle = col; const n = Math.max(12, Math.round(r * 6.3)); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); } }
   function brillo(x0, y, r, col, al) { const gr = g.createRadialGradient(x0, y, 0, x0, y, r); gr.addColorStop(0, col.replace('A', al)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.fillRect(x0 - r, y - r, r * 2, r * 2); }
-  function rombo(x0, y, on, col) { g.fillStyle = on ? col : '#3a3448'; g.fillRect(x0 - 1, y - 3, 3, 7); g.fillRect(x0 - 3, y - 1, 7, 3); g.fillRect(x0 - 2, y - 2, 5, 5); if (on) { g.fillStyle = '#fff6d0'; g.fillRect(x0, y - 1, 1, 2); } }
+  function rombo(x0, y, on, col) {
+    g.fillStyle = TINTA; g.fillRect(x0 - 1, y - 4, 3, 9); g.fillRect(x0 - 4, y - 1, 9, 3); g.fillRect(x0 - 3, y - 2, 7, 5); g.fillRect(x0 - 2, y - 3, 5, 7);
+    g.fillStyle = on ? col : K.huecoD; g.fillRect(x0 - 1, y - 3, 3, 7); g.fillRect(x0 - 3, y - 1, 7, 3); g.fillRect(x0 - 2, y - 2, 5, 5);
+    if (on) { g.fillStyle = '#fffaea'; g.fillRect(x0 - 1, y - 2, 1, 2); }
+  }
   function rayos(f, cx, cy, k) {
     const rot = f * 0.02; g.save(); g.globalCompositeOperation = 'lighter';
     const gr = g.createRadialGradient(cx, cy, 0, cx, cy, 72); gr.addColorStop(0, `rgba(255,214,140,${0.24 * k})`); gr.addColorStop(1, 'rgba(255,214,140,0)');
@@ -97,20 +130,27 @@ export function abrirColado({nombre, linea = '', pieza, sonido = true, onFin}) {
     const c = S.cal, kk = Math.min(1, (f - 172) / 5), g3 = S.golpes.filter((v) => v > 0).length;
     const tmp = {perfecto: 'temple justo', bien: 'temple bueno', caliente: 'muy caliente', frio: 'muy frío', tarde: 'se enfrió'}[S.temple[0]];
     const res = [S.derrame > 0.39 ? 'se rebalsó' : S.runas + '/4 runas', tmp, g3 + '/3 golpes'].join(' · ');
-    const w = Math.min(250, Math.max(184, ancho(linea) + 52, ancho(CAL[c][2]) + ancho(CAL[c][0]) + 64, ancho(res) + 16)), x0 = Math.round(128 - w / 2), y = Math.round(170 - kk * 62);
-    panel(x0, y, x0 + w, y + 52); dibPieza(pieza, x0 + 24, y + 22, 2);
-    txt(nombre, x0 + 44, y + 5, CREMA); if (linea) txt(linea, x0 + 44, y + 16, TXT);
-    txt(CAL[c][2], x0 + 44, y + 28, '#ece5d8'); txt(CAL[c][0], x0 + w - 10, y + 28, CAL[c][1], 'right');
-    txt(res, x0 + 8, y + 39, '#8a8494');
+    const nota = CAL[c][0], wn = ancho(nota) + 14;
+    const w = Math.min(250, Math.max(190, ancho(linea) + 56, ancho(nombre) + wn + 66, ancho(CAL[c][2]) + 56, ancho(res) + 18)), x0 = Math.round(128 - w / 2), y = Math.round(170 - kk * 72);
+    panel(x0, y, x0 + w, y + 54);
+    panel(x0 + 7, y + 7, x0 + 40, y + 40, 'hueco'); dibPieza(pieza, x0 + 24, y + 24, 1.6);
+    txt(nombre, x0 + 47, y + 6); panel(x0 + w - wn - 7, y + 5, x0 + w - 7, y + 18, CAL[c][1]); txt(nota, x0 + w - 7 - wn / 2, y + 7, TINTA, 'center');
+    if (linea) txt(linea, x0 + 47, y + 18, SUAVE);
+    txt(CAL[c][2], x0 + 47, y + 30, K[CAL[c][1]][2]);
+    g.fillStyle = K.labio; g.fillRect(x0 + 6, y + 43, w - 12, 1);
+    txt(res, x0 + w / 2, y + 44, SUAVE, 'center');
   }
   function leccion() {
     const L = LECCION[S.leccion]; if (!L) return;
-    g.fillStyle = 'rgba(8,8,16,.45)'; g.fillRect(0, 0, 256, 160);
-    const w = Math.max(...L.map(ancho)) + 24, x0 = Math.round(128 - w / 2), y0 = 34;
-    panel(x0, y0, x0 + w, y0 + 18 + L.length * 12 + 14);
-    txt('El herrero', x0 + 10, y0 + 6, ORO);
-    L.forEach((l, i) => txt(l, x0 + 10, y0 + 18 + i * 12, i ? TXT : CREMA));
-    if (Math.floor(S.t * 2) % 2) txt('Toca para seguir', 128, y0 + 18 + L.length * 12 + 1, '#8a8494', 'center');
+    g.fillStyle = 'rgba(40,24,18,.45)'; g.fillRect(0, 0, 256, 160);
+    const ret = retrato ? 34 : 0, w = Math.max(...L.map(ancho)) + 22 + ret, x0 = Math.round(128 - w / 2), y0 = S.leccion === 'fin' ? 12 : 36, h = 16 + L.length * 12 + 10;
+    panel(x0, y0, x0 + w, y0 + h);
+    if (retrato) { panel(x0 + 7, y0 + 14, x0 + 34, y0 + 41, 'hueco'); g.drawImage(retrato, x0 + 9, y0 + 15); }
+    const cw = ancho('El herrero') + 16; panel(x0 + 8, y0 - 7, x0 + 8 + cw, y0 + 6, 'oro'); txt('El herrero', x0 + 16, y0 - 5);
+    L.forEach((l, i) => txt(l, x0 + 11 + ret, y0 + 12 + i * 12, i ? SUAVE : TINTA));
+    // flechita que late: toca para seguir
+    const fy = y0 + h - 9 + (Math.floor(S.t * 3) % 2); g.fillStyle = K.oro[2];
+    for (let i = 0; i < 4; i++) g.fillRect(x0 + w - 14 + i, fy + i, 7 - i * 2, 1);
   }
   function particulas(dt) {
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -190,7 +230,7 @@ export function abrirColado({nombre, linea = '', pieza, sonido = true, onFin}) {
     cuadro(S.f);
     if (F === 'intro') { const a = Math.max(0, 1 - Math.max(0, S.f - 28) / 12); g.globalAlpha = a; pista('Hoy cuelas: ' + nombre); g.globalAlpha = 1; }
     if (F === 'verter') {
-      panel(104, 2, 152, 16); RUNAS.forEach((r, i) => rombo(114 + i * 9, 9, S.f >= r, S.derrame > 0.12 ? '#ff6a3a' : '#ffd27a'));
+      contador(4, (i) => S.f >= RUNAS[i], () => (S.derrame > 0.12 ? K.durazno[2] : K.oro[1]));
       if (S.f >= 75 && held) { g.save(); g.globalCompositeOperation = 'lighter'; brillo(133, 73, 10 + Math.sin(S.t * 30) * 2, 'rgba(255,120,30,A)', 0.6); g.restore(); }
       pista(!S.yaVertio ? 'Mantén apretado para verter' : S.runas < 4 ? (held ? 'Vierte hasta las 4 runas' : 'Sigue vertiendo') : '¡Suelta!');
     }
@@ -199,18 +239,19 @@ export function abrirColado({nombre, linea = '', pieza, sonido = true, onFin}) {
       if (h > 0.3) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + h * 0.45; } else { g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1; }
       g.fillStyle = `rgb(${c})`; g.fillRect(101, 66, 52, 42); g.restore();
       g.save(); g.globalCompositeOperation = 'lighter'; brillo(127, 87, 40, `rgba(${c},A)`, 0.35 * h); g.restore();
-      panel(40, 126, 216, 158); txt('Húndelo al rojo cereza', 128, 130, CREMA, 'center');
-      for (let x0 = 0; x0 < 140; x0++) { g.fillStyle = `rgb(${calor(1 - x0 / 139)})`; g.fillRect(58 + x0, 145, 1, 6); }
+      panel(40, 124, 216, 156); txt('Húndelo al rojo cereza', 128, 126, TINTA, 'center');
+      panel(55, 140, 200, 151, 'hueco');
+      for (let x0 = 0; x0 < 140; x0++) { g.fillStyle = `rgb(${calor(1 - x0 / 139)})`; g.fillRect(58 + x0, 143, 1, 6); }
       const z0 = 58 + Math.round((1 - ZONA[1]) * 139), z1 = 58 + Math.round((1 - ZONA[0]) * 139);
-      g.fillStyle = CREMA; g.fillRect(z0, 143, 1, 10); g.fillRect(z1, 143, 1, 10); g.fillRect(z0, 143, 3, 1); g.fillRect(z1 - 2, 143, 3, 1); g.fillRect(z0, 152, 3, 1); g.fillRect(z1 - 2, 152, 3, 1);
-      const mx = 58 + Math.round((1 - h) * 139); g.fillStyle = '#fff'; g.fillRect(mx, 142, 1, 12); g.fillRect(mx - 1, 141, 3, 1);
+      g.fillStyle = TINTA; g.fillRect(z0, 141, 1, 10); g.fillRect(z1, 141, 1, 10); g.fillRect(z0, 141, 3, 1); g.fillRect(z1 - 2, 141, 3, 1); g.fillRect(z0, 150, 3, 1); g.fillRect(z1 - 2, 150, 3, 1);
+      const mx = 58 + Math.round((1 - h) * 139); g.fillStyle = TINTA; g.fillRect(mx - 1, 138, 3, 2); g.fillRect(mx, 140, 1, 12); g.fillStyle = '#fffaea'; g.fillRect(mx, 138, 1, 1);
     }
     if (F === 'martillo') {
       const p = S.bt < 0 ? 0 : Math.min(1, S.bt / 0.9);
       g.save(); g.globalCompositeOperation = 'lighter';
       for (const x0 of [105, 117, 135, 148]) brillo(x0, 86, 7, 'rgba(255,190,90,A)', 0.15 + 0.75 * p * p * p); g.restore();
-      if (S.bt >= 0 && S.bt < 1.1) { const r = Math.max(5, 6 + 44 * (1 - S.bt / 0.9)); anillo(128, 82, r, p > 0.85 ? '#fff1c4' : CREMA); if (p > 0.85) anillo(128, 82, r + 1, ORO); }
-      for (let i = 0; i < 3; i++) rombo(116 + i * 12, 9, i < S.beat, S.golpes[i] === 0 ? '#6a5a7a' : '#ffd27a');
+      if (S.bt >= 0 && S.bt < 1.1) { const r = Math.max(5, 6 + 44 * (1 - S.bt / 0.9)); anillo(128, 82, r + 1, TINTA); anillo(128, 82, r, p > 0.85 ? K.oro[0] : K.crema); if (p > 0.85) anillo(128, 82, r - 1, K.oro[1]); }
+      contador(3, (i) => i < S.beat, (i) => (S.golpes[i] === 0 ? K.lila[2] : S.golpes[i] === 2 ? K.oro[1] : K.menta[1]));
       pista('Golpea cuando el anillo cierre');
     }
     if (S.ham >= 0 && P) { const k = S.ham / 0.32, a = k < 0.35 ? 0.3 - k / 0.35 * 1.87 : -1.57 + (k - 0.35) * 0.5; g.save(); g.translate(178, 104); g.rotate(a); g.globalAlpha = k > 0.8 ? (1 - k) * 5 : 1; g.drawImage(P, 64, 0, 16, 16, -4, -44, 48, 48); g.restore(); g.globalAlpha = 1; }
