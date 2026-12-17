@@ -219,13 +219,13 @@ function pintarBosque(doc, img, semilla, sal, W, H, T, pu) {
   for (let x = 4; x < W; x += 9 + Math.floor(hs(x, 3) * 14)) { if (hs(x, 4) < 0.7) mata(x, cy - 15); if (hs(x, 5) < 0.7) mata(x, cy + 17); }
   if (vx !== null) for (let y = T + 4; y < H; y += 10 + Math.floor(hs(y, 6) * 12)) { mata(vx - 17, y); mata(vx + 18, y); }
   // matorrales de pasto: manchas donde crece apretado (alrededor de las piedras y lejos del camino)
-  for (let k = 0; k < W / 40; k++) { const mx = hs(k, 60) * W, my = T + 14 + hs(k, 61) * (H - T - 40);
+  for (let k = 0; k < W / 22; k++) { const mx = hs(k, 60) * W, my = T + 14 + hs(k, 61) * (H - T - 40);
     if (Math.abs(my - cy) < 26 || (vx !== null && Math.abs(mx - vx) < 30)) continue;
     g.fillStyle = 'rgba(20,48,60,.55)'; g.beginPath(); g.ellipse(mx, my, 14 + hs(k, 62) * 12, 5 + hs(k, 63) * 4, 0, 0, 7); g.fill();
     for (let i = 0; i < 9; i++) mata(Math.round(mx - 14 + hs(k, 70 + i) * 28), Math.round(my - 3 + hs(k, 80 + i) * 8)); }
   // piedras y cristales sueltos cerca de los bordes (nunca en el camino)
   const sueltos = [BQ.piedra, BQ.piedra2, BQ.cristal2, BQ.astilla, BQ.bambu];
-  for (let x = 20 + Math.floor(hs(1, 1) * 40), k = 0; x < W - 40; k++, x += 34 + Math.floor(hs(k, 2) * 60)) {
+  for (let x = 20 + Math.floor(hs(1, 1) * 40), k = 0; x < W - 40; k++, x += 20 + Math.floor(hs(k, 2) * 34)) {
     const q = sueltos[Math.floor(hs(k, 3) * sueltos.length)], arriba = hs(k, 4) < 0.5, y = arriba ? T + 18 + Math.floor(hs(k, 5) * (cy - T - 50)) : cy + 36 + Math.floor(hs(k, 5) * Math.max(1, H - cy - 70));
     if (Math.abs((y + q[3] / 2) - cy) < 30 || (vx !== null && Math.abs(x + q[2] / 2 - vx) < 40)) continue;
     g.fillStyle = 'rgba(2,4,12,.4)'; g.fillRect(x + 2, y + q[3] - 2, q[2] - 4, 3); pz(q, x, y - q[3] + q[3]); }
@@ -248,7 +248,7 @@ function pintarBosque(doc, img, semilla, sal, W, H, T, pu) {
   if (sal.o === undefined) { g.fillStyle = '#05081a'; g.fillRect(0, T, 6, H - T); }
   if (sal.e === undefined) { g.fillStyle = '#05081a'; g.fillRect(W - 6, T, 6, H - T); }
   // noche: todo en penumbra azul y charcos de luz cálida bajo las linternas, fríos en los cristales
-  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#a8b4dc'; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#c0cae6'; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'screen';
   for (const [x, y, frio] of luces) { const rad = frio ? 46 : 70, gr = g.createRadialGradient(x, y, 2, x, y, rad); gr.addColorStop(0, frio ? 'rgba(110,190,255,.35)' : 'rgba(255,200,120,.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, 2 * rad, 2 * rad); }
   for (const d of ['o', 'e']) if (sal[d] !== undefined) { const x = d === 'o' ? 0 : W, gr = g.createRadialGradient(x, pu[d], 2, x, pu[d], 60); gr.addColorStop(0, 'rgba(140,220,255,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 60, pu[d] - 60, 120, 120); }

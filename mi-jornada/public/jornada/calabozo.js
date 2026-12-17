@@ -7,7 +7,7 @@ import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=3';
 import {combateMazmorra, golpeMazmorra} from './plaza-stats.mjs?v=c7';
 import {armaDeTpl, recoger, cambiar} from './calabozo-armas.js?v=1';
 import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, PISOS_ETAPA, esFinal} from './plaza-descenso.mjs?v=c35';
-import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=20';
+import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=21';
 import {puertas as puertasDe, HOYO, enRect, geoSala} from './plaza-salas.mjs?v=c18';
 import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './plaza-guarida.mjs?v=c36';
 import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS, dibujarLava, dibujarPuente, dibujarGolem, avisoGolem, GOLEM_MS, dibujarColoso, dibujarMano, avisoMano, COLOSO_MS} from './calabozo-guarida.js?v=23';
@@ -54,7 +54,7 @@ const INF = {piso: [[7, 7], [48, 7], [89, 7]], grieta: [[130, 7], [171, 7], [212
 const CHARCOS = [{x: 20, y: 52}, {x: 306, y: 52}], BRASEROS = [100, 146, 238, 284];
 const FLOR_HP = 190, SEMI_HP = {flor: 190, golem: 230}, SEMI_NOM = {flor: 'La Flor', golem: 'Gólem de magma'}; // semijefes de la Guarida larga
 const JEFE_NOM = {catedral: 'Kiki, la ídola', cripta: 'El Rey Esqueleto', fortaleza: 'Guardián de piedra', infierno: 'Guardián de brasa', grieta: 'La Fuente Oscura', guarida: 'El Coloso', guardianViejo: 'El Guardián de los Faroles'};
-const LUZ = {catedral: '#a4a8e0', cripta: '#6f8f86', fortaleza: '#7d72a8', infierno: '#a89290', grieta: '#8f80c0', guarida: '#7a8ad0'};
+const LUZ = {catedral: '#a4a8e0', cripta: '#6f8f86', fortaleza: '#7d72a8', infierno: '#a89290', grieta: '#8f80c0', guarida: '#9aa8e2'};
 const ENEM = {
   z: {hp: 5, vel: 30, r: 6, dano: 0.5},
   r: {hp: 3, vel: 54, r: 6, dano: 0.5},
