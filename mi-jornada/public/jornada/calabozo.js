@@ -10,7 +10,7 @@ import {ARMA_INICIAL, etapaDe, escalaPiso, generarPiso, ofertaCofre, armaElite, 
 import {pintarSala as pintarGrieta, pilar as pilarGrieta, rejas as rejasGrieta, cuadroFuente, FUENTE, EFECTOS, PIEZAS as PZG} from './calabozo-grieta.js?v=20';
 import {puertas as puertasDe, HOYO, enRect, geoSala} from './plaza-salas.mjs?v=c18';
 import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './plaza-guarida.mjs?v=c36';
-import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS, dibujarLava, dibujarPuente, dibujarGolem, avisoGolem, GOLEM_MS, dibujarColoso, dibujarMano, avisoMano, COLOSO_MS} from './calabozo-guarida.js?v=22';
+import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS, dibujarLava, dibujarPuente, dibujarGolem, avisoGolem, GOLEM_MS, dibujarColoso, dibujarMano, avisoMano, COLOSO_MS} from './calabozo-guarida.js?v=23';
 import {PODERES} from './plaza-legendarias.mjs';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
@@ -43,7 +43,7 @@ const OLAS_DE = {
   ],
   catedral: [['P', 'P', 'P'], ['P', 'P', 'O'], ['P', 'P', 'P', 'O'], ['O', 'P', 'P', 'O'], ['O', 'P', 'O', 'P', 'P']],
   grieta: [['n', 'n', 'n'], ['n', 'w', 'n', 'k'], ['n', 'u', 'n', 'w'], ['u', 'n', 'w', 'n', 'k'], ['u', 'w', 'n', 'u', 'w', 'n']],
-  guarida: [['q', 'q', 'h'], ['q', 'L', 'q', 'k'], ['h', 'u', 'q', 'L'], ['u', 'q', 'L', 'h', 'k'], ['u', 'L', 'q', 'u', 'h', 'q']],
+  guarida: [['q', 'q', 'h'], ['q', 'u', 'q', 'k'], ['h', 'u', 'q', 'u'], ['u', 'q', 'u', 'h', 'k'], ['u', 'q', 'q', 'u', 'h', 'q']],
   infierno: [['d', 'i', 'e', 'k'], ['d', 'b', 'i', 'f', 'k', 'e'], ['d', 'v', 'i', 'b', 'g', 'f', 'k'], ['d', 'i', 'e', 'd', 'f', 'g', 'k', 'v'], ['d', 'd', 'i', 'e', 'f', 'b', 'v', 'k', 'k']],
 };
 OLAS = OLAS_DE.fortaleza;
@@ -296,6 +296,14 @@ export function iniciarCalabozo(dep) {
   function medir() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; sc = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / W0), Math.ceil(cv.height / H0)); camSnap = true; } // el zoom no cambia con la medida de la pieza
   // cámara como la de la plaza: zoom entero que llena la pantalla y sigue al personaje con suavidad
   let camX = 0, camY = 0, camSnap = true, camT = 0;
+  const vista = {x0: 0, y0: 0, x1: 1e4, y1: 1e4}; // lo que se ve del mundo en este cuadro: lo de afuera no se pinta (las piezas largas son varias pantallas)
+  const enVista = (x0, y0, x1, y1) => x1 > vista.x0 && x0 < vista.x1 && y1 > vista.y0 && y0 < vista.y1;
+  const luzCv = document.createElement('canvas'), luzG = luzCv.getContext('2d');
+  function capaLuz() { // la capa de los halos, del tamaño de lo que se ve, limpia y movida a la vista
+    const w = vista.x1 - vista.x0, h = vista.y1 - vista.y0; if (luzCv.width !== w || luzCv.height !== h) { luzCv.width = w; luzCv.height = h; }
+    luzG.setTransform(1, 0, 0, 1, 0, 0); luzG.globalCompositeOperation = 'source-over'; luzG.clearRect(0, 0, w, h);
+    luzG.setTransform(1, 0, 0, 1, -vista.x0, -vista.y0); luzG.globalCompositeOperation = 'lighter'; return luzG;
+  }
   function camara(now) {
     const vw = cv.width / sc, vh = cv.height / sc, dt = Math.min(0.05, (now - (camT || now)) / 1000); camT = now;
     let fx = yo.x, fy = yo.y - 10;
@@ -1530,7 +1538,7 @@ export function iniciarCalabozo(dep) {
     if (m.muerto) ctx.globalAlpha = Math.max(0, 1 - (clock - m.muerto) / 420);
     if (m.hurt && clock - m.hurt < 90) ctx.filter = 'brightness(2.2)';
     else if (m.st2 && Math.floor(clock / 70) % 2) ctx.filter = 'brightness(1.6)';
-    else if (m.dormido) ctx.filter = 'brightness(0.8)';
+
     ctx.drawImage(A.gri.guarida, qx, qy, qw, qh, Math.round(m.x - qw / 2), Math.round(m.y - qh + 3 + dy), qw, qh);
     ctx.restore();
     if (!cri && !m.dormido && !m.muerto) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${(0.25 + 0.15 * Math.sin(clock / 90 + m.fase)).toFixed(2)})`; ctx.fillRect(Math.round(m.x - 4), Math.round(m.y - 25 + dy), 8, 6); ctx.restore(); } // el farol prendido
@@ -2691,7 +2699,7 @@ export function iniciarCalabozo(dep) {
     const mu = mundoSala(), vis = salidas(), k = `g:${mapa.seed}:${salaId}:${mu}:${Object.keys(vis).sort().join('')}`;
     const pu = {n: DIR_PUERTA.n.x, s: DIR_PUERTA.s.x, o: DIR_PUERTA.o.y, e: DIR_PUERTA.e.y};
     let f = fondoCri.get(k); if (!f) { f = pintarGrieta(document, A.gri[mu], mu, ((mapa.seed >>> 0) * 31 + salaId * 977) >>> 0, vis, W, H, T, pu); fondoCri.set(k, f); }
-    ctx.drawImage(f, 0, 0); sueloTrampas(); rejasGrieta(ctx, mu, vis, rejas, W, H, pu);
+    { const x0 = Math.max(0, vista.x0), y0 = Math.max(0, vista.y0), w = Math.min(f.width, vista.x1) - x0, h = Math.min(f.height, vista.y1) - y0; if (w > 0 && h > 0) ctx.drawImage(f, x0, y0, w, h, x0, y0, w, h); } sueloTrampas(); rejasGrieta(ctx, mu, vis, rejas, W, H, pu);
     for (const [d] of secretaJunto()) { const p = DIR_PUERTA[d]; rajaMuro(ctx, p.x, p.dy > 0 ? 38 : p.dy < 0 ? H - 8 : p.y); } // el muro de una sala escondida se ve rajado
     if (A.gef) for (const [x, y] of salaAct()?.telas || []) { const [qx, qy, qw, qh] = EFECTOS.tela; ctx.globalAlpha = 0.85; ctx.drawImage(A.gef, qx, qy, qw, qh, x - (qw >> 1), y - (qh >> 1), qw, qh); ctx.globalAlpha = 1; }
   }
@@ -2820,7 +2828,7 @@ export function iniciarCalabozo(dep) {
     ctx.save();
     if (m.naciendo) ctx.globalAlpha = (clock - m.naciendo) / 450;
     if (m.st === 'prepara' && Math.floor(clock / 60) % 2) ctx.filter = 'brightness(1.8)';
-    else if (m.pack != null && m.dormido) ctx.filter = 'brightness(0.8)';
+
     ctx.translate(Math.round(m.x), Math.round(m.y - M.fy)); if (m.izq) ctx.scale(-1, 1);
     ctx.drawImage(img, col * fw, row * fh, fw, fh, -M.cx, 0, fw, fh);
     if (!m.muerto && m.hurt && clock - m.hurt < 70) { ctx.globalAlpha = 0.9; ctx.drawImage(blanco(img), col * fw, row * fh, fw, fh, -M.cx, 0, fw, fh); }
@@ -3065,25 +3073,29 @@ export function iniciarCalabozo(dep) {
   // antorchas del muro de arriba: las 4 de siempre, repetidas cada 384 px en las piezas más anchas
   const antorchasX = () => { const xs = []; for (let b = 0; b < W; b += W0) for (const x of [88, 152, 232, 296]) if (b + x < W - 40) xs.push(b + x); return xs; };
   function luz() { // penumbra con la luz cálida de las antorchas
-    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = enCocina() ? '#f6ead8' : (maz === 'grieta' && LUZ_FRACTURA[salaAct()?.mundo]) || (maz === 'guarida' && LUZ_TRAMO[mapa?.mundo]) || LUZ[maz] || LUZ.fortaleza; ctx.fillRect(0, 0, W, H); ctx.restore();
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = enCocina() ? '#f6ead8' : (maz === 'grieta' && LUZ_FRACTURA[salaAct()?.mundo]) || (maz === 'guarida' && LUZ_TRAMO[mapa?.mundo]) || LUZ[maz] || LUZ.fortaleza; { const x0 = Math.max(0, vista.x0), y0 = Math.max(0, vista.y0); ctx.fillRect(x0, y0, Math.min(W, vista.x1) - x0, Math.min(H, vista.y1) - y0); } ctx.restore();
+    const L = capaLuz(); ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const fl = 1 + Math.sin(clock / 90) * 0.05;
-    if (maz === 'infierno') { for (const [x, y, r] of [...BRASEROS.map((x) => [x, 44, 60]), ...PILARES.map(([x, y]) => [x, y - 14, 34]), ...CHARCOS.map((c) => [c.x + 29, c.y + 28, 60])]) { const g = ctx.createRadialGradient(x, y, 2, x, y, r * fl); g.addColorStop(0, 'rgba(255,140,60,.4)'); g.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g; ctx.fillRect(x - r - 10, y - r - 10, r * 2 + 20, r * 2 + 20); } }
-    else if (maz === 'catedral') { for (const x of [192 - 118, 192 - 59, 192 + 59, 192 + 118]) { const g = ctx.createRadialGradient(x, 24, 2, x, 60, 60); g.addColorStop(0, 'rgba(150,170,255,.22)'); g.addColorStop(1, 'rgba(120,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 70, 0, 140, 130); } }
-    else if (enCocina()) { for (const x of [72, 260]) { const g = ctx.createRadialGradient(x, 8, 2, x, 40, 110); g.addColorStop(0, 'rgba(255,214,140,.22)'); g.addColorStop(1, 'rgba(255,190,120,0)'); ctx.fillStyle = g; ctx.fillRect(x - 110, 0, 220, 160); }
+    if (maz === 'infierno') { for (const [x, y, r] of [...BRASEROS.map((x) => [x, 44, 60]), ...PILARES.map(([x, y]) => [x, y - 14, 34]), ...CHARCOS.map((c) => [c.x + 29, c.y + 28, 60])]) { const g = L.createRadialGradient(x, y, 2, x, y, r * fl); g.addColorStop(0, 'rgba(255,140,60,.4)'); g.addColorStop(1, 'rgba(255,90,30,0)'); L.fillStyle = g; L.fillRect(x - r - 10, y - r - 10, r * 2 + 20, r * 2 + 20); } }
+    else if (maz === 'catedral') { for (const x of [192 - 118, 192 - 59, 192 + 59, 192 + 118]) { const g = L.createRadialGradient(x, 24, 2, x, 60, 60); g.addColorStop(0, 'rgba(150,170,255,.22)'); g.addColorStop(1, 'rgba(120,140,255,0)'); L.fillStyle = g; L.fillRect(x - 70, 0, 140, 130); } }
+    else if (enCocina()) { for (const x of [72, 260]) { const g = L.createRadialGradient(x, 8, 2, x, 40, 110); g.addColorStop(0, 'rgba(255,214,140,.22)'); g.addColorStop(1, 'rgba(255,190,120,0)'); L.fillStyle = g; L.fillRect(x - 110, 0, 220, 160); }
       ctx.fillStyle = 'rgba(255,246,210,.7)'; for (let i = 0; i < 14; i++) { const t = clock / 9000 + i * 0.137, k = (t * 3.1 + i * 0.29) % 1, x = Math.round(110 + k * 80 + Math.sin(t * 6 + i) * 6), y = Math.round(60 + k * 120 + Math.cos(t * 5 + i * 2) * 4); if (Math.sin(clock / 700 + i * 1.7) > -0.3) ctx.fillRect(x, y, 1, 1); } }
     else antorchasX().forEach((x, i) => { // cada antorcha titila a su ritmo, alumbra el piso de abajo y suelta chispas
+      if (!enVista(x - 80, 0, x + 80, T + 40)) return;
       const pas = Math.floor(clock / 70), azar = ((pas * 7919 + i * 104729) % 1000) / 1000, f = 1 + Math.sin(clock / 97 + i * 2.1) * 0.07 + Math.sin(clock / 41 + i * 5.3) * 0.05 + (azar - 0.5) * 0.08, al = 0.36 + (f - 1) * 1.2;
-      let g = ctx.createRadialGradient(x, 30, 2, x, 50, 70 * f); g.addColorStop(0, `rgba(255,170,80,${al.toFixed(3)})`); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 80, 0, 160, 140);
-      ctx.save(); ctx.translate(x, T + 16); ctx.scale(1, 0.42); g = ctx.createRadialGradient(0, 0, 2, 0, 0, 40 * f); g.addColorStop(0, `rgba(255,180,90,${(al * 0.45).toFixed(3)})`); g.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = g; ctx.fillRect(-44, -44, 88, 88); ctx.restore();
+      let g = L.createRadialGradient(x, 30, 2, x, 50, 70 * f); g.addColorStop(0, `rgba(255,170,80,${al.toFixed(3)})`); g.addColorStop(1, 'rgba(255,140,60,0)'); L.fillStyle = g; L.fillRect(x - 80, 0, 160, 140);
+      L.save(); L.translate(x, T + 16); L.scale(1, 0.42); g = L.createRadialGradient(0, 0, 2, 0, 0, 40 * f); g.addColorStop(0, `rgba(255,180,90,${(al * 0.45).toFixed(3)})`); g.addColorStop(1, 'rgba(255,150,70,0)'); L.fillStyle = g; L.fillRect(-44, -44, 88, 88); L.restore();
       for (let k = 0; k < 3; k++) { const t = ((clock / 900) + k / 3 + i * 0.29) % 1, ex = x + Math.sin(clock / 260 + k * 2 + i) * 2 + (k - 1), ey = 24 - t * 14; ctx.globalAlpha = 1 - t; ctx.fillStyle = t < 0.4 ? '#ffe07a' : '#ff8a3a'; ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1); }
       ctx.globalAlpha = 1; });
-    if (maz === 'cripta' && !enCocina()) { for (const q of deco) if (q.tipo === 'brasero') { const x = q.sx + 8, y = q.sy + 10, f = 1 + Math.sin(clock / 83 + q.f) * 0.06, g = ctx.createRadialGradient(x, y, 2, x, y, 54 * f); g.addColorStop(0, 'rgba(255,170,80,.4)'); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 60, y - 60, 120, 120); }
-      const L = A.cri?.luciernagas; if (L && mapa) { const fr = Math.floor(clock / 80) % 40, rr = azarCri(salaId * 131 + 7); for (let i = 0; i < 3; i++) { const x = 30 + rr() * (W - 150), y = T + 10 + rr() * (H - T - 90), k = (fr + i * 13) % 40; ctx.drawImage(L, (k % 8) * 96, Math.floor(k / 8) * 64, 96, 64, Math.round(x), Math.round(y), 96, 64); } } }
+    if (maz === 'cripta' && !enCocina()) { for (const q of deco) if (q.tipo === 'brasero') { const x = q.sx + 8, y = q.sy + 10, f = 1 + Math.sin(clock / 83 + q.f) * 0.06, g = L.createRadialGradient(x, y, 2, x, y, 54 * f); g.addColorStop(0, 'rgba(255,170,80,.4)'); g.addColorStop(1, 'rgba(255,140,60,0)'); L.fillStyle = g; L.fillRect(x - 60, y - 60, 120, 120); }
+      const LU = A.cri?.luciernagas; if (LU && mapa) { const fr = Math.floor(clock / 80) % 40, rr = azarCri(salaId * 131 + 7); for (let i = 0; i < 3; i++) { const x = 30 + rr() * (W - 150), y = T + 10 + rr() * (H - T - 90), k = (fr + i * 13) % 40; ctx.drawImage(LU, (k % 8) * 96, Math.floor(k / 8) * 64, 96, 64, Math.round(x), Math.round(y), 96, 64); } } }
     if (maz === 'infierno') for (let i = 0; i < 18; i++) { const t = (clock / 1000 + i * 0.37) % 4, x = (i * 53 + Math.sin(clock / 700 + i) * 10) % (W - 40) + 20, y = H - 20 - t * 40; ctx.fillStyle = `rgba(255,${120 + (i % 3) * 40},50,${0.6 * (1 - t / 4)})`; ctx.fillRect(Math.round(x), Math.round(y), 1 + (i % 2), 1 + (i % 2)); }
-    { const fg = salaAct()?.fogata; if (fg && fogataPrendida) luzFogata(ctx, fg[0], fg[1], clock, Math.min(1, (clock - fogataT) / 400)); } // la fogata prendida alumbra (la luz entra en 400 ms)
-    const g = ctx.createRadialGradient(yo.x, yo.y - 8, 2, yo.x, yo.y - 8, 52); g.addColorStop(0, 'rgba(255,230,190,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(yo.x - 60, yo.y - 70, 120, 120);
+    { const fg = salaAct()?.fogata; if (fg && fogataPrendida) luzFogata(L, fg[0], fg[1], clock, Math.min(1, (clock - fogataT) / 400)); } // la fogata prendida alumbra (la luz entra en 400 ms)
+    const g = L.createRadialGradient(yo.x, yo.y - 8, 2, yo.x, yo.y - 8, 52); g.addColorStop(0, 'rgba(255,230,190,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); L.fillStyle = g; L.fillRect(yo.x - 60, yo.y - 70, 120, 120);
     ctx.restore();
+    // los halos se pintan en una capa chica (un píxel por píxel del mundo) y se suman de una vez, suavizados: en el
+    // teléfono pintar cada degradado a pantalla completa era lo que más pesaba
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(luzCv, vista.x0, vista.y0); ctx.restore();
   }
   function corazon(x, y, s, lleno) { const m = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...']; for (let r = 0; r < m.length; r++) for (let c = 0; c < 7; c++) if (m[r][c] === 'x') { ctx.fillStyle = lleno ? (r === 0 || (r === 1 && c < 2) ? '#ff9aa6' : '#e0384e') : '#3a2f4a'; ctx.fillRect(x + c * s, y + r * s, s, s); } }
   // portal: óvalo oscuro con un anillo de puntos que gira (azul; dorado el del jefe)
@@ -3455,6 +3467,7 @@ export function iniciarCalabozo(dep) {
     if (zoom) { const e = (performance.now() - zoom.t0) / zoom.ms; if (e >= 1) zoom = null; else { const z = 1 + (zoom.z - 1) * Math.min(1, e / 0.15, (1 - e) / 0.4), fx = ox + zoom.x * sc, fy = oy + zoom.y * sc; sc = sc0 * z; ox = Math.round(fx - zoom.x * sc + (cv.width / 2 - fx) * (z - 1)); oy = Math.round(fy - zoom.y * sc + (cv.height / 2 - fy) * (z - 1)); } }
     const tx = (Math.random() - 0.5) * temblor * sc, ty = (Math.random() - 0.5) * temblor * sc; temX = tx; temY = ty;
     ctx.setTransform(sc, 0, 0, sc, ox + tx, oy + ty); ctx.imageSmoothingEnabled = false;
+    vista.x0 = Math.floor(-(ox + tx) / sc) - 2; vista.y0 = Math.floor(-(oy + ty) / sc) - 2; vista.x1 = vista.x0 + Math.ceil(cv.width / sc) + 4; vista.y1 = vista.y0 + Math.ceil(cv.height / sc) + 4;
     sala(); flechaSalida();
     dibujarManchas(); dibujarMarcas();
     // objetos ordenados por profundidad

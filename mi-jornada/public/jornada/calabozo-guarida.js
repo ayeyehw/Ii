@@ -4,13 +4,20 @@
 // fogata.png: 6 cuadros de 40×47 en una fila; las piedras tocan el suelo en la fila 45 y el centro está en x = 20
 export const FOGATA = {w: 40, h: 47, n: 6};
 
+// La fogata apagada: el primer cuadro oscurecido una sola vez (un filtro en cada cuadro es lento en el teléfono).
+const FRIA = new WeakMap();
+function fria(img) {
+  let c = FRIA.get(img); if (c) return c;
+  c = document.createElement('canvas'); c.width = FOGATA.w; c.height = FOGATA.h; const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, FOGATA.w, FOGATA.h, 0, 0, FOGATA.w, FOGATA.h);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, FOGATA.w, FOGATA.h);
+  FRIA.set(img, c); return c;
+}
 // La fogata con los pies en (x, y). Prendida: la llama se mueve. Fría: el primer cuadro, apagado y sin luz.
 export function dibujarFogata(ctx, img, x, y, t, prendida) {
   if (!img) return;
   const f = prendida ? Math.floor(t / 110) % FOGATA.n : 0, dx = Math.round(x - 20), dy = Math.round(y - 45);
-  if (!prendida) { ctx.save(); ctx.filter = 'brightness(0.45)'; }
-  ctx.drawImage(img, f * FOGATA.w, 0, FOGATA.w, FOGATA.h, dx, dy, FOGATA.w, FOGATA.h);
-  if (!prendida) ctx.restore();
+  ctx.drawImage(prendida ? img : fria(img), f * FOGATA.w, 0, FOGATA.w, FOGATA.h, dx, dy, FOGATA.w, FOGATA.h);
 }
 
 // La luz tibia de la fogata prendida: un halo sobre la llama y una mancha en el suelo. Va con 'lighter', después de
