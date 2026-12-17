@@ -245,6 +245,7 @@ const VETAS = {
   recLunar: ['#3a3e58', '#5a6080', '#8a92b4', '#9fe0ff', '#ffffff'],
 };
 // Árboles y rocas se dibujan con el atlas de la plaza (quien llama pasa drawFrame); hierbas y cristales a mano.
+const AURA_VETA = {recObsidiana: 0, recLunar: 1}; let auraImg = null;
 export function dibujarRecurso(ctx, c, t, drawFrame) {
   const r = RECURSOS[c.k]; if (!r) return false;
   const pop = Math.min(1, (t - c.nace) / 400), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0, x = Math.round(c.x) + sh, y = Math.round(c.y);
@@ -262,6 +263,8 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
     ctx.fillStyle = bajo; ctx.fillRect(x + 2, y - 5, 6, 4);
     ctx.fillStyle = veta; ctx.fillRect(x - 3, y - 6, 2, 2); ctx.fillRect(x + 3, y - 9, 2, 1); ctx.fillRect(x + 1, y - 3, 1, 1); ctx.fillRect(x + 4, y - 4, 2, 1); // las vetas del mineral
     if ((t + c.x * 7) % 3000 < 160) { ctx.fillStyle = brillo; ctx.fillRect(x - 3, y - 7, 1, 1); ctx.fillRect(x + 4, y - 9, 1, 1); }
+    const fa = AURA_VETA[c.k]; // las vetas místicas respiran: brasas en la obsidiana, motas frías en la piedra lunar (Blender, art/vfx)
+    if (fa !== undefined) { auraImg ||= Object.assign(new Image(), {src: './plaza/aura-veta.png?v=1'}); if (auraImg.complete && auraImg.naturalWidth) ctx.drawImage(auraImg, (Math.floor(t / 60 + c.x) % 16) * 32, fa * 40, 32, 40, x - 16, y - 36, 32, 40); }
   } else if (c.k === 'recHierba') {
     const v = Math.sin(t / 500 + c.x) * 1.2;
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 5, y - 1, 10, 2);
