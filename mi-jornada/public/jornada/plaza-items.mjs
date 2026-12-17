@@ -1,6 +1,7 @@
 // Reglas puras de objetos: tirar, guardar, apilar, equipar y sumar estadísticas.
 // Todo cambio deja el uid en room.dirty (guardar) o room.gone (borrar); plaza-room.mjs los vuelca a SQL.
 import {TEMPLATES, SETS, SUFFIXES, LEGACY, LEGACY_FALLBACK} from './plaza-catalog.mjs';
+import {MINERALES, armDe} from './plaza-armaduras.mjs';
 
 export const BAG_SIZE = 30;
 export const STATS = ['fue', 'agi', 'int', 'agu', 'cri', 'vel', 'def', 'dcr'];
@@ -131,6 +132,8 @@ export function statsOf(room, owner) {
     if (set) sets[set] = (sets[set] || 0) + 1;
   }
   for (const [id, n] of Object.entries(sets)) for (const [need, b] of Object.entries(SETS[id].bonus)) if (n >= +need) for (const [k, v] of Object.entries(b)) s[k] += v;
+  // armaduras de minerales: con 2 piezas del mismo mineral, su bonus chico (el efecto de 4 lo aplica el servidor de la plaza)
+  for (const [m, n] of Object.entries(armDe(bagOf(room, owner).values()).n)) if (n >= 2) for (const [k, v] of Object.entries(MINERALES[m].dos)) s[k] += v;
   return s;
 }
 
@@ -152,4 +155,4 @@ export function migrateLegacy(room, owner, kinds, {now = Date.now(), por = ''} =
 }
 
 // Lo que ve el navegador: nunca el owner (puede ser un correo), solo si está ligado.
-export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar, fo: it.fo || 0, cal: it.cal || 0});
+export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar, fo: it.fo || 0, cal: it.cal || 0, nv: it.nv || 0});

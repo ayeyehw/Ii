@@ -236,6 +236,14 @@ export function dibujarCuerpos(ctx, t, lista) {
 }
 
 // ---------- recursos ----------
+// Rocas con vetas: la piedra (oscuro, medio, claro) y el color del mineral que asoma, más su destello.
+const VETAS = {
+  recRoca: ['#4a4660', '#6e6a80', '#9e99b8', '#d8894a', '#fff3d0'],
+  recCobre: ['#4a4660', '#6e6a80', '#9e99b8', '#e8995a', '#5fd3b0'],
+  recPlata: ['#3e4258', '#646a84', '#9097b4', '#e3e7f3', '#ffffff'],
+  recObsidiana: ['#2a1e2a', '#4a3640', '#6e5560', '#8a5ad0', '#ff6a3a'],
+  recLunar: ['#3a3e58', '#5a6080', '#8a92b4', '#9fe0ff', '#ffffff'],
+};
 // Árboles y rocas se dibujan con el atlas de la plaza (quien llama pasa drawFrame); hierbas y cristales a mano.
 export function dibujarRecurso(ctx, c, t, drawFrame) {
   const r = RECURSOS[c.k]; if (!r) return false;
@@ -245,14 +253,15 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 11, 3, 0, 0, 7); ctx.fill();
     const ka = (c.ka ??= ARBOLES_ZONA[zonaDe(c.x, c.y).k]?.n || 'arbol'); // el árbol que se tala tiene el color de su bioma
     dibujarArbol(ctx, ka, x - 0.5, y, 31, 43, drawFrame);
-  } else if (c.k === 'recRoca') {
+  } else if (VETAS[c.k]) {
+    const [bajo, medio, alto, veta, brillo] = VETAS[c.k];
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 9, y - 11, 18, 11); ctx.fillRect(x - 7, y - 13, 14, 2);
-    ctx.fillStyle = '#6e6a80'; ctx.fillRect(x - 8, y - 10, 16, 9); ctx.fillRect(x - 6, y - 12, 12, 2);
-    ctx.fillStyle = '#9e99b8'; ctx.fillRect(x - 6, y - 11, 6, 3); ctx.fillRect(x - 7, y - 8, 3, 2);
-    ctx.fillStyle = '#4a4660'; ctx.fillRect(x + 2, y - 5, 6, 4);
-    ctx.fillStyle = '#d8894a'; ctx.fillRect(x - 3, y - 6, 2, 2); ctx.fillRect(x + 3, y - 9, 2, 1); ctx.fillRect(x + 1, y - 3, 1, 1); // vetas de hierro
-    if ((t + c.x * 7) % 3000 < 160) { ctx.fillStyle = '#fff3d0'; ctx.fillRect(x - 3, y - 7, 1, 1); }
+    ctx.fillStyle = medio; ctx.fillRect(x - 8, y - 10, 16, 9); ctx.fillRect(x - 6, y - 12, 12, 2);
+    ctx.fillStyle = alto; ctx.fillRect(x - 6, y - 11, 6, 3); ctx.fillRect(x - 7, y - 8, 3, 2);
+    ctx.fillStyle = bajo; ctx.fillRect(x + 2, y - 5, 6, 4);
+    ctx.fillStyle = veta; ctx.fillRect(x - 3, y - 6, 2, 2); ctx.fillRect(x + 3, y - 9, 2, 1); ctx.fillRect(x + 1, y - 3, 1, 1); ctx.fillRect(x + 4, y - 4, 2, 1); // las vetas del mineral
+    if ((t + c.x * 7) % 3000 < 160) { ctx.fillStyle = brillo; ctx.fillRect(x - 3, y - 7, 1, 1); ctx.fillRect(x + 4, y - 9, 1, 1); }
   } else if (c.k === 'recHierba') {
     const v = Math.sin(t / 500 + c.x) * 1.2;
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 5, y - 1, 10, 2);
@@ -271,7 +280,7 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
   return true;
 }
 // Partículas al golpear un recurso (astillas, chispas, pétalos o esquirlas).
-export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff']};
+export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff'], recCobre: ['#9e99b8', '#6e6a80', '#e8995a'], recPlata: ['#9097b4', '#646a84', '#e3e7f3'], recObsidiana: ['#6e5560', '#4a3640', '#8a5ad0'], recLunar: ['#8a92b4', '#5a6080', '#9fe0ff']};
 
 // ---------- lugares: entradas, obeliscos, santuarios, fragmentos ----------
 export function lugares(leidos, obel, cofT, secT) {

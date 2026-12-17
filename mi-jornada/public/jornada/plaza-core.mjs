@@ -10,6 +10,7 @@ import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
+import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
@@ -146,7 +147,7 @@ export function isBanned(room, owner, now) { const u = room.bans.get(owner); ret
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const maxOf = (p) => p.maxHp || MAX_HP;
 const hpNow = (p, now) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null});
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null, arm: p.arm || null});
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1, ...(i.de ? {de: i.de} : {})});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
@@ -172,13 +173,15 @@ function refresh(room, p, now) {
   const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
   let w = null;
   for (const it of bag.values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]) w = {k: it.tpl, fam: famDe(it.tpl), q: it.q ?? TEMPLATES[it.tpl].q, set: TEMPLATES[it.tpl].set || null, el: TEMPLATES[it.tpl].el || null, fo: it.fo || 0};
-  const old = p.weapon && typeof p.weapon === 'object' ? p.weapon : null;
-  const changed = JSON.stringify(w) !== JSON.stringify(old) || c.maxHp !== maxOf(p);
+  const old = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, a = armDe(bag.values());
+  const arm = a.ver.pecho || a.ver.pies ? a.ver : null, s = statsOf(room, p.owner);
+  const changed = JSON.stringify(w) !== JSON.stringify(old) || c.maxHp !== maxOf(p) || JSON.stringify(arm) !== JSON.stringify(p.arm || null);
+  p.arm = arm; p.armEf = a.efecto; p.def = s.def || 0; // lo que se ve, el efecto de 4 piezas y la defensa
   // p.hp no se toca: hpNow ya topa con la vida máxima nueva (reescribirla contaba dos veces la regeneración).
   p.weapon = w; p.maxHp = c.maxHp;
   return changed;
 }
-const gearMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon || null, maxHp: maxOf(p)}});
+const gearMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'gear', id: p.id, weapon: p.weapon || null, maxHp: maxOf(p), arm: p.arm || null}});
 const hist = (it, txt) => { it.hist = [...(it.hist || []), txt].slice(-HIST_MAX); };
 const conns = (room, owner) => [...room.players].filter(([, q]) => q.owner === owner);
 // Premio a alguien (por owner): si no cabe, se pierde y se avisa.
@@ -808,6 +811,17 @@ function slow(p, what, ms, now) {
 // Daño a otra persona; si queda sin vida, vuelve a aparecer en la entrada del mapa.
 // Modo tranquilo: activo desde tranquiloEn (null = apagado).
 const tranqOn = (p, now) => p.tranquiloEn !== undefined && p.tranquiloEn !== null && now >= p.tranquiloEn;
+// Obsidiana completa: con media vida o menos, estalla y empuja (y lastima un poco) a lo que tenga cerca. Cada 30 s.
+function estallido(room, p, now) {
+  p.obsCd = now + 30000; const out = [], hits = [];
+  for (const o of blancosMundo(room, p.map)) {
+    const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
+    if (d > 48) continue;
+    const r = golpeMundo(room, p, o, 2, now, [dx / (d || 1) * 26, dy / (d || 1) * 26]);
+    if (r.hit) hits.push(r.hit); out.push(...r.out);
+  }
+  return [{to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'obsidiana', x: Math.round(p.x), y: Math.round(p.y), hits}}, ...out];
+}
 function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   const out = [];
   // rodando, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
@@ -817,11 +831,19 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
   if (by !== target && (tranqOn(target, now) || tranqOn(by, now))) return {hit: null, out};
   if (bendDe(target, now) === 'piel' && by !== target) dmg = Math.floor(dmg * BENDICIONES_MUNDO.piel.defensa + Math.random());
+  // armadura: cada punto de daño se puede parar (2 % por punto de defensa, hasta 40 %); el hierro completo para
+  // entero el primer golpe tras 8 s sin daño
+  if (dmg > 0 && by !== target) {
+    if (target.armEf === 'mineral' && now - (target.ultDano || 0) >= 8000) dmg = 0;
+    const para = Math.min(0.4, (target.def || 0) * 0.02);
+    if (para > 0) for (let i = dmg; i > 0; i--) if (Math.random() < para) dmg--;
+  }
   target.inv = now + INVULN_GOLPE;
   if (dmg <= 0) return {hit: {id: target.id, hp: target.hp, x: target.x, y: target.y, para: 1}, out};
-  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.sit = false;
+  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.ultDano = now; target.sit = false;
   if (push) { const nx = target.x + push[0], ny = target.y + push[1]; if (walkable(target.map, nx, ny)) { target.x = Math.round(nx); target.y = Math.round(ny); } }
   const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
+  if (target.armEf === 'obsidiana' && target.hp > 0 && target.hp * 2 <= maxOf(target) && now >= (target.obsCd || 0)) out.push(...estallido(room, target, now));
   if (target.hp <= 0) {
     const [sx, sy] = MAPS[target.map].spawn, x0 = target.x, y0 = target.y;
     Object.assign(target, {x: sx + Math.round(Math.random() * 30 - 15), y: sy, hp: maxOf(target), lastHit: 0, prot: now + PROTEGE_APARECER});
@@ -1063,6 +1085,7 @@ function resolverPoder(room, p, g, now) {
 // Golpe cuerpo a cuerpo (corte, estocada o giro) desde g.x, g.y hacia g.a.
 function golpear(room, p, g, now) {
   const f = FAM[g.fam], cb = combatOf(g.st), out = [], hits = [];
+  const x2 = p.cobre > now ? 2 : 1; if (x2 > 1) p.cobre = 0; // cobre completo: el golpe después de rodar pega doble
   for (const o of enJuego(room, p.map)) {
     if (o === p) continue;
     const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
@@ -1076,24 +1099,30 @@ function golpear(room, p, g, now) {
   for (const o of blancosMundo(room, p.map)) {
     const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
     if (!toca) continue;
-    const crit = Math.random() < critMundo(p, cb), dmg = danoPlaza(g.fam, g.st, {crit});
+    const crit = Math.random() < critMundo(p, cb), dmg = danoPlaza(g.fam, g.st, {crit}) * x2;
     const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
     const r = golpeMundo(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
-    if (r.hit && crit) r.hit.crit = 1;
+    if (r.hit && crit) { r.hit.crit = 1; out.push(...curaPlata(p, now)); }
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
   const j = jefeVivo(room, p.map, now);
   if (j) {
     const o = puntoJefe(j, g.x, g.y), toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
     if (toca) {
-      const crit = !!cb.crit && Math.random() < cb.crit, r = golpeJefe(room, p, danoPlaza(g.fam, g.st, {crit}), now);
-      if (r.hit && crit) r.hit.crit = 1;
+      const crit = !!cb.crit && Math.random() < cb.crit, r = golpeJefe(room, p, danoPlaza(g.fam, g.st, {crit}) * x2, now);
+      if (r.hit && crit) { r.hit.crit = 1; out.push(...curaPlata(p, now)); }
       if (r.hit) hits.push(r.hit); out.push(...r.out);
     }
   }
   const w = g.w || {};
   soltarPoderes(room, p, g.a, danoPlaza(g.fam, g.st), hits, now);
   return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out, ...cargarEsp(room, p, hits)];
+}
+// Plata completa: un crítico cura un corazón (cada 10 s).
+function curaPlata(p, now) {
+  if (p.armEf !== 'plata' || now < (p.plataCd || 0) || hpNow(p, now) >= maxOf(p)) return [];
+  p.plataCd = now + 10000; p.hp = hpNow(p, now) + 1; p.lastHit = now;
+  return [{to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'plata', hp: p.hp}}];
 }
 // ---------- la habilidad especial del arma ----------
 // Cada golpe que acierta (a otra persona, una sombra, una cosa o el pollo) suma uno; llena, se puede soltar.
@@ -1107,7 +1136,9 @@ function cargarEsp(room, p, hits) {
 }
 function especial(room, p, a, now) {
   const fam = p.weapon?.fam && FAM[p.weapon.fam] ? p.weapon.fam : 'puño', e = especialDe(fam), w = p.weapon || {}, out = [], hits = [];
-  p.esp = 0; p.sit = false;
+  const gratis = p.armEf === 'piedra_lunar' && Math.random() < 0.25; // piedra lunar completa: a veces no gasta la carga
+  p.esp = gratis ? p.esp : 0; p.sit = false;
+  if (gratis) out.push({to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'piedra_lunar'}});
   if (e.avanza) for (let i = 0; i < e.avanza; i += 2) { const nx = p.x + Math.cos(a) * 2, ny = p.y + Math.sin(a) * 2; if (!walkable(p.map, nx, ny)) break; p.x = Math.round(nx * 10) / 10; p.y = Math.round(ny * 10) / 10; }
   p.x = Math.round(p.x); p.y = Math.round(p.y);
   const z = zonaEspecial(fam, p.x, p.y, a), dano = danoEspecial(fam);
@@ -1522,6 +1553,20 @@ export function handle(room, connId, msg, now) {
       if (it.lugar === 'equipo:arma' && refresh(room, p, now)) out.push(gearMsg(p), espMsg(room, p));
       return done(out);
     }
+    case 'templar': { // el herrero sube una pieza de armadura de mineral: tosca → templada → maestra
+      if (slow(p, 'templar', 300, now)) return done([]);
+      const it = bagOf(room, p.owner).get(String(msg.uid || '')), c = it && costoTemple(it), no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}]);
+      if (!it || !TEMPLATES[it.tpl]?.arm) return done([]);
+      if (!c) return no('max', 'Ya es maestra.');
+      const items = [...bagOf(room, p.owner).values()], mats = Object.entries(c).filter(([k]) => k !== 'monedas');
+      if (mats.some(([k, n]) => cuantoHay(items, k) < n)) return no('material', 'Te falta mineral.');
+      if (f.coins < c.monedas) return no('falta', 'Te faltan monedas.');
+      for (const [k, n] of mats) for (let i = 0; i < n; i++) { const x = [...bagOf(room, p.owner).values()].find((o) => o.tpl === k && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); }
+      f.coins -= c.monedas; templar(it); hist(it, `Templada a ${NIVELES[it.nv]}`); (room.dirty ||= new Set()).add(it.uid);
+      const out = [{to: 'self', msg: {t: 'templado', it: pubInst(it)}}, meMsg(room, p)];
+      if (it.lugar.startsWith('equipo:') && refresh(room, p, now)) out.push(gearMsg(p));
+      return done(out);
+    }
     case 'fabricar': { // el taller del herrero: madera y mineral de las Tierras, más monedas, dan un objeto del catálogo
       if (slow(p, 'fabricar', 400, now)) return done([]);
       const r = RECETAS.find((x) => x.tpl === msg.tpl), no = (k, txt) => done([{to: 'self', msg: {t: 'aviso', k, txt}}]);
@@ -1568,7 +1613,7 @@ export function handle(room, connId, msg, now) {
     case 'rodar': {
       if (slow(p, 'rodar', rodarEspera(statsOf(room, p.owner)), now)) return done([]);
       const a = angulo(msg.a) ?? 0;
-      p.rodar = now + RODAR_MS; p.sit = false;
+      p.rodar = now + RODAR_MS; p.sit = false; if (p.armEf === 'cobre') p.cobre = now + 3000;
       return done([{to: 'map', map: p.map, msg: {t: 'rodar', id: p.id, a}}]);
     }
     case 'tranquilo': {

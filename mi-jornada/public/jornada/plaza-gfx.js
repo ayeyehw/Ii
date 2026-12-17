@@ -4,7 +4,7 @@ const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload 
 export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, itemArt: null};
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
-  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=5'), fetch('./plaza/objetos.json?v=5').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
+  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=6'), fetch('./plaza/objetos.json?v=6').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=6`); }));
 }
 export const frame = (key) => G.A?.frames[key];
@@ -35,6 +35,65 @@ export function drawChar(ctx, c, row, col, x, y, flip, scale = 1) {
   const dx = Math.round(x - s / 2), dy = Math.round(y - s);
   if (flip) { ctx.save(); ctx.translate(dx + s, dy); ctx.scale(-1, 1); ctx.drawImage(G.atlas, sx, sy, CELL, CELL, 0, 0, s, s); ctx.restore(); }
   else ctx.drawImage(G.atlas, sx, sy, CELL, CELL, dx, dy, s, s);
+}
+// Armaduras de minerales sobre cualquier personaje: se recolorea el cuadro (todos comparten el cuerpo: torso en las
+// filas b-6..b-4 y piernas en b-3..b-1, con b el borde de abajo). Pecho: torso de metal, hombreras que asoman 1 px,
+// cinturón oscuro con hebilla y un brillo; pies: piernas y botas. Se guarda un lienzo por personaje, cuadro y mineral.
+const ARM_COL = {cobre: ['#6b3424', '#b8643a', '#e8995a', '#ffd9a8', '#5fd3b0'], mineral: ['#3a3f58', '#7d83a3', '#c3c7dc', '#ffffff', '#f7c548'],
+  plata: ['#4d5470', '#9aa2bf', '#d6dbec', '#ffffff', '#78b4ff'], obsidiana: ['#1c1430', '#3b2a57', '#6a4d8f', '#c48bff', '#ff6a3a'], piedra_lunar: ['#24507a', '#4f9fd8', '#9fe0ff', '#ffffff', '#fff1a8']};
+const armCache = new Map();
+const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export function armCanvas(c, row, col, arm) {
+  const key = `${c}|${row}|${col}|${arm.pecho || ''}|${arm.pies || ''}`;
+  let cv = armCache.get(key); if (cv) return cv;
+  const A = G.A; cv = document.createElement('canvas'); cv.width = cv.height = CELL;
+  const g = cv.getContext('2d', {willReadFrequently: true}); g.imageSmoothingEnabled = false;
+  g.drawImage(G.atlas, (c % 6) * A.chars.w + col * CELL, Math.floor(c / 6) * A.chars.h + row * CELL, CELL, CELL, 0, 0, CELL, CELL);
+  const im = g.getImageData(0, 0, CELL, CELL), d = im.data, at = (x, y) => (y * CELL + x) * 4;
+  const op = (x, y) => x >= 0 && y >= 0 && x < CELL && y < CELL && d[at(x, y) + 3] > 0;
+  const lum = (x, y) => { const i = at(x, y); return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+  const put = (x, y, h) => { if (x < 0 || y < 0 || x >= CELL || y >= CELL) return; const i = at(x, y), [r, gg, b] = rgb(h); d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255; };
+  let b = 0; for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) if (op(x, y)) b = y + 1;
+  const pinta = (R, y0, y1, cin) => {
+    for (let y = Math.max(0, y0); y < y1; y++) {
+      const dentro = [];
+      for (let x = 0; x < CELL; x++) {
+        if (!op(x, y) || lum(x, y) < 70) continue;
+        const L = lum(x, y); let lvl = L > 200 ? 2 : L > 120 ? 1 : 0;
+        if (y === cin) lvl = 0; if (y === b - 1) lvl = Math.max(0, lvl - 1);
+        dentro.push(x); put(x, y, R[lvl]);
+      }
+      if (y === cin && dentro.length) put(dentro[Math.floor(dentro.length / 2)], y, R[4]); // hebilla
+      if (y === b - 6 && dentro.length) put(dentro[0], y, R[3]); // brillo del peto
+    }
+  };
+  const borde = '#1d2235';
+  if (arm.pecho) {
+    const R = ARM_COL[arm.pecho] || ARM_COL.mineral, hombro = [];
+    for (const [y, lvl] of [[b - 6, 2], [b - 5, 1]]) { // hombreras: 1 px fuera de la silueta a cada lado
+      let xl = -1, xr = -1; for (let x = 0; x < CELL; x++) if (op(x, y)) { if (xl < 0) xl = x; xr = x; }
+      if (xl >= 0) hombro.push([xl - 1, y, R[lvl], -1], [xr + 1, y, R[lvl], 1]);
+    }
+    pinta(R, b - 6, b - 3, b - 4);
+    for (const [x, y, col2, s] of hombro) { put(x, y, col2); if (!op(x + s, y)) put(x + s, y, borde); }
+    for (const [x, y] of hombro) for (const yy of [y - 1, y + 1]) if (!op(x, yy)) put(x, yy, borde);
+  }
+  if (arm.pies) pinta(ARM_COL[arm.pies] || ARM_COL.mineral, b - 3, b, -1);
+  g.putImageData(im, 0, 0); armCache.set(key, cv);
+  return cv;
+}
+// Como drawChar, con la armadura puesta; la maestra lleva un brillo que recorre el peto.
+export function drawCharArm(ctx, c, row, col, x, y, flip, scale, arm, t) {
+  if (!arm || !G.A) return drawChar(ctx, c, row, col, x, y, flip, scale);
+  const cv = armCanvas(c, row, col, arm), s = CELL * scale, dx = Math.round(x - s / 2), dy = Math.round(y - s);
+  if (flip) { ctx.save(); ctx.translate(dx + s, dy); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, CELL, CELL, 0, 0, s, s); ctx.restore(); }
+  else ctx.drawImage(cv, 0, 0, CELL, CELL, dx, dy, s, s);
+  if (arm.nv >= 2 && arm.pecho) { // maestra: un destello que cruza el peto cada poco
+    const k = (t % 1800) / 1800; if (k < 0.35) {
+      const R = ARM_COL[arm.pecho] || ARM_COL.mineral, px = Math.round(dx + (8 + k / 0.35 * 8) * scale), py = dy + 18 * scale;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = R[3]; ctx.fillRect(px, py, scale, scale * 2); ctx.fillRect(px - scale, py + scale, scale, scale); ctx.globalAlpha = 1;
+    }
+  }
 }
 // Silueta (personaje bloqueado en la colección).
 export function charCanvas(c, {col = 0, locked = false, size = CELL} = {}) {

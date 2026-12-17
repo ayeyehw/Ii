@@ -216,7 +216,7 @@ test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja 
   const {RECETAS} = await import('../lib/plaza-forja.mjs');
   const {TEMPLATES} = await import('../lib/plaza-catalog.mjs');
   const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
-  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(r.madera + 2 * r.mineral + r.hierba + r.monedas >= TEMPLATES[r.tpl].precio, r.tpl); }
+  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(Object.entries({madera: 1, mineral: 2, hierba: 1, cobre: 2, plata: 3, obsidiana: 3, piedra_lunar: 5}).reduce((a, [k, v]) => a + (r[k] || 0) * v, r.monedas) >= TEMPLATES[r.tpl].precio, r.tpl); }
   const {room, p} = entrar(); const now = T0 + 5000;
   core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now);
   const tieneEspada = () => [...bagOf(room, 'o1').values()].some((it) => it.tpl === 'espada_hierro');

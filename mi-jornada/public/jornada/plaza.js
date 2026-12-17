@@ -2,9 +2,10 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
+import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=31';
-import {G, FONT, loadArt, drawFrame, drawChar, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=19';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=32';
+import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=20';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -29,7 +30,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c35';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=46';
+import * as TZ from './plaza-tierras.js?v=47';
 import * as MASC from './plaza-mascotas.js?v=7';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -190,6 +191,15 @@ function onMsg(m) {
     case 'esp': setEsp(m); break;
     case 'especial': onEspecial(m, t); break;
     case 'poder': onPoder(m, t); break;
+    case 'armEf': { // efectos de las armaduras de minerales completas
+      const p = S.players.get(m.id); if (!p) break;
+      if (m.hp != null) p.hp = m.hp;
+      if (m.k === 'obsidiana') { addFx('llamas', m.x, m.y + 4, 500); trozos(m.x, m.y - 8, ['#ff6a3a', '#c48bff', '#3b2a57'], 22, 1.6); const v = cerca(m.x, m.y); if (v > 0.2) { sonar('explosion_chica', {vol: 0.6 * v, rate: 0.8}); shake(v > 0.6 ? 2 : 1, 200); } applyHits(m.hits || [], t, '', m.id); }
+      else if (m.k === 'plata') { trozos(p.x, p.y - 12, ['#e3e7f3', '#78b4ff', '#ffffff'], 8, 0.6); if (m.id === S.me) sonar('brillo', {vol: 0.5}); }
+      else if (m.k === 'piedra_lunar') { trozos(p.x, p.y - 12, ['#9fe0ff', '#fff1a8', '#ffffff'], 10, 0.8); if (m.id === S.me) sonar('brillo', {vol: 0.6, rate: 1.3}); }
+      if (m.id === S.me) renderHearts();
+      break;
+    }
     case 'jefeGrita': if (S.jefe) { S.jefe.gritoT = t; sonar('cloc', {vol: 0.8 * cerca(S.jefe.x, S.jefe.y), rate: 0.5}); } break;
     case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
     case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
@@ -287,7 +297,7 @@ function onMsg(m) {
       break;
     }
     case 'fx': useFx(m); break;
-    case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) sonar('espadazo', {vol: 0.6}); } break; }
+    case 'gear': { const p = S.players.get(m.id); if (p) { p.weapon = m.weapon; p.arm = m.arm || null; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) sonar('espadazo', {vol: 0.6}); } break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
     case 'masc': { const p = S.players.get(m.id); if (p) p.masc = m.masc; break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } sonar('sentarse', {vol: 0.6}); break; }
@@ -368,6 +378,7 @@ function onMsg(m) {
     case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); sonar('moneda'); break;
     case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true, 'leg', {icono: iconoDe(m.tpl), q: 5}); sonar('legendario'); break; }
     case 'fabricado': S.tallerFx = {tpl: m.it?.tpl, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Objeto'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); sonar('espadazo'); break;
+    case 'templado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Pieza'} ${NIVELES[m.it?.nv] || ''}`, m.it?.nv >= 2, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); sonar(m.it?.nv >= 2 ? 'victoria' : 'brillo'); break;
     case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); sonar(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
     case 'nivelReq': toast(`Necesitas nivel ${m.n}.`); sonar('error'); break;
     case 'kicked': netState('bad'); toast('Un administrador te sacó de la plaza por un rato.'); break;
@@ -1871,7 +1882,7 @@ function renderHerrero() {
   }
   if (S.herTab === 'taller') {
     const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
-    $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${hay.madera} madera · ${hay.mineral} mineral · ${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`;
+    $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`)].join(' · ');
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
       b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
@@ -1881,7 +1892,7 @@ function renderHerrero() {
         if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
         abrirColado({tpl: r.tpl, nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
       };
-      const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+      const pide = [r.madera && `${r.madera} madera`, ...Object.keys(MINERALES).map((m) => r[m] && `${r[m]} ${MINERALES[m].nombre.toLowerCase()}`), r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
       const fila = filaArma(r.tpl, t.name, pide, b);
       if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
       box.append(fila);
@@ -1899,7 +1910,20 @@ function renderHerrero() {
     if (S.forjaFx?.uid === it.uid && now0() - S.forjaFx.t0 < 900) fila.classList.add('golpe');
     box.append(fila);
   }
-  if (!armas.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No traes armas.'; box.append(p); }
+  // armaduras de minerales: templar sube de tosca a templada y a maestra
+  const bagT = S.bag || [], arms = bagT.filter((it) => TEMPLATES[it.tpl]?.arm).sort((a, b) => b.lugar.startsWith('equipo:') - a.lugar.startsWith('equipo:') || (b.nv || 0) - (a.nv || 0));
+  for (const it of arms) {
+    const t = TEMPLATES[it.tpl], nv = it.nv || 0, c = costoTemple(it), b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
+    const mats = c ? Object.entries(c).filter(([k]) => k !== 'monedas') : [];
+    if (!c) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = 'Templar'; b.disabled = (S.coins ?? 0) < c.monedas || mats.some(([k, n]) => cuantoHay(bagT, k) < n); }
+    b.onclick = () => { sonar('click'); send({t: 'templar', uid: it.uid}); };
+    const costo = c ? [...mats.map(([k, n]) => `${n} ${MINERALES[k].nombre.toLowerCase()}`), `${c.monedas} monedas`].join(' · ') : 'Maestra';
+    const fila = filaArma(it.tpl, `${t.name} ${NIVELES[nv]}`, (it.lugar.startsWith('equipo:') ? 'Puesta · ' : '') + costo, b);
+    if (nv >= 2) fila.classList.add('f10'); else if (nv >= 1) fila.classList.add('f5');
+    if (S.forjaFx?.uid === it.uid && now0() - S.forjaFx.t0 < 900) fila.classList.add('golpe');
+    box.append(fila);
+  }
+  if (!armas.length && !arms.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No traes armas.'; box.append(p); }
 }
 for (const b of document.querySelectorAll('#herrero [data-tab]')) b.onclick = () => { S.herTab = b.dataset.tab; sonar('click'); renderHerrero(); };
 function drawPortal(t) {
@@ -1983,11 +2007,11 @@ function drawPlayer0(p, t) {
   const rod = p.rodar && t - p.rodar.t0 < 260 ? (t - p.rodar.t0) / 260 : 0;
   if (rod) { // rodada: el personaje da una vuelta con una nubecita
     ctx.save(); ctx.translate(Math.round(x), Math.round(p.y - 8 * big)); ctx.rotate((Math.cos(p.rodar.a) < 0 ? -1 : 1) * rod * Math.PI * 2);
-    drawChar(ctx, c, 1, 2, 0, 8 * big, flip, big); ctx.restore(); return;
+    drawCharArm(ctx, c, 1, 2, 0, 8 * big, flip, big, p.arm, t); ctx.restore(); return;
   }
   if (p.weapon && !(t < p.hurtUntil) && !p.sit) drawArmaMano(p, t, x, big, sw, flip);
   if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
-  drawChar(ctx, c, row, col, x, p.y, flip, big);
+  drawCharArm(ctx, c, row, col, x, p.y, flip, big, p.arm, t);
   if (t < (p.blanco || 0)) { ctx.globalAlpha = 0.85; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
 }
@@ -3174,7 +3198,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=26').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=27').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }

@@ -111,8 +111,13 @@ export const RECURSOS = {
   recRoca: {nombre: 'Veta de hierro', hp: 5, suelta: 'mineral', n: [1, 2], vuelve: 75000, golpe: 'piedra'},
   recHierba: {nombre: 'Hierba de bruma', hp: 1, suelta: 'hierba_bruma', n: [1, 2], vuelve: 45000, golpe: 'hierba'},
   recCristal: {nombre: 'Cristal callado', hp: 6, suelta: 'cristal', n: [1, 1], vuelve: 120000, golpe: 'cristal'},
+  // vetas de los minerales de las armaduras (lib/plaza-armaduras.mjs)
+  recCobre: {nombre: 'Veta de cobre', hp: 4, suelta: 'cobre', n: [1, 2], vuelve: 70000, golpe: 'piedra'},
+  recPlata: {nombre: 'Veta de plata', hp: 6, suelta: 'plata', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
+  recObsidiana: {nombre: 'Veta de obsidiana', hp: 6, suelta: 'obsidiana', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
+  recLunar: {nombre: 'Piedra lunar', hp: 7, suelta: 'piedra_lunar', n: [1, 1], vuelve: 120000, golpe: 'cristal'},
 };
-const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba'], bruma: ['recArbol', 'recHierba', 'recArbol', 'recCristal'], quemada: ['recRoca', 'recRoca', 'recCristal'], ruinas: ['recRoca', 'recArbol', 'recRoca'], cementerio: ['recHierba', 'recCristal', 'recRoca']};
+const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba', 'recCobre'], bruma: ['recArbol', 'recHierba', 'recRoca', 'recCristal'], quemada: ['recObsidiana', 'recObsidiana', 'recCristal'], ruinas: ['recRoca', 'recArbol', 'recPlata'], cementerio: ['recHierba', 'recCristal', 'recLunar']};
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
 export const BESTIAS_ZONA = { // cada bioma con sus cuatro clases: cuerpo a cuerpo, tiradores, magos e invocadores (repetir = sale más seguido)

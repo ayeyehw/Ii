@@ -4,6 +4,7 @@
 
 import {ARMAS} from './plaza-armas-lista.mjs';
 import {PODERES, poderDe, nombreLegendario} from './plaza-legendarias.mjs';
+import {PIEZAS as PIEZAS_ARMADURA} from './plaza-armaduras.mjs';
 
 const T = {};
 const def = (id, o) => { T[id] = {id, stack: 1, liga: 'libre', precio: 1, ...o}; };
@@ -92,7 +93,11 @@ pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 
 // ── Materiales ──
 pila('trigo', 'Trigo', 'material', 'cultivos', 1, 'trigo');
 pila('madera', 'Madera', 'material', 'naturaleza', 1, 'madera');
-pila('mineral', 'Mineral de hierro', 'material', 'naturaleza', 1, 'mineral', {precio: 2});
+pila('mineral', 'Hierro', 'material', 'naturaleza', 1, 'mineral', {precio: 2, txt: 'Pesado y terco. Sale en la Bruma y en las Ruinas.'});
+pila('cobre', 'Cobre', 'material', 'naturaleza', 1, 'cobre', {precio: 2, txt: 'Liviano y tibio. Sale en la Pradera.'});
+pila('plata', 'Plata', 'material', 'naturaleza', 2, 'plata', {precio: 3, txt: 'Brilla aunque no haya sol. Sale en las Ruinas.'});
+pila('obsidiana', 'Obsidiana', 'material', 'naturaleza', 2, 'obsidiana', {precio: 3, txt: 'Vidrio negro de la Tierra Quemada. Corta.'});
+pila('piedra_lunar', 'Piedra lunar', 'material', 'naturaleza', 3, 'piedra_lunar', {precio: 5, txt: 'Fría al tacto. Sale en el Cementerio y en la Guarida.'});
 pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
 pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
 pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});
@@ -146,6 +151,9 @@ hogar('piso_pasto', 'Piso de pasto', 'suelos', 1, 30, {piso: 'pasto'}, {col: 'mu
 hogar('piso_paja', 'Piso de paja', 'suelos', 1, 30, {piso: 'paja'}, {col: 'gallina', retirado: true});
 hogar('piso_ajedrez', 'Piso de ajedrez', 'suelos', 1, 30, {piso: 'ajedrez'}, {retirado: true});
 hogar('piso_neon', 'Piso neón', 'suelos', 1, 30, {piso: 'neon'});
+
+// ── Armaduras de minerales (lib/plaza-armaduras.mjs) ──
+for (const [id, name, slot, q, icon, st, o] of PIEZAS_ARMADURA) gear(id, name, slot, q, icon, st, {arm: o.arm, txt: o.txt});
 
 for (const t of Object.values(T)) if (t.icon === undefined) delete t.icon;
 export const TEMPLATES = T;
