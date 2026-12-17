@@ -17,6 +17,7 @@ import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala,
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=150';
 import {abrirAntesala} from './antesala.js?v=3';
+import {abrirColado} from './plaza-colado.js?v=1';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -1826,6 +1827,12 @@ function filaArma(tpl, nombre, sub, boton) {
   if (t?.poder && t.txt) { const p = document.createElement('small'); p.className = 'poder'; p.textContent = t.txt.split(':')[0]; p.title = t.txt; txt.append(p); }
   li.append(iconoObj(t?.icon), txt, boton); return li;
 }
+// El ícono a su tamaño, sin escalar (para el colado).
+function iconoNativo(icon) {
+  const o = icon && G.objMap?.[icon]; if (!o) return null;
+  const c = document.createElement('canvas'); c.width = o[2]; c.height = o[3]; c.getContext('2d').drawImage(G.obj, o[0], o[1], o[2], o[3], 0, 0, o[2], o[3]);
+  return c;
+}
 let herreroListo = false;
 // Viste la hoja del herrero con el kit pixel (el mismo tablón aprobado de las novedades).
 function vestirHerrero() {
@@ -1868,7 +1875,12 @@ function renderHerrero() {
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
       b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
-      b.onclick = () => { sonar('click'); send({t: 'fabricar', tpl: r.tpl}); };
+      b.onclick = () => {
+        sonar('click');
+        // las cosas con estadísticas salen del colado; la nota del colado las mejora (las pociones se hacen al tiro)
+        if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
+        abrirColado({nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
+      };
       const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
       const fila = filaArma(r.tpl, t.name, pide, b);
       if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');

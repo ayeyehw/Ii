@@ -10,7 +10,8 @@ const newUid = () => { const b = new Uint8Array(6); crypto.getRandomValues(b); r
 const dirty = (room, uid) => { (room.dirty ||= new Set()).add(uid); room.gone?.delete(uid); };
 const gone = (room, uid) => { (room.gone ||= new Set()).add(uid); room.dirty?.delete(uid); };
 
-export function rollItem(tplId, {now = Date.now(), por = '', rng = Math.random, serials = new Map()} = {}) {
+// cal: nota del colado del taller (0 buena, 1 excelente: +1 a cada estadística, 2 rara: todo al máximo y +1).
+export function rollItem(tplId, {now = Date.now(), por = '', rng = Math.random, serials = new Map(), cal = 0} = {}) {
   const t = TEMPLATES[tplId];
   if (!t) return null;
   const it = {uid: newUid(), tpl: t.id, q: t.q, st: {}, n: 1, por, creado: now, hist: [], liga_a: null, lugar: 'mochila'};
@@ -20,7 +21,9 @@ export function rollItem(tplId, {now = Date.now(), por = '', rng = Math.random, 
     serials.set(t.id, prev + 1); it.serie = prev + 1;
   }
   const k = 0.8 + 0.1 * t.q;
-  for (const [s, [mn, mx]] of Object.entries(t.st || {})) it.st[s] = Math.max(1, Math.round((mn + Math.floor(rng() * (mx - mn + 1))) * k));
+  const c = Math.max(0, Math.min(2, Number(cal) | 0));
+  for (const [s, [mn, mx]] of Object.entries(t.st || {})) it.st[s] = Math.max(1, Math.round((c === 2 ? mx : mn + Math.floor(rng() * (mx - mn + 1))) * k)) + (c ? 1 : 0);
+  if (c && Object.keys(t.st || {}).length) it.cal = c;
   if (t.cat === 'equipo' && !t.unico && t.q >= 2 && rng() < 0.4) {
     const suf = SUFFIXES[Math.floor(rng() * SUFFIXES.length) % SUFFIXES.length];
     it.suf = suf.name;
@@ -149,4 +152,4 @@ export function migrateLegacy(room, owner, kinds, {now = Date.now(), por = ''} =
 }
 
 // Lo que ve el navegador: nunca el owner (puede ser un correo), solo si está ligado.
-export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar, fo: it.fo || 0});
+export const pubItem = (it) => ({uid: it.uid, tpl: it.tpl, q: it.q, st: it.st, suf: it.suf, n: it.n, serie: it.serie, por: it.por, creado: it.creado, hist: it.hist, ligado: !!it.liga_a, lugar: it.lugar, fo: it.fo || 0, cal: it.cal || 0});

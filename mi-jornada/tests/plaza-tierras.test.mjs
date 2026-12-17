@@ -230,6 +230,24 @@ test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja 
   assert.equal(out.find((o) => o.msg?.t === 'me').msg.coins, 60 - 16); // empieza con 60
 });
 
+test('el colado del taller: una nota rara saca el objeto con todo al máximo y uno más; una nota falsa no pasa de rara', async () => {
+  const {TEMPLATES} = await import('../lib/plaza-catalog.mjs');
+  const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
+  const {room} = entrar(); const now = T0 + 5000;
+  const dar = () => { for (const [k, n] of [['madera', 2], ['mineral', 5]]) { const it = rollItem(k, {now}); it.n = n; assert.ok(addItem(room, 'o1', it)); } };
+  dar();
+  const out = core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro', cal: 2}, now + 1000);
+  const it = out.find((o) => o.msg?.t === 'fabricado').msg.it, t = TEMPLATES.espada_hierro, k = 0.8 + 0.1 * t.q;
+  assert.equal(it.cal, 2);
+  assert.ok(it.st.fue >= Math.round(t.st.fue[1] * k) + 1, 'fuerza al máximo y uno más');
+  dar();
+  const out2 = core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro', cal: 99}, now + 3000);
+  assert.equal(out2.find((o) => o.msg?.t === 'fabricado').msg.it.cal, 2);
+  dar();
+  const out3 = core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now + 5000);
+  assert.ok(!out3.find((o) => o.msg?.t === 'fabricado').msg.it.cal, 'sin colado sale normal');
+});
+
 test('las hierbas curan un poco y en el taller se vuelven pociones', async () => {
   const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
   const {room, p} = entrar(); const now = T0 + 5000;

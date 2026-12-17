@@ -1530,10 +1530,10 @@ export function handle(room, connId, msg, now) {
       if (MATERIALES.some(([k, tpl]) => cuantoHay(items, tpl) < r[k])) return no('material', 'Te falta material.');
       if (f.coins < r.monedas) return no('falta', 'Te faltan monedas.');
       if (!canAdd(room, p.owner, r.tpl)) return full(r.tpl);
-      const it = rollItem(r.tpl, {now, por: p.name, serials: room.serials});
+      const it = rollItem(r.tpl, {now, por: p.name, serials: room.serials, cal: msg.cal});
       if (!it) return done([]);
       for (const [k, mat] of MATERIALES) for (let i = 0; i < r[k]; i++) { const x = [...bag.values()].find((o) => o.tpl === mat && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); }
-      f.coins -= r.monedas; hist(it, 'Hecha en el taller del herrero');
+      f.coins -= r.monedas; hist(it, it.cal === 2 ? 'Colado raro en el taller del herrero' : it.cal === 1 ? 'Colado excelente en el taller del herrero' : 'Hecha en el taller del herrero');
       if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
       return done([{to: 'self', msg: {t: 'fabricado', it: pubInst(it)}}, meMsg(room, p)]);
     }
