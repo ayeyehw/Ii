@@ -1,6 +1,8 @@
 // El colado del taller del herrero: verter el metal, templar el molde y romperlo a martillazos.
 // La nota (0 buena, 1 excelente, 2 rara) la aplica el servidor al fabricar. La primera vez, el herrero explica cada paso.
-const CUADROS = './plaza/colado-cuadros.webp?v=1', PIEZAS = './plaza/colado-piezas.png?v=1', TUTO = 'pz-colado-tuto';
+// íconos propios del colado (16×16, en el estilo de las piezas de la prueba), en este orden en colado-forja.png
+const FORJA = ['honda', 'espada_palo', 'lanza_cana', 'arco_rama', 'baston_aprendiz', 'hacha_lenador', 'espada_hierro', 'ballesta', 'yelmo_hierro'];
+const CUADROS = './plaza/colado-cuadros.webp?v=1', PIEZAS = './plaza/colado-piezas.png?v=1', TIRA = './plaza/colado-forja.png?v=1', TUTO = 'pz-colado-tuto';
 const POS = {156: [0.5, 0.5195], 157: [0.5, 0.5219], 158: [0.5, 0.5117], 159: [0.4701, 0.4913], 160: [0.5241, 0.5435], 161: [0.4909, 0.531], 162: [0.4954, 0.5364], 163: [0.5, 0.5413], 164: [0.5, 0.5454], 165: [0.5, 0.5483], 166: [0.5, 0.5501], 167: [0.5, 0.5508], 168: [0.5, 0.5505], 169: [0.5, 0.5492], 170: [0.5, 0.5469], 171: [0.5, 0.5437], 172: [0.5, 0.5397], 173: [0.5, 0.5349], 174: [0.5, 0.5293], 175: [0.5, 0.5283], 176: [0.5, 0.5267], 177: [0.5, 0.5246], 178: [0.5, 0.522], 179: [0.5, 0.519], 180: [0.5, 0.5156], 181: [0.5, 0.5119], 182: [0.5, 0.5081], 183: [0.5, 0.504], 184: [0.5, 0.4999], 185: [0.5, 0.4957], 186: [0.5, 0.4916], 187: [0.5, 0.4875], 188: [0.5, 0.4836], 189: [0.5, 0.48], 190: [0.5, 0.4766], 191: [0.5, 0.4736], 192: [0.5, 0.4709], 193: [0.5, 0.4688], 194: [0.5, 0.4672], 195: [0.5, 0.4662], 196: [0.5, 0.4658]};
 // La interfaz va con el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 const K = window.PX?.C || {tinta: '#4a3226', crema: '#fff7e2', crema2: '#f6e8c8', labio: '#ecd6aa', luz: '#ffffff', hueco: '#f2e2bf', huecoD: '#dcc394', huecoL: '#fffaea', huecoB: '#b99467',
@@ -21,7 +23,7 @@ const cruza = (a, b, x) => a < x && b >= x;
 let abierto = null;
 
 // pieza: canvas con el ícono del objeto (a su tamaño). onFin(cal) se llama una sola vez, al quedar la nota; cerrar antes de verter no gasta nada.
-export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido = true, onFin}) {
+export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null, sonido = true, onFin}) {
   if (abierto) return;
   const caja = document.createElement('div'), cv = document.createElement('canvas'), x = document.createElement('button');
   caja.className = 'colado'; caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-label', 'Colado');
@@ -39,7 +41,7 @@ export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido =
   } else { x.style.cssText += ';color:#fff7e2;font:28px Pixelify,monospace'; }
   const g = cv.getContext('2d');
   let A = null, P = null, blanco = null, raf = 0, held = false, last = performance.now(), avisado = false;
-  const iw = pieza?.width || 16, ih = pieza?.height || 16, lado = Math.max(iw, ih);
+  let iw = pieza?.width || 16, ih = pieza?.height || 16, lado = Math.max(iw, ih);
   let tuto = false; try { tuto = localStorage.getItem(TUTO) !== '1'; } catch {}
   const S = {fase: 'intro', f: 1, runas: 0, derrame: 0, temple: null, golpes: [], beat: 0, bt: -0.6, ham: -1, shake: 0, parts: [], msg: '', msgT: 0, heat: 1, t: 0, cal: null, yaVertio: false, leccion: null, vistas: new Set()};
 
@@ -95,7 +97,7 @@ export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido =
   function panel(x0, y0, x1, y1, estilo) { cajita(x0, y0, x1 - x0 + 1, y1 - y0 + 1, estilo); }
   function txt(s, x0, y, col = TINTA, al = 'left') { g.font = '10px Pixelify, monospace'; g.textBaseline = 'top'; g.textAlign = al; g.fillStyle = col; g.fillText(s, x0, y); }
   function ancho(s) { g.font = '10px Pixelify, monospace'; return Math.ceil(g.measureText(s).width); }
-  function pista(s) { const w = ancho(s) + 18, x0 = Math.round(128 - w / 2); panel(x0, 141, x0 + w, 156); txt(s, 128, 143, TINTA, 'center'); }
+  function pista(s, y = 141) { const w = ancho(s) + 18, x0 = Math.round(128 - w / 2); panel(x0, y, x0 + w, y + 15); txt(s, 128, y + 2, TINTA, 'center'); }
   function mensaje() {
     if (S.msgT <= 0) return; g.globalAlpha = Math.min(1, S.msgT * 3);
     const malo = /Se |Fuera|frío|caliente|rebalsa/.test(S.msg), w = ancho(S.msg) + 16, x0 = Math.round(128 - w / 2);
@@ -260,7 +262,7 @@ export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido =
       if (f >= 158) { const pp = POS[Math.round(Math.min(196, f))] || POS[196]; rayos(F === 'fin' ? 196 + S.t * 6 : f, pp[0] * 256, pp[1] * 160, Math.min(1, (f - 158) / 8)); }
       objeto(f, S.t);
       if (f >= 172 && S.cal !== null) carta(f);
-      if (F === 'fin' && !S.leccion) pista('Toca para guardarla');
+      if (F === 'fin' && !S.leccion) pista('Toca para guardarla', 4);
     }
     particulas(dt); mensaje(); leccion();
   }
@@ -289,9 +291,10 @@ export function abrirColado({nombre, linea = '', pieza, retrato = null, sonido =
     caja.remove();
   }
   abierto = {cerrar};
-  Promise.all([cargar(CUADROS), cargar(PIEZAS), document.fonts?.load('10px Pixelify').catch(() => {})]).then(([a, p]) => {
+  Promise.all([cargar(CUADROS), cargar(PIEZAS), FORJA.includes(tpl) ? cargar(TIRA) : null, document.fonts?.load('10px Pixelify').catch(() => {})]).then(([a, p, tira]) => {
     if (!abierto) return;
     A = a; P = p;
+    if (tira) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(tira, FORJA.indexOf(tpl) * 16, 0, 16, 16, 0, 0, 16, 16); pieza = c; iw = ih = lado = 16; }
     if (pieza) { const c = document.createElement('canvas'); c.width = iw; c.height = ih; const x2 = c.getContext('2d'); x2.drawImage(pieza, 0, 0); x2.globalCompositeOperation = 'source-in'; x2.fillStyle = '#fffae6'; x2.fillRect(0, 0, iw, ih); blanco = c; }
     raf = requestAnimationFrame(bucle);
   });

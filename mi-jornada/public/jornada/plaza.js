@@ -17,7 +17,7 @@ import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala,
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=150';
 import {abrirAntesala} from './antesala.js?v=3';
-import {abrirColado} from './plaza-colado.js?v=2';
+import {abrirColado} from './plaza-colado.js?v=4';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -1879,7 +1879,7 @@ function renderHerrero() {
         sonar('click');
         // las cosas con estadísticas salen del colado; la nota del colado las mejora (las pociones se hacen al tiro)
         if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
-        abrirColado({nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
+        abrirColado({tpl: r.tpl, nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
       };
       const pide = [r.madera && `${r.madera} madera`, r.mineral && `${r.mineral} mineral`, r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
       const fila = filaArma(r.tpl, t.name, pide, b);
