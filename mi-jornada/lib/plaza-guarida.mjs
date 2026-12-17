@@ -146,6 +146,10 @@ function tramoFraguas(semilla) {
 export function tramoGuarida(semilla, n = 1) {
   if (n === 2) return tramoTaller(semilla);
   if (n === 3) return tramoFraguas(semilla);
+  if (n === 4) return {seed: semilla, maz: 'guarida', mundo: 'fraguas', larga: true, inicio: 0, jefe: 1, salas: [ // el piso del Coloso: la última fogata y su arena
+    sala(0, 0, 1, 0, 'entrada', {fogata: [192, 104], pilares: [[112, 112], [272, 112]]}),
+    sala(1, 1, 1, 1, 'jefe', {w: 576, h: 448, coloso: true}),
+  ]};
   if (n !== 1) throw new Error('tramo ' + n);
   const r = azar(semilla), pv = r() < 0.5 ? 0 : 1, ev = r() < 0.5 ? 0 : 1, mp = r() < 0.5, me = r() < 0.5, norte = r() < 0.5;
   let {puerta, ...pas} = structuredClone(PASILLOS[pv]), pel = structuredClone(PELEAS[ev]); // copias: el juego no toca las tablas

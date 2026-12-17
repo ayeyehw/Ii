@@ -40,7 +40,7 @@ export function escalaPiso(piso) {
 // El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
-  if (maz === 'guarida' && n >= 1 && n <= 3) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1, 2 y 3 van por piezas
+  if (maz === 'guarida' && n >= 1 && n <= 4) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1, 2 y 3 van por piezas y el 4 es el Coloso
   return generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
 }
 

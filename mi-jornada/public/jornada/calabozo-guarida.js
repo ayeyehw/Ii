@@ -464,3 +464,40 @@ export function dibujarGolem(ctx, img, j, t) {
   } else { const [sx, sy, sw, sh] = q; ctx.drawImage(img, sx, sy, sw, sh, -GOLEM_PIE[0], -GOLEM_PIE[1], sw, sh); }
   ctx.restore();
 }
+
+// ---------- el Coloso (CrossCode, ver calabozo/guarida/LEEME.md): jefe de la Guarida larga ----------
+// El cuerpo armado se dibuja con su esquina de arriba en (j.cx - 205, j.baja - 90): empotrado en la pared del fondo.
+export const COLOSO = {cuerpo: [0, 1107, 410, 320], puno: [367, 330, 65, 57], palma: [624, 419, 77, 86], dedo: [443, 541, 77, 65], vert: [828, 157, 34, 143]};
+export const COLOSO_MS = {piensa: 1100, apunta: 900, cae: 120, suelo: 1300, vuelve: 500, aviso: 900, barre: 1000, mira: 700, agacha: 4000};
+const FASE_COL = ['#ff7a2a', '#c8a070', '#b070ff', '#5fe0a0'];
+export function dibujarColoso(ctx, img, j, t) {
+  if (!img) return;
+  const [sx, sy, sw, sh] = COLOSO.cuerpo, x = Math.round(j.cx - sw / 2), y = Math.round(j.baja || 0) - 90 + Math.round(Math.sin(t / 700) * 2);
+  ctx.save();
+  if (j.muerto) ctx.globalAlpha = Math.max(0, 1 - (t - j.muerto) / 1500);
+  if (j.hurt && t - j.hurt < 90 && j.st === 'agacha') ctx.filter = 'brightness(1.8)';
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, sw, sh);
+  ctx.filter = 'none';
+  if (j.brillaVert > t) { const [vx, vy, vw, vh] = COLOSO.vert; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t / 60); ctx.drawImage(img, vx, vy, vw, vh, x + 205 - vw / 2, y + 120, vw, vh); }
+  ctx.restore();
+}
+// Una mano suelta en (m.x, m.y) (el centro de la mano). forma: puno | palma | dedo.
+export function dibujarMano(ctx, img, m, t) {
+  ctx.save(); ctx.fillStyle = 'rgba(10,8,20,0.3)'; ctx.beginPath(); ctx.ellipse(Math.round(m.x), Math.round(m.sy ?? m.y + 26), 18, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  if (!img) return;
+  const [sx, sy, sw, sh] = COLOSO[m.forma || 'puno'];
+  ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y)); if (m.lado < 0) ctx.scale(-1, 1);
+  if (m.st === 'aturdida') { ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t / 80); ctx.rotate(0.5); }
+  if (m.hurt && t - m.hurt < 90) ctx.filter = 'brightness(2)';
+  ctx.drawImage(img, sx, sy, sw, sh, -Math.round(sw / 2), -Math.round(sh / 2), sw, sh);
+  ctx.restore();
+}
+// Los avisos en el suelo: la sombra del puño, la fila de la palma y la línea del dedo. fase = color de la fase.
+export function avisoMano(ctx, m, t, fase, X0, X1) {
+  const e = t - m.t, col = FASE_COL[fase % 4], bl = Math.floor(e / 60) % 2;
+  ctx.save();
+  if (m.st === 'apunta') { const k = Math.min(1, e / COLOSO_MS.apunta), r = 8 + 18 * k; ctx.fillStyle = `rgba(20,6,30,${(0.15 + 0.35 * k).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(m.tx, m.ty, r, r * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = k > 0.75 && bl ? '#fff' : col; ctx.stroke(); }
+  if (m.st === 'aviso') { const k = Math.min(1, e / COLOSO_MS.aviso); ctx.fillStyle = `rgba(255,60,40,${(0.08 + 0.16 * k).toFixed(2)})`; ctx.fillRect(X0, m.fila - 16, X1 - X0, 32); ctx.fillStyle = k > 0.75 && bl ? '#fff' : col; ctx.fillRect(X0, m.fila - 16, X1 - X0, 2); ctx.fillRect(X0, m.fila + 14, X1 - X0, 2); }
+  if (m.st === 'mira') { const k = Math.min(1, e / COLOSO_MS.mira); ctx.translate(m.x, m.y); ctx.rotate(m.a); ctx.fillStyle = k > 0.75 && bl ? '#fff' : col; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.fillRect(0, -1, 420 * k, 3); }
+  ctx.restore();
+}

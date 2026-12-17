@@ -49,12 +49,13 @@ test('tramo 1: trampas y pilares dentro del suelo; trampas, pilares y fogata lej
     }
   }
 });
-test('piso 21 es el tramo 1, el 22 el tramo 2, el 23 el tramo 3; el 24 sigue como hoy', () => {
+test('piso 21 es el tramo 1, el 22 el tramo 2, el 23 el tramo 3 y el 24 el Coloso', () => {
   for (const s of [1, 77, 4242]) {
     assert.deepEqual(generarPiso(s, 21), tramoGuarida(semillaPiso(s, 21), 1));
     assert.deepEqual(generarPiso(s, 22), tramoGuarida(semillaPiso(s, 22), 2));
     assert.deepEqual(generarPiso(s, 23), tramoGuarida(semillaPiso(s, 23), 3));
-    assert.equal(generarPiso(s, 24).larga, undefined);
+    const m = generarPiso(s, 24); assert.deepEqual(m, tramoGuarida(semillaPiso(s, 24), 4));
+    assert.deepEqual(m.salas.map((x) => x.tipo), ['entrada', 'jefe']); assert.equal(m.jefe, 1); assert.ok(m.salas[1].coloso && m.salas[1].w === 576 && m.salas[1].h === 448);
   }
 });
 test('minPiso del tramo 1: la pelea, un mínimo por grupo dormido y la Flor', () => {
