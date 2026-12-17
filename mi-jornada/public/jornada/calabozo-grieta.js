@@ -36,6 +36,15 @@ PIEZAS.taller = {
   suelo: [[355, 531, 30, 29], [403, 499, 30, 30], [222, 430, 9, 9]], // escotilla, rejilla y un perno
   pilar: [[466, 335, 16, 67], [163, 388, 13, 45], [498, 367, 16, 35]], // tubo de luz, planta, tubo corto
 };
+// Las Fraguas (CrossCode, Páramo Bermellón, hoja calabozo/grieta/fraguas.png sin tocar): roca rosada, muro de brasa.
+MUNDOS.fraguas = {nombre: 'Las Fraguas', luz: '#ffb0a0', negro: '#1a0610', borde: '#4a1224', filo: '#ff4f8a',
+  muro: [[8, '#1a0610'], [3, '#4a1224'], [2, '#ff4f8a'], [14, '#6e1e36'], [3, '#a8385a'], [10, '#4a1224'], [8, '#2a0a18']], junta: ['#8c2a44', 30, 13, 14]};
+PIEZAS.fraguas = {
+  piso: [[32, 0, 16, 16], [128, 0, 16, 16]], // roca rosada lisa (la segunda con piedritas, de vez en cuando)
+  fondo: [[96, 241, 31, 22], [98, 266, 26, 20], [272, 230, 16, 58]], // peñascos y la torre de brasa
+  suelo: [[289, 240, 11, 13], [339, 243, 8, 10], [353, 245, 9, 10], [359, 254, 9, 11], [131, 242, 17, 13], [155, 241, 17, 14]], // grietas con brasa y piedras
+  pilar: [[272, 230, 16, 58]], // torre de brasa
+};
 const azarDe = (n) => { let a = (n >>> 0) || 1; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 
 // Fondo de una sala: piso, muro de arriba, bordes, adornos y las lenguas de piso de las puertas. sal = {n, s, e, o} (las que hay).
