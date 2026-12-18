@@ -11,10 +11,10 @@ const CAL = [['Buena', 'oro', 'Sale como siempre'], ['Excelente', 'menta', '+1 a
 const TINTA = K.tinta, SUAVE = '#8a6a52', ORO = K.oro[2];
 const RUNAS = [54, 59, 64, 69], ZONA = [0.30, 0.48], CENTRO = 0.39;
 const LECCION = {
-  verter: ['Primero, el metal.', 'Mantén apretado para llenar el molde', 'y suelta cuando brillen las 4 runas.'],
-  templar: ['Ahora, el temple.', 'El molde se enfría solo: tócalo justo', 'cuando esté rojo cereza, entre las marcas.'],
-  martillo: ['Por último, el martillo.', 'Golpea cuando el anillo se cierre.', 'Son tres golpes.'],
-  fin: ['Mientras mejor el colado, mejor', 'sale la pieza: Buena, Excelente o Rara.', 'El material se gasta igual.'],
+  verter: ['Primero, el metal.', 'Mantén apretado para llenar', 'el molde, y suelta cuando', 'brillen las 4 runas.'],
+  templar: ['Ahora, el temple.', 'El molde se enfría solo.', 'Tócalo cuando esté rojo', 'cereza, entre las marcas.'],
+  martillo: ['Por último, el martillo.', 'Golpea cuando el anillo', 'se cierre. Son tres golpes.'],
+  fin: ['Mientras mejor el colado,', 'mejor sale la pieza: Buena,', 'Excelente o Rara. El', 'material se gasta igual.'],
 };
 const CAL_STOPS = [[1, [255, 244, 200]], [0.75, [255, 176, 64]], [0.55, [255, 106, 26]], [0.39, [200, 30, 40]], [0.2, [90, 20, 20]], [0, [26, 8, 8]]];
 function calor(h) { for (let i = 0; i < CAL_STOPS.length - 1; i++) { const [a, ca] = CAL_STOPS[i], [b, cb] = CAL_STOPS[i + 1]; if (h <= a && h >= b) { const t = (a - h) / (a - b); return ca.map((v, j) => Math.round(v + (cb[j] - v) * t)); } } return h > 1 ? CAL_STOPS[0][1] : [26, 8, 8]; }
@@ -48,8 +48,9 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null
   medir(); addEventListener('resize', medir);
   let A = null, P = null, blanco = null, raf = 0, held = false, last = performance.now(), avisado = false;
   let iw = pieza?.width || 16, ih = pieza?.height || 16, lado = Math.max(iw, ih);
-  let tuto = false; try { tuto = localStorage.getItem(TUTO) !== '1'; } catch {}
-  const S = {fase: 'intro', f: 1, runas: 0, derrame: 0, temple: null, golpes: [], beat: 0, bt: -0.6, ham: -1, shake: 0, parts: [], msg: '', msgT: 0, heat: 1, t: 0, cal: null, yaVertio: false, leccion: null, vistas: new Set()};
+  // el tutorial sale una sola vez por paso: lo ya visto se guarda aunque se cierre a la mitad
+  let tuto = false, yaVistas = []; try { const v = localStorage.getItem(TUTO); tuto = v !== '1'; yaVistas = tuto && v ? JSON.parse(v) : []; } catch {}
+  const S = {fase: 'intro', f: 1, runas: 0, derrame: 0, temple: null, golpes: [], beat: 0, bt: -0.6, ham: -1, shake: 0, parts: [], msg: '', msgT: 0, heat: 1, t: 0, cal: null, yaVertio: false, leccion: null, vistas: new Set(Array.isArray(yaVistas) ? yaVistas : [])};
 
   // ---------- sonido (provisorio, sintetizado) ----------
   let AC = null, M = null, NB = null, pourG = null, fireG = null;
@@ -169,7 +170,7 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, retrato = null
   function chispas(x0, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 30 + Math.random() * 70; S.parts.push({x: x0, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, gr: 140, v: 0.3 + Math.random() * 0.5, c: col || (Math.random() < 0.5 ? '#ffd27a' : '#fff1c4')}); } }
 
   // ---------- lógica ----------
-  function aprender(fase) { if (tuto && !S.vistas.has(fase)) { S.vistas.add(fase); S.leccion = fase; held = false; if (AC) vertido(false); } }
+  function aprender(fase) { if (tuto && !S.vistas.has(fase)) { S.vistas.add(fase); try { localStorage.setItem(TUTO, S.vistas.size >= Object.keys(LECCION).length ? '1' : JSON.stringify([...S.vistas])); } catch {} S.leccion = fase; held = false; if (AC) vertido(false); } }
   function avanzar(f0, f1) {
     if (cruza(f0, f1, 104)) sfx('click', 0.4, 0.6);
     if (cruza(f0, f1, 121)) { siseo(1.9, 0.4); sfx('golpe2', 0.6, 0.8); S.shake = 3; }

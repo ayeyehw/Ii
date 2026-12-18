@@ -18,7 +18,7 @@ import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala,
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=3';
-import {abrirColado} from './plaza-colado.js?v=6';
+import {abrirColado} from './plaza-colado.js?v=7';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
