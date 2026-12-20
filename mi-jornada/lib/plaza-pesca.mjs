@@ -54,7 +54,7 @@ export const CANAS = [
 export const CANA = Object.fromEntries(CANAS.map((c) => [c.k, c]));
 export const PESCA_DIA = 300; // monedas por día que paga la pescadera (después, ya no compra hasta mañana)
 export const CESTA = 24; // cuántos espíritus caben en la cesta
-export const PESCADERA = {x: 566, y: 354, r: 36}; // su puesto, junto al estanque (dónde está y qué tan cerca hay que llegar)
+export const PESCADERA = {x: 566, y: 348, r: 36}; // su puesto, junto al estanque (dónde está y qué tan cerca hay que llegar)
 export const MUELLE = {x: 503, y: 320, r: 22}; // la punta del muelle (pies) en la Fragua del Portón
 // Dónde cae la boya según la fuerza del lanzamiento (todos la ven en el mismo lugar).
 export const boyaDe = (fuerza) => { const f = Math.max(0, Math.min(1, +fuerza || 0)); return [Math.round(MUELLE.x - 8 - f * 20), Math.round(MUELLE.y - 16 - f * 26)]; };

@@ -2,8 +2,8 @@
 // los espíritus que nadan en él) y la pesca, que se juega como en Fisch: lanzar (mantener y soltar), agitar (tocar los
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
-import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=2';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=2';
+import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=3';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=3';
 // el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
 const TALLA = [70, 74, 92, 116, 150];
 
@@ -14,9 +14,9 @@ let listo = null;
 export function init(d) {
   try { cargarFuentes(); } catch {}
   dep = d;
-  listo ||= Promise.all([cargar('./plaza/fragua.png?v=2'), fetch('./plaza/fragua.json?v=2').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=2'), fetch('./plaza/pesca.json?v=2').then((r) => r.json()).catch(() => null)])
+  listo ||= Promise.all([cargar('./plaza/fragua.png?v=3'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=2'), fetch('./plaza/pesca.json?v=2').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
-      G.fr = a; G.frM = b; G.pe = c; G.peM = e;
+      G.fr = a; G.frM = b; G.pe = c; G.peM = e; cargar('./plaza/agua-fragua.png?v=1').then((w) => { G.agua = w; });
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
         const s = document.createElement('canvas'); s.width = c.width; s.height = c.height; const x = s.getContext('2d');
         x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a3226'; x.fillRect(0, 0, s.width, s.height); G.sil = s;
@@ -56,6 +56,23 @@ function espiritu(ctx, k, v, fr, x, y, {esc = 1, flip = false, alfa = 1, silueta
 const NADAN = []; // los que se ven nadar bajo el agua (cambian según lo que pica ahora)
 let nadanAt = 0, saltoAt = 0, salto = null;
 const ONDAS = [];
+const escNada = (k) => Math.min(1, 28 / anchoDe(k)); // bajo el agua se ven más chicos (los grandes no caben)
+const CAJA_AGUA = [ESTANQUE.x - ESTANQUE.rx - 4, ESTANQUE.y - ESTANQUE.ry - 6, ESTANQUE.rx * 2 + 8, ESTANQUE.ry * 2 + 12];
+let bajo = null;
+function nadadores(ctx, t) {
+  const [bx, by, bw, bh] = CAJA_AGUA.map(Math.round);
+  if (!bajo) { bajo = document.createElement('canvas'); bajo.width = bw; bajo.height = bh; }
+  const b = bajo.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, bw, bh); b.imageSmoothingEnabled = false;
+  b.translate(-bx, -by);
+  for (const n of NADAN) { const p = posNadador(n, t); espiritu(b, n.k, '', Math.floor(t / 160 + n.ph * 3), p.x, p.y + 1, {flip: p.flip, esc: escNada(n.k)}); }
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(16,48,88,.5)'; b.fillRect(0, 0, bw, bh); // el color del agua encima
+  b.globalCompositeOperation = 'destination-in'; if (G.agua) b.drawImage(G.agua, bx, by, bw, bh, 0, 0, bw, bh); // solo donde hay agua
+  b.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.globalAlpha = 0.72; ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < bh; y++) { const dx = Math.round(Math.sin((by + y) / 3 + t / 260) * 0.7); ctx.drawImage(bajo, 0, y, bw, 1, bx + dx, by + y, bw, 1); } // la ondita del agua
+  ctx.restore();
+}
 function elegirNadadores(now) {
   const c = ahora(now), lista = ESPIRITUS.filter((e) => pica(e, c) && e.r <= 2);
   NADAN.length = 0;
@@ -75,12 +92,8 @@ export function suelo(ctx, t) {
     const k = (Math.sin(t / (700 + i * 37) + i * 2) + 1) / 2; if (k < 0.35) continue;
     ctx.fillStyle = `rgba(150,210,255,${0.18 + k * 0.32})`; ctx.fillRect(Math.round(x), Math.round(y), 1 + Math.round(k * 3), 1);
   }
-  // los espíritus bajo el agua (borrosos y azulados) y su luz
-  for (const n of NADAN) {
-    const p = posNadador(n, t), fr = Math.floor(t / 160 + n.ph * 3);
-    ctx.globalAlpha = 0.55; espiritu(ctx, n.k, '', fr, p.x, p.y, {flip: p.flip});
-    ctx.globalAlpha = 1;
-  }
+  // los espíritus bajo el agua: azulados, ondulando, y solo dentro del agua que se ve (no bajo el muelle ni la terraza)
+  nadadores(ctx, t);
   // ondas: las del salto, las de la boya y las que salen solas
   if (Math.random() < 0.012) ONDAS.push({x: ESTANQUE.x + (Math.random() - 0.5) * ESTANQUE.rx * 1.3, y: ESTANQUE.y + (Math.random() - 0.5) * ESTANQUE.ry * 1.2, t0: t, r: 6});
   for (let i = ONDAS.length - 1; i >= 0; i--) {
@@ -101,7 +114,7 @@ function dibujarSalto(ctx, t) {
   if (k >= 1) { ONDAS.push({x: salto.x + salto.dx, y: salto.y, t0: t, r: 9}); chapuzon(salto.x + salto.dx, salto.y, 8); salto = null; return; }
   if (k < 0.05 && !salto.ola) { salto.ola = 1; ONDAS.push({x: salto.x, y: salto.y, t0: t, r: 7}); chapuzon(salto.x, salto.y, 5); }
   const x = salto.x + salto.dx * k, y = salto.y - Math.sin(k * Math.PI) * 16;
-  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((k - 0.5) * (salto.dx > 0 ? 1.4 : -1.4)); espiritu(ctx, salto.k, '', Math.floor(t / 90), 0, 0, {flip: salto.dx < 0}); ctx.restore();
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((k - 0.5) * (salto.dx > 0 ? 1.4 : -1.4)); espiritu(ctx, salto.k, '', Math.floor(t / 90), 0, 0, {flip: salto.dx < 0, esc: escNada(salto.k)}); ctx.restore();
 }
 const GOTAS = [];
 function chapuzon(x, y, n) {
@@ -159,7 +172,9 @@ export function luz(ctx, t, noche) {
   brilla(HORNO.x, HORNO.y, 22 * fl, '255,200,120', 0.35 + 0.15 * noche, 1);
   for (const [x, y] of FAROLES) { const f = 0.85 + 0.15 * Math.sin(t / 130 + x); brilla(x, y - 42, 12 * f, '255,200,130', 0.25 + 0.35 * noche, 1); brilla(x, y - 6, 44 * f, '255,180,100', 0.06 + 0.22 * noche); }
   brilla(ESTANQUE.x, ESTANQUE.y, 110, '80,160,255', 0.05 + 0.12 * noche, 0.5);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(ESTANQUE.x, ESTANQUE.y, ESTANQUE.rx * 0.88, ESTANQUE.ry * 0.86, 0, 0, 7); ctx.clip(); // la luz de los espíritus no sale del agua
   for (const n of NADAN) { const p = posNadador(n, t); brilla(p.x, p.y, 12, BRILLO[n.k] || '200,220,255', 0.12 + 0.3 * noche, 0.6); }
+  ctx.restore();
   brilla(TORII.x, TORII.y - 70, 90, '120,160,255', 0.05 + 0.08 * noche, 1);
   brilla(PESCADERA.x + 25, PESCADERA.y - 35, 26 * fl, '255,150,80', 0.18 + 0.3 * noche, 1); // el farol de papel del puesto
   brilla(PESCADERA.x, PESCADERA.y - 22, 30, '150,200,255', 0.06 + 0.12 * noche, 0.5); // los espíritus de los canastos

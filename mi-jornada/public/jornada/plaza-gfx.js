@@ -2,10 +2,11 @@
 export const FONT = '"Pixelify", ui-monospace, monospace';
 const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
 export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, itemArt: null};
+const SUELO_V = {fragua: 7}; // suelos que cambiaron después (para que no se quede el viejo guardado)
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
   [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=6'), fetch('./plaza/objetos.json?v=6').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
-  await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=6`); }));
+  await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=${SUELO_V[m] || 6}`); }));
 }
 export const frame = (key) => G.A?.frames[key];
 // 'item_<plantilla>': si no está en el atlas, se busca su ícono en la hoja de objetos (centrado en 16x16).

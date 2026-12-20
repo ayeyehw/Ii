@@ -9,6 +9,7 @@ export const BRUNI = {x: 164, y: 272}; // el herrero, frente a su fragua (yunque
 export const ESTANQUE = {x: 506, y: 300, rx: 84, ry: 40};
 export const MUELLE_RECT = [493, 314, 21, 38]; // x, y, ancho, alto: las tablas del muelle (se pisan aunque estén sobre el agua)
 export const TORII = {x: 320, y: 178};
+export const TABLADO = [514, 326, 92, 34]; // la terraza de madera del puesto de La del velo (entra un poco sobre el agua)
 // Adornos con profundidad: [clave del arte, x, y (el pie)]. El arte sale de plaza/fragua.png (+ fragua.json).
 export const DECOR = [
   ['bambuG', 46, 96], ['bambuG', 132, 82], ['bambuG', 214, 92], ['bambuG', 430, 90], ['bambuG', 520, 76],
@@ -18,7 +19,7 @@ export const DECOR = [
   ['pila', 88, 286], ['cajonCobre', 228, 262], ['cajonLuna', 246, 272], ['lena', 52, 258], ['molde', 198, 284], ['molde2', 210, 290],
   ['farol', 272, 236], ['farol', 368, 236], ['farol', 286, 334], ['farol', 356, 334],
   ['baranda', 452, 232], ['baranda', 532, 232],
-  ['roca', 612, 330], ['puesto', PESCADERA.x, PESCADERA.y], ['piedra1', 414, 352], ['piedra2', 262, 340],
+  ['roca', 612, 330], ['puesto', PESCADERA.x, PESCADERA.y], ['barril', 602, 358], ['cajonHielo', 532, 359], ['piedra1', 414, 352], ['piedra2', 262, 340],
   ['bambu1', 236, 380], ['bambu2', 256, 386], ['bambu3', 400, 384], ['bambu1', 14, 316], ['bambu2', 624, 290],
   ['arbusto', 50, 386], ['arbusto', 140, 392], ['arbusto', 540, 398], ['arbusto', 628, 384],
 ];
@@ -41,6 +42,8 @@ const MUROS = [
   [578, 314, 62, 18], [400, 342, 28, 12], [250, 330, 24, 12], // rocas
   [596, 226, 44, 26], // el tronco del árbol grande
   [PESCADERA.x - 29, PESCADERA.y - 12, 58, 12], // el puesto de la pescadera
+  [594, 350, 16, 8], [522, 353, 21, 6], // el barril y el cajón de hielo
+  [PESCADERA.x - 29, 326, 58, 10], // detrás del puesto no se pasa
 ];
 const enRect = (x, y, [rx, ry, rw, rh]) => x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 export function enAgua(x, y) {
@@ -49,6 +52,7 @@ export function enAgua(x, y) {
 }
 export function pisableFragua(x, y) {
   if (enRect(x, y, MUELLE_RECT)) return true;
+  if (enRect(x, y, TABLADO)) return !MUROS.some((r) => enRect(x, y, r));
   if (enAgua(x, y)) return false;
   return !MUROS.some((r) => enRect(x, y, r));
 }
