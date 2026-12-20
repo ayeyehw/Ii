@@ -23,3 +23,5 @@ Reemplazo pendiente: hx366 a hx380 (15 íconos).
 `python3 -I art/armas/propias.py <carpeta>` saca cada una y la lámina `propias.png`; sus íconos están en `objetos.png` como
 `ap_<familia>_<mineral>`. Los datos (nombre, calidad, estadísticas, receta de Bruni) están en `lib/plaza-armas-propias.mjs`.
 `detalladas.py` fueron las tres muestras aprobadas; `bases.py`, la primera propuesta a 16 px (rechazada por simple).
+En la mano se usa `public/jornada/plaza/armas-mano.png`: `python3 -I art/armas/propias.py <carpeta> 22` (las mismas formas a 22 px,
+con las bandas de luz ensanchadas para que sigan midiendo un pixel). El puño de cada familia está en `PUNO_PROPIA` (plaza-armas-fx.js).

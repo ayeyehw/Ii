@@ -15,7 +15,7 @@ import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
-import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
+import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=6';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=4';
@@ -2133,6 +2133,12 @@ function iconoHerr(tipo, nivel) {
   if (HERR_IMG.complete) pinta(); else HERR_IMG.addEventListener('load', pinta, {once: true});
   return c;
 }
+// Las armas propias en la mano salen de su hoja chica (art/armas/propias.py a 22 px): columnas = familia, filas = mineral.
+const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=1'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
+function frManoPropia(id) {
+  const [, f, m] = String(id).split('_'), i = MANO_FAM.indexOf(f), j = MANO_MIN.indexOf(m);
+  return i >= 0 && j >= 0 && MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [i * 22, j * 22, 22, 22] : null;
+}
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
 function drawArmaMano(p, t, x, big, sw, flip) {
   const w = p.weapon, fam = FAM[w.fam] ? w.fam : 'espada', tpl = TEMPLATES[w.k], o = tpl?.icon && G.objMap?.[tpl.icon];
@@ -2144,7 +2150,9 @@ function drawArmaMano(p, t, x, big, sw, flip) {
   const swing = sw < 220 && !prep ? (tipo === 'corte' ? ((p.combo === 1 ? 1 : -1) * (1 - 2 * k) * 1.1) : tipo === 'giro' ? k * Math.PI * 2 : 0) : prep ? -0.9 : 0;
   const empuje = tipo === 'estocada' && sw < 180 ? Math.sin(sw / 180 * Math.PI) * 6 : 0;
   const hx = x + ((Math.cos(a) < 0 ? -4 : 4) + Math.cos(a) * (2 + empuje)) * big, hy = p.y - 6 * big + Math.sin(a) * 2 * big; // en la mano, al costado
-  if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t});
+  const mano = tpl?.propia && frManoPropia(tpl.id);
+  if (mano) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: MANO_ARMAS, fr: mano, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t, propia: true});
+  else if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t});
   else { ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(a + Math.PI / 4 + swing); drawFrame(ctx, 'item_espada', -4, -14, false, big * 0.85); ctx.restore(); }
 }
 function drawChick(c, t) {

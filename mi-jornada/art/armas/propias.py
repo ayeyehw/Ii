@@ -2,10 +2,13 @@
 # las vetas. 32x32, apuntando arriba a la derecha como las armas de las mazmorras. Mismo método que detalladas.py: piezas a lo
 # largo del arma (a) y de lado (b), luz desde arriba a la izquierda (b<0 es el lado claro), siete tonos por material con el
 # matiz corrido y contorno del tono más oscuro. Obsidiana y lunar llevan detalles propios.
-# Uso: python3 -I propias.py <carpeta>   (saca <familia>_<mineral>.png y la lámina propias.png)
+# Uso: python3 -I propias.py <carpeta> [lado]   (saca <familia>_<mineral>.png y la lámina propias.png)
+#   lado 32 (ícono, por defecto) o más chico para la mano: las mismas formas muestreadas con menos pixeles; las bandas de luz,
+#   filo y canaleta se ensanchan para seguir midiendo un pixel.
 import sys, os, math
 from PIL import Image
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
+S = int(sys.argv[2]) if len(sys.argv) > 2 else 32; F = S / 32; K = 1 / F  # K: cuánto se ensancha una banda de un pixel
 hx = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 RAMPAS = {k: [hx(c) for c in v] for k, v in {
   'cobre': ['#22100a', '#56240f', '#8a3f1e', '#b85a28', '#de7d3a', '#f4a865', '#ffe0b8'],
@@ -31,9 +34,9 @@ MIN = {
   'obsidiana': dict(metal='obsidiana', gema='brasa', mango='nocturno', aro='oro', env='nocturno'),
   'lunar': dict(metal='lunar', gema='lunar', mango='nocturno', aro='plata', env='nocturno'),
 }
-S = 32; G = (3.5, 28.5)
+G = (3.5 * F, S - 3.5 * F)
 u = (math.sqrt(0.5), -math.sqrt(0.5)); n = (math.sqrt(0.5), math.sqrt(0.5))
-def ab(x, y): vx, vy = x + 0.5 - G[0], y + 0.5 - G[1]; return vx * u[0] + vy * u[1], vx * n[0] + vy * n[1]
+def ab(x, y): vx, vy = (x + 0.5 - G[0]) / F, (y + 0.5 - G[1]) / F; return vx * u[0] + vy * u[1], vx * n[0] + vy * n[1]
 def tono(v): return max(1, min(6, int(round(v * 6))))
 def luz(b, w, base=0.55, k=0.32): return base - k * (b / max(w, 0.1))
 class Lienzo:
@@ -53,7 +56,7 @@ class Lienzo:
                 v = [ref[(x + dx, y + dy)][0] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + dx, y + dy) in ref]
                 v = [m for m in v if m != 'cuerda']
                 if v: px[x, y] = (*RAMPAS[max(set(v), key=v.count)][0], 255)
-        for (x, y) in destellos:
+        for (x, y) in [(int(x * F), int(y * F)) for x, y in destellos]:
             for dx, dy, k in ((0, 0, 6), (1, 0, 5), (-1, 0, 5), (0, 1, 5), (0, -1, 5)):
                 if 0 <= x + dx < S and 0 <= y + dy < S and px[x + dx, y + dy][3] == 0: px[x + dx, y + dy] = (*RAMPAS[mat_dest][k], 255)
         return im
@@ -61,7 +64,7 @@ def mango(L, a0, a1, m, ancho=1.2, aros=(), envuelto=None, aro=None):
     def f(a, b):
         if not (a0 <= a <= a1 and abs(b) <= ancho): return None
         for ar in aros:
-            if abs(a - ar) < 0.7: return (aro or m['aro'], luz(b, ancho, 0.65, 0.3))
+            if abs(a - ar) < 0.7 * K: return (aro or m['aro'], luz(b, ancho, 0.65, 0.3))
         if envuelto and int((a - a0) / 1.4) % 2 == 0: return (envuelto, luz(b, ancho, 0.5, 0.3))
         return (m['mango'], luz(b, ancho, 0.5, 0.3))
     L.pieza(f)
@@ -75,7 +78,7 @@ def pomo(L, m, r=2.0, c=(-0.6, 0)):
 def linea(L, p, q, ancho, mat, v):  # un trazo recto en coordenadas (a, b)
     def f(a, b):
         dx, dy = q[0] - p[0], q[1] - p[1]; l2 = dx * dx + dy * dy; t = max(0, min(1, ((a - p[0]) * dx + (b - p[1]) * dy) / l2))
-        if math.hypot(a - p[0] - t * dx, b - p[1] - t * dy) <= ancho: return (mat, v if not callable(v) else v(a, b))
+        if math.hypot(a - p[0] - t * dx, b - p[1] - t * dy) <= ancho * K: return (mat, v if not callable(v) else v(a, b))
     L.pieza(f)
 # ---------------- familias ----------------
 def espada(mine):
@@ -85,7 +88,7 @@ def espada(mine):
         ab_ = abs(b)
         if ab_ > (6.2 if lun else 5.6): return None
         c = 7.6 + (ab_ / 5.6) ** 2 * (2.4 if lun else 1.6) * (1 if not lun else -0.2)
-        if abs(a - c) <= 0.85: return (m['aro'] if mine != 'hierro' else M, luz(b, 5.6, 0.6, 0.2) + (0.15 if a < c else -0.05))
+        if abs(a - c) <= 0.85 * K: return (m['aro'] if mine != 'hierro' else M, luz(b, 5.6, 0.6, 0.2) + (0.15 if a < c else -0.05))
         if ab_ > 4.6 and math.hypot(a - (c + 0.4), ab_ - 5.2) < 1.0: return (m['aro'], 0.75)
     L.pieza(guardia)
     def hoja(a, b):
@@ -93,14 +96,14 @@ def espada(mine):
         w = (2.1 if obs else 1.95) if a < 24.5 else (2.1 if obs else 1.95) * (29.6 - a) / 5.1
         diente = obs and b > 0 and int(a / 1.5) % 2 == 0 and 9 < a < 25
         if abs(b) > w + (0.9 if diente else 0): return None
-        if 10 <= a <= 21.5 and abs(b) < 0.5:
+        if 10 <= a <= 21.5 and abs(b) < 0.5 * K:
             if obs: return ('brasa', 3 if int(a) % 2 else 4)                                  # brasa por dentro
             if lun: return ('lunar', 6 if int(a * 1.4) % 3 == 0 else 4)                        # luz que corre por la hoja
             return (m['aro'] if mine != 'cobre' else 'oro', 5) if int(a * 1.4) % 3 == 0 and 11 <= a <= 20 else (M, 1)  # runas grabadas
-        if mine == 'cobre' and a < 12.5 and (int(a * 3) + int(b * 3)) % 5 == 0 and abs(b) < w - 0.7: return ('verdin', 0.55)
+        if mine == 'cobre' and a < 12.5 and (int(a * 3) + int(b * 3)) % 5 == 0 and abs(b) < w - 0.7 * K: return ('verdin', 0.55)
         if mine == 'hierro' and 13 < a < 18 and b > 0.6 and (int(a * 2) + int(b * 2)) % 4 == 0: return ('oxido', 0.5)  # una mancha de óxido
-        if b < 0 and abs(b) > w - 0.7: return (M, 0.97)
-        if b > 0 and abs(b) > w - 0.7: return (M, 0.35)
+        if b < 0 and abs(b) > w - 0.7 * K: return (M, 0.97)
+        if b > 0 and abs(b) > w - 0.7 * K: return (M, 0.35)
         return (M, luz(b, w, 0.62, 0.22) + (a - 8) / 22 * 0.1)
     L.pieza(hoja); gema(L, (8.2, 0), 1.0, m['gema'])
     return L.imagen(destellos=((28, 2), (20, 4)) if lun else ())
@@ -115,8 +118,8 @@ def lanza(mine):
         t = (a - 21) / 9.5; w = 2.8 * math.sin(math.pi * min(1, t * 1.05)) ** 0.8
         if obs and 22 < a < 26 and abs(b) < w + 1.4 and int(a) % 2 == 0: w += 1.2                 # púas laterales
         if abs(b) > w: return None
-        if abs(b) < 0.45 and a < 28: return (M, 0.95 if not obs else 0.7) if not obs else ('brasa', 4)  # el nervio
-        if b < 0 and abs(b) > w - 0.7: return (M, 0.97)
+        if abs(b) < 0.45 * K and a < 28: return (M, 0.95 if not obs else 0.7) if not obs else ('brasa', 4)  # el nervio
+        if b < 0 and abs(b) > w - 0.7 * K: return (M, 0.97)
         return (M, luz(b, w, 0.6, 0.25))
     L.pieza(punta)
     if lun:  # alas de medialuna en la base de la punta
@@ -130,7 +133,7 @@ def martillo(mine):
         if not (17.6 <= a <= 26.4): return None
         top = -6.6 - (1.6 if obs and int((a - 17) / 1.8) % 2 == 0 else 0)
         if b < top or b > 6.6: return None
-        if (abs(a - 17.8) < 0.6 or abs(a - 26.2) < 0.6) and b > -6.8: return (m['aro'] if mine != 'hierro' else 'hierro', luz(b, 7, 0.62, 0.2) + (0.1 if mine == 'hierro' else 0))  # bordes
+        if (abs(a - 17.8) < 0.6 * K or abs(a - 26.2) < 0.6 * K) and b > -6.8: return (m['aro'] if mine != 'hierro' else 'hierro', luz(b, 7, 0.62, 0.2) + (0.1 if mine == 'hierro' else 0))  # bordes
         if obs:
             if abs(a - 22 - 0.35 * b) < 0.5 and -6 < b < 5.5: return ('brasa', 0.75 - 0.1 * (b / 6))
             if abs(a - 20 + 0.2 * b) < 0.45 and -3 < b < 4: return ('brasa', 0.6)
@@ -146,12 +149,12 @@ def martillo(mine):
 def arco(mine):
     m = MIN[mine]; M = m['metal']; L = Lienzo(); obs, lun = mine == 'obsidiana', mine == 'lunar'
     am, half, k = 15.5, 13.5, 6.2
-    linea(L, (am - half + 0.4, 0.2), (am + half - 0.4, 0.2), 0.42, 'cuerda' if not (obs or lun) else ('brasa' if obs else 'lunar'), 4 if not lun else 6)  # la cuerda
+    linea(L, (am - half + 0.4, 0.2), (am + half - 0.4, 0.2), 0.42 * K, 'cuerda' if not (obs or lun) else ('brasa' if obs else 'lunar'), 4 if not lun else 6)  # la cuerda
     def brazo(a, b):
         t = (a - am) / half
         if abs(t) > 1: return None
         c = -k * (1 - t * t); g = 1.15 if abs(t) < 0.75 else 1.15 * (1 - (abs(t) - 0.75) * 2.2)
-        if abs(b - c) > max(0.5, g): return None
+        if abs(b - c) > max(0.5 * K, g): return None
         mat = (M if (abs(t) > 0.62 or obs or lun) else m['mango'])                  # madera al medio, metal en las puntas
         if abs(t) < 0.12: return (m['env'] if not lun else 'plata', luz(b - c, 1.2, 0.55, 0.3))  # el puño
         if not (obs or lun) and abs(abs(t) - 0.62) < 0.05: return (m['aro'], 0.8)
@@ -171,7 +174,7 @@ def ballesta(mine):
     def arcos(a, b):  # el arco atravesado, combado hacia adelante
         if abs(b) > 7.2: return None
         c = 16.6 + 1.6 * (1 - (b / 7.2) ** 2)
-        if abs(a - c) <= 0.85: return (M, luz(b, 7, 0.62, 0.25) + (0.12 if a < c else -0.05))
+        if abs(a - c) <= 0.85 * K: return (M, luz(b, 7, 0.62, 0.25) + (0.12 if a < c else -0.05))
     L.pieza(arcos)
     linea(L, (12.5, 0), (27.5, 0), 0.5, 'madera' if not lun else 'plata', 0.65)         # el virote
     def punta(a, b):

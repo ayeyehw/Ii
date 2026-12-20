@@ -121,16 +121,20 @@ export function dibujarImpacto(ctx, {x, y, estilo, t, dur = 260, zoom: s = 2, ra
 // carga 0–1 tensa el arco; prepara 0–1 hace brillar el arma antes de un golpe fuerte.
 // dónde se agarra cada familia, como fracción de la diagonal del ícono desde el mango (abajo a la izquierda) hasta la punta
 const AGARRE = {espada: 0.2, hacha: 0.22, martillo: 0.22, lanza: 0.38, baston: 0.3, tirador: 0.42, arco: 0.5, puño: 0.5};
-export function dibujarArmaEnMano(ctx, {x, y, a, fam = 'espada', img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0, forja = 0, t = 0}) {
+// Las armas propias (art/armas/propias.py) tienen su propia hoja para la mano (plaza/armas-mano.png, cuadros de 22: las mismas
+// formas dibujadas a menos pixeles) y van a su tamaño, sin achicar; se agarran por el pixel exacto del puño de cada familia; el arco,
+// por el medio de su curva, con la curva hacia adelante.
+const PUNO_PROPIA = {espada: [4, 17], lanza: [7, 14], martillo: [5, 16], arco: [6, 9], tirador: [5, 16], baston: [6, 15]};
+export function dibujarArmaEnMano(ctx, {x, y, a, fam = 'espada', img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0, forja = 0, t = 0, propia = false}) {
   if (!img || !fr) return;
-  const [fx, fy, fw, fh] = fr, esc = s * 0.75 * Math.min(1, 22 / Math.max(fw, fh)); // las armas de 32 px quedan un poco más grandes que las de 16
-  const g = AGARRE[fam] ?? 0.25, gx = -fw * g * esc, gy = -fh * (1 - g) * esc; // el punto de agarre queda en la mano
+  const [fx, fy, fw, fh] = fr, pu = propia && PUNO_PROPIA[fam], esc = pu ? s : s * 0.75 * Math.min(1, 22 / Math.max(fw, fh)); // las armas de 32 px quedan un poco más grandes que las de 16
+  const g = AGARRE[fam] ?? 0.25, gx = pu ? -(pu[0] + 0.5) * esc : -fw * g * esc, gy = pu ? -(pu[1] + 0.5) * esc : -fh * (1 - g) * esc; // el punto de agarre queda en la mano
   ctx.save(); ctx.imageSmoothingEnabled = false;
   ctx.translate(Math.round(x), Math.round(y));
   // los íconos apuntan arriba a la derecha (-45°): se gira hacia a y, mirando a la izquierda, se refleja para que no quede de cabeza
   ctx.rotate(a + swing);
   if (Math.cos(a) < 0) ctx.scale(1, -1);
-  ctx.rotate(fam === 'arco' ? -Math.PI / 4 : Math.PI / 4); // el arco se sostiene cruzado a la línea de tiro
+  ctx.rotate(fam === 'arco' ? (pu ? Math.PI * 0.75 : -Math.PI / 4) : Math.PI / 4); // el arco se sostiene cruzado a la línea de tiro (el propio, con la curva al frente)
   const dib = () => ctx.drawImage(img, fx, fy, fw, fh, gx, gy, fw * esc, fh * esc);
   dib();
   if (forja > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= (forja >= 2 ? 0.45 : 0.25) + 0.15 * Math.sin(t / 180); dib(); }
