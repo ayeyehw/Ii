@@ -641,3 +641,35 @@ test('cargar las Tierras no tarda', () => {
   const ms = Number(execFileSync(process.execPath, ['--input-type=module', '-e', `const t = performance.now(); await import(${JSON.stringify(url)}); console.log(performance.now() - t);`], {encoding: 'utf8'}));
   assert.ok(ms < 600, 'tardó ' + Math.round(ms) + ' ms');
 });
+
+// ---------- minería con punto débil ----------
+import {luzVeta, juzgarGolpe, mineralVeta, cicloVeta, LUZ_CORRE, MISTICAS, esNoche as nocheT, nieblaEn as nieblaT} from '../lib/plaza-tierras.mjs';
+test('veta: la luz recorre la grieta y después descansa; el medio es un golpe justo', () => {
+  const P = cicloVeta('recCobre');
+  assert.equal(luzVeta('recCobre', 0), 0); assert.ok(Math.abs(luzVeta('recCobre', P * LUZ_CORRE / 2) - 0.5) < 1e-9); assert.equal(luzVeta('recCobre', P * 0.9), null);
+  assert.equal(juzgarGolpe('recCobre', 0, P * LUZ_CORRE / 2), 'justo');
+  assert.equal(juzgarGolpe('recCobre', 0, P * LUZ_CORRE * 0.5 + 200), 'justo', 'el golpe tarda en llegar: se perdona un poco');
+  assert.equal(juzgarGolpe('recCobre', 0, P * 0.95), 'destiempo');
+  assert.equal(juzgarGolpe('recCobre', 0, P * LUZ_CORRE * 0.1), 'normal');
+  assert.ok(cicloVeta('recLunar') < P, 'la luz de las místicas corre más rápido');
+  assert.equal(mineralVeta(1, 1, 0), 2); assert.equal(mineralVeta(2, 5, 0), 4, 'hasta dos de premio'); assert.equal(mineralVeta(2, 0, 3), 1); assert.equal(mineralVeta(1, 0, 3), 0);
+});
+test('veta: golpe justo vale doble y suelta más; a destiempo se triza y suelta menos', () => {
+  const {room, p} = entrar(); let now = T0 + 200; core.tick(room, now);
+  const n = RECURSOS_TIERRAS.find((r) => r.k === 'recCobre'), c = room.cosas.get(n.id), P = cicloVeta('recCobre');
+  assert.ok(c && c.f0 !== undefined);
+  p.x = n.x + 10; p.y = n.y; room.sombras.clear();
+  const golpe = (fase) => { c.f0 = ((fase - now) % P + P) % P; const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now); now += 700; return out.find((o) => o.msg.t === 'hit')?.msg.hits.find((h) => h.id === n.id); };
+  c.hp = c.max = 50; const h1 = golpe(P * LUZ_CORRE / 2); assert.equal(h1.justo, 1); const d1 = 50 - c.hp;
+  const antes = c.hp, h2 = golpe(P * LUZ_CORRE * 0.1); assert.ok(!h2.justo && !h2.triz); assert.equal(d1, 2 * (antes - c.hp), 'el justo hace el doble');
+  for (let i = 1; i <= 4; i++) assert.equal(golpe(P * 0.95).triz, Math.min(3, i));
+  assert.equal(c.justos, 1); assert.equal(c.triz, 3);
+});
+test('vetas místicas: solo de noche o cuando la niebla cubre su zona', () => {
+  const dia = T0, noche = T0 + 9 * 3600000; assert.ok(!nocheT(dia) && nocheT(noche));
+  const {room} = entrar(dia); core.tick(room, dia + 100);
+  for (const n of RECURSOS_TIERRAS.filter((r) => MISTICAS.includes(r.k))) assert.equal(room.cosas.has(n.id), zonaDe(n.x, n.y).k === nieblaT(dia + 100), n.id);
+  core.tick(room, noche); for (const n of RECURSOS_TIERRAS.filter((r) => MISTICAS.includes(r.k))) assert.ok(room.cosas.has(n.id), 'de noche: ' + n.id);
+  const out = core.tick(room, dia + 24 * 3600000 + 1000); const va = out.filter((o) => o.msg?.t === 'recVa');
+  assert.ok(va.length > 0 && va.every((o) => MISTICAS.includes(RECURSOS_TIERRAS.find((r) => r.id === o.msg.id).k)), 'con el día se van solo las místicas');
+});

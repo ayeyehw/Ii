@@ -16,7 +16,7 @@ import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
-import {ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {esVetaPD, cicloVeta, juzgarGolpe, mineralVeta, misticaVisible, TRIZ_MAX, ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
@@ -209,7 +209,7 @@ function award(room, owner, tplId, now) {
 const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', msg: {
   t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
-  sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map(pubCosa), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
+  sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map((c) => pubCosa(c, now)), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
   jefe: p.map === JEFE.map ? pubJefe(jefeAhora(room, now), now) : null,
   obel: p.map === 'tierras' ? [...((prof(room, p)?.obel) || p.obel || [])] : undefined,
   zonas: p.map === 'tierras' ? [...((prof(room, p)?.zonas) || p.zonas || [])] : undefined,
@@ -267,7 +267,8 @@ function spawnItem(room, map, k, x, y) {
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
 const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.vuelve ? {vu: 1} : {}), ...(m.elite ? {el: 1} : {})});
-const pubCosa = (c) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {})});
+// pd: en qué punto de su vuelta va la luz de la grieta de una veta (ms), para que el teléfono la dibuje al compás del servidor
+const pubCosa = (c, now) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {}), ...(c.f0 !== undefined && now ? {pd: (now + c.f0) % cicloVeta(c.k)} : {}), ...(c.triz ? {triz: c.triz} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
 const aEl = (room, p, msg) => ({to: 'conn', conn: connOf(room, p), msg});
 const lejosDeTodos = (room, map, pt, r) => pt && inMap(room, map).every((q) => Math.hypot(q.x - pt[0], q.y - pt[1]) > r);
@@ -369,10 +370,15 @@ function tierrasStep(room, now) {
   const out = [], gente = enJuego(room, 'tierras'), T = room.tierras || (room.tierras = {rec: new Map(), luna: false, sig: 0});
   // recursos: todos en su lugar salvo los que alguien sacó y aún no vuelven a crecer
   for (const n of RECURSOS_TIERRAS) {
+    if (!misticaVisible(n.k, n.x, n.y, now)) { // obsidiana y piedra lunar: de noche o con niebla; con el día se hunden
+      if (room.cosas.has(n.id)) { room.cosas.delete(n.id); out.push({to: 'map', map: 'tierras', msg: {t: 'recVa', id: n.id}}); }
+      continue;
+    }
     if (room.cosas.has(n.id) || now < (T.rec.get(n.id) || 0)) continue;
     const c = {id: n.id, map: 'tierras', k: n.k, x: n.x, y: n.y, hp: RECURSOS[n.k].hp, max: RECURSOS[n.k].hp};
+    if (esVetaPD(n.k)) c.f0 = Math.floor(Math.random() * cicloVeta(n.k)); // cada veta con su propio compás
     room.cosas.set(c.id, c); T.rec.delete(n.id);
-    out.push({to: 'map', map: 'tierras', msg: {t: 'cosa', c: pubCosa(c)}});
+    out.push({to: 'map', map: 'tierras', msg: {t: 'cosa', c: pubCosa(c, now)}});
   }
   const bestias = sombrasIn(room, 'tierras');
   // se van las que quedaron lejos de todos (sin aviso de botín: solo se esfuman)
@@ -661,10 +667,13 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
   if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
   const sorpresa = esSombra && o.duerme && !contra; if (sorpresa) dmg *= 2; // pillarla durmiendo: golpe doble
+  // vetas: con la luz en el medio de la grieta es un golpe justo (doble y un mineral más); con la grieta apagada, se triza
+  const pd = !esSombra && esVetaPD(o.k) ? juzgarGolpe(o.k, o.f0 || 0, now) : null;
+  if (pd === 'justo') { dmg *= 2; o.justos = (o.justos || 0) + 1; } else if (pd === 'destiempo') o.triz = Math.min(TRIZ_MAX, (o.triz || 0) + 1);
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {})};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
@@ -689,7 +698,7 @@ function botinMundoPara(room, p, o, now) {
   for (const [x, y] of abanico(o.map, o.x, o.y, b.monedas)) suelta('moneda', x, y);
   if (b.objeto && TEMPLATES[b.objeto]) { const [[x, y]] = abanico(o.map, o.x, o.y, 1); suelta(b.objeto, x, y); }
   if (rec && rec.suelta === 'cristal') { f.cristales = Math.min(9999, (f.cristales || 0) + 1); out.push(aEl(room, p, {t: 'cristal', n: 1, x: de[0], y: de[1]}), meMsg(room, p, 'conn')); }
-  else if (rec && TEMPLATES[rec.suelta]) { const n = rec.n[0] + Math.floor(Math.random() * (rec.n[1] - rec.n[0] + 1)); for (const [x, y] of abanico(o.map, o.x, o.y, n)) suelta(rec.suelta, x, y); }
+  else if (rec && TEMPLATES[rec.suelta]) { let n = rec.n[0] + Math.floor(Math.random() * (rec.n[1] - rec.n[0] + 1)); if (esVetaPD(o.k)) n = mineralVeta(n, o.justos, o.triz); for (const [x, y] of abanico(o.map, o.x, o.y, n)) suelta(rec.suelta, x, y); }
   out.push(...darXp(room, p, b.xp, now));
   const k = room.sombras.has(o.id) || SOMBRAS[o.k] ? 'sombras' : o.k === 'cofre' ? 'cofre' : rec ? 'recoger' : 'romper';
   out.push(...progreso(room, p, k, 1, now));

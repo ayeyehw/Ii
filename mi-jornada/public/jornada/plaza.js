@@ -32,7 +32,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c35';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=48';
+import * as TZ from './plaza-tierras.js?v=49';
 import * as MASC from './plaza-mascotas.js?v=7';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
@@ -182,6 +182,7 @@ function onMsg(m) {
     case 'sombras': for (const [id, x, y] of m.l) { const o = S.sombras.get(id); if (o) { o.tx = x; o.ty = y; } } break;
     case 'cosa': addCosa(m.c, t, true); if (m.c.k === 'cofre') { trozos(m.c.x, m.c.y - 6, ['#fff3a0', '#f7c548'], 10, 0.6); sonar('brillo'); } break;
     case 'cae': onCae(m, t); break;
+    case 'recVa': { const o = S.cosas.get(m.id); if (o) { trozos(o.x, o.y - 10, TZ.TROZOS_RECURSO[o.k] || ['#9e99b8'], 6, 0.5); S.cosas.delete(m.id); } break; } // una veta mística se hunde con el día
     case 'geiser': // Tierra Quemada: primero el suelo al rojo, después el fuego
       if (m.ms) addFx('geiser', m.x, m.y, m.ms, {suelo: 1});
       else { addFx('llamas', m.x, m.y + 4, 650); pvFx('explota', m.x, m.y - 6, {esc: 0.32}); trozos(m.x, m.y - 4, ['#ff8a3a', '#ffd07a', '#5a3a2a'], 10, 1); const v = cerca(m.x, m.y); if (v > 0.2) { sonar('explosion_chica', {vol: 0.5 * v, rate: 1.2}); shake(v > 0.6 ? 2 : 1, 160); } applyHits(m.hits, t, '', 'geiser'); }
@@ -524,7 +525,7 @@ function drawPorton(t) {
   const k = 0.5 + 0.5 * Math.sin(t / 300); ctx.fillStyle = `rgba(255,200,120,${0.5 + k * 0.4})`; ctx.fillRect(x - 1, y - 30, 2, 3);
 }
 function addSombra(m, t, nueva) { S.sombras.set(m.id, {...m, tx: m.x, ty: m.y, nace: nueva ? t : t - 1000, flip: false, hurtUntil: 0, blanco: 0, atkAt: -1e9}); }
-function addCosa(c, t, nueva) { if (c.est) S.tz.est = {id: c.id, x: c.x, y: c.y}; S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000}); }
+function addCosa(c, t, nueva) { if (c.est) S.tz.est = {id: c.id, x: c.x, y: c.y}; S.cosas.set(c.id, {...c, nace: nueva ? t : t - 1000, hurtUntil: 0, blanco: 0, brillo: Math.random() * 5000, ...(c.pd !== undefined ? {f0c: t - c.pd} : {})}); } // f0c: la luz de la grieta, al compás del servidor
 function drawSombra(m, t) {
   if (SOMBRAS[m.k]?.arte === 'calavera') return drawCalavera(m, t);
   if (SOMBRAS[m.k]?.prep) { TZ.dibujarBestia(ctx, m, t); return; }
@@ -997,6 +998,11 @@ function applyHits(hits, t, by, por) {
       // cada golpe deja algo: astillas, piedritas u hojas en los recursos; chispas en las bestias (más en un crítico)
       if (lost > 0 && TZ.TROZOS_RECURSO[o.k]) { golpeRecurso(o); trozos(o.x, o.y - 10, TZ.TROZOS_RECURSO[o.k], 4, 0.7); if (por === S.me) sonar(o.k === 'recHierba' ? 'recoger' : 'crack', {vol: 0.35, rate: (o.k === 'recCristal' ? 1.8 : o.k === 'recRoca' ? 0.9 : 1.2) + Math.random() * 0.2}); }
       else if (lost > 0 && S.sombras.has(h.id)) trozos(o.x, o.y - 12, h.crit ? ['#ffd84a', '#ff9b2f', '#fff3a0'] : ['#fff3a0', '#ffffff'], h.crit ? 7 : 3, h.crit ? 1 : 0.6);
+      if (h.justo) { // le pegaste con la luz en el medio de la grieta
+        o.justoT = t + 200; trozos(o.x, o.y - 16, ['#ffee83', '#fff3a0', '#ffffff'], 8, 1);
+        if (por === S.me) { floatText('¡Justo!', o.x, o.y - 44, '#ffee83'); S.stopUntil = Math.max(S.stopUntil, t + 60); sonar('brillo', {vol: 0.5, rate: 1.2}); }
+      }
+      if (h.triz) { o.triz = h.triz; if (por === S.me) floatText(h.triz >= 3 ? 'trizada' : 'se trizó', o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#6e6a80', '#4a4660'], 3, 0.5); }
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
         o.prepAt = 0; floatText('¡CONTRA!', o.x, o.y - 40, '#8fe6ff', true);
         if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 120); S.stopT = t; shake(5, 260); sonar('corte_fuerte', {vol: 0.7}); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
@@ -1496,7 +1502,7 @@ const ARM_FILA = {cobre: 0, mineral: 1, plata: 2, obsidiana: 3, piedra_lunar: 4}
 const golpeVeta = (k, x, y) => { if (GOLPE_VETA[k] !== undefined) addFx('hoja', Math.round(x), Math.round(y), 12 * 45, {h: 'veta', fila: GOLPE_VETA[k], flip: Math.random() < 0.5}); };
 function golpeRecurso(o) {
   if (o.k === 'recArbol') addFx('hoja', Math.round(o.x), Math.round(o.y), 14 * 45, {h: 'arbolGolpe', fila: FILA_ARBOL[o.ka] ?? 0, flip: Math.random() < 0.5});
-  else golpeVeta(o.k, o.x, o.y - 8);
+  else golpeVeta(o.k, o.x, o.y - 14);
 }
 // Se acaba un recurso: la veta revienta desde la base; el árbol se viene abajo y levanta polvo y hojas.
 function romperRecurso(m, o) {

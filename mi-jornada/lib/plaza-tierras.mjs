@@ -117,6 +117,33 @@ export const RECURSOS = {
   recObsidiana: {nombre: 'Veta de obsidiana', hp: 6, suelta: 'obsidiana', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
   recLunar: {nombre: 'Piedra lunar', hp: 7, suelta: 'piedra_lunar', n: [1, 1], vuelve: 120000, golpe: 'cristal'},
 };
+// ---------- minería con punto débil ----------
+// Cada veta tiene una grieta; una luz la recorre de punta a punta, una y otra vez. Pegarle cuando la luz pasa por el medio
+// es un golpe justo (vale doble y suelta un mineral más, hasta dos); pegarle con la grieta apagada la triza, y con tres
+// trizaduras da un mineral menos. Las místicas (obsidiana y piedra lunar) solo salen de noche o con niebla, y su luz corre más rápido.
+export const VETAS_PD = ['recRoca', 'recCobre', 'recPlata', 'recObsidiana', 'recLunar'];
+export const MISTICAS = ['recObsidiana', 'recLunar'];
+export const esVetaPD = (k) => VETAS_PD.includes(k);
+export const cicloVeta = (k) => (MISTICAS.includes(k) ? 1300 : 1800); // ms de una vuelta de la luz (corre y descansa)
+export const LUZ_CORRE = 0.6; // parte de la vuelta en que la luz va por la grieta
+export const JUSTO = [0.36, 0.64]; // el medio de la grieta
+export const TRIZ_MAX = 3, JUSTOS_MAX = 2;
+export const TOLERANCIA_JUSTO = 260; // lo que tarda el golpe en llegar: se mira la luz hasta este tanto antes
+// Dónde va la luz (0 a 1 por la grieta) en el momento ms de la vuelta, o null si está apagada.
+export function luzVeta(k, ms) { const P = cicloVeta(k), f = (((ms % P) + P) % P) / P; return f < LUZ_CORRE ? f / LUZ_CORRE : null; }
+// El servidor juzga el golpe con su reloj: fase = now + f0 (f0 es propio de cada veta).
+export function juzgarGolpe(k, f0, now, tol = TOLERANCIA_JUSTO) {
+  let prendida = false;
+  for (let d = 0; d <= tol; d += 20) {
+    const pos = luzVeta(k, now - d + f0); if (pos === null) continue;
+    prendida = true; if (pos >= JUSTO[0] && pos <= JUSTO[1]) return 'justo';
+  }
+  return prendida ? 'normal' : 'destiempo';
+}
+// Cuánto mineral suelta al romperse: lo que salió + los justos (hasta dos) − uno si quedó con tres trizaduras.
+export const mineralVeta = (n, justos = 0, triz = 0) => Math.max(0, n + Math.min(JUSTOS_MAX, justos) - (triz >= TRIZ_MAX ? 1 : 0));
+// Las místicas aparecen de noche o cuando la niebla corrupta cubre su zona.
+export const misticaVisible = (k, x, y, now) => !MISTICAS.includes(k) || esNoche(now) || nieblaEn(now) === zonaDe(x, y).k;
 const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba', 'recCobre'], bruma: ['recArbol', 'recHierba', 'recRoca', 'recCristal'], quemada: ['recObsidiana', 'recObsidiana', 'recCristal'], ruinas: ['recRoca', 'recArbol', 'recPlata'], cementerio: ['recHierba', 'recCristal', 'recLunar']};
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).

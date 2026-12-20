@@ -1,7 +1,7 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, fogatas, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
-import {MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
+import {luzVeta, MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
 import {sueloEn, SUELO} from './tierras-geo.mjs';
 import * as VIDA from './plaza-vida.js?v=2'; // el clima de cada bioma y los bichos que se espantan
@@ -246,11 +246,28 @@ const VETAS = {
 };
 // Árboles y rocas se dibujan con el atlas de la plaza (quien llama pasa drawFrame); hierbas y cristales a mano.
 const AURA_VETA = {recObsidiana: 0, recLunar: 1}; let auraImg = null;
+// Las vetas en geoda (Blender, art/vetas): filas = mineral; columnas = base, la luz de la grieta en 8 puntos, justo y 3 trizaduras.
+const FILA_GEODA = {recRoca: 0, recCobre: 1, recPlata: 2, recObsidiana: 3, recLunar: 4}, GEODA = 44; let geodaImg = null;
+const geodaLista = () => (geodaImg ||= Object.assign(new Image(), {src: './plaza/vetas.png?v=1'})).complete && geodaImg.naturalWidth > 0;
+// en qué cuadro va la luz: c.f0c es cuándo (en el reloj del teléfono) la luz empezó una vuelta, según el servidor
+export function cuadroVeta(c, t) {
+  if (t < (c.justoT || 0)) return 9;
+  const pos = luzVeta(c.k, c.f0c !== undefined ? t - c.f0c : t + c.x * 37);
+  return pos === null ? 0 : 1 + Math.round(pos * 7);
+}
 export function dibujarRecurso(ctx, c, t, drawFrame) {
   const r = RECURSOS[c.k]; if (!r) return false;
   const pop = Math.min(1, (t - c.nace) / 400), sh = t < c.hurtUntil ? Math.round(Math.sin(t / 15) * 1.5) : 0, x = Math.round(c.x) + sh, y = Math.round(c.y);
   ctx.save(); if (pop < 1) ctx.globalAlpha = pop;
-  if (c.k === 'recArbol') {
+  const geo = FILA_GEODA[c.k] !== undefined && geodaLista();
+  if (geo) {
+    const fila = FILA_GEODA[c.k] * GEODA, col = cuadroVeta(c, t), dib = (cx) => ctx.drawImage(geodaImg, cx * GEODA, fila, GEODA, GEODA, x - 22, y - 38, GEODA, GEODA);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 16, 4, 0, 0, 7); ctx.fill();
+    dib(col); if (c.triz) dib(9 + Math.min(3, c.triz)); // las trizaduras encima
+    if (t < c.blanco) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.45; dib(col); ctx.globalAlpha = pop < 1 ? pop : 1; ctx.globalCompositeOperation = 'source-over'; }
+    const fa = AURA_VETA[c.k];
+    if (fa !== undefined) { auraImg ||= Object.assign(new Image(), {src: './plaza/aura-veta.png?v=1'}); if (auraImg.complete && auraImg.naturalWidth) ctx.drawImage(auraImg, (Math.floor(t / 60 + c.x) % 16) * 32, fa * 40, 32, 40, x - 16, y - 42, 32, 40); }
+  } else if (c.k === 'recArbol') {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 11, 3, 0, 0, 7); ctx.fill();
     const ka = (c.ka ??= ARBOLES_ZONA[zonaDe(c.x, c.y).k]?.n || 'arbol'); // el árbol que se tala tiene el color de su bioma
     dibujarArbol(ctx, ka, x - 0.5, y, 31, 43, drawFrame);
@@ -277,9 +294,9 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
     pin(x - 5, 8, 4, '#5a8ac8', '#bfe3ff'); pin(x + 5, 10, 4, '#5a8ac8', '#bfe3ff'); pin(x, 15, 5, '#7ab8f0', '#e8f8ff');
     if (k > 0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y - 18, 1, 3); ctx.fillRect(x - 1, y - 17, 3, 1); }
   }
-  if (t < c.blanco) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 10, y - (c.k === 'recArbol' ? 44 : 16), 20, c.k === 'recArbol' ? 44 : 16); }
+  if (t < c.blanco && !geo) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 10, y - (c.k === 'recArbol' ? 44 : 16), 20, c.k === 'recArbol' ? 44 : 16); }
   ctx.restore();
-  if (c.hp < c.max) { const w = 14, bx = Math.round(c.x - w / 2), by = Math.round(c.y - (c.k === 'recArbol' ? 48 : 21)); ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(bx - 1, by - 1, w + 2, 3); ctx.fillStyle = '#b8f0a0'; ctx.fillRect(bx, by, Math.round(w * c.hp / c.max), 1); }
+  if (c.hp < c.max) { const w = 14, bx = Math.round(c.x - w / 2), by = Math.round(c.y - (c.k === 'recArbol' ? 48 : FILA_GEODA[c.k] !== undefined && geodaLista() ? 36 : 21)); ctx.fillStyle = 'rgba(20,12,30,.7)'; ctx.fillRect(bx - 1, by - 1, w + 2, 3); ctx.fillStyle = '#b8f0a0'; ctx.fillRect(bx, by, Math.round(w * c.hp / c.max), 1); }
   return true;
 }
 // Partículas al golpear un recurso (astillas, chispas, pétalos o esquirlas).
