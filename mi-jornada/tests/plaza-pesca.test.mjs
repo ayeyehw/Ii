@@ -29,7 +29,7 @@ test('el estanque no se pisa, pero el muelle sí, y se llega caminando a la punt
 });
 
 test('cada espíritu tiene nombre, texto, rareza y pesos; hay de todas las rarezas', () => {
-  assert.equal(ESPIRITUS.length, 20);
+  assert.equal(ESPIRITUS.length, 44);
   for (const e of ESPIRITUS) {
     assert.ok(e.n && e.txt && RAREZAS[e.r] && e.kg[0] > 0 && e.kg[1] > e.kg[0], e.k);
     assert.ok(['calmo', 'flota', 'salton', 'nervioso', 'dardo'].includes(e.mov), e.k);
@@ -187,4 +187,21 @@ test('tasar: cobra según la rareza, vuelve a tirar peso y variante, y lejos del
   const r = de(core.handle(room, 'c1', {t: 'pesca', a: 'tasar', id: c.id}, T0 + 11000), 'tasado');
   assert.ok(r && r.costo > 0 && r.despues && r.cesta[0].kg === r.despues.kg);
   assert.equal(room.profiles.get('o1').coins, 1000 - r.costo);
+});
+
+test('las familias nuevas: seis cada una, con su momento para picar y una página en el álbum', async () => {
+  const {FAMILIAS} = await import('../lib/plaza-pesca.mjs');
+  assert.deepEqual(FAMILIAS.map((f) => f.k), ['estanque', 'fragua', 'lluvia', 'suenos', 'luna']);
+  for (const e of ESPIRITUS) assert.ok(FAMILIAS.some((f) => f.k === e.fam), e.k);
+  const de = (k) => ESPIRITUS.filter((e) => e.fam === k);
+  assert.equal(de('estanque').length, 20);
+  for (const k of ['fragua', 'lluvia', 'suenos', 'luna']) assert.equal(de(k).length, 6, k);
+  const dia = {hora: 'dia', clima: 'sol', luna: false}, lluvia = {hora: 'tarde', clima: 'lluvia', luna: false}, noche = {hora: 'noche', clima: 'sol', luna: false}, roja = {hora: 'noche', clima: 'sol', luna: true};
+  for (const e of de('fragua')) { assert.ok(pica(e, dia), e.k); assert.ok(!pica(e, noche), e.k); }
+  for (const e of de('lluvia')) { assert.ok(pica(e, lluvia), e.k); assert.ok(!pica(e, dia), e.k); }
+  for (const e of de('suenos')) { assert.ok(pica(e, noche), e.k); assert.ok(!pica(e, dia), e.k); }
+  for (const e of de('luna')) { assert.ok(pica(e, roja), e.k); assert.ok(!pica(e, noche), e.k); }
+  assert.equal(ESPIRITU.duerme_debajo.r, 4); // el mítico nuevo
+  const hoja = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/jornada/plaza/pesca.json', import.meta.url)));
+  for (const e of ESPIRITUS) assert.ok(hoja.pos[e.k], 'sprite de ' + e.k);
 });

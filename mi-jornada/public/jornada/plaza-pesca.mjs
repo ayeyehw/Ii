@@ -41,8 +41,42 @@ export const ESPIRITUS = [
   {k: 'sierpe_yunque', n: 'Sierpe del yunque', r: 3, kg: [3, 9], mov: 'nervioso', txt: 'Nació de una chispa que cayó al agua. Bruni lo niega.'},
   {k: 'ojo_estanque', n: 'El Ojo del Estanque', r: 4, kg: [30, 66], mov: 'dardo', cuando: {luna: true}, txt: 'Te estaba mirando antes de que llegaras.'},
   {k: 'carpa_reina', n: 'La Carpa Reina', r: 4, kg: [20, 45], mov: 'flota', cuando: {hora: ['noche'], clima: ['lluvia']}, txt: 'Si la sueltas, vuelve. Si no, también.'},
+  // ---- las familias nuevas: cada una pica solo en su momento ----
+  {k: 'carbonilla', n: 'Carbonilla', fam: 'fragua', r: 0, kg: [0.1, 0.6], mov: 'calmo', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Sigue caliente por dentro. No lo abraces.'},
+  {k: 'pez_escoria', n: 'Pez escoria', fam: 'fragua', r: 0, kg: [0.3, 1.4], mov: 'salton', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Lo que sobró de una espada buena. Nadie se lo dijo.'},
+  {k: 'clavo_nadador', n: 'Clavo nadador', fam: 'fragua', r: 1, kg: [0.05, 0.3], mov: 'dardo', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Se escapó del yunque a medio martillazo. Bruni todavía lo busca.'},
+  {k: 'lucio_fuelle', n: 'Lucio fuelle', fam: 'fragua', r: 1, kg: [0.8, 3], mov: 'flota', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Respira hondo por los dos. Tú no lo haces.'},
+  {k: 'pez_lingote', n: 'Pez lingote', fam: 'fragua', r: 2, kg: [2, 6], mov: 'calmo', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Pesa lo que vale. Vale lo que Bruni diga.'},
+  {k: 'salamandra_temple', n: 'Salamandra del temple', fam: 'fragua', r: 3, kg: [6, 16], mov: 'nervioso', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'El agua hierve donde nada. El estanque ya se acostumbró.'},
+  {k: 'goteron', n: 'Goterón', fam: 'lluvia', r: 0, kg: [0.05, 0.4], mov: 'salton', cuando: {clima: ['lluvia']}, txt: 'Se cayó del tejado y decidió no volver a subir.'},
+  {k: 'renacuajo_charco', n: 'Renacuajo de charco', fam: 'lluvia', r: 0, kg: [0.03, 0.2], mov: 'nervioso', cuando: {clima: ['lluvia']}, txt: 'Lleva un pedacito de cielo. Lo cuida más que tú a tus cosas.'},
+  {k: 'pez_paraguas', n: 'Pez paraguas', fam: 'lluvia', r: 1, kg: [0.3, 1.3], mov: 'flota', cuando: {clima: ['lluvia']}, txt: 'Alguien lo dejó abierto bajo la lluvia. Se quedó esperando.'},
+  {k: 'caracol_tejado', n: 'Caracol del tejado', fam: 'lluvia', r: 1, kg: [0.2, 0.9], mov: 'calmo', cuando: {clima: ['lluvia']}, txt: 'Se mudó con todo y casa. A la teja nadie le preguntó.'},
+  {k: 'anguila_trueno', n: 'Anguila de trueno', fam: 'lluvia', r: 2, kg: [1.5, 5], mov: 'dardo', cuando: {clima: ['lluvia']}, txt: 'Se tragó un relámpago. Ahora le debe un trueno a alguien.'},
+  {k: 'arcoiris_ahogado', n: 'Arcoíris ahogado', fam: 'lluvia', r: 3, kg: [5, 14], mov: 'flota', cuando: {clima: ['lluvia']}, txt: 'Cayó al estanque una tarde de lluvia. Desde entonces llora colores.'},
+  {k: 'pez_bostezo', n: 'Pez bostezo', fam: 'suenos', r: 0, kg: [0.2, 1], mov: 'calmo', cuando: {hora: ['noche']}, txt: 'Bosteza. Tú también. Ya está.'},
+  {k: 'calcetin_perdido', n: 'Calcetín perdido', fam: 'suenos', r: 0, kg: [0.05, 0.3], mov: 'nervioso', cuando: {hora: ['noche']}, txt: 'Todos los calcetines que pierdes terminan aquí. Este es tuyo.'},
+  {k: 'pez_de_cuento', n: 'Pez de cuento', fam: 'suenos', r: 1, kg: [0.4, 1.5], mov: 'flota', cuando: {hora: ['noche']}, txt: 'Se sabe un final distinto cada noche. Ninguno feliz del todo.'},
+  {k: 'medusa_manta', n: 'Medusa de manta', fam: 'suenos', r: 1, kg: [0.5, 2], mov: 'flota', cuando: {hora: ['noche']}, txt: 'Tibia como la frazada de la abuela. Pica igual.'},
+  {k: 'pez_almohada', n: 'Pez almohada', fam: 'suenos', r: 2, kg: [1, 4], mov: 'calmo', cuando: {hora: ['noche']}, txt: 'Nunca termina de despertar. Si lo despiertas, te debe una noche.'},
+  {k: 'pez_pesadilla', n: 'Pez pesadilla', fam: 'suenos', r: 3, kg: [8, 20], mov: 'dardo', cuando: {hora: ['noche']}, txt: 'Nada en los sueños que no cuentas en la mañana. Te conoce.'},
+  {k: 'pez_diente', n: 'Pez diente', fam: 'luna', r: 0, kg: [0.1, 0.6], mov: 'nervioso', cuando: {luna: true}, txt: 'Se cayó solo. Nadie sabe de quién era. Nadie quiere saber.'},
+  {k: 'pez_susurro', n: 'Pez susurro', fam: 'luna', r: 0, kg: [0.2, 0.8], mov: 'flota', cuando: {luna: true}, txt: 'Tiene la boca cosida. Igual escuchas tu nombre.'},
+  {k: 'pez_muneca', n: 'Pez muñeca', fam: 'luna', r: 1, kg: [0.3, 1.2], mov: 'salton', cuando: {luna: true}, txt: 'Le falta un ojo. Lo está buscando. Está mirando el tuyo.'},
+  {k: 'pez_sin_sombra', n: 'Pez sin sombra', fam: 'luna', r: 2, kg: [1, 4], mov: 'dardo', cuando: {luna: true}, txt: 'No tiene sombra. Si lo miras bien, tampoco tiene cuerpo.'},
+  {k: 'sin_cara', n: 'La Sin Cara', fam: 'luna', r: 3, kg: [10, 28], mov: 'dardo', cuando: {luna: true}, txt: 'No necesita ojos. Ya sabe dónde estás.'},
+  {k: 'duerme_debajo', n: 'El que Duerme Debajo', fam: 'luna', r: 4, kg: [80, 180], mov: 'calmo', cuando: {luna: true}, txt: 'Duerme bajo el estanque. La luna roja casi lo despierta. Casi.'},
 ];
+for (const e of ESPIRITUS) e.fam ||= 'estanque';
 export const ESPIRITU = Object.fromEntries(ESPIRITUS.map((e) => [e.k, e]));
+// Las páginas del álbum: una por familia, en este orden.
+export const FAMILIAS = [
+  {k: 'estanque', n: 'Del estanque'},
+  {k: 'fragua', n: 'De la fragua'},
+  {k: 'lluvia', n: 'De la lluvia'},
+  {k: 'suenos', n: 'De los sueños'},
+  {k: 'luna', n: 'De la luna roja'},
+];
 
 // Cañas: barra más ancha, más suerte (espíritus raros) y menos botones al agitar. Se compran en el muelle.
 export const CANAS = [

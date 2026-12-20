@@ -3,7 +3,7 @@
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=3';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=3';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS} from './plaza-pesca.mjs?v=4';
 // el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
 const TALLA = [70, 74, 92, 116, 150];
 
@@ -14,7 +14,7 @@ let listo = null;
 export function init(d) {
   try { cargarFuentes(); } catch {}
   dep = d;
-  listo ||= Promise.all([cargar('./plaza/fragua.png?v=3'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=2'), fetch('./plaza/pesca.json?v=2').then((r) => r.json()).catch(() => null)])
+  listo ||= Promise.all([cargar('./plaza/fragua.png?v=3'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=3'), fetch('./plaza/pesca.json?v=3').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
       G.fr = a; G.frM = b; G.pe = c; G.peM = e; cargar('./plaza/agua-fragua.png?v=1').then((w) => { G.agua = w; });
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
@@ -30,7 +30,11 @@ const TONO = {crema: ['#fff7e2', '#ecd6aa', '#b99467'], menta: ['#d2f4df', '#94d
 const BRILLO = {pez_farol: '170,190,255', carpa_niebla: '210,220,255', renacuajo_alma: '120,230,240', guppy_eco: '255,160,210', koi_ceniza: '230,210,200',
   anguila_tinta: '150,140,255', pez_campana: '255,210,120', medusa_te: '255,200,150', pez_moneda: '255,220,90', polilla_agua: '210,210,255', koi_luna: '200,220,255',
   raya_vela: '255,180,90', pez_nube: '220,235,255', caballito_runa: '110,240,210', hoja_viva: '160,230,110', ballena_farol: '150,190,255', koi_jotun: '170,230,255',
-  sierpe_yunque: '255,140,60', ojo_estanque: '255,120,170', carpa_reina: '255,150,110'};
+  sierpe_yunque: '255,140,60', ojo_estanque: '255,120,170', carpa_reina: '255,150,110',
+  carbonilla: '255,130,60', pez_escoria: '230,170,120', clavo_nadador: '200,205,225', lucio_fuelle: '240,180,110', pez_lingote: '255,190,100', salamandra_temple: '255,120,50',
+  goteron: '150,200,255', renacuajo_charco: '140,200,240', pez_paraguas: '255,150,180', caracol_tejado: '140,190,240', anguila_trueno: '255,230,110', arcoiris_ahogado: '255,220,240',
+  pez_bostezo: '190,190,255', calcetin_perdido: '255,160,180', pez_de_cuento: '255,230,150', medusa_manta: '240,200,230', pez_almohada: '220,210,255', pez_pesadilla: '200,80,140',
+  pez_diente: '255,240,220', pez_susurro: '210,210,225', pez_muneca: '255,200,210', pez_sin_sombra: '255,90,110', sin_cara: '255,80,90', duerme_debajo: '255,60,80'};
 
 // ---------- un espíritu del pliego (cuadro de nado y variante) ----------
 // Cada espíritu tiene su fila en el pliego: [y, ancho, alto, cuadros]. Los raros son más grandes y tienen más cuadros.
@@ -662,10 +666,17 @@ function dibujarAlbum(t) {
   const x = Math.round(W / 2 - pw * U / 2), y = Math.round(H / 2 - ph * U / 2);
   g.fillStyle = 'rgba(10,12,24,.55)'; g.fillRect(0, 0, W, H);
   dibujarCaja(x, y, pw, ph, {r: 6, patron: '#fbefd2'});
-  texto('Álbum del estanque', x + 9 * U, y + 7 * U, {tam: 10});
-  texto(`${Object.keys(d.album).length} de ${ESPIRITUS.length}`, x + pw * U - 9 * U, y + 9 * U, {tam: 8, al: 'right', col: '#8a6a52'});
+  // una página por familia; se pasan con las flechas de los costados
+  const fi = Math.max(0, FAMILIAS.findIndex((q) => q.k === P.fam)), fam = FAMILIAS[fi], lista = ESPIRITUS.filter((e) => e.fam === fam.k);
+  const tiene = lista.filter((e) => d.album[e.k]).length;
+  texto(fam.n, x + 9 * U, y + 7 * U, {tam: 10});
+  texto(`${tiene} de ${lista.length}`, x + pw * U - 9 * U, y + 9 * U, {tam: 8, al: 'right', col: '#8a6a52'});
+  for (let k = 0; k < FAMILIAS.length; k++) { g.fillStyle = k === fi ? '#8a6a52' : '#d8c4a0'; g.fillRect(x + (9 + k * 5) * U, y + 18 * U, 3 * U, 2 * U); } // en qué página vas
+  const pasar = (dd) => () => { P.fam = FAMILIAS[(fi + dd + FAMILIAS.length) % FAMILIAS.length].k; P.sel = null; dep.sonar('click', {vol: 0.4}); };
+  boton('‹', x - 12 * U, y + (ph / 2 - 8) * U, 'oro', pasar(-1), 9);
+  boton('›', x + (pw - 7) * U, y + (ph / 2 - 8) * U, 'oro', pasar(1), 9);
   boton('×', x + pw * U - 14 * U, y - 6 * U, 'durazno', () => { P.panel = null; dep.sonar('cerrar', {vol: 0.4}); }, 8);
-  ESPIRITUS.forEach((e, i) => {
+  lista.forEach((e, i) => {
     const cx = x + Math.round((pw - cols * cel) / 2 + 1) * U + (i % cols) * cel * U, cy = y + 24 * U + Math.floor(i / cols) * cel * U, a = d.album[e.k], sel = P.sel === e.k, m = (cel - 3) / 2;
     dibujarCaja(cx, cy, cel - 3, cel - 3, {r: 4, hueco: true, relleno: sel ? '#fff1c4' : a ? K().hueco : '#e8d8b4'});
     if (a) { const gw = BRILLO[e.k]; const gr = g.createRadialGradient(cx + m * U, cy + m * U, 0, cx + m * U, cy + m * U, m * U); gr.addColorStop(0, `rgba(${gw},.35)`); gr.addColorStop(1, `rgba(${gw},0)`); g.fillStyle = gr; g.fillRect(cx + U, cy + U, (cel - 5) * U, (cel - 5) * U); }
