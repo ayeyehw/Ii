@@ -22,7 +22,7 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc} from './plaza-mascotas.mjs';
-import {limpiarPesca, albumPub, manoPub, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
+import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
@@ -1620,6 +1620,15 @@ export function handle(room, connId, msg, now) {
         const r = venderPesca(pe, ids, today(now)); f.coins += r.monedas;
         const antes = p.mano; p.mano = manoPub(pe);
         return done([yo({a: 'vendido', ...r, ...albumPub(pe), hoy: pe.dia.m}), meMsg(room, p), ...(JSON.stringify(antes) !== JSON.stringify(p.mano) ? [{to: 'map', map: p.map, msg: {t: 'mano', id: p.id, mano: p.mano}}] : [])]);
+      }
+      if (a === 'tasar') { // La del velo lo vuelve a pesar: cobra y tira de nuevo el peso y la variante
+        if (slow(p, 'tasar', 700, now)) return done([]);
+        if (p.map !== 'fragua' || Math.hypot(p.x - PESCADERA.x, p.y - PESCADERA.y) > PESCADERA.r + 6) return done([yo({a: 'lejos'})]);
+        const r = tasarPesca(pe, Number(msg.id), f.coins, now);
+        if (r.no) return done([{to: 'self', msg: {t: 'aviso', k: 'falta', txt: r.no}}]);
+        f.coins -= r.costo;
+        const antes = p.mano; p.mano = manoPub(pe);
+        return done([yo({a: 'tasado', ...r, ...albumPub(pe)}), meMsg(room, p), ...(JSON.stringify(antes) !== JSON.stringify(p.mano) ? [{to: 'map', map: p.map, msg: {t: 'mano', id: p.id, mano: p.mano}}] : [])]);
       }
       if (a === 'soltar') { const t = p.pesca; p.pesca = null; return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]); }
       return done([]);

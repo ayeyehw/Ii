@@ -165,3 +165,26 @@ test('peso, tamaños y precio por kilo', async () => {
   const pe = limpiarPesca({}); const c = atrapar(pe, {k: 'koi_luna', kg: e.kg[1] * 2, v: ''}, '2026-12-20');
   assert.equal(c.tam, 'gigante');
 });
+
+test('tasar: cobra según la rareza, vuelve a tirar peso y variante, y lejos del puesto no se puede', async () => {
+  const {tasar, costoTasar} = await import('../lib/plaza-pesca.mjs');
+  const pe = limpiarPesca(null), a = atrapar(pe, {k: 'koi_luna', kg: 2, v: ''}, 'd1');
+  assert.ok(tasar(pe, a.id, costoTasar(ESPIRITU.koi_luna) - 1, T0).no, 'sin monedas no');
+  assert.ok(tasar(pe, 999, 9999, T0).no, 'uno que no está, no');
+  let rng = 3; const rnd = () => { rng = (rng * 16807) % 2147483647; return rng / 2147483647; };
+  const vistos = new Set();
+  for (let i = 0; i < 60; i++) { const r = tasar(pe, a.id, 9999, T0, rnd); assert.equal(r.costo, costoTasar(ESPIRITU.koi_luna)); vistos.add(r.despues.kg); }
+  assert.ok(vistos.size > 20, 'el peso cambia');
+  assert.ok(costoTasar(ESPIRITU.carpa_reina) > costoTasar(ESPIRITU.pez_farol));
+  assert.ok(pe.album.koi_luna.max >= 2);
+  // en el servidor
+  const {room, p} = alMuelle();
+  core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.5}, T0);
+  const c = de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 9000), 'captura');
+  room.profiles.get('o1').coins = 1000;
+  assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'tasar', id: c.id}, T0 + 10000), 'lejos'));
+  p.x = PESCADERA.x - 30; p.y = PESCADERA.y;
+  const r = de(core.handle(room, 'c1', {t: 'pesca', a: 'tasar', id: c.id}, T0 + 11000), 'tasado');
+  assert.ok(r && r.costo > 0 && r.despues && r.cesta[0].kg === r.despues.kg);
+  assert.equal(room.profiles.get('o1').coins, 1000 - r.costo);
+});

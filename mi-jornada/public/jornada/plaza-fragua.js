@@ -3,7 +3,7 @@
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=2';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=2';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=2';
 // el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
 const TALLA = [70, 74, 92, 116, 150];
 
@@ -281,6 +281,11 @@ export function mensaje(m) {
     P.diceT = performance.now(); if (m.monedas) { dep.sonar('moneda', {vol: 0.7}); avisar(`+${m.monedas} monedas`); } return;
   }
   if (m.a === 'lejos') { avisar('Acércate al puesto de la pescadera.'); return; }
+  if (m.a === 'tasado') {
+    P.tasado = {...m, t0: performance.now()}; P.sel = m.id; dep.sonar('brillo', {vol: 0.5});
+    const d = m.despues.valor - m.antes.valor; P.dice = decir(d > 0 ? 'mejor' : d < 0 ? 'peor' : 'igual'); P.diceT = performance.now() + 900;
+    setTimeout(() => dep.sonar(d > 0 ? (ESPIRITU[m.k]?.r >= 2 ? 'epico' : 'raro') : d < 0 ? 'error' : 'comun', {vol: 0.5}), 900); return;
+  }
   if (!P.abierto) return;
   if (m.a === 'nada') { P.fase = 'listo'; BOYAS.delete(dep.S.me); avisar('Acércate a la punta del muelle.'); return; }
   if (m.a === 'lanzado') { P.dif = m.dif; P.r = m.r || 0; P.espera = m.espera; P.tEspera = performance.now(); if (P.fase === 'lanzando') P.listoEspera = true; else { P.fase = 'esperando'; P.t0 = performance.now(); } return; }
@@ -558,6 +563,9 @@ const DICE = {
   raro: ['Ese… a ese lo estaba esperando alguien.', 'Hace años que no veía uno así. Hace años que no veía.'],
   mitico: ['No le digas a nadie que me lo vendiste.', 'Ahora te debo algo. O tú a mí. Ya veremos.'],
   tope: ['Por hoy no me quedan monedas. Lo demás, mañana.', 'La balanza ya se cansó. Vuelve mañana.'],
+  mejor: ['La balanza te quiere hoy.', 'Ahora sí. Ahora pesa lo que debía.', 'Mira eso. Se estaba guardando.'],
+  peor: ['A veces el agua cobra.', 'No me mires así. Yo solo lo miré.', 'Se encogió de vergüenza. Pasa.'],
+  igual: ['Pesa lo mismo. Ya decidió quién es.'],
 };
 const decir = (k) => { const l = DICE[k]; return l[Math.floor(Math.random() * l.length)]; };
 // ----- la cesta (y el puesto de la pescadera, que es la misma cesta con botones de vender) -----
@@ -565,12 +573,12 @@ function dibujarCesta(t, tienda) {
   const W = cv.width, H = cv.height, d = P.datos || {cesta: [], mano: null}, cesta = d.cesta || [];
   g.fillStyle = 'rgba(4,4,12,.55)'; g.fillRect(0, 0, W, H);
   const slot = 30 * U, gap = 4 * U, cols = Math.max(4, Math.min(8, Math.floor((Math.min(W * 0.92, 340 * U) - 16 * U) / (slot + gap))));
-  const filas = Math.max(1, Math.ceil(CESTA / cols)), pw = cols * (slot + gap) - gap + 18 * U, cab = tienda ? 34 * U : 20 * U, pie = 34 * U;
+  const filas = Math.max(1, Math.ceil(CESTA / cols)), pw = cols * (slot + gap) - gap + 18 * U, cab = tienda ? 34 * U : 20 * U, pie = tienda ? 46 * U : 34 * U;
   const ph = Math.min(H - 16 * U, cab + filas * (slot + gap) + pie), x = Math.round(W / 2 - pw / 2), y = Math.round(H / 2 - ph / 2);
   placa(x, y, pw, ph, {r: 4, fondo: 'rgba(10,10,24,.9)'});
   if (tienda) {
     textoF(PESCADERA_NOMBRE, x + 9 * U, y + 9 * U, {tam: 8, al: 'left', peso: 700, col: '#c9a8ff', sombra: false});
-    const linea = P.dice || DICE.hola[0], n = Math.floor((performance.now() - (P.diceT || 0)) / 28); // aparece letra por letra
+    const linea = P.dice || DICE.hola[0], n = Math.max(0, Math.floor((performance.now() - (P.diceT || 0)) / 28)); // aparece letra por letra
     partirF(linea.slice(0, n), pw - 18 * U, 7).slice(0, 2).forEach((l, i) => textoF(l, x + 9 * U, y + (19 + i * 8) * U, {tam: 7, al: 'left', peso: 'italic 400', col: '#ececf6', sombra: false}));
   } else textoF('Cesta', x + 9 * U, y + 10 * U, {tam: 8, al: 'left', peso: 700, sombra: false});
   textoF(`${cesta.length}/${CESTA}`, x + pw - 9 * U, y + 10 * U, {tam: 7, al: 'right', col: 'rgba(255,255,255,.6)', sombra: false});
@@ -587,6 +595,7 @@ function dibujarCesta(t, tienda) {
     if (d.mano === c.id) { g.fillStyle = '#ffd86b'; g.beginPath(); g.arc(sx + slot - 4 * U, sy + 4 * U, 1.6 * U, 0, 7); g.fill(); } // el que llevas en la mano
     zonas.push({x: sx, y: sy, w: slot, h: slot, fn: () => { P.sel = P.sel === c.id ? null : c.id; P.confirma = null; dep.sonar('click', {vol: 0.4}); }});
   }
+  if (tienda) dibujarTasacion(t, x, y, pw, ph);
   if (!cesta.length) textoF(tienda ? 'No traes nada para vender.' : 'Todavía no pescas nada.', W / 2, gy + slot / 2, {tam: 7, col: 'rgba(255,255,255,.6)', sombra: false});
   // abajo: el elegido y lo que se puede hacer
   const py = y + ph - pie + 6 * U, c = cesta.find((z) => z.id === P.sel), e = c && ESPIRITU[c.k];
@@ -595,16 +604,39 @@ function dibujarCesta(t, tienda) {
     textoF(nom, x + 9 * U, py + 4 * U, {tam: 7, al: 'left', peso: 700, col: COLOR_RAREZA[e.r], sombra: false});
     textoF(`${String(c.kg).replace('.', ',')} kg · vale ${c.valor} monedas`, x + 9 * U, py + 13 * U, {tam: 6.5, al: 'left', col: 'rgba(255,255,255,.75)', sombra: false});
   }
-  let bx = x + pw - 9 * U; const der = (s, fn, o) => { const w = anchoF(s, 7) + 14 * U; bx -= w; const b = botonF(s, bx, py, fn, o); bx -= 4 * U; return b; };
+  let bx = x + pw - 9 * U; const by = tienda ? py + 19 * U : py, der = (s, fn, o) => { const w = anchoF(s, 7) + 14 * U; bx -= w; const b = botonF(s, bx, by, fn, o); bx -= 4 * U; return b; };
   if (tienda) {
     const total = cesta.reduce((n, z) => n + z.valor, 0), queda = Math.max(0, PESCA_DIA_C - (d.hoy || 0));
     if (cesta.length) der(`Vender todo · ${Math.min(total, queda)}`, () => { P.vendiendo = [...cesta]; dep.send({t: 'pesca', a: 'vender', todo: true}); });
     if (c) der(`Vender este · ${c.valor}`, () => { P.vendiendo = [c]; dep.send({t: 'pesca', a: 'vender', ids: [c.id]}); });
-    if (!c) textoF(`Hoy me quedan ${queda} monedas para ti`, x + 9 * U, py + 8 * U, {tam: 6.5, al: 'left', col: 'rgba(255,255,255,.6)', sombra: false});
+    if (c) der(`Tasar · ${costoTasar(ESPIRITU[c.k])}`, () => { if (P.tasado && performance.now() - P.tasado.t0 < 1500) return; dep.send({t: 'pesca', a: 'tasar', id: c.id}); });
+    if (!c) textoF(`Hoy me quedan ${queda} monedas para ti`, x + 9 * U, py + 6 * U, {tam: 6.5, al: 'left', col: 'rgba(255,255,255,.6)', sombra: false});
   } else if (c) {
     der(P.confirma === c.id ? '¿Seguro? Toca otra vez' : 'Devolver al agua', () => { if (P.confirma !== c.id) { P.confirma = c.id; return; } P.confirma = null; dep.send({t: 'pesca', a: 'devolver', id: c.id}); P.sel = null; dep.sonar('cuerda', {vol: 0.3}); });
     der(d.mano === c.id ? 'Guardar' : 'Sostener', () => { dep.send({t: 'pesca', a: 'sostener', id: d.mano === c.id ? null : c.id}); dep.sonar('click', {vol: 0.4}); });
   } else textoF('Toca uno para sostenerlo o devolverlo al agua.', x + 9 * U, py + 8 * U, {tam: 6.5, al: 'left', col: 'rgba(255,255,255,.6)', sombra: false});
+}
+// La tasación: el espíritu tiembla detrás del velo un momento y después se ve qué cambió.
+function dibujarTasacion(t, x, y, pw, ph) {
+  const z = P.tasado; if (!z) return; const e = ESPIRITU[z.k]; if (!e) return;
+  const k = (performance.now() - z.t0) / 1000; if (k > 4.2) { P.tasado = null; return; }
+  const W2 = Math.min(pw - 30 * U, 230 * U), H2 = 74 * U, bx = x + pw / 2 - W2 / 2, by = y + ph / 2 - H2 / 2 - 6 * U;
+  g.globalAlpha = Math.min(1, k * 4, (4.2 - k) * 2);
+  placa(bx, by, W2, H2, {r: 4, fondo: 'rgba(14,8,26,.96)', linea: 'rgba(201,168,255,.5)'});
+  const cx = bx + W2 / 2, cy = by + 26 * U, revela = k > 0.9;
+  // el velo: un anillo morado que gira mientras mira
+  g.save(); g.translate(cx, cy); g.rotate(k * 3); g.strokeStyle = `rgba(201,168,255,${revela ? 0.25 : 0.7})`; g.lineWidth = U; g.setLineDash([3 * U, 3 * U]); g.beginPath(); g.arc(0, 0, 18 * U, 0, 7); g.stroke(); g.restore(); g.setLineDash([]);
+  const q = celda(z.k) || [0, 32, 22, 4], esc = Math.max(1, Math.floor(30 * U / Math.max(q[1], q[2] * 1.4)));
+  if (!revela) { const sh = Math.sin(k * 60) * 2 * U; espiritu(g, z.k, Math.floor(k * 12) % 2 ? z.antes.v : z.despues.v, Math.floor(t / 90), cx + sh, cy, {esc, alfa: 0.5 + 0.5 * Math.abs(Math.sin(k * 20))}); }
+  else espiritu(g, z.k, z.despues.v, Math.floor(t / 150), cx, cy, {esc});
+  if (revela) {
+    const kg = (n) => String(n).replace('.', ','), nom = (o) => [o.tam !== 'normal' ? TAMANO[o.tam]?.n : '', o.v ? VARIANTES[o.v].n : ''].filter(Boolean).join(' · ') || 'Sin nada especial';
+    const mejor = z.despues.valor > z.antes.valor, peor = z.despues.valor < z.antes.valor, col = mejor ? '#9af08f' : peor ? '#ff8a8a' : '#ffffff';
+    textoF(`${kg(z.antes.kg)} kg  →  ${kg(z.despues.kg)} kg`, cx, by + 50 * U, {tam: 8, peso: 700, col, sombra: false});
+    textoF(`${nom(z.antes)}  →  ${nom(z.despues)}`, cx, by + 60 * U, {tam: 6.5, col: 'rgba(255,255,255,.8)', sombra: false});
+    textoF(`vale ${z.despues.valor} monedas${z.record ? ' · ¡récord!' : ''}`, cx, by + 68 * U, {tam: 6.5, col: '#ffd86b', sombra: false});
+  } else textoF('La del velo lo está mirando…', cx, by + 56 * U, {tam: 7, peso: 'italic 400', col: '#c9a8ff', sombra: false});
+  g.globalAlpha = 1;
 }
 function partirF(s, max, tam) { const p = s.split(' '), out = []; let l = ''; for (const w of p) { const c = l ? l + ' ' + w : w; if (anchoF(c, tam) > max && l) { out.push(l); l = w; } else l = c; } if (l) out.push(l); return out; }
 function pastillaIzq(s, x, y, tono) { const w = Math.ceil(ancho(s, 7) / U) + 10; dibujarCaja(x, y, w, 14, {relleno: K()[tono]?.[1] || K().crema, labio: K()[tono]?.[2] || K().labio, r: 4}); texto(s, x + w * U / 2, y + 2.5 * U, {tam: 7, al: 'center'}); return w * U; }

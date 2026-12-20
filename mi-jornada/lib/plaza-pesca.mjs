@@ -216,6 +216,19 @@ export function vender(pe, ids, dia) {
   pe.dia.m += monedas;
   return {monedas, vendidos: vendidos.length, quedan: quedan.length, tope: quedan.length > 0};
 }
+// Tasar (como el tasador de Fisch): La del velo vuelve a pesar el espíritu y lo mira de nuevo. Cobra según su
+// rareza; el peso y la variante se vuelven a tirar, y puede salir mejor… o peor. Si sale un récord, el álbum lo anota.
+export const costoTasar = (e) => Math.max(5, Math.round(RAREZAS[e.r].base * 1.2));
+export function tasar(pe, id, coins, now, rnd = Math.random) {
+  const c = (pe.cesta || []).find((x) => x.id === id); if (!c) return {no: 'Ese espíritu ya no está en tu cesta.'};
+  const e = ESPIRITU[c.k], costo = costoTasar(e);
+  if (coins < costo) return {no: 'Te faltan monedas.'};
+  const antes = {kg: c.kg, v: c.v || '', tam: tamanoDe(e, c.kg), valor: valorDe(c)};
+  c.kg = pesoDe(e, rnd); c.v = variante(ahora(now), rnd) || '';
+  const despues = {kg: c.kg, v: c.v, tam: tamanoDe(e, c.kg), valor: valorDe(c)};
+  const a = pe.album[e.k]; if (a) { a.max = Math.max(a.max, c.kg); if (c.v && !a.v.includes(c.v)) a.v.push(c.v); }
+  return {costo, antes, despues, id, k: c.k, record: !!a && c.kg >= a.max && c.kg > antes.kg};
+}
 export function comprarCana(pe, k, coins) {
   const c = CANA[k]; if (!c) return {no: 'Esa caña no existe.'};
   if (pe.canas.includes(k)) { pe.cana = k; return {ok: true, gasto: 0}; }
