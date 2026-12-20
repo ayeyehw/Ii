@@ -7,6 +7,7 @@
 // mapa en el servidor y en el teléfono.
 import {TW, TH, PORTON, SPAWN, AFUERAS, MURALLA_Y, enElipse, PUNTOS, SENDAS, CURVAS, LUGARES, SITIOS, SUELO, pisable, sueloEn,
   distCamino, distBarrera, biomaEn, bordeBosque, ruido, PUENTES, CALZADA, enPoza, agregarCharca} from './tierras-geo.mjs';
+import {TALLER_OBJETOS, TALLER_QUITA} from './plaza-remache.mjs';
 export {TW, TH, PORTON, LUGARES, SITIOS, enPoza};
 
 // ---------- zonas ----------
@@ -667,7 +668,8 @@ export const MAPA_TIERRAS = {
   sand: [],
   spawn: [...SPAWN],
   exits: [{...PORTON, to: 'fragua', tx: 320, ty: 196, label: 'Fragua del Portón'}], // el portón vuelve a la fragua (y de ahí a la plaza)
-  objects: ARMADO.objects,
-  itemSpots: [[1540, 2235], [1665, 2240], [1600, 2195]],
+  // más el taller de Remache, en el oeste de Las Afueras (donde estaba una banca)
+  objects: [...ARMADO.objects.filter(([k, x, y]) => !TALLER_QUITA.some(([qk, qx, qy]) => qk === k && qx === x && qy === y)), ...TALLER_OBJETOS],
+  itemSpots: [[1590, 2240], [1665, 2240], [1600, 2195]],
   terreno: pisable,
 };

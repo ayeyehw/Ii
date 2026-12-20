@@ -27,4 +27,4 @@ copyFileSync('lib/casa-core.mjs','public/jornada/casa-core.mjs');
 copyFileSync('lib/plaza-casas.mjs', 'public/jornada/plaza-casas.mjs');
 copyFileSync('lib/plaza-mascotas.mjs','public/jornada/plaza-mascotas.mjs');
 copyFileSync('lib/plaza-cliente.mjs','public/jornada/plaza-cliente.mjs');
-for (const f of ['plaza-fragua.mjs', 'plaza-pesca.mjs', 'plaza-herramientas.mjs', 'plaza-armas-propias.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f); // la Fragua del Portón y su estanque
+for (const f of ['plaza-fragua.mjs', 'plaza-pesca.mjs', 'plaza-herramientas.mjs', 'plaza-armas-propias.mjs', 'plaza-remache.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f); // la Fragua del Portón y su estanque

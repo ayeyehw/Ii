@@ -13,8 +13,14 @@ export const FAM = {
   arco: {tipo: 'disparo', alcance: 220, espera: 250, dano: 1, danoCarga: 2, empuje: 6, carga: [150, 900], vel: [120, 220]},
   tirador: {tipo: 'disparo', alcance: 170, espera: 260, dano: 1, empuje: 4, vel: 180, dispersion: 0.18},
   baston: {tipo: 'hechizo', alcance: 180, espera: 600, dano: 2, empuje: 10, vel: 130, energia: 25, radio: 20},
+  // Las armas de Remache (lib/plaza-remache.mjs): no usan pólvora ni patean. Un cristal adentro refleja tu energía y
+  // la suelta como disparo, así que gastan energía (100, vuelve a 20 por segundo) y no tienen retroceso.
+  pistola: {tipo: 'disparo', alcance: 190, espera: 320, dano: 1, empuje: 5, vel: 240, dispersion: 0.04, energia: 5},           // latón y cristal callado: orbes dorados; casi no se cansa
+  escopeta: {tipo: 'disparo', alcance: 115, espera: 720, dano: 2, empuje: 12, vel: 210, dispersion: 0.04, energia: 12, perdigones: 5, abre: 0.5}, // sanguina: cinco perdigones rojos en abanico
+  fusil: {tipo: 'disparo', alcance: 270, espera: 950, dano: 3, empuje: 8, vel: 430, energia: 22, atraviesa: true},              // vidrio de grieta: un rayo que atraviesa la fila entera
 };
 const STAT = {corte: 'fue', estocada: 'fue', giro: 'fue', disparo: 'agi', hechizo: 'int'};
+export const DE_REMACHE = new Set(['pistola', 'escopeta', 'fusil']); // las de cristal (se dibujan sus balas al estilo Soul Knight)
 
 export const VEL_MAZMORRA = 1.6;
 export const TOPE_PLAZA = 3, RODAR_MS = 250, RODAR_ESPERA = 1000, INVULN_GOLPE = 450, PROTEGE_APARECER = 3000, TRANQUILO_ESPERA = 5000;
@@ -67,7 +73,7 @@ export function nuevaBala({id, por, map, x, y, ang, fam, q = 1, set = null, carg
   const f = FAM[fam], c = Math.max(0, Math.min(1, carga));
   const v = (Array.isArray(f.vel) ? f.vel[0] + (f.vel[1] - f.vel[0]) * c : f.vel) * vel;
   return {id, por, map, x0: x, y0: y, dx: Math.cos(ang), dy: Math.sin(ang), a: ang, v, t0: now, alcance: f.alcance, dano,
-    atraviesa: fam === 'arco' && c >= 0.99, radio: f.radio || 0, fam, q, set, tocados: []};
+    atraviesa: (fam === 'arco' && c >= 0.99) || !!f.atraviesa, radio: f.radio || 0, fam, q, set, tocados: []};
 }
 
 export function posBala(b, now) {

@@ -23,10 +23,11 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc} from './plaza-mascotas.mjs';
+import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, hojaCerca, cercaDeRemache} from './plaza-remache.mjs';
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
-import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
+import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -107,6 +108,7 @@ export function cleanProfile(x, seedLook) {
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
+    remache: tratoOk(p.remache), // el trato de Remache: en qué va y qué hojas del plano encontró
   };
 }
 
@@ -1152,15 +1154,15 @@ function cargarEsp(room, p, hits) {
   return p.esp === antes ? [] : [aEl(room, p, {t: 'esp', n: p.esp, max})];
 }
 function especial(room, p, a, now) {
-  const fam = p.weapon?.fam && FAM[p.weapon.fam] ? p.weapon.fam : 'puño', e = especialDe(fam), w = p.weapon || {}, out = [], hits = [];
+  const fam = p.weapon?.fam && FAM[p.weapon.fam] ? p.weapon.fam : 'puño', k = especialArma(p.weapon), e = especialDe(k), w = p.weapon || {}, out = [], hits = [];
   const gratis = p.armEf === 'piedra_lunar' && Math.random() < 0.25; // piedra lunar completa: a veces no gasta la carga
   p.esp = gratis ? p.esp : 0; p.sit = false;
   if (gratis) out.push({to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'piedra_lunar'}});
   if (e.avanza) for (let i = 0; i < e.avanza; i += 2) { const nx = p.x + Math.cos(a) * 2, ny = p.y + Math.sin(a) * 2; if (!walkable(p.map, nx, ny)) break; p.x = Math.round(nx * 10) / 10; p.y = Math.round(ny * 10) / 10; }
   p.x = Math.round(p.x); p.y = Math.round(p.y);
-  const z = zonaEspecial(fam, p.x, p.y, a), dano = danoEspecial(fam);
+  const z = zonaEspecial(k, p.x, p.y, a), dano = danoEspecial(k);
   if (z.forma === 'balas') {
-    for (const ang of abanicoEspecial(fam, a)) {
+    for (const ang of abanicoEspecial(k, a)) {
       const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w.q ?? 0, set: w.set || null, carga: 1, now, dano}); b.esp = 1;
       room.balas.set(b.id, b);
       out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1}});
@@ -1172,7 +1174,14 @@ function especial(room, p, a, now) {
     const j = jefeVivo(room, p.map, now);
     if (j) { const pt = puntoJefe(j, z.cx, z.cy); if (tocaZona(z, pt.x, pt.y)) { const r = golpeJefe(room, p, dano, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } }
   }
-  return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam, a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out, {to: 'self', msg: {t: 'esp', n: 0, max: espMax(p)}}];
+  // Tajo del Glaciar: la escarcha deja picos de hielo por donde pasó, que revientan (pegan aunque el tajo ya haya pegado)
+  const picos = e.picos ? e.picos.map((d) => [Math.round(p.x + Math.cos(a) * d), Math.round(p.y + Math.sin(a) * d)]) : null;
+  if (picos) for (const [px, py] of picos) {
+    const zp = {forma: 'circulo', cx: px, cy: py, r: e.rPico}, emp = (o) => { const d = Math.hypot(o.x - px, o.y - py) || 1; return [(o.x - px) / d * 6, (o.y - py) / d * 6]; };
+    for (const o of enJuego(room, p.map)) if (o !== p && tocaZona(zp, o.x, o.y)) { const r = damage(room, p, o, e.danoPico, now, emp(o), 0, true); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+    for (const o of blancosMundo(room, p.map)) if (o.hp > 0 && tocaZona(zp, o.x, o.y)) { const r = golpeMundo(room, p, o, e.danoPico, now, emp(o), true); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+  }
+  return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam, ...(k === 'glaciar' ? {ulti: k, picos} : {}), a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out, {to: 'self', msg: {t: 'esp', n: 0, max: espMax(p)}}];
 }
 // Energía de los bastones: se recupera sola, sin timer (como la vida).
 const energiaMax = (room, p) => combatOf(statsOf(room, p.owner)).energia;
@@ -1194,12 +1203,15 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     if (prev !== undefined) ms = Math.min(ms, now - prev);
     carga = ms / llena;
   }
-  const ang = angulo(a + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
-  const cb = combatOf(st), crit = Math.random() < critMundo(p, cb), dano = danoPlaza(fam, st, {carga, crit});
-  const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
-  room.balas.set(b.id, b); b.base = danoPlaza(fam, st);
-  soltarPoderes(room, p, ang, b.base, [], now);
-  out.unshift({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio}});
+  const cb = combatOf(st), n = f.perdigones || 1, salen = [];
+  for (let i = 0; i < n; i++) { // la escopeta suelta varios perdigones en abanico; las demás, uno
+    const ang = angulo(a + (n > 1 ? (i / (n - 1) - 0.5) * f.abre : 0) + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
+    const crit = Math.random() < critMundo(p, cb), dano = danoPlaza(fam, st, {carga, crit});
+    const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
+    room.balas.set(b.id, b); b.base = danoPlaza(fam, st); salen.push(b);
+    if (!i) soltarPoderes(room, p, ang, b.base, [], now);
+  }
+  out.unshift(...salen.map((b) => ({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, ...(b.atraviesa ? {pasa: 1} : {})}})));
   return out;
 }
 
@@ -1607,6 +1619,45 @@ export function handle(room, connId, msg, now) {
       f.coins -= r.monedas; hist(it, it.cal === 2 ? 'Colado raro en el taller del herrero' : it.cal === 1 ? 'Colado excelente en el taller del herrero' : 'Hecha en el taller del herrero');
       if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
       return done([{to: 'self', msg: {t: 'fabricado', it: pubInst(it)}}, meMsg(room, p)]);
+    }
+    case 'remache': { // el taller de Remache (oeste de Las Afueras): el trato de las tres hojas y lo que imprime después
+      const tr = f.remache = tratoOk(f.remache), a = String(msg.a || ''), bag = bagOf(room, p.owner);
+      // el cristal callado no va a la mochila: se cuenta con los cristales de forja
+      const tiene = () => { const items = [...bag.values()]; return Object.fromEntries(MATS_REMACHE.map((k) => [k, k === 'cristal' ? f.cristales || 0 : cuantoHay(items, k)])); };
+      const yo = (m) => ({to: 'self', msg: {t: 'remache', e: tr.e, h: [...tr.h], tiene: tiene(), coins: f.coins, ...m}});
+      const gastar = (pide) => { for (const [k, n] of Object.entries(pide)) if (k === 'cristal') f.cristales = (f.cristales || 0) - n; else for (let i = 0; i < n; i++) { const x = [...bag.values()].find((o) => o.tpl === k && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); } };
+      const cerca = p.map === 'tierras' && cercaDeRemache(p.x, p.y, 44);
+      if (a === 'estado') return done([yo({a: 'estado'})]);
+      if (slow(p, 'remache', 250, now)) return done([]);
+      if (a === 'hablar') return done([yo({a: 'hablar'})]);
+      if (a === 'aceptar') { if (!cerca || tr.e !== 'nada') return done([yo({a: 'estado'})]); tr.e = 'trato'; return done([yo({a: 'aceptado'})]); }
+      if (a === 'hoja') { // recoger una hoja del plano: hay que estar encima y tener el trato
+        const h = HOJAS.find((o) => o.id === msg.id);
+        if (!h || tr.e !== 'trato' || tr.h.includes(h.id) || p.map !== 'tierras' || !hojaCerca(p.x, p.y, h)) return done([yo({a: 'estado'})]);
+        tr.h.push(h.id); return done([yo({a: 'hoja', id: h.id})]);
+      }
+      if (a === 'entregar') { // las tres hojas y el material: imprime el Prototipo R-1 y te lo regala
+        if (!cerca || tr.e !== 'trato') return done([yo({a: 'estado'})]);
+        const fl = tr.h.length < HOJAS.length ? `${HOJAS.length - tr.h.length} hoja${HOJAS.length - tr.h.length > 1 ? 's' : ''} del plano` : falta(ENTREGA, tiene());
+        if (fl) return done([yo({a: 'falta', f: fl})]);
+        if (!canAdd(room, p.owner, PREMIO)) return full(PREMIO);
+        const it = rollItem(PREMIO, {now, por: 'Remache', serials: room.serials}); if (!it) return done([]);
+        gastar(ENTREGA); tr.e = 'listo'; hist(it, 'Impreso por Remache, de regalo, por traerle su plano');
+        if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
+        return done([yo({a: 'entregado', it: pubInst(it)}), meMsg(room, p)]);
+      }
+      if (a === 'imprimir') { // después del trato: con material y monedas imprime cualquiera de su lista
+        const r = RECETAS_REMACHE.find((x) => x.tpl === msg.tpl);
+        if (!cerca || tr.e !== 'listo' || !r || !TEMPLATES[r.tpl]) return done([yo({a: 'estado'})]);
+        const fl = falta(r.pide, tiene()) || (f.coins < r.monedas ? `${r.monedas - f.coins} monedas` : '');
+        if (fl) return done([yo({a: 'falta', f: fl, tpl: r.tpl})]);
+        if (!canAdd(room, p.owner, r.tpl)) return full(r.tpl);
+        const it = rollItem(r.tpl, {now, por: 'Remache', serials: room.serials}); if (!it) return done([]);
+        gastar(r.pide); f.coins -= r.monedas; hist(it, 'Impresa en el taller de Remache');
+        if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
+        return done([yo({a: 'impreso', it: pubInst(it)}), meMsg(room, p)]);
+      }
+      return done([]);
     }
     case 'pesca': { // el Estanque de los espíritus (Fragua del Portón): lanzar, atrapar o soltar, el álbum y las cañas
       const pe = (f.pesca ||= limpiarPesca(null)), a = String(msg.a || ''), aqui = p.map === 'fragua' && Math.hypot(p.x - MUELLE.x, p.y - MUELLE.y) <= MUELLE.r;

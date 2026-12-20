@@ -11,7 +11,15 @@ export const ESPECIALES = {
   arco: {nombre: 'Lluvia de flechas', forma: 'balas', n: 5, abre: 0.7, dano: 2},
   tirador: {nombre: 'Ráfaga', forma: 'balas', n: 7, abre: 0.35, dano: 1},
   baston: {nombre: 'Meteoro', forma: 'meteoro', lejos: 60, r: 44, dano: 3, empuje: 20},
+  pistola: {nombre: 'Seis de latón', forma: 'balas', n: 6, abre: 0.32, dano: 2},
+  escopeta: {nombre: 'Rosa de sangre', forma: 'balas', n: 12, abre: 2 * Math.PI * 11 / 12, dano: 2}, // un anillo de perdigones alrededor tuyo
+  fusil: {nombre: 'Corte de la grieta', forma: 'linea', largo: 300, ancho: 16, dano: 3, empuje: 14},
+  // la ulti de las armas de hielo (las lunares de mano): una media luna de escarcha que avanza y deja picos que revientan
+  glaciar: {nombre: 'Tajo del Glaciar', forma: 'linea', largo: 130, ancho: 34, dano: 3, empuje: 18, picos: [44, 84, 124], rPico: 16, danoPico: 1},
 };
+// Las armas de hielo: las lunares de mano de Bruni (espada, lanza y martillo) sueltan el Tajo del Glaciar en vez del suyo.
+export const HIELO = new Set(['bruni_espada_lunar', 'bruni_lanza_lunar', 'bruni_martillo_lunar']);
+export const especialArma = (w) => (w && HIELO.has(w.k) ? 'glaciar' : w?.fam && ESPECIALES[w.fam] ? w.fam : 'puño');
 // Golpes que hay que acertar para cargarla, según la calidad del arma (0 = sin arma o común; 5 = legendaria).
 const CARGA = [16, 14, 12, 10, 8, 6];
 export const cargaMax = (q) => CARGA[Math.max(0, Math.min(5, Number.isInteger(q) ? q : 0))];

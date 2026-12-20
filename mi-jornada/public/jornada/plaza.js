@@ -5,8 +5,8 @@ import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-for
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=32';
-import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=23';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=33';
+import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=24';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -15,12 +15,14 @@ import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
-import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=7';
+import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=8';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=4';
 import {abrirColado} from './plaza-colado.js?v=7';
 import * as FR from './plaza-fragua.js?v=13'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as RM from './plaza-remache.js?v=1'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
+import * as SK from './plaza-sk.js?v=1'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -380,6 +382,7 @@ function onMsg(m) {
     case 'full': toast('Tu mochila está llena.'); sonar('error'); break;
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
     case 'pesca': FR.mensaje(m); break;
+    case 'remache': RM.mensaje(m); break;
     case 'pescaVe': FR.ve(m); break;
     case 'desmontado': { const me2 = meP(); toast(`Desmontaste ${TEMPLATES[m.tpl]?.name || 'el objeto'}${m.n > 1 ? ' x' + m.n : ''}: +${m.monedas} monedas.`, false, '', {icono: monedaIcono(), q: 1, rotulo: 'Obtenido'}); if (me2) trozos(me2.x, me2.y - 18, ['#c9a26a', '#8a5a34', '#f7c548'], 10, 0.8); break; }
     case 'armeria': S.armeria = m; if (!$('herrero').hidden) renderHerrero(); break;
@@ -1108,6 +1111,7 @@ function onBala(m, t) {
   S.balas.set(m.id, {...m, x: m.x, y: m.y, t0: t, estilo});
   const p = S.players.get(m.por); if (p) { p.swingAt = t; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.sit = false; }
   if (m.por === S.me) S.carga = null;
+  if (SK_FAM.has(m.fam)) { if (!S.fogonazo?.[m.por] || t - S.fogonazo[m.por] > 40) { (S.fogonazo ||= {})[m.por] = t; SK.fogonazo(m.x, m.y, m.a, m.fam, t); sonar(m.fam === 'fusil' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y), rate: m.fam === 'escopeta' ? 0.75 : m.fam === 'fusil' ? 1.6 : 1.25}); } return; } // las de cristal: un solo fogonazo por disparo (la escopeta suelta cinco balas a la vez)
   sonar(m.fam === 'arco' ? 'flecha' : m.fam === 'baston' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y)});
 }
 function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b.t0) * b.v / 1000)); return [b.x + Math.cos(b.a) * d, b.y + Math.sin(b.a) * d, d >= b.alcance]; }
@@ -1391,7 +1395,7 @@ function nightLevel(h) { // 0 de día, 1 de noche cerrada
 }
 let lightCv = null, skyCache = {at: 0};
 const LAMPS = {};
-for (const m of Object.keys(MAPS)) LAMPS[m] = MAPS[m].objects.filter((o) => o[0] === 'farol').map(([, x, y], i) => [x, y - 38, m === 'tierras' && zonaDe(x, y).k === 'cementerio', i * 977]);
+for (const m of Object.keys(MAPS)) LAMPS[m] = MAPS[m].objects.filter((o) => o[0] === 'farol' || o[0] === 'rmFarolito').map(([k, x, y], i) => [x, y - (k === 'farol' ? 38 : 28), m === 'tierras' && zonaDe(x, y).k === 'cementerio', i * 977]); // y el farolito del taller de Remache
 // los faroles del cementerio arden con una llama pálida que nadie prendió, y a ratos titilan
 const llamaFria = (t, ph) => { const s = Math.sin(t / 1700 + ph) + Math.sin(t / 310 + ph * 3) * 0.4; return s > 1.15 ? 0.25 : 0.85 + 0.15 * Math.sin(t / 90 + ph); };
 function drawSky(t) {
@@ -1630,6 +1634,7 @@ function interactables(map) {
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
   if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
   if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel, S.tz?.cofT, S.tz?.secT));
+  if (MAPS[map].mundo) list.push(...RM.lugares()); // Remache y las hojas de su plano
   if (map === FOUNTAIN.map) list.push({kind: 'wish', x: FOUNTAIN.x, y: FOUNTAIN.y + 10, label: 'Deseo', icon: 'item_moneda', rect: [FOUNTAIN.x - 24, FOUNTAIN.y - 64, 48, 64]});
   return list;
 }
@@ -1655,6 +1660,7 @@ function render(t) {
   if (grande) { const gx = Math.max(0, Math.floor(vista[0])), gy = Math.max(0, Math.floor(vista[1])), gw = Math.min(MAP_W - gx, Math.ceil(vista[2])), gh = Math.min(MAP_H - gy, Math.ceil(vista[3])); if (gw > 0 && gh > 0) { if (G.ground[S.map]) ctx.drawImage(G.ground[S.map], gx, gy, gw, gh, gx, gy, gw, gh); else { ctx.fillStyle = '#4f8a3c'; ctx.fillRect(gx, gy, gw, gh); } } }
   else ctx.drawImage(G.ground[S.map], 0, 0);
   if (S.map === 'fragua') FR.suelo(ctx, t); // el agua del estanque y los espíritus que nadan
+  if (S.map === 'tierras') { RM.pedirEstado(); RM.suelo(ctx, t, enVista(1485, 2250, 120)); } // el piso del taller de Remache, su cable y las hojas del plano
   if (grande) { drawPorton(t); TZ.dibujarNiebla(ctx, vista, t); TZ.dibujarAura(ctx, meP(), t, S.tz.bend); ambienteTierras(t); if (!Audio.callado) { Audio.callar(true); S.tz.mudo = true; } } // afuera no hay música: solo el ambiente
   else { ambienteZona(Audio, 0); pistaBioma(null); if (S.tz.musLuna) musicaLuna(false); if (S.tz.mudo) { S.tz.mudo = false; Audio.callar(false); } }
   // salidas: flechas que laten (sin nombres)
@@ -1721,6 +1727,7 @@ function render(t) {
     else if (o.it) drawItem(o.it, t);
     else drawObject(o, t);
   }
+  if (S.map === 'tierras' && enVista(1485, 2240, 120)) RM.luces(ctx, t); // la guirnalda del taller de Remache
   // gallinas en estampida
   if (S.stampede) {
     const el = (t - S.stampede.start) / 1000; let alive = false;
@@ -1817,8 +1824,9 @@ function drawCombate(t, SX, SY) {
   }
   for (const b of S.balas.values()) {
     const [x, y, fin] = posBalaCliente(b, t); if (fin && t - b.t0 > b.alcance / b.v * 1000 + 120) continue;
-    dibujarBala(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, estilo: b.estilo, t: t - b.t0, zoom: z});
+    if (!SK.balaSK(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, t: t - b.t0, z, ox: SX(b.x), oy: SY(b.y - 9)})) dibujarBala(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, estilo: b.estilo, t: t - b.t0, zoom: z});
   }
+  SK.dibujarFx(ctx, t, SX, SY, z); // fogonazos y el Tajo del Glaciar
   const me = meP(), pr = S.actPress;
   if (me && S.mode === 'game' && (pr?.a != null || S.carga)) { // línea fina de mira (nunca se pega a otro jugador)
     const a = pr?.a ?? aimAngle(), largo = FAM[famMia()].alcance, carga = S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
@@ -1890,7 +1898,7 @@ function iconoObj(icon, px = 40) {
 const QCOLOR = ['#8f98b5', '#3a3346', '#3f943e', '#3f6fb0', '#7a4b9c', '#d9721f'];
 const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante', cri: 'Crítico', vel: 'Velocidad', def: 'Defensa', dcr: 'Daño crítico'};
 const ELNOM = {fuego: 'Fuego', hielo: 'Hielo', luz: 'Luz', sombra: 'Sombra', arcano: 'Arcano', veneno: 'Veneno', rosa: 'Rosa', agua: 'Agua'};
-const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón'};
+const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón', pistola: 'Pistola', escopeta: 'Escopeta', fusil: 'Fusil'};
 function filaArma(tpl, nombre, sub, boton, icono = null) {
   const t = TEMPLATES[tpl], li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
   li.className = 'arma-fila' + (t?.q >= 5 ? ' leg' : ''); n.textContent = nombre; n.style.color = QCOLOR[t?.q ?? 0]; d.textContent = sub;
@@ -2017,6 +2025,7 @@ function drawObject(o, t) {
   drawObject0(o, t, s);
 }
 function drawObject0(o, t, s) {
+  if (S.map === 'tierras' && RM.dibujar(ctx, o, t)) return; // el taller de Remache
   if (S.map === 'tierras' && TZ.dibujarAdorno(ctx, o, t)) return; // adornos y árboles de cada bioma de las Tierras
   if (o.k === 'fuente') { drawFrame(ctx, 'fuente' + (Math.floor(t / 120) % 8), o.x - 24, o.y - 64); return; }
   if (o.k === 'espada') {
@@ -2137,12 +2146,14 @@ function iconoHerr(tipo, nivel) {
 }
 // Las armas propias en la mano salen de su hoja al estilo Soul Knight (art/armas/soulknight.py): de lado, en cuadros de 28x18;
 // columnas = familia, filas = mineral.
-const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=2'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
+const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=3'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
 function frManoPropia(id) {
+  const mn = TEMPLATES[id]?.mano; if (mn) return MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [mn[0] * 28, mn[1] * 18, 28, 18] : null; // las de Remache: su cuadro en la fila 5
   const [, f, m] = String(id).split('_'), i = MANO_FAM.indexOf(f), j = MANO_MIN.indexOf(m);
   return i >= 0 && j >= 0 && MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [i * 28, j * 18, 28, 18] : null;
 }
 const esPropia = (p) => !!(p.weapon && TEMPLATES[p.weapon.k]?.propia);
+const SK_FAM = new Set(['pistola', 'escopeta', 'fusil']); // las de Remache: casi derechas, apuntando al frente
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
 function drawArmaMano(p, t, x, big, sw, flip) {
   const w = p.weapon, fam = FAM[w.fam] ? w.fam : 'espada', tpl = TEMPLATES[w.k], o = tpl?.icon && G.objMap?.[tpl.icon];
@@ -2150,14 +2161,14 @@ function drawArmaMano(p, t, x, big, sw, flip) {
   const prep = p.prepara && t < p.prepara.until ? (t - p.prepara.t0) / (p.prepara.until - p.prepara.t0) : 0;
   const mano = tpl?.propia && frManoPropia(tpl.id);
   // quieta: la propia va al frente y en alto (como en Soul Knight; el arco y la ballesta casi derechos), las demás cuelgan hacia adelante
-  const alto = fam === 'arco' ? 0.21 : fam === 'tirador' ? 0.3 : 0.66, reposo = mano ? (flip ? Math.PI + alto : -alto) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
+  const alto = fam === 'arco' ? 0.21 : fam === 'tirador' ? 0.3 : SK_FAM.has(fam) ? 0.12 : 0.66, reposo = mano ? (flip ? Math.PI + alto : -alto) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
   let a = sw < 260 || prep ? (p.swingA ?? (flip ? Math.PI : 0)) : reposo;
   if (mia && (carga || S.actPress?.a != null)) a = S.actPress?.a ?? aimAngle();
   const tipo = FAM[fam].tipo, k = Math.min(1, sw / 220);
   const swing = sw < 220 && !prep ? (tipo === 'corte' ? ((p.combo === 1 ? 1 : -1) * (1 - 2 * k) * 1.1) : tipo === 'giro' ? k * Math.PI * 2 : 0) : prep ? -0.9 : 0;
   const empuje = tipo === 'estocada' && sw < 180 ? Math.sin(sw / 180 * Math.PI) * 6 : 0;
   const lado = Math.cos(a) < 0 ? -1 : 1;
-  const [hx, hy] = mano ? [x + (lado * (fam === 'arco' ? 8 : 5) + Math.cos(a) * empuje) * big, p.y - 8 * big] // en la mano, delante del cuerpo
+  const [hx, hy] = mano ? [x + (lado * (fam === 'arco' ? 8 : SK_FAM.has(fam) ? 6 : 5) + Math.cos(a) * empuje) * big, p.y - 8 * big] // en la mano, delante del cuerpo
     : [x + (lado * 4 + Math.cos(a) * (2 + empuje)) * big, p.y - 6 * big + Math.sin(a) * 2 * big]; // en la mano, al costado
   if (mano) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: MANO_ARMAS, fr: mano, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t, propia: true});
   else if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t});
@@ -2296,11 +2307,16 @@ function drawFx(f, t) {
     }
     case 'orbe': { // la bola de magia vuela en arco desde la mano hasta donde marcó
       const x = f.x + (f.x1 - f.x) * k, y = f.y + (f.y1 - 4 - f.y) * k - Math.sin(k * Math.PI) * 16;
+      if (S.map === 'tierras') { SK.anillo(ctx, Math.round(x), Math.round(y), 1, t); break; } // afuera, las balas enemigas son anillos rojos como en Soul Knight
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = f.col; ctx.globalAlpha = 0.45; ctx.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);
       ctx.globalAlpha = 1; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); ctx.restore(); break;
     }
     case 'flecha': { // la flecha cruza la línea que avisó, con una estela que se apaga
       const ca = Math.cos(f.a), sa = Math.sin(f.a), hx = f.x + ca * f.largo * Math.min(1, k * 1.6), hy = f.y + sa * f.largo * Math.min(1, k * 1.6);
+      if (S.map === 'tierras') { // afuera: una cápsula roja con su estela, como las balas de jefe de Soul Knight
+        if (k < 0.62) { ctx.fillStyle = 'rgba(255,58,74,.35)'; for (let d = 2; d < 10; d += 2) ctx.fillRect(Math.round(hx - ca * d * 1.2), Math.round(hy - sa * d * 1.2), 1, 1); SK.capsula(ctx, Math.round(hx), Math.round(hy), f.a, 1); }
+        break;
+      }
       ctx.strokeStyle = `rgba(255,236,190,${0.55 * (1 - k)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.x + ca * 6, f.y + sa * 6); ctx.lineTo(hx, hy); ctx.stroke();
       if (k < 0.62) { ctx.strokeStyle = '#5a3a24'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - ca * 7, hy - sa * 7); ctx.lineTo(hx, hy); ctx.stroke(); ctx.fillStyle = '#e8e2d0'; ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 2, 2); }
       ctx.lineWidth = 1; break;
@@ -2613,6 +2629,7 @@ function pistasMascota(t) {
   for (const c of TZ.COFRES) if (!c.campo && !S.tz.cofT?.includes(c.id)) l.push(c);
   for (const s of TZ.SECRETOS_TIERRAS) if (!S.tz.secT?.includes(s.id)) l.push({x: s.bx, y: s.by});
   for (const c of S.cosas.values()) if (c.k === 'recCristal' || c.est) l.push(c); // y el cofre que dejó una estrella
+  for (const h of RM.lugares()) if (h.kind === 'hojaRm') l.push({x: h.x, y: h.y}); // y las hojas del plano de Remache, mientras dure el trato
   pistasM = {t, l}; return l;
 }
 function step(dt, t) {
@@ -2777,6 +2794,8 @@ function interact(it) {
   else if (it.kind === 'pescar') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para pescar.'); else FR.abrir(); }
   else if (it.kind === 'pescadera') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para venderle a la pescadera.'); else FR.abrirTienda(); }
   else if (it.kind === 'herrero') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para ver al herrero.'); else openSheet('herrero'); }
+  else if (it.kind === 'remache') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para hablar con Remache.'); else RM.hablar(); }
+  else if (it.kind === 'hojaRm') RM.recoger(it.id);
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
   else if (it.kind === 'merc') openSheet('mercader');
@@ -2839,13 +2858,14 @@ function especialYa() {
   flushMove(now0(), true); send({t: 'especial', a: Math.round(a * 1000) / 1000}); ocultarPistaEsp(true);
 }
 function onEspecial(m, t) {
-  const p = S.players.get(m.id), e = ESPECIALES[m.fam] || ESPECIALES['puño'], vol = cerca(m.x, m.y), mio = m.id === S.me;
+  const p = S.players.get(m.id), e = ESPECIALES[m.ulti || m.fam] || ESPECIALES['puño'], vol = cerca(m.x, m.y), mio = m.id === S.me;
   if (p) { p.x = p.tx = m.x; p.y = p.ty = m.y; p.swingAt = t; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.sit = false; if (mio) { S.sentX = m.x; S.sentY = m.y; S.path = null; } }
   floatText('¡' + e.nombre + '!', m.x, m.y - 34, '#fff3a0', true);
   const r = e.r || e.alcance || e.largo || 30, col = ['#fff3a0', '#f7c548', '#ffffff'];
   if (e.forma === 'circulo' || e.forma === 'meteoro') { S.ondas.push({x: m.cx, y: m.cy, r, t0: t, dur: 420}); trozos(m.cx, m.cy - 4, m.fam === 'martillo' ? ['#8a6a4a', '#b49070', '#5a4a3a'] : col, m.fam === 'martillo' ? 22 : 14, 1.2); }
   if (m.fam === 'hacha') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
-  if (m.fam === 'espada') { cargarPoderFx(); const el = TEMPLATES[p?.weapon?.k]?.el, ca = Math.cos(m.a), sa = Math.sin(m.a); brillo(el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul', m.x + ca * 14, m.y - 9 + sa * 14, 1.25, {rot: m.a, ms: 25, va: [ca * 90, sa * 90]}, t); }
+  if (m.ulti === 'glaciar') { SK.glaciar(m.x, m.y, m.a, m.picos, t); trozos(m.x + Math.cos(m.a) * 20, m.y - 8, ['#e0fffc', '#9af5ec', '#ffffff'], 12, 0.9); setTimeout(() => sonar('crack', {vol: vol * 0.7, rate: 1.3}), 260); }
+  else if (m.fam === 'espada') { cargarPoderFx(); const el = TEMPLATES[p?.weapon?.k]?.el, ca = Math.cos(m.a), sa = Math.sin(m.a); brillo(el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul', m.x + ca * 14, m.y - 9 + sa * 14, 1.25, {rot: m.a, ms: 25, va: [ca * 90, sa * 90]}, t); }
   if (m.fam === 'baston') pvFx('explota', m.cx, m.cy - 6, {esc: 0.8});
   if (m.fam === 'lanza') { pvFx('lanza', m.x + Math.cos(m.a) * 10, m.y - 9 + Math.sin(m.a) * 10, {esc: 1, rot: m.a}); addFx('polvo', m.x - Math.cos(m.a) * 10, m.y, 380); }
   if (m.fam === 'puño') { addFx('puño', m.x, m.y - 10, 320, {a: m.a}); S.ondas.push({x: m.x + Math.cos(m.a) * 14, y: m.y + Math.sin(m.a) * 10, r: 26, t0: t, dur: 300}); }
@@ -3353,10 +3373,11 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=29').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=30').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
+  RM.init({S, send, sonar, toast, drawFrame, alCambiar: () => { INTER.tierras = interactables('tierras'); }});
   try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
   // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso).
   // Si no llega (mala señal), se vuelve a pedir a los 2, 4, 8, 16 y 32 s; si aún así no llega, se avisa.

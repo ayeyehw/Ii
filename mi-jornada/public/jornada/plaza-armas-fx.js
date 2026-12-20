@@ -124,7 +124,7 @@ const AGARRE = {espada: 0.2, hacha: 0.22, martillo: 0.22, lanza: 0.38, baston: 0
 // Las armas propias (art/armas/soulknight.py) tienen su hoja para la mano (plaza/armas-mano.png): dibujadas de lado apuntando a
 // la derecha, al estilo Soul Knight, a su tamaño y sin girarlas 45°. Se agarran por el pixel del puño de cada familia y la mano
 // del personaje (un puño de 3x3) va encima del mango.
-const PUNO_PROPIA = {espada: [4, 4], lanza: [8, 4], martillo: [5, 5.5], arco: [6.5, 8], tirador: [4, 6.5], baston: [6, 5]};
+const PUNO_PROPIA = {espada: [4, 4], lanza: [8, 4], martillo: [5, 5.5], arco: [6.5, 8], tirador: [4, 6.5], baston: [6, 5], pistola: [3, 7], escopeta: [5, 6.5], fusil: [8, 7]}; // las tres últimas: las de Remache (art/armero/armas.py)
 const PIEL = ['#1d2235', '#ffae70', '#de8c69'];
 function puno(ctx, x, y, s) {
   const X = Math.round(x) - s, Y = Math.round(y) - s;

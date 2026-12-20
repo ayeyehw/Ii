@@ -3,6 +3,7 @@
 // Coordenadas en píxeles del mundo. La posición de un personaje es la de sus pies.
 import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
+import {SPRITES_TALLER} from './plaza-remache.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
 const LADO = 13; // ni el cuerpo a los bordes de los costados (salvo en una salida)
@@ -30,6 +31,7 @@ export const SPRITES = {
   // adornos chicos de prototipo de las Tierras, con arte de CrossCode (los dibuja plaza-flora.js)
   spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0],
   spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], spFlorChica: [23, 24, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7],
+  ...SPRITES_TALLER, // el taller de Remache (lo dibuja plaza-remache.js)
 };
 
 // Ítems que se pueden recoger y usar.
