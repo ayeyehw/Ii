@@ -7,14 +7,15 @@ import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
 import {MUESTRAS} from './casa/mochila.js?v=2';
+import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=6';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida', 'vida'], ['arm', 'Armadura', 'agu'], ['fue', 'Fuerza', 'fue'], ['agi', 'Agilidad', 'agi'], ['int', 'Intelecto', 'int'], ['cri', 'Prob. crítico', 'cri'], ['dcr', 'Daño crítico', 'dcr'], ['vel', 'Velocidad', 'vel']];
 const STAT_N = {...Object.fromEntries(STAT), fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Vida', cri: 'Prob. crítico', dcr: 'Daño crítico', vel: 'Velocidad', def: 'Defensa'};
 const SLOT_NAME = {cabeza: 'Cabeza', collar: 'Cuello', hombros: 'Hombros', capa: 'Espalda', pecho: 'Pecho', manos: 'Manos', piernas: 'Piernas', pies: 'Pies', anillo: 'Dedo', arma: 'Mano principal', secundaria: 'Mano secundaria', abalorio: 'Abalorio'};
 const SIL = {cabeza: 'casco', collar: 'collar', hombros: 'hombreras', capa: 'capa', pecho: 'peto', manos: 'guantes', piernas: 'pantalones', pies: 'botas', anillo1: 'anillo', anillo2: 'anillo', arma: 'espada', arma2: 'arco', secundaria: 'escudo', abalorio: 'abalorio'};
-const TABS = [['todo', 'mochila'], ['equipo', 'peto'], ['consumible', 'pocion_roja'], ['material', 'madera'], ['otro', 'llave']];
-const TAB_NAME = {todo: 'Todo', equipo: 'Equipo', consumible: 'Consumibles', material: 'Materiales', otro: 'Otros'};
+const TABS = [['todo', 'mochila'], ['equipo', 'peto'], ['consumible', 'pocion_roja'], ['material', 'madera'], ['otro', 'llave'], ['peces', 'pez']];
+const TAB_NAME = {todo: 'Todo', equipo: 'Equipo', consumible: 'Consumibles', material: 'Materiales', otro: 'Otros', peces: 'Peces'};
 // colores sobre papel (más oscuros que en WoW para que se lean en crema)
 const QC = ['#7d7468', '#3b2a2a', '#2f7d2b', '#245f9e', '#7a3aa8', '#b9561a'];
 const INK = '#3b2a2a', INK2 = '#8a6a4a', TEAL = '#307068', GOOD = '#2f7d2b', BAD = '#b23a3a';
@@ -33,7 +34,23 @@ let BAG = [], EQ = {};
 function sync() {
   BAG = []; EQ = {};
   for (const it of CTX.S.bag || []) { const v = view(it); if (it.lugar === 'mochila') BAG.push(v); else if (it.lugar?.startsWith('equipo:')) EQ[it.lugar.slice(7)] = v; }
-  if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || null;
+  if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || peces().find((x) => x.uid === sel.uid) || null;
+}
+// Los peces (espíritus del estanque) van aparte: se guardan solos al pescarlos y se venden a La del velo.
+const PEZ_Q = [1, 2, 3, 4, 5];
+function peces() {
+  const d = CTX.peces?.(); if (!d) return [];
+  return (d.cesta || []).map((c) => { const e = ESPIRITU[c.k] || {n: c.k, r: 0}, tm = TAMANO[c.tam];
+    return {...c, uid: 'pez' + c.id, pez: true, mano: d.mano === c.id, q: PEZ_Q[e.r], r: e.r, txt: e.txt,
+      name: (tm && tm.k !== 'normal' ? tm.n + ' ' : '') + e.n + (c.v ? ' ' + (VARIANTES[c.v]?.n || '') : '')}; });
+}
+function pezLines(i) {
+  const L = [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: 'Espíritu', right: RAREZAS[i.r]?.n || ''},
+    {t: `${String(i.kg).replace('.', ',')} kg`, right: `vale ${i.valor}`}];
+  if (i.mano) L.push({t: 'Lo llevas en las manos', color: GOOD});
+  if (i.txt) L.push({t: '“' + i.txt + '”', color: '#9a6a3a', wrap: true, gap: 3});
+  L.push({t: 'Véndelo a La del velo, en el estanque de la Fragua.', color: INK2, size: 7, wrap: true, gap: 3});
+  return L;
 }
 const CAT_TAB = (i) => (i.cat === 'equipo' || i.cat === 'consumible' || i.cat === 'material' ? i.cat : 'otro');
 
@@ -105,7 +122,11 @@ const hit = (x, y, w, h, fn) => hits.push({x, y, w, h, fn});
 
 function slot(item, x, y, {key = null, onTap}) {
   spr('casilla', x, y);
-  if (item) {
+  if (item?.pez) {
+    CTX.dibujaPez?.(ctx, item.k, item.v, X(x + 10), Y(y + 10), 16 * U);
+    if (item.q >= 2) { ctx.fillStyle = QC[item.q]; ctx.fillRect(X(x + 3), Y(y + 3), 3 * U, U); ctx.fillRect(X(x + 3), Y(y + 3), U, 3 * U); }
+    if (item.mano) { ctx.fillStyle = '#f0b541'; ctx.fillRect(X(x + 14), Y(y + 3), 3 * U, 3 * U); }
+  } else if (item) {
     icon(item, x + 10, y + 10);
     if (item.q >= 2) { ctx.fillStyle = QC[item.q]; ctx.fillRect(X(x + 3), Y(y + 3), 3 * U, U); ctx.fillRect(X(x + 3), Y(y + 3), U, 3 * U); }
     if (item.n > 1) { ctx.font = `700 ${Math.round(7 * U)}px ${FONT}`; const tw = Math.ceil(ctx.measureText(String(item.n)).width / U); ctx.fillStyle = '#f6e8c4'; ctx.fillRect(X(x + 17 - tw - 1), Y(y + 12), (tw + 2) * U, 7 * U); text(String(item.n), x + 17, y + 18, {size: 7, color: INK, align: 'right', weight: 700}); }
@@ -131,7 +152,7 @@ function draw() {
   TABS.forEach(([k, ic], i) => {
     const x = 18 + i * 24, on = tab === k, y = on ? -8 : -5;
     spr(on ? 'pestana_on' : 'pestana', x, y); spr(on ? 'pestana_on' : 'pestana', x, y + 6);
-    hit(x, -8, 20, 14, () => { tab = k; sel = null; draw(); });
+    hit(x, -8, 20, 14, () => { tab = k; sel = null; if (k === 'peces') CTX.pedirPeces?.(); draw(); });
   });
   spr('cuaderno', 0, 0);
   const s = sum();
@@ -139,12 +160,12 @@ function draw() {
   TABS.forEach(([k, ic], i) => { const x = 18 + i * 24, on = tab === k; icon({icon: ic}, x + 10, on ? -2 : 1, {alpha: on ? 1 : 0.75}); });
   // página izquierda: mochila
   text(TAB_NAME[tab], 18, 17, {size: 8, color: TEAL, weight: 700});
-  const list = BAG.filter((i) => tab === 'todo' || CAT_TAB(i) === tab);
+  const list = tab === 'peces' ? peces() : BAG.filter((i) => tab === 'todo' || CAT_TAB(i) === tab);
   const rows = 5, cols = 6;
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const item = list[r * cols + q]; slot(item, 17 + q * 22, 22 + r * 22, {onTap: () => pick(item || null)}); }
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
   text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
-  text(`${BAG.length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
+  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
   // página derecha: personaje con su equipo
   const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
@@ -166,6 +187,7 @@ function draw() {
 
 // ---- papelito de descripción ----
 function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni el detalle del set (pantallas bajas)
+  if (i.pez) return pezLines(i);
   const L = [];
   const add = (t, o = {}) => L.push({t, ...o});
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
@@ -215,17 +237,21 @@ function drawTip() {
   const W = 118, alto = (ls) => { let a = 8; for (const l of ls) a += (l.gap || 0) + (l.size || 8) + 2; return a; };
   let lines = wrapLines(tipLines(sel, cmp), W - 14);
   const acts = [];
-  if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
+  if (sel.pez) { // sostenerlo en las manos o devolverlo al agua
+    const id = sel.id;
+    acts.push([sel.mano ? 'Guardar' : 'Sostener', () => act({t: 'pesca', a: 'sostener', id: sel.mano ? null : id}), true]);
+    acts.push(confirma === sel.uid ? ['¿Seguro? Sí', () => { confirma = null; act({t: 'pesca', a: 'devolver', id}); }, true, 'Al agua'] : ['Al agua', () => { confirma = sel.uid; draw(); }, false, '¿Seguro? Sí']);
+  } else if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
   else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
   else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
   // Desmontar: lo deshaces por monedas. Lo bueno (raro o mejor), lo puesto en otra casilla o un montón entero piden un segundo toque.
-  if (!worn && !sel.unico && sel.precio > 0) {
+  if (!sel.pez && !worn && !sel.unico && sel.precio > 0) {
     const pide = (key, label, fn) => acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; fn(); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); // mismo ancho: el segundo toque cae en el mismo lugar
     const uno = () => act({t: 'desmontar', uid: sel.uid});
     if ((sel.q || 1) >= 3) pide(sel.uid, `Desmontar +${sel.precio}`, uno); else acts.push([`Desmontar +${sel.precio}`, uno]);
     if (sel.n > 1) pide(sel.uid + ':todo', `Todo +${sel.precio * sel.n}`, () => act({t: 'desmontar', uid: sel.uid, todo: true}));
   }
-  if (!worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
+  if (!sel.pez && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
   for (const [label, fn, main, otro] of acts) { const bw = Math.ceil(Math.max(ctx.measureText(label).width, otro ? ctx.measureText(otro).width : 0) / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
@@ -273,7 +299,7 @@ function onDown(e) {
 }
 
 export function redraw() { sync(); if (open) draw(); }
-export async function openInv() { await load(); sync(); open = true; cv().hidden = false; document.body.classList.add('inv-abierto'); layout(); draw(); }
+export async function openInv() { await load(); CTX.pedirPeces?.(); sync(); open = true; cv().hidden = false; document.body.classList.add('inv-abierto'); layout(); draw(); }
 export function close() { open = false; sel = null; cv().hidden = true; document.body.classList.remove('inv-abierto'); }
 export const invOpen = () => open;
 export function initInv(ctx) {

@@ -20,7 +20,7 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=4';
 import {abrirColado} from './plaza-colado.js?v=7';
-import * as FR from './plaza-fragua.js?v=13'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as FR from './plaza-fragua.js?v=14'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=1'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
 import * as SK from './plaza-sk.js?v=2'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
@@ -381,7 +381,7 @@ function onMsg(m) {
     case 'gift': toast(`${m.from} te regaló una rosa` + (m.n > 1 ? ` · llevas ${m.n}` : ''), true); sonar('brillo'); sonar('curar', {vol: 0.6}); renderHearts(); break;
     case 'full': toast('Tu mochila está llena.'); sonar('error'); break;
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
-    case 'pesca': FR.mensaje(m); break;
+    case 'pesca': FR.mensaje(m); invMod?.redraw(); break;
     case 'remache': RM.mensaje(m); break;
     case 'pescaVe': FR.ve(m); break;
     case 'desmontado': { const me2 = meP(); toast(`Desmontaste ${TEMPLATES[m.tpl]?.name || 'el objeto'}${m.n > 1 ? ' x' + m.n : ''}: +${m.monedas} monedas.`, false, '', {icono: monedaIcono(), q: 1, rotulo: 'Obtenido'}); if (me2) trozos(me2.x, me2.y - 18, ['#c9a26a', '#8a5a34', '#f7c548'], 10, 0.8); break; }
@@ -2083,7 +2083,7 @@ function drawPlayer0(p, t) {
   else if (p.sit) { row = 4; col = Math.floor(t / 700) % 2; }
   else if (t < p.dance) { col = Math.floor(t / 90) % 8; flip = Math.floor(t / 250) % 2 === 0; }
   const pez = S.map === 'fragua' && !p.moving && !(t < p.hurtUntil) ? FR.pose(p, t) : null; // pescando: tira la caña, se echa atrás al recoger
-  if (pez) { if (pez.row != null) { row = pez.row; col = pez.col; } x += pez.dx; flip = true; }
+  if (pez) { if (pez.row != null) { row = pez.row; col = pez.col; } x += pez.dx; flip = !pez.der; }
   const rod = p.rodar && t - p.rodar.t0 < 260 ? (t - p.rodar.t0) / 260 : 0;
   if (rod) { // rodada: el personaje da una vuelta con una nubecita
     ctx.save(); ctx.translate(Math.round(x), Math.round(p.y - 8 * big)); ctx.rotate((Math.cos(p.rodar.a) < 0 ? -1 : 1) * rod * Math.PI * 2);
@@ -2091,7 +2091,7 @@ function drawPlayer0(p, t) {
   }
   const herrSw = p.herrT ? t - p.herrT : 1e9, herrAng = herrSw < 330 ? herrAngulo(herrSw) : null; // golpe en arco con el pico o el hacha (como en Terraria)
   if (herrAng !== null && herrAng > 40) drawHerrMano(p, t, x, big, herrAng);
-  const armaVa = herrAng === null && p.weapon && !(t < p.hurtUntil) && !p.sit && !pez, armaDelante = armaVa && esPropia(p), flip0 = flip;
+  const armaVa = herrAng === null && p.weapon && !(t < p.hurtUntil) && !p.sit && !pez && !p.mano, armaDelante = armaVa && esPropia(p), flip0 = flip;
   if (armaVa && !armaDelante) drawArmaMano(p, t, x, big, sw, flip); // las propias se sostienen al frente: van encima del cuerpo
   if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
   // armadura: al ponérsela sube la luz y la pieza se funde con un destello; puesta, cada mineral brilla a su manera
@@ -2619,7 +2619,9 @@ function drawGachaDiez(g, t, e, u, W, H, cx) {
 
 // ---------- movimiento e interacción ----------
 // Algo tapa el juego (mochila o una hoja abierta): no se camina ni se ataca debajo.
-const tapado = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])') || FR.abierto();
+const tapadoMover = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])');
+const tapado = () => tapadoMover() || FR.abierto();
+const MOVER = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'];
 // Lo que tu mascota puede oler en las Tierras: cofres escondidos que no abriste hoy, secretos que no hallaste y
 // cristales callados en pie (y el cofre de una estrella caída). Se arma cada medio segundo (no cambia tan rápido).
 let pistasM = {t: -1e9, l: []};
@@ -2659,7 +2661,7 @@ function step(dt, t) {
   if (S.ev?.phase === 'live' && t > S.ev.end + 8000) S.ev = null; // por si se perdió el final
   stepChicks(dt, t);
   const me = meP();
-  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapado() || cuerpoQuieto(S)) { if (me) me.moving = false; return; } // jugando abajo, el de arriba no camina, no recoge ni cruza bordes
+  if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapadoMover() || cuerpoQuieto(S)) { if (me) me.moving = false; return; } // jugando abajo, el de arriba no camina, no recoge ni cruza bordes
   const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1);
   let kx = 0, ky = 0;
   if (S.keys.has('arrowleft') || S.keys.has('a')) kx--; if (S.keys.has('arrowright') || S.keys.has('d')) kx++;
@@ -2671,6 +2673,7 @@ function step(dt, t) {
   }
   let mag = 1;
   if (!kx && !ky && S.joy?.active) { const [jx, jy, m] = joyVec(); if (m > 0) { kx = jx; ky = jy; mag = m; } }
+  if (FR.abierto()) { if (kx || ky) FR.cerrar(); else { me.moving = false; return; } } // pescando o en el puesto: caminar es irse
   let moved = false;
   if (kx || ky) {
     S.path = null; S.goal = null;
@@ -3108,7 +3111,7 @@ addEventListener('keydown', (e) => {
   }
   if (S.gacha) { if (S.gacha.done && (k === 'enter' || k === ' ' || k === 'escape')) { S.gacha = null; openSheet('fuente'); } return; }
   if (k === 'escape') { if (S.aim !== null) endAim(); else if (document.querySelector('.sheet:not([hidden])')) closeSheets(); else openMenu(); return; }
-  if (tapado()) return; // con la mochila, las novedades o cualquier hoja abierta el personaje no se mueve ni pega
+  if (tapadoMover() || (FR.abierto() && !MOVER.includes(k))) return; // con la mochila o una hoja abierta no se mueve ni pega; pescando, caminar es irse
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) { S.keys.add(k); e.preventDefault(); }
   if (e.repeat) return;
   if (k === ' ' || k === 'j' || k === 'e') { actionKey(); e.preventDefault(); }
@@ -3373,7 +3376,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=30').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=31').then((m) => { invMod = m; m.initInv({S, send, toast, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

@@ -80,7 +80,7 @@ export const FAMILIAS = [
 
 // Cañas: barra más ancha, más suerte (espíritus raros) y menos botones al agitar. Se compran en el muelle.
 export const CANAS = [
-  {k: 'bambu', n: 'Caña de bambú', ancho: 0.24, suerte: 0, agita: 0, precio: 0, txt: 'La primera. Se dobla, pero no se rinde.'},
+  {k: 'bambu', n: 'Caña de bambú', ancho: 0.21, suerte: 0, agita: 0, precio: 0, txt: 'La primera. Se dobla, pero no se rinde.'},
   {k: 'hueso', n: 'Caña de hueso', ancho: 0.28, suerte: 0.2, agita: 0, precio: 150, txt: 'De algo grande que ya no la necesita.'},
   {k: 'suerte', n: 'Caña de la suerte', ancho: 0.26, suerte: 0.3, agita: 0, var: 2, precio: 300, txt: 'Un trébol cuelga de la punta. Nadie sabe quién lo amarró.'},
   {k: 'farol', n: 'Caña del farol', ancho: 0.31, suerte: 0.45, agita: 1, precio: 600, txt: 'Lleva una lucecita. Los espíritus se acercan a mirar.'},
@@ -97,7 +97,14 @@ export const CESTA = 24; // cuántos espíritus caben en la cesta
 export const PESCADERA = {x: 566, y: 348, r: 36}; // su puesto, junto al estanque (dónde está y qué tan cerca hay que llegar)
 export const MUELLE = {x: 503, y: 320, r: 22}; // la punta del muelle (pies) en la Fragua del Portón
 // Dónde cae la boya según la fuerza del lanzamiento (todos la ven en el mismo lugar).
-export const boyaDe = (fuerza) => { const f = Math.max(0, Math.min(1, +fuerza || 0)); return [Math.round(MUELLE.x - 8 - f * 20), Math.round(MUELLE.y - 16 - f * 26)]; };
+const ESTANQUE = {x: 506, y: 300, rx: 84, ry: 40}; // el agua (igual que en plaza-fragua.mjs, que importa de aquí)
+export const boyaDe = (fuerza, a = 0) => { // a: hacia dónde apunta (-1 izquierda … 0 al frente … 1 derecha)
+  const f = Math.max(0, Math.min(1, +fuerza || 0)), d = Math.max(-1, Math.min(1, +a || 0)), r = 10 + f * 30, ang = d * 1.25;
+  let x = MUELLE.x + Math.sin(ang) * r * (d > 0 ? 0.9 : 1.5), y = MUELLE.y - 12 - Math.cos(ang) * r; // a la derecha está el puesto: no tan lejos
+  const ex = (x - ESTANQUE.x) / (ESTANQUE.rx * 0.88), ey = (y - ESTANQUE.y) / (ESTANQUE.ry * 0.8), k = Math.hypot(ex, ey); // siempre dentro del agua
+  if (k > 1) { x = ESTANQUE.x + (x - ESTANQUE.x) / k; y = ESTANQUE.y + (y - ESTANQUE.y) / k; }
+  return [Math.round(x), Math.round(y)];
+};
 
 // ---------- el tiempo (igual en el servidor y en el teléfono) ----------
 export const horaChile = (now) => ((now / 3600000) - 3 + 240) % 24;
@@ -173,10 +180,10 @@ export function tamanoDe(e, kg) {
 }
 // Cómo se juega cada uno al recoger: velocidad del espíritu en la barra, cuánto llena y vacía la línea, y botones al agitar.
 export function dificultad(e, cana) {
-  const ca = CANA[cana] || CANAS[0], r = e.r;
+  const ca = CANA[cana] || CANAS[0], r = e.r, s = Math.min(0.8, ca.suerte || 0); // la caña básica cuesta: el espíritu se mueve más y la barra se vacía antes
   return {
-    mov: e.mov, vel: (0.35 + r * 0.16 + (e.mov === 'nervioso' ? 0.15 : e.mov === 'dardo' ? 0.1 : 0)) * (ca.lento || 1),
-    llena: 0.34 - r * 0.035, vacia: 0.22 + r * 0.05, ancho: ca.ancho, agitas: Math.max(1, 2 + Math.ceil(r * 0.75) - ca.agita),
+    mov: e.mov, vel: (0.35 + r * 0.16 + (e.mov === 'nervioso' ? 0.15 : e.mov === 'dardo' ? 0.1 : 0)) * (ca.lento || 1) * (1.3 - s * 0.4),
+    llena: (0.34 - r * 0.035) * (0.8 + s * 0.3), vacia: (0.22 + r * 0.05) * (1.35 - s * 0.4), ancho: ca.ancho, agitas: Math.max(1, 2 + Math.ceil(r * 0.75) - ca.agita),
   };
 }
 // Se paga por kilo: cada especie tiene su precio por kg (los raros valen más por kilo) y la variante lo multiplica.
@@ -213,9 +220,11 @@ export function manoPub(pe) {
 
 // Una tirada en curso vive en la conexión (no en el perfil): si se corta, se pierde, como en cualquier estanque.
 // Los pasos: lanzar → (espera) → pica → agitar → recoger → atrapar/soltar. El servidor elige el espíritu y mide el tiempo.
-export const ESPERA = [1400, 5200], JUEGO_MIN = 1800, VENCE = 70000;
+export const ESPERA = [2200, 10000], JUEGO_MIN = 1800, VENCE = 70000;
 export function lanzar(pe, fuerza, now, rnd = Math.random) {
-  const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), espera = Math.round(ESPERA[0] + (ESPERA[1] - ESPERA[0]) * rnd() * (1 - Math.max(0, Math.min(1, +fuerza || 0)) * 0.3));
+  const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), f = Math.max(0, Math.min(1, +fuerza || 0)), ca = CANA[pe.cana] || CANAS[0];
+  // poco apretado = cae cerca y tarda mucho en picar; bien cargado = pica antes. Las cañas buenas atraen más rápido.
+  const espera = Math.round((ESPERA[0] + (ESPERA[1] - ESPERA[0]) * Math.pow(1 - f, 1.3)) * (0.75 + rnd() * 0.5) * (1.3 - Math.min(0.8, ca.suerte || 0) * 0.6));
   return {k: e.k, kg: pesoDe(e, rnd), v: variante(c, rnd, CANA[pe.cana]?.var || 1), at: now, espera, dif: dificultad(e, pe.cana)};
 }
 // Al atrapar: suma al álbum y paga (con tope diario). Devuelve lo que se le cuenta a la persona.
