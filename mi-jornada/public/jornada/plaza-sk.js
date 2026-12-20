@@ -35,7 +35,18 @@ function girado(ctx, x, y, a, z, rad, f) {
 }
 
 // ---------- balas de las armas de Remache ----------
+// Hechas en Blender (art/remache-fx): orbe, perdigón, rayo y fogonazo, mirando a la derecha. [x, y, ancho, alto, cuadros, punta]
+// donde «punta» es la columna que va justo en la posición de la bala (o en la boca del arma, el fogonazo).
+const HOJA = typeof Image !== 'undefined' ? Object.assign(new Image(), {src: './plaza/remache-fx.png?v=1'}) : null;
+const SPR = {pistola: [0, 0, 24, 16, 4, 17], escopeta: [0, 16, 16, 12, 4, 11], fusil: [0, 28, 48, 16, 4, 43]};
+const FOG = {pistola: 44, escopeta: 68, fusil: 92};
+const lista = () => HOJA && HOJA.complete && HOJA.naturalWidth > 0;
+function cuadro(ctx, sx, sy, w, h, punta, x, y, a, z) {
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a);
+  ctx.drawImage(HOJA, sx, sy, w, h, -punta * z, -h / 2 * z, w * z, h * z); ctx.restore();
+}
 export function balaSK(ctx, {x, y, a, fam, t = 0, z = 2, ox, oy}) {
+  const q = SPR[fam]; if (q && lista()) { const f = Math.floor(t / 60) % q[4]; cuadro(ctx, q[0] + f * q[2], q[1], q[2], q[3], q[5], x, y, a, z); return true; }
   if (fam === 'pistola') { estela(ctx, x, y, a, z, LATON[2]); orbe(ctx, x, y, z, LATON, 2); return true; }
   if (fam === 'escopeta') { estela(ctx, x, y, a, z, SANG[2], 3); orbe(ctx, x, y, z, SANG, 1); return true; }
   if (fam === 'fusil') { // el rayo: desde atrás de la punta hasta la punta, con su canto magenta que titila
@@ -68,7 +79,7 @@ export function capsula(ctx, x, y, a, z) {
 
 // ---------- efectos que viven un rato (fogonazos y el Tajo del Glaciar) ----------
 const fx = [];
-export function fogonazo(x, y, a, fam, t) { fx.push({k: 'fogonazo', x, y, a, fam, t0: t, dur: 90}); }
+export function fogonazo(x, y, a, fam, t) { fx.push({k: 'fogonazo', x, y, a, fam, t0: t, dur: 120}); }
 // el Tajo del Glaciar: x, y el pie de quien lo suelta; picos: dónde revientan los picos de hielo
 export function glaciar(x, y, a, picos, t) {
   fx.push({k: 'tajo', x, y: y - 9, a, t0: t, dur: 380, largo: 130});
@@ -121,7 +132,9 @@ export function dibujarFx(ctx, t, SX, SY, z) {
     const k = e / f.dur;
     if (f.k === 'fogonazo') { // destello en la boca del arma, del color del cristal
       const cols = f.fam === 'escopeta' ? ['#ffffff', '#ffd0d6', '#ff7080', 'rgba(255,58,74,.5)'] : f.fam === 'fusil' ? ['#ffffff', '#e0fffc', '#7af2ea', 'rgba(255,90,230,.5)'] : ['#ffffff', '#fff4c0', '#ffe08a', 'rgba(255,176,64,.6)'];
-      orbe(ctx, SX(f.x + Math.cos(f.a) * 15), SY(f.y - 9 + Math.sin(f.a) * 15), z, cols, k < 0.5 ? 3 : 2);
+      const mx = SX(f.x + Math.cos(f.a) * 15), my = SY(f.y - 9 + Math.sin(f.a) * 15);
+      if (lista() && FOG[f.fam] != null) cuadro(ctx, Math.min(2, Math.floor(k * 3)) * 24, FOG[f.fam], 24, 24, 5, mx, my, f.a, z);
+      else orbe(ctx, mx, my, z, cols, k < 0.5 ? 3 : 2);
     } else if (f.k === 'tajo') { // la media luna avanza y se deshace al final
       const d = f.largo * Math.min(1, k * 1.15), alfa = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       ctx.globalAlpha = Math.max(0, alfa);
