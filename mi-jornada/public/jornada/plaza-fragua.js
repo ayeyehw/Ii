@@ -192,7 +192,7 @@ export function mano(ctx, p, t) {
   const m = p.mano; if (!m || !ESPIRITU[m.k]) return;
   const e = ESPIRITU[m.k], q = celda(m.k); if (!q) return;
   const ancho = Math.min(q[1], (18 + e.r * 5) * (TAMANO[m.tam]?.esc || 1)), esc = ancho / q[1];
-  const bob = Math.sin(t / 380 + (p.x || 0)) * 1.2, y = p.y - 27 - q[2] * esc / 2 + bob;
+  const bob = Math.sin(t / 380 + (p.x || 0)) * 1.2, y = p.y - 18 - q[2] * esc / 2 + bob; // justo encima de la cabeza, como si lo levantara
   if (e.r >= 2) { // los raros brillan en la mano
     const gw = BRILLO[e.k] || '255,255,255', gr = ctx.createRadialGradient(p.x, y, 0, p.x, y, ancho * 0.8);
     gr.addColorStop(0, `rgba(${gw},.35)`); gr.addColorStop(1, `rgba(${gw},0)`); ctx.fillStyle = gr; ctx.fillRect(p.x - ancho, y - ancho, ancho * 2, ancho * 2);
