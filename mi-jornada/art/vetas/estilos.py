@@ -17,6 +17,10 @@ MIN = {  # piedra, mineral, luz de la grieta, ¿metal?
   'plata': ((0.3, 0.32, 0.42), (0.86, 0.9, 0.98), (0.75, 0.88, 1.0), 1),
   'lunar': ((0.22, 0.25, 0.4), (0.45, 0.8, 1.0), (0.6, 0.9, 1.0), 0),
   'obsidiana': ((0.16, 0.11, 0.16), (0.55, 0.28, 0.9), (1.0, 0.4, 0.12), 0),
+  # para las armas de Remache (20 dic): calamina, sanguina (solo en luna roja) y vidrio de grieta
+  'calamina': ((0.33, 0.34, 0.38), (0.42, 0.82, 0.36), (0.9, 1.0, 0.5), 0),
+  'sanguina': ((0.2, 0.1, 0.13), (0.86, 0.1, 0.18), (1.0, 0.35, 0.3), 0),
+  'grieta': ((0.12, 0.1, 0.22), (0.25, 0.95, 0.9), (1.0, 0.35, 0.9), 0),
 }[M]
 R = random.Random(11)
 def mat(n, rgb, rough=0.7, metal=0.0, emit=None, fuerza=0.0, ruido=0.0, escala=5.0, trans=0.0):

@@ -243,12 +243,15 @@ const VETAS = {
   recPlata: ['#3e4258', '#646a84', '#9097b4', '#e3e7f3', '#ffffff'],
   recObsidiana: ['#2a1e2a', '#4a3640', '#6e5560', '#8a5ad0', '#ff6a3a'],
   recLunar: ['#3a3e58', '#5a6080', '#8a92b4', '#9fe0ff', '#ffffff'],
+  recCalamina: ['#4a4660', '#6e6a80', '#9e99b8', '#6bd25c', '#e6ffc8'],
+  recSanguina: ['#3a1a22', '#5a2a34', '#7a3a46', '#ff3a4a', '#ffd0d6'],
+  recVidrio: ['#2a2240', '#3e345e', '#5a4e80', '#30e4dc', '#ff7af0'],
 };
 // Árboles y rocas se dibujan con el atlas de la plaza (quien llama pasa drawFrame); hierbas y cristales a mano.
 const AURA_VETA = {recObsidiana: 0, recLunar: 1}; let auraImg = null;
 // Las vetas en geoda (Blender, art/vetas): filas = mineral; columnas = base, la luz de la grieta en 8 puntos, justo y 3 trizaduras.
-const FILA_GEODA = {recRoca: 0, recCobre: 1, recPlata: 2, recObsidiana: 3, recLunar: 4}, GEODA = 44; let geodaImg = null;
-const geodaLista = () => (geodaImg ||= Object.assign(new Image(), {src: './plaza/vetas.png?v=1'})).complete && geodaImg.naturalWidth > 0;
+const FILA_GEODA = {recRoca: 0, recCobre: 1, recPlata: 2, recObsidiana: 3, recLunar: 4, recCalamina: 5, recSanguina: 6, recVidrio: 7}, GEODA = 44; let geodaImg = null;
+const geodaLista = () => (geodaImg ||= Object.assign(new Image(), {src: './plaza/vetas.png?v=2'})).complete && geodaImg.naturalWidth > 0;
 // en qué cuadro va la luz: c.f0c es cuándo (en el reloj del teléfono) la luz empezó una vuelta, según el servidor
 export function cuadroVeta(c, t) {
   if (t < (c.justoT || 0)) return 9;
@@ -300,7 +303,7 @@ export function dibujarRecurso(ctx, c, t, drawFrame) {
   return true;
 }
 // Partículas al golpear un recurso (astillas, chispas, pétalos o esquirlas).
-export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff'], recCobre: ['#9e99b8', '#6e6a80', '#e8995a'], recPlata: ['#9097b4', '#646a84', '#e3e7f3'], recObsidiana: ['#6e5560', '#4a3640', '#8a5ad0'], recLunar: ['#8a92b4', '#5a6080', '#9fe0ff']};
+export const TROZOS_RECURSO = {recArbol: ['#8a5a34', '#b07a48', '#5a3a22'], recRoca: ['#9e99b8', '#6e6a80', '#d8894a'], recHierba: ['#7ad8a8', '#5ab08a', '#d8f8ff'], recCristal: ['#bfe3ff', '#7ab8f0', '#ffffff'], recCobre: ['#9e99b8', '#6e6a80', '#e8995a'], recPlata: ['#9097b4', '#646a84', '#e3e7f3'], recObsidiana: ['#6e5560', '#4a3640', '#8a5ad0'], recLunar: ['#8a92b4', '#5a6080', '#9fe0ff'], recCalamina: ['#9e99b8', '#6e6a80', '#6bd25c'], recSanguina: ['#7a3a46', '#5a2a34', '#ff3a4a'], recVidrio: ['#5a4e80', '#3e345e', '#30e4dc']};
 
 // ---------- lugares: entradas, obeliscos, santuarios, fragmentos ----------
 export function lugares(leidos, obel, cofT, secT) {

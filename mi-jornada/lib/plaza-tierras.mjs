@@ -116,15 +116,21 @@ export const RECURSOS = {
   recPlata: {nombre: 'Veta de plata', hp: 6, suelta: 'plata', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
   recObsidiana: {nombre: 'Veta de obsidiana', hp: 6, suelta: 'obsidiana', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
   recLunar: {nombre: 'Piedra lunar', hp: 7, suelta: 'piedra_lunar', n: [1, 1], vuelve: 120000, golpe: 'cristal'},
+  // vetas de las armas de Remache (lib/plaza-remache.mjs): latón para los cuerpos y cristales que reflejan el disparo
+  recCalamina: {nombre: 'Veta de calamina', hp: 6, suelta: 'calamina', n: [1, 2], vuelve: 90000, golpe: 'piedra'},
+  recSanguina: {nombre: 'Sanguina', hp: 7, suelta: 'sanguina', n: [1, 1], vuelve: 120000, golpe: 'cristal'},
+  recVidrio: {nombre: 'Vidrio de grieta', hp: 8, suelta: 'vidrio_grieta', n: [1, 1], vuelve: 150000, golpe: 'cristal'},
 };
 // ---------- minería con punto débil ----------
 // Cada veta tiene una grieta; una luz la recorre de punta a punta, una y otra vez. Pegarle cuando la luz pasa por el medio
 // es un golpe justo (vale doble y suelta un mineral más, hasta dos); pegarle con la grieta apagada la triza, y con tres
 // trizaduras da un mineral menos. Las místicas (obsidiana y piedra lunar) solo salen de noche o con niebla, y su luz corre más rápido.
-export const VETAS_PD = ['recRoca', 'recCobre', 'recPlata', 'recObsidiana', 'recLunar'];
+export const VETAS_PD = ['recRoca', 'recCobre', 'recPlata', 'recObsidiana', 'recLunar', 'recCalamina', 'recSanguina', 'recVidrio'];
 export const MISTICAS = ['recObsidiana', 'recLunar'];
+// la sanguina solo brota con la luna roja; el vidrio de la grieta está siempre, pero su luz corre como la de las místicas
+const RAPIDAS = ['recObsidiana', 'recLunar', 'recSanguina', 'recVidrio'];
 export const esVetaPD = (k) => VETAS_PD.includes(k);
-export const cicloVeta = (k) => (MISTICAS.includes(k) ? 1300 : 1800); // ms de una vuelta de la luz (corre y descansa)
+export const cicloVeta = (k) => (RAPIDAS.includes(k) ? 1300 : 1800); // ms de una vuelta de la luz (corre y descansa)
 export const LUZ_CORRE = 0.6; // parte de la vuelta en que la luz va por la grieta
 export const JUSTO = [0.36, 0.64]; // el medio de la grieta
 export const TRIZ_MAX = 3, JUSTOS_MAX = 2;
@@ -143,7 +149,7 @@ export function juzgarGolpe(k, f0, now, tol = TOLERANCIA_JUSTO) {
 // Cuánto mineral suelta al romperse: lo que salió + los justos (hasta dos) − uno si quedó con tres trizaduras.
 export const mineralVeta = (n, justos = 0, triz = 0) => Math.max(0, n + Math.min(JUSTOS_MAX, justos) - (triz >= TRIZ_MAX ? 1 : 0));
 // Las místicas aparecen de noche o cuando la niebla corrupta cubre su zona.
-export const misticaVisible = (k, x, y, now) => !MISTICAS.includes(k) || esNoche(now) || nieblaEn(now) === zonaDe(x, y).k;
+export const misticaVisible = (k, x, y, now) => (k === 'recSanguina' ? lunaRoja(now) : !MISTICAS.includes(k) || esNoche(now) || nieblaEn(now) === zonaDe(x, y).k);
 const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba', 'recCobre'], bruma: ['recArbol', 'recHierba', 'recRoca', 'recCristal'], quemada: ['recObsidiana', 'recObsidiana', 'recCristal'], ruinas: ['recRoca', 'recArbol', 'recPlata'], cementerio: ['recHierba', 'recCristal', 'recLunar']};
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
@@ -629,6 +635,25 @@ function armar() {
   // los campamentos: su cerco con piezas del mismo mapa (lo que no cae en tierra firme o en un camino se salta)
   for (const c of CAMPOS) for (const [k, dx, dy] of c.cerco) { const x = c.x + dx, y = c.y + dy; if (firme(x, y) && distCamino(x, y) >= 14) final.push([k, x, y]); }
   final.push(['arbolViejo', 1384, 1850]); // el Árbol Viejo, hito de la Pradera, con el santuario a sus pies (lo dibuja plaza-arbol.js)
+  // ---------- vetas de las armas de Remache (20 dic) ----------
+  // Una pasada aparte al final, con su semilla, para no mover nada de lo de antes: calamina en las Ruinas, sanguina en el
+  // Cementerio (brota con la luna roja) y vidrio alrededor de la Grieta de los Mundos. Nunca encima de otra cosa.
+  { const r = azar(20261220), libre = (x, y) => !final.some(([, ox, oy]) => Math.abs(ox - x) < 24 && Math.abs(oy - y) < 20) && !recursos.some((o) => dist(o.x, o.y, x, y) < 56);
+    const sirve = (x, y) => !zonaSegura(x, y) && firme(x, y) && distCamino(x, y) > 22 && !enSitio(x, y, 10) && lejosDeLugares(x, y) && x >= bordeBosque(y) + 70 && !enReservado(x, y, 16) && !duro(x, y, 22) && libre(x, y);
+    const pon = (k, x, y) => recursos.push({id: 'n' + recursos.length, k, x, y, tier: zonaDe(x, y).tier});
+    for (const [k, zona, n] of [['recCalamina', 'ruinas', 12], ['recSanguina', 'cementerio', 10]]) {
+      let puestos = 0;
+      for (let i = 0; i < 40000 && puestos < n; i++) {
+        const x = 60 + Math.round(r() * (TW - 120)), y = 140 + Math.round(r() * (TH - 200));
+        if (zonaDe(x, y).k === zona && sirve(x, y)) { pon(k, x, y); puestos++; }
+      }
+    }
+    const G = DUNGEONS.find((d) => d.grieta); let puestos = 0;
+    for (let i = 0; i < 20000 && puestos < 6; i++) { // un punto en el anillo de 60 a 230 px del portal (sin trigonometría: igual en todos lados)
+      const x = G.x + Math.round((r() * 2 - 1) * 230), y = G.y + Math.round((r() * 2 - 1) * 230), dx = x - G.x, dy = y - G.y, d2 = dx * dx + dy * dy;
+      if (d2 >= 3600 && d2 <= 52900 && sirve(x, y)) { pon('recVidrio', x, y); puestos++; }
+    }
+  }
   return {objects: final, recursos, fragmentos, ruinas, bruma};
 }
 const ARMADO = armar();

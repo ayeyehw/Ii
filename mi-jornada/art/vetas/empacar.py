@@ -3,7 +3,7 @@
 import sys, os
 from PIL import Image
 D, OUT = sys.argv[1], sys.argv[2]
-FILAS = ['hierro', 'cobre', 'plata', 'obsidiana', 'lunar']
+FILAS = ['hierro', 'cobre', 'plata', 'obsidiana', 'lunar', 'calamina', 'sanguina', 'grieta']
 COLS = ['base'] + [f'luz_{i}' for i in range(8)] + ['justo', 'triz_1', 'triz_2', 'triz_3']
 C = 44
 hoja = Image.new('RGBA', (C * len(COLS), C * len(FILAS)), (0, 0, 0, 0))

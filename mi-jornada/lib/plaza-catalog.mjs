@@ -101,6 +101,9 @@ pila('cobre', 'Cobre', 'material', 'naturaleza', 1, 'cobre', {precio: 2, txt: 'L
 pila('plata', 'Plata', 'material', 'naturaleza', 2, 'plata', {precio: 3, txt: 'Brilla aunque no haya sol. Sale en las Ruinas.'});
 pila('obsidiana', 'Obsidiana', 'material', 'naturaleza', 2, 'obsidiana', {precio: 3, txt: 'Vidrio negro de la Tierra Quemada. Corta.'});
 pila('piedra_lunar', 'Piedra lunar', 'material', 'naturaleza', 3, 'piedra_lunar', {precio: 5, txt: 'Fría al tacto. Sale en el Cementerio y en la Guarida.'});
+pila('calamina', 'Calamina', 'material', 'naturaleza', 2, 'calamina', {precio: 3, txt: 'Verde y blanda. Con cobre se vuelve latón. Sale en las Ruinas.'});
+pila('sanguina', 'Sanguina', 'material', 'naturaleza', 3, 'sanguina', {precio: 6, txt: 'Late cuando la miras. Solo brota en el Cementerio con la luna roja.'});
+pila('vidrio_grieta', 'Vidrio de grieta', 'material', 'naturaleza', 4, 'vidrio_grieta', {precio: 9, txt: 'Un pedazo de otro mundo. Cambia de color si nadie lo mira.'});
 pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
 pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
 pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});

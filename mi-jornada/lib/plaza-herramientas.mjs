@@ -15,7 +15,7 @@ export const RECETAS_HERR = [null,
   {cobre: 8, madera: 3}, {mineral: 10, madera: 4}, {plata: 12, madera: 4}, {obsidiana: 12, plata: 2}, {piedra_lunar: 10, obsidiana: 4}];
 export const DANO_HERR = [1, 2, 2, 3, 3, 4]; // cuánto le saca cada nivel a una veta (pico) o a un árbol (hacha)
 // el pico mínimo para que la veta ceda (las demás se pican con cualquiera)
-export const PODER_VETA = {recPlata: 2, recObsidiana: 3, recLunar: 4};
+export const PODER_VETA = {recPlata: 2, recObsidiana: 3, recLunar: 4, recCalamina: 2, recSanguina: 3, recVidrio: 4};
 export const HACHA_DE = new Set(['recArbol']); // lo que se corta con el hacha; las vetas y los cristales, con el pico
 export const herrDe = (f) => ({pico: Math.max(0, Math.min(5, f?.picos | 0)), hacha: Math.max(0, Math.min(5, f?.hachas | 0))});
 // Con qué se le pega a un recurso y cuánto: {tipo, nivel, dano} o, si el pico no alcanza, {dura: nivel que pide}.

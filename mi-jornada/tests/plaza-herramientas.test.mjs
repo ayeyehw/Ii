@@ -70,3 +70,18 @@ test('Bruni fabrica una espada de cobre con cobre y madera', () => {
   const out = core.handle(room, 'c1', {t: 'fabricar', tpl: 'bruni_espada_cobre'}, now);
   assert.ok(out.some((o) => o.msg?.t === 'fabricado' && o.msg.it.tpl === 'bruni_espada_cobre'));
 });
+
+test('vetas de las armas de Remache: calamina en las Ruinas, sanguina con luna roja, vidrio junto a la Grieta', async () => {
+  const T = await import('../lib/plaza-tierras.mjs');
+  const de = (k) => T.RECURSOS_TIERRAS.filter((r) => r.k === k);
+  assert.ok(de('recCalamina').length >= 8 && de('recCalamina').every((r) => T.zonaDe(r.x, r.y).k === 'ruinas'));
+  assert.ok(de('recSanguina').length >= 6 && de('recSanguina').every((r) => T.zonaDe(r.x, r.y).k === 'cementerio'));
+  const G = T.DUNGEONS.find((d) => d.grieta);
+  assert.ok(de('recVidrio').length >= 4 && de('recVidrio').every((r) => Math.hypot(r.x - G.x, r.y - G.y) < 240));
+  const luna = T.LUNA_CADA - 1000, sinLuna = 1000, [s] = de('recSanguina');
+  assert.equal(T.misticaVisible('recSanguina', s.x, s.y, luna), true);
+  assert.equal(T.misticaVisible('recSanguina', s.x, s.y, sinLuna), false);
+  assert.ok(T.esVetaPD('recVidrio') && T.RECURSOS.recVidrio.suelta === 'vidrio_grieta');
+  // lo de antes no se movió: los primeros recursos siguen en su lugar
+  assert.equal(T.RECURSOS_TIERRAS.filter((r) => !['recCalamina', 'recSanguina', 'recVidrio'].includes(r.k)).length, 178);
+});
