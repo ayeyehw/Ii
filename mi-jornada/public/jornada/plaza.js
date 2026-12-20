@@ -19,7 +19,7 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=3';
 import {abrirColado} from './plaza-colado.js?v=7';
-import * as FR from './plaza-fragua.js?v=10'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as FR from './plaza-fragua.js?v=11'; // la Fragua del Portón: zona, luz, estanque y pesca
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=3';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -2041,12 +2041,14 @@ function drawPlayer0(p, t) {
   else if (p.moving) { row = 1; col = Math.floor(t / (t < p.starUntil ? 60 : 100)) % 4; pisada(p, t); }
   else if (p.sit) { row = 4; col = Math.floor(t / 700) % 2; }
   else if (t < p.dance) { col = Math.floor(t / 90) % 8; flip = Math.floor(t / 250) % 2 === 0; }
+  const pez = S.map === 'fragua' && !p.moving && !(t < p.hurtUntil) ? FR.pose(p, t) : null; // pescando: tira la caña, se echa atrás al recoger
+  if (pez) { if (pez.row != null) { row = pez.row; col = pez.col; } x += pez.dx; flip = true; }
   const rod = p.rodar && t - p.rodar.t0 < 260 ? (t - p.rodar.t0) / 260 : 0;
   if (rod) { // rodada: el personaje da una vuelta con una nubecita
     ctx.save(); ctx.translate(Math.round(x), Math.round(p.y - 8 * big)); ctx.rotate((Math.cos(p.rodar.a) < 0 ? -1 : 1) * rod * Math.PI * 2);
     drawCharArm(ctx, c, 1, 2, 0, 8 * big, flip, big, p.arm, t); ctx.restore(); return;
   }
-  if (p.weapon && !(t < p.hurtUntil) && !p.sit) drawArmaMano(p, t, x, big, sw, flip);
+  if (p.weapon && !(t < p.hurtUntil) && !p.sit && !pez) drawArmaMano(p, t, x, big, sw, flip);
   if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
   // armadura: al ponérsela sube la luz y la pieza se funde con un destello; puesta, cada mineral brilla a su manera
   const armK = p.arm && (p.arm.pecho || p.arm.pies), aq = p.armFx && t - p.armFx.t0 < 18 * 45 ? Math.floor((t - p.armFx.t0) / 45) : -1;

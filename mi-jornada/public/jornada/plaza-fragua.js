@@ -3,7 +3,7 @@
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=3';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS} from './plaza-pesca.mjs?v=4';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS} from './plaza-pesca.mjs?v=5';
 // el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
 const TALLA = [70, 74, 92, 116, 150];
 
@@ -17,6 +17,8 @@ export function init(d) {
   listo ||= Promise.all([cargar('./plaza/fragua.png?v=4'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=3'), fetch('./plaza/pesca.json?v=3').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
       G.fr = a; G.frM = b; G.pe = c; G.peM = e; cargar('./plaza/agua-fragua.png?v=1').then((w) => { G.agua = w; });
+      cargar('./plaza/canas-mano.png?v=1').then((w) => { G.cm = w; }); cargar('./plaza/canas-icono.png?v=1').then((w) => { G.ci = w; });
+      cargar('./plaza/canas-fx.png?v=1').then((w) => { G.cf = w; }); fetch('./plaza/canas-fx.json?v=1').then((r) => r.json()).then((j) => { G.cfM = j; }).catch(() => {});
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
         const s = document.createElement('canvas'); s.width = c.width; s.height = c.height; const x = s.getContext('2d');
         x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a3226'; x.fillRect(0, 0, s.width, s.height); G.sil = s;
@@ -227,21 +229,78 @@ export function musica(Audio, map, puede, plaza) {
   else if (src === M_FRAGUA) Audio.tema(plaza);
 }
 
-// ---------- quienes pescan: la caña, el hilo y la boya (se ve en el mundo, para todos) ----------
-const BOYAS = new Map(); // id → {b: [x, y] | null, pica: t, tira: bool}
-export function ve(m) { // otro jugador lanzó o terminó
-  if (m.b) BOYAS.set(m.id, {b: m.b, t0: performance.now()});
-  else { const v = BOYAS.get(m.id); BOYAS.delete(m.id); if (m.k && v?.b) { salto = {k: m.k, x: v.b[0], y: v.b[1], dx: 10, t0: performance.now()}; } }
+// ---------- quienes pescan: la caña (de Blender, en 36 poses), el hilo, la boya, el cuerpo y los efectos de cada caña ----------
+const BOYAS = new Map(); // id → {b: [x, y], c: caña, t0: lanzó, tira: picó, vuela: arco mientras cae}
+const SACA = new Map(); // id → cuándo sacó un espíritu (para la pose de sacar)
+let efxT = -1;
+const EFX = []; // efectos de las cañas en el mundo: {f: 'caña-efecto', x, y, t0}
+export function efecto(c, ef, x, y) { const f = `${c}-${ef}`; if (G.cfM?.fx?.[f]) EFX.push({f, x, y, t0: performance.now()}); }
+function vuelo(v, de, b, t0, c) { // la boya en arco; al caer, el chapuzón de la caña
+  v.vuela = (t) => { const k = Math.min(1, (t - t0) / 520); if (k >= 1 && !v.cayo) { v.cayo = 1; v.vuela = null; ONDAS.push({x: b[0], y: b[1], t0: t, r: 6}); chapuzon(b[0], b[1], 4); efecto(c, 'chapuzon', b[0], b[1]); } return [de[0] + (b[0] - de[0]) * k, de[1] + (b[1] - de[1]) * k - Math.sin(k * Math.PI) * 26]; };
+}
+export function ve(m) { // otro jugador lanzó, picó o terminó
+  const t = performance.now(), p = dep?.S?.players?.get?.(m.id);
+  if (m.b) { const v = {b: m.b, c: m.c || 'bambu', t0: t}; const de = p ? [p.x - 15, p.y - 27] : m.b; vuelo(v, de, m.b, t + 160, v.c); BOYAS.set(m.id, v); if (p) setTimeout(() => efecto(v.c, 'lanzar', p.x - 14, p.y - 26), 120); return; }
+  if (m.tira) { const v = BOYAS.get(m.id); if (v) { v.tira = t; efecto(v.c, 'pica', v.b[0], v.b[1]); } return; }
+  const v = BOYAS.get(m.id); BOYAS.delete(m.id);
+  if (m.k && v?.b) { salto = {k: m.k, x: v.b[0], y: v.b[1], dx: 10, t0: t}; efecto(v.c, 'sacar', v.b[0], v.b[1]); SACA.set(m.id, {t0: t, c: v.c}); }
+}
+const miCana = () => P.datos?.cana || 'bambu';
+// La pose de quien pesca: ángulo de la caña (desde la izquierda), curva 0..3, y si el cuerpo cambia de cuadro.
+function poseDe(p, t) {
+  const yo = p.id === dep?.S?.me, nada = null;
+  if (yo && P.abierto) {
+    const k = t - P.t0, f = P.fase;
+    if (f === 'cargando') { const q = P.fuerza; return {c: miCana(), ang: 80 + 55 * q, cur: 0, dx: Math.round(q), row: 0, col: 0}; }
+    if (f === 'lanzando') { const i = k < 90 ? 0 : k < 180 ? 1 : k < 270 ? 2 : 3; return {c: miCana(), ang: [120, 70, 35, 25][i], cur: 1, dx: i < 3 ? -1 : 0, row: i < 3 ? 1 : null, col: 2}; }
+    if (f === 'esperando') return {c: miCana(), ang: 30 + Math.sin(t / 500) * 2, cur: 0};
+    if (f === 'agitar') return {c: miCana(), ang: 18, cur: 2, dx: k < 400 ? (Math.floor(k / 80) % 2 ? 0 : -1) : 0, row: k < 300 ? 3 : null, col: 0};
+    if (f === 'recoger' || f === 'subiendo') { const s = Math.floor(t / 70) % 2; return {c: miCana(), ang: 55 + (s ? 3 : -3), cur: 3, dx: 2}; }
+    if (f === 'captura' && k < 900) return {c: miCana(), ang: 95 - 30 * Math.min(1, k / 600), cur: k < 300 ? 1 : 0, row: k < 200 ? 1 : null, col: 2};
+    if (Math.hypot(p.x - MUELLE.x, p.y - MUELLE.y) <= MUELLE.r + 4) return {c: miCana(), ang: 75, cur: 0}; // con la pesca abierta, la caña en la mano
+    return nada;
+  }
+  const v = BOYAS.get(p.id);
+  if (v) {
+    const c = v.c || 'bambu', k = t - v.t0;
+    if (k < 400) { const i = k < 100 ? 0 : k < 200 ? 1 : k < 300 ? 2 : 3; return {c, ang: [120, 70, 35, 25][i], cur: 1, dx: i < 3 ? -1 : 0, row: i < 3 ? 1 : null, col: 2}; }
+    if (v.tira) { const kt = t - v.tira; if (kt < 400) return {c, ang: 18, cur: 2, dx: Math.floor(kt / 80) % 2 ? 0 : -1, row: kt < 300 ? 3 : null, col: 0}; const s = Math.floor(t / 70) % 2; return {c, ang: 55 + (s ? 3 : -3), cur: 3, dx: 2}; }
+    return {c, ang: 30 + Math.sin(t / 500) * 2, cur: 0};
+  }
+  const sa = SACA.get(p.id);
+  if (sa) { const k = t - sa.t0; if (k > 900) { SACA.delete(p.id); return nada; } return {c: sa.c, ang: 95 - 30 * Math.min(1, k / 600), cur: k < 300 ? 1 : 0, row: k < 200 ? 1 : null, col: 2}; }
+  return nada;
+}
+// Para plaza.js: el cuadro del cuerpo mientras pesca (o null).
+export function pose(p, t) { const q = poseDe(p, t); return q && {row: q.row ?? null, col: q.col ?? 0, dx: q.dx || 0}; }
+function dibujarEfectos(ctx, t) {
+  const M = G.cfM?.fx; if (!G.cf || !M) return;
+  for (let i = EFX.length - 1; i >= 0; i--) {
+    const e = EFX[i], q = M[e.f]; if (!q) { EFX.splice(i, 1); continue; }
+    const [y, w, h, n, ox, oy] = q, fr = Math.floor((t - e.t0) / 70);
+    if (fr >= n) { EFX.splice(i, 1); continue; }
+    if (fr >= 0) ctx.drawImage(G.cf, fr * w, y, w, h, Math.round(e.x - ox), Math.round(e.y - oy), w, h);
+  }
 }
 export function cana(ctx, p, t) {
-  const v = BOYAS.get(p.id); if (!v) return;
-  if (Math.hypot(p.x - MUELLE.x, p.y - MUELLE.y) > MUELLE.r + 4) { BOYAS.delete(p.id); return; }
-  const tira = v.tira, mano = [p.x - 4, p.y - 10], punta = tira ? [p.x - 13, p.y - 21] : [p.x - 15, p.y - 27];
-  ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mano[0] + 0.5, mano[1] + 0.5); ctx.quadraticCurveTo(p.x - 10, p.y - 22, punta[0] + 0.5, punta[1] + 0.5); ctx.stroke();
-  ctx.fillStyle = '#c9a26b'; ctx.fillRect(Math.round(punta[0]), Math.round(punta[1]), 1, 1);
-  const b = v.vuela ? v.vuela(t) : v.b; if (!b) return;
-  const hunde = v.pica && t - v.pica < 900 ? 2 : 0, bob = Math.round(Math.sin(t / 420) * 0.6);
-  ctx.strokeStyle = 'rgba(235,235,250,.75)'; ctx.beginPath(); ctx.moveTo(punta[0] + 0.5, punta[1] + 0.5);
+  const q = poseDe(p, t);
+  if (efxT !== t) { efxT = t; dibujarEfectos(ctx, t); } // los efectos, una vez por cuadro
+  if (!q) return;
+  const v = BOYAS.get(p.id);
+  if (v && Math.hypot(p.x - MUELLE.x, p.y - MUELLE.y) > MUELLE.r + 4) { BOYAS.delete(p.id); return; }
+  const M = G.cfM, ci = Math.max(0, M?.orden?.indexOf(q.c) ?? 0), ai = Math.max(0, Math.min(8, Math.round((q.ang - 15) / 15))), bi = q.cur;
+  const mano = [Math.round(p.x - 4 + (q.dx || 0)), Math.round(p.y - 10)];
+  let punta;
+  if (G.cm && M) {
+    ctx.drawImage(G.cm, ai * 48, (ci * 4 + bi) * 48, 48, 48, mano[0] - 24, mano[1] - 24, 48, 48);
+    const d = M.puntas?.[q.c]?.[bi]?.[ai] || [-15, -17]; punta = [mano[0] + d[0], mano[1] + d[1]];
+  } else { // mientras carga la hoja: la caña de antes, de un trazo
+    punta = [p.x - 15, p.y - 27]; ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mano[0] + 0.5, mano[1] + 0.5); ctx.lineTo(punta[0] + 0.5, punta[1] + 0.5); ctx.stroke();
+  }
+  if (!v) return;
+  const tira = q.cur >= 2, b = v.vuela ? v.vuela(t) : v.b; if (!b) return;
+  const hunde = (v.pica && t - v.pica < 900) || (v.tira && t - v.tira < 900) ? 2 : 0, bob = Math.round(Math.sin(t / 420) * 0.6);
+  ctx.strokeStyle = 'rgba(235,235,250,.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(punta[0] + 0.5, punta[1] + 0.5);
   ctx.quadraticCurveTo((punta[0] + b[0]) / 2, Math.max(punta[1], b[1]) + (tira ? 0 : 8), b[0] + 0.5, b[1] + bob + hunde + 0.5); ctx.stroke();
   if (v.vuela && !v.cayo) return;
   ctx.fillStyle = '#0e0c1e'; ctx.fillRect(Math.round(b[0]) - 1, Math.round(b[1]) - 2 + bob + hunde, 3, 4);
@@ -313,6 +372,7 @@ export function mensaje(m) {
     const e = ESPIRITU[m.k], son = ['comun', 'comun', 'raro', 'epico', 'legendario'][e?.r || 0];
     dep.sonar(son, {vol: 0.8});
     const me = dep.meP(); if (me) salto = {k: m.k, x: boyaDe(P.fuerza)[0], y: boyaDe(P.fuerza)[1], dx: me.x - boyaDe(P.fuerza)[0], t0: performance.now(), mio: 1};
+    efecto(miCana(), 'sacar', boyaDe(P.fuerza)[0], boyaDe(P.fuerza)[1]);
     if (m.enCesta && m.id) dep.send({t: 'pesca', a: 'sostener', id: m.id}); // como en Fisch: lo que pescas te queda en la mano
     return;
   }
@@ -342,14 +402,14 @@ function soltar() {
   // suelta: lanza con la fuerza que tenía la barra
   const me = dep.meP(); P.fase = 'lanzando'; P.t0 = performance.now(); P.listoEspera = false;
   const b = boyaDe(P.fuerza), de = me ? [me.x - 15, me.y - 27] : b, t0 = performance.now();
-  const v = {b, vuela: (t) => { const k = Math.min(1, (t - t0) / 520); if (k >= 1 && !v.cayo) { v.cayo = 1; v.vuela = null; ONDAS.push({x: b[0], y: b[1], t0: t, r: 6}); chapuzon(b[0], b[1], 4); } return [de[0] + (b[0] - de[0]) * k, de[1] + (b[1] - de[1]) * k - Math.sin(k * Math.PI) * 26]; }};
-  BOYAS.set(dep.S.me, v);
+  const v = {b, c: miCana(), t0}; vuelo(v, de, b, t0 + 160, v.c); BOYAS.set(dep.S.me, v);
+  if (me) setTimeout(() => efecto(v.c, 'lanzar', me.x - 14, me.y - 26), 120);
   dep.sonar('lanzar', {vol: 0.6}); dep.send({t: 'pesca', a: 'lanzar', fuerza: Math.round(P.fuerza * 100) / 100});
   if (P.fuerza > 0.94) avisar('¡Lanzamiento perfecto!');
 }
 function empezarRecoger(t) {
   P.fase = 'recoger'; P.t0 = t; P.barra = 0.5 - P.dif.ancho / 2; P.velB = 0; P.pez = 0.5; P.pezObj = 0.5; P.pezCambio = t; P.prog = 0.28;
-  const v = BOYAS.get(dep.S.me); if (v) v.tira = true;
+  const v = BOYAS.get(dep.S.me); if (v && !v.tira) v.tira = t;
 }
 const CHISPAS = [];
 function estallar(x, y) { for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28; CHISPAS.push({x, y, vx: Math.cos(a) * 3 * U, vy: Math.sin(a) * 3 * U, t0: performance.now()}); } }
@@ -366,6 +426,7 @@ function paso(t) {
   if (P.fase === 'lanzando' && t - P.t0 > 560 && P.listoEspera) { P.fase = 'esperando'; P.t0 = t; }
   if (P.fase === 'esperando' && P.dif && t - P.tEspera > P.espera) { // ¡pica!
     P.fase = 'agitar'; P.t0 = t; P.hechos = 0; P.botones = [];
+    { const v = BOYAS.get(dep.S.me); if (v) { v.tira = t; efecto(v.c, 'pica', v.b[0], v.b[1]); } dep.send({t: 'pesca', a: 'tira'}); }
     const v = BOYAS.get(dep.S.me); if (v) v.pica = t;
     dep.sonar('alarma', {vol: 0.35, rate: 1.4}); chapuzonBoya();
     for (let i = 0; i < P.dif.agitas; i++) P.botones.push(nuevoBoton(i));
@@ -439,7 +500,7 @@ function cuadro(t) {
   if (!P.panel || P.panel === 'cesta' || P.panel === 'tienda') botonF('✕', W - 22 * U, 8 * U, () => { if (P.panel === 'cesta' && P.fase === 'listo') { P.panel = null; dep.sonar('cerrar', {vol: 0.4}); } else cerrar(); }, {tam: 8, w: 14 * U}); else boton('×', W - 22 * U, 8 * U, 'durazno', cerrar, 9);
   if (P.fase === 'listo' && !P.panel) {
     const b1 = botonF('Álbum', 8 * U, H - 24 * U, () => { P.panel = 'album'; P.sel = null; dep.sonar('abrir', {vol: 0.4}); });
-    const b2 = botonF('Cañas', b1.x + b1.w + 4 * U, H - 24 * U, () => { P.panel = 'canas'; dep.sonar('abrir', {vol: 0.4}); });
+    const b2 = botonF('Cañas', b1.x + b1.w + 4 * U, H - 24 * U, () => { P.panel = 'canas'; P.selCana = null; dep.sonar('abrir', {vol: 0.4}); });
     botonF(`Cesta ${P.datos?.cesta?.length || 0}/${CESTA}`, b2.x + b2.w + 4 * U, H - 24 * U, () => { P.panel = 'cesta'; P.sel = null; dep.sonar('abrir', {vol: 0.4}); });
     const me = dep.meP(), cerca = me && Math.hypot(me.x - MUELLE.x, me.y - MUELLE.y) <= MUELLE.r;
     guia(cerca ? 'Mantén apretado y suelta para lanzar' : 'Camina hasta la punta del muelle', H - 44 * U);
@@ -695,22 +756,37 @@ function dibujarAlbum(t) {
     partir(linea, (pw - 18) * U, 6).slice(0, 2).forEach((l, i) => texto(l, x + 9 * U, fy + (10 + i * 8) * U, {tam: 6, col: '#8a6a52'}));
   } else texto('Toca uno para ver de dónde sale.', x + 9 * U, fy + 4 * U, {tam: 7, col: '#8a6a52'});
 }
-function dibujarCanas(t) {
-  const W = cv.width, H = cv.height, d = P.datos || {canas: ['bambu'], cana: 'bambu'}, pw = 210, fila = 30, ph = CANAS.length * fila + 34;
+function dibujarCanas(t) { // las diez cañas de Bruni: una grilla de íconos (hechos en Blender) y el detalle de la elegida
+  const W = cv.width, H = cv.height, d = P.datos || {canas: ['bambu'], cana: 'bambu'}, cols = 5, cel = 40, pw = cols * cel + 18, ph = 2 * cel + 70;
   const x = Math.round(W / 2 - pw * U / 2), y = Math.round(H / 2 - ph * U / 2);
   g.fillStyle = 'rgba(10,12,24,.55)'; g.fillRect(0, 0, W, H);
   dibujarCaja(x, y, pw, ph, {r: 6, patron: '#fbefd2'});
   texto('Cañas de Bruni', x + 9 * U, y + 7 * U, {tam: 10});
+  texto(`${d.canas.length} de ${CANAS.length}`, x + pw * U - 9 * U, y + 9 * U, {tam: 8, al: 'right', col: '#8a6a52'});
   boton('×', x + pw * U - 14 * U, y - 6 * U, 'durazno', () => { P.panel = null; dep.sonar('cerrar', {vol: 0.4}); }, 8);
+  const sel = CANA[P.selCana] ? P.selCana : d.cana, orden = G.cfM?.orden || CANAS.map((c) => c.k);
   CANAS.forEach((c, i) => {
-    const fy = y + 24 * U + i * fila * U, tiene = d.canas.includes(c.k), usa = d.cana === c.k;
-    iconoCana(x + 10 * U, fy + 2 * U, i);
-    texto(c.n, x + 32 * U, fy, {tam: 8});
-    texto(`Barra ${Math.round(c.ancho * 100)} · Suerte +${Math.round(c.suerte * 100)} %${c.agita ? ' · menos botones' : ''}`, x + 32 * U, fy + 10 * U, {tam: 6, col: '#8a6a52'});
-    const der = x + (pw - 8) * U, etq = usa ? 'En uso' : tiene ? 'Usar' : `${c.precio} mon.`, bw = (Math.ceil(ancho(etq, 7) / U) + (usa ? 10 : 12)) * U;
-    if (usa) pastillaIzq(etq, der - bw, fy + 3 * U, 'menta');
-    else boton(etq, der - bw, fy + 2 * U, tiene ? 'cielo' : 'oro', () => dep.send({t: 'pesca', a: 'cana', k: c.k}), 7);
+    const cx = x + 9 * U + (i % cols) * cel * U, cy = y + 22 * U + Math.floor(i / cols) * cel * U, tiene = d.canas.includes(c.k), usa = d.cana === c.k, es = sel === c.k;
+    dibujarCaja(cx, cy, cel - 3, cel - 3, {r: 4, hueco: true, relleno: es ? '#fff1c4' : tiene ? K().hueco : '#e8d8b4'});
+    if (G.ci) {
+      const j = Math.max(0, orden.indexOf(c.k)), e = Math.max(1, Math.floor((cel - 5) * U / 80)), lado = 80 * e;
+      g.save(); if (!tiene) g.globalAlpha = 0.4; g.imageSmoothingEnabled = false;
+      g.drawImage(G.ci, j * 80, 0, 80, 80, Math.round(cx + ((cel - 3) * U - lado) / 2), Math.round(cy + ((cel - 3) * U - lado) / 2), lado, lado); g.restore();
+    } else iconoCana(cx + 8 * U, cy + 8 * U, Math.min(3, i));
+    if (usa) { g.fillStyle = TONO.menta[2]; g.fillRect(cx + (cel - 9) * U, cy + 3 * U, 3 * U, 3 * U); }
+    else if (!tiene) texto(`${c.precio}`, cx + (cel - 3) * U / 2, cy + (cel - 11) * U, {tam: 6, al: 'center', col: '#8a6a52'});
+    zonas.push({x: cx, y: cy, w: (cel - 3) * U, h: (cel - 3) * U, fn: () => { P.selCana = c.k; dep.sonar('click', {vol: 0.4}); }});
   });
+  // el detalle: nombre, qué hace, su frase y el botón
+  const c = CANA[sel], fy = y + (22 + 2 * cel + 4) * U, tiene = d.canas.includes(c.k), usa = d.cana === c.k;
+  texto(c.n, x + 9 * U, fy, {tam: 8});
+  const fam = c.fam ? ` · atrae a los ${{fragua: 'de la fragua', lluvia: 'de la lluvia', suenos: 'de los sueños', luna: 'de la luna roja'}[c.fam]}` : '';
+  const extra = (c.var ? ' · el doble de variantes' : '') + (c.lento ? ' · el espíritu va más lento' : '') + fam;
+  partir(`Barra ${Math.round(c.ancho * 100)} · Suerte +${Math.round(c.suerte * 100)} %${c.agita ? ' · menos botones' : ''}${extra}`, (pw - 60) * U, 6).slice(0, 2).forEach((l, i) => texto(l, x + 9 * U, fy + (10 + i * 8) * U, {tam: 6, col: '#8a6a52'}));
+  texto(c.txt, x + 9 * U, fy + 28 * U, {tam: 6, col: '#a8845e'});
+  const der = x + (pw - 8) * U, etq = usa ? 'En uso' : tiene ? 'Usar' : `${c.precio} mon.`, bw = (Math.ceil(ancho(etq, 7) / U) + (usa ? 10 : 12)) * U;
+  if (usa) pastillaIzq(etq, der - bw, fy + 2 * U, 'menta');
+  else boton(etq, der - bw, fy + U, tiene ? 'cielo' : 'oro', () => dep.send({t: 'pesca', a: 'cana', k: c.k}), 7);
 }
 function iconoCana(x, y, i) { // la caña dibujada: palo, carrete y punta de color
   const s = U, cols = [['#b07a4c', '#7cc45a'], ['#e8e0d0', '#9aa2bf'], ['#8a5a3a', '#ffd27a'], ['#4a3a6a', '#78b4ff']][i];
@@ -720,4 +796,4 @@ function iconoCana(x, y, i) { // la caña dibujada: palo, carrete y punta de col
   g.fillStyle = K().tinta; g.fillRect(x + 4 * s, y + 12 * s, 4 * s, 4 * s); g.fillStyle = '#c9c4d8'; g.fillRect(x + 5 * s, y + 13 * s, 2 * s, 2 * s);
 }
 // para las capturas de prueba (sin navegador)
-export const _prueba = {P, cuadro: (t) => cuadro(t), medir: () => medir(), cv: () => cv};
+export const _prueba = {P, cuadro: (t) => cuadro(t), medir: () => medir(), cv: () => cv, boya: (c, t0) => { BOYAS.set(dep.S.me, {b: boyaDe(P.fuerza), c, t0, cayo: 1}); }};

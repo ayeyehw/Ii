@@ -205,3 +205,30 @@ test('las familias nuevas: seis cada una, con su momento para picar y una págin
   const hoja = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/jornada/plaza/pesca.json', import.meta.url)));
   for (const e of ESPIRITUS) assert.ok(hoja.pos[e.k], 'sprite de ' + e.k);
 });
+
+test('las diez cañas: cada una con lo suyo, y las de familia atraen a los suyos', async () => {
+  const {CANA, variante, VARIANTES} = await import('../lib/plaza-pesca.mjs');
+  assert.equal(CANAS.length, 10);
+  assert.deepEqual(CANAS.map((c) => c.k), ['bambu', 'hueso', 'suerte', 'farol', 'fragua', 'escarcha', 'trueno', 'suenos', 'runa', 'luna']);
+  for (const c of CANAS) assert.ok(c.n && c.txt && c.ancho > 0.2 && c.precio >= 0, c.k);
+  const hoja = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/jornada/plaza/canas-fx.json', import.meta.url)));
+  for (const c of CANAS) { assert.ok(hoja.orden.includes(c.k), 'sprite de ' + c.k); assert.ok(hoja.fx[c.k + '-sacar'], 'efecto de ' + c.k); assert.equal(hoja.puntas[c.k].length, 4); }
+  // con la caña de la fragua pican más los de la fragua (de día)
+  const dia = {hora: 'dia', clima: 'sol', luna: false}; let base = 0, fam = 0, sem = 12345;
+  const r = () => { sem = (sem + 0x6D2B79F5) | 0; let x = Math.imul(sem ^ (sem >>> 15), 1 | sem); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < 4000; i++) { if (elegir(dia, 0.5, 'bambu', r).fam === 'fragua') base++; if (elegir(dia, 0.5, 'fragua', r).fam === 'fragua') fam++; }
+  assert.ok(fam > base * 1.4, `${fam} vs ${base}`);
+  // la de la suerte: el doble de variantes; la de escarcha: el espíritu va más lento
+  let v1 = 0, v2 = 0; for (let i = 0; i < 20000; i++) { if (variante(dia, r)) v1++; if (variante(dia, r, CANA.suerte.var)) v2++; }
+  assert.ok(v2 > v1 * 1.6, `${v2} vs ${v1}`);
+  assert.ok(dificultad(ESPIRITU.koi_luna, 'escarcha').vel < dificultad(ESPIRITU.koi_luna, 'farol').vel);
+});
+
+test('servidor: los demás ven con qué caña lanzas y cuándo pica', () => {
+  const {room} = alMuelle();
+  const out = core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.5}, T0);
+  const ve = out.find((o) => o.msg?.t === 'pescaVe'); assert.ok(ve && ve.to === 'mapOthers' && ve.msg.c === 'bambu' && ve.msg.b);
+  const t = core.handle(room, 'c1', {t: 'pesca', a: 'tira'}, T0 + 3000).find((o) => o.msg?.t === 'pescaVe');
+  assert.ok(t && t.msg.tira === 1);
+  assert.equal(core.handle(room, 'c1', {t: 'pesca', a: 'tira'}, T0 + 3100).length, 0, 'no se repite enseguida');
+});

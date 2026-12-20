@@ -1598,7 +1598,7 @@ export function handle(room, connId, msg, now) {
       if (a === 'lanzar') { // el servidor elige quién pica (según la hora, el clima, la luna, la caña y qué tan lejos cayó)
         if (!aqui || slow(p, 'pesca', 500, now)) return done([yo({a: 'nada'})]);
         const t = p.pesca = lanzarPesca(pe, msg.fuerza, now);
-        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza)}}]); // los demás ven la caña y la boya
+        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza), c: pe.cana}}]); // los demás ven la caña (cuál es) y la boya
       }
       if (a === 'atrapar') { // se gana solo si pasó el tiempo de la espera y del juego (no se puede atrapar antes de que pique)
         const t = p.pesca; p.pesca = null;
@@ -1629,6 +1629,10 @@ export function handle(room, connId, msg, now) {
         f.coins -= r.costo;
         const antes = p.mano; p.mano = manoPub(pe);
         return done([yo({a: 'tasado', ...r, ...albumPub(pe)}), meMsg(room, p), ...(JSON.stringify(antes) !== JSON.stringify(p.mano) ? [{to: 'map', map: p.map, msg: {t: 'mano', id: p.id, mano: p.mano}}] : [])]);
+      }
+      if (a === 'tira') { // picó: los demás ven el tirón y cómo se dobla la caña
+        if (!p.pesca || slow(p, 'pescaTira', 800, now)) return done([]);
+        return done([{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, tira: 1}}]);
       }
       if (a === 'soltar') { const t = p.pesca; p.pesca = null; return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]); }
       return done([]);

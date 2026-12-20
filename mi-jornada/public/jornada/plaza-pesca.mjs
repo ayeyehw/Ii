@@ -82,8 +82,14 @@ export const FAMILIAS = [
 export const CANAS = [
   {k: 'bambu', n: 'Caña de bambú', ancho: 0.24, suerte: 0, agita: 0, precio: 0, txt: 'La primera. Se dobla, pero no se rinde.'},
   {k: 'hueso', n: 'Caña de hueso', ancho: 0.28, suerte: 0.2, agita: 0, precio: 150, txt: 'De algo grande que ya no la necesita.'},
+  {k: 'suerte', n: 'Caña de la suerte', ancho: 0.26, suerte: 0.3, agita: 0, var: 2, precio: 300, txt: 'Un trébol cuelga de la punta. Nadie sabe quién lo amarró.'},
   {k: 'farol', n: 'Caña del farol', ancho: 0.31, suerte: 0.45, agita: 1, precio: 600, txt: 'Lleva una lucecita. Los espíritus se acercan a mirar.'},
+  {k: 'fragua', n: 'Caña de la fragua', ancho: 0.3, suerte: 0.35, agita: 1, fam: 'fragua', precio: 900, txt: 'Bruni la sacó del fuego antes de tiempo. Sigue enojada.'},
+  {k: 'escarcha', n: 'Caña de escarcha', ancho: 0.33, suerte: 0.4, agita: 1, lento: 0.8, precio: 1200, txt: 'De Jötunheim. El espíritu que muerde se pone lento de frío.'},
+  {k: 'trueno', n: 'Caña de trueno', ancho: 0.31, suerte: 0.45, agita: 1, fam: 'lluvia', precio: 1500, txt: 'Cuando llueve, zumba. Cuando no, espera.'},
+  {k: 'suenos', n: 'Caña de los sueños', ancho: 0.32, suerte: 0.45, agita: 1, fam: 'suenos', precio: 1500, txt: 'Pesca mejor si bostezas. Probado.'},
   {k: 'runa', n: 'Caña de runa', ancho: 0.35, suerte: 0.8, agita: 1, precio: 2000, txt: 'Bruni grabó algo en el mango. Dice que es "suerte".'},
+  {k: 'luna', n: 'Caña de la luna roja', ancho: 0.33, suerte: 0.6, agita: 1, fam: 'luna', precio: 2500, txt: 'El ojo de la punta parpadea. No se lo menciones.'},
 ];
 export const CANA = Object.fromEntries(CANAS.map((c) => [c.k, c]));
 export const PESCA_DIA = 300; // monedas por día que paga la pescadera (después, ya no compra hasta mañana)
@@ -127,18 +133,18 @@ export function pista(e) {
 // ---------- el tirón ----------
 // fuerza: 0..1 (qué tan lejos cayó la boya). Lejos pican más los raros.
 export function elegir(c, fuerza, cana, rnd = Math.random) {
-  const lista = ESPIRITUS.filter((e) => pica(e, c)), su = (CANA[cana] || CANAS[0]).suerte, f = Math.max(0, Math.min(1, +fuerza || 0));
-  const pesoDe = (e) => RAREZAS[e.r].peso * (e.r >= 2 ? (0.55 + f * 0.9) * (1 + su) : e.r === 1 ? 1 + su * 0.4 : Math.max(0.35, 1 - su * 0.5));
+  const ca = CANA[cana] || CANAS[0], lista = ESPIRITUS.filter((e) => pica(e, c)), su = ca.suerte, f = Math.max(0, Math.min(1, +fuerza || 0));
+  const pesoDe = (e) => RAREZAS[e.r].peso * (e.r >= 2 ? (0.55 + f * 0.9) * (1 + su) : e.r === 1 ? 1 + su * 0.4 : Math.max(0.35, 1 - su * 0.5)) * (ca.fam && e.fam === ca.fam ? 2.5 : 1); // las cañas de familia atraen a los suyos
   const total = lista.reduce((s, e) => s + pesoDe(e), 0);
   let x = rnd() * total;
   for (const e of lista) { x -= pesoDe(e); if (x <= 0) return e; }
   return lista[lista.length - 1];
 }
-export function variante(c, rnd = Math.random) {
-  if (c.luna && rnd() < VARIANTES.lunar.p) return 'lunar';
-  if (rnd() < VARIANTES.dorada.p) return 'dorada';
-  if (rnd() < VARIANTES.brillante.p) return 'brillante';
-  if (c.hora === 'noche' && rnd() < VARIANTES.sombria.p) return 'sombria';
+export function variante(c, rnd = Math.random, x = 1) { // x: cuánto más salen las variantes (la caña de la suerte, el doble)
+  if (c.luna && rnd() < VARIANTES.lunar.p * x) return 'lunar';
+  if (rnd() < VARIANTES.dorada.p * x) return 'dorada';
+  if (rnd() < VARIANTES.brillante.p * x) return 'brillante';
+  if (c.hora === 'noche' && rnd() < VARIANTES.sombria.p * x) return 'sombria';
   return '';
 }
 // El peso: casi siempre dentro de lo normal de la especie, pero a veces sale uno gigante (más pesado que el máximo)
@@ -169,7 +175,7 @@ export function tamanoDe(e, kg) {
 export function dificultad(e, cana) {
   const ca = CANA[cana] || CANAS[0], r = e.r;
   return {
-    mov: e.mov, vel: 0.35 + r * 0.16 + (e.mov === 'nervioso' ? 0.15 : e.mov === 'dardo' ? 0.1 : 0),
+    mov: e.mov, vel: (0.35 + r * 0.16 + (e.mov === 'nervioso' ? 0.15 : e.mov === 'dardo' ? 0.1 : 0)) * (ca.lento || 1),
     llena: 0.34 - r * 0.035, vacia: 0.22 + r * 0.05, ancho: ca.ancho, agitas: Math.max(1, 2 + Math.ceil(r * 0.75) - ca.agita),
   };
 }
@@ -210,7 +216,7 @@ export function manoPub(pe) {
 export const ESPERA = [1400, 5200], JUEGO_MIN = 1800, VENCE = 70000;
 export function lanzar(pe, fuerza, now, rnd = Math.random) {
   const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), espera = Math.round(ESPERA[0] + (ESPERA[1] - ESPERA[0]) * rnd() * (1 - Math.max(0, Math.min(1, +fuerza || 0)) * 0.3));
-  return {k: e.k, kg: pesoDe(e, rnd), v: variante(c, rnd), at: now, espera, dif: dificultad(e, pe.cana)};
+  return {k: e.k, kg: pesoDe(e, rnd), v: variante(c, rnd, CANA[pe.cana]?.var || 1), at: now, espera, dif: dificultad(e, pe.cana)};
 }
 // Al atrapar: suma al álbum y paga (con tope diario). Devuelve lo que se le cuenta a la persona.
 export function atrapar(pe, t, dia) {
