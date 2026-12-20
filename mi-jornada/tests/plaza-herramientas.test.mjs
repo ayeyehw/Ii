@@ -1,0 +1,50 @@
+// Picos y hachas de Bruni (como en Terraria): se forjan por nivel con lo que se pica; el pico abre la veta siguiente.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as core from '../lib/plaza-core.mjs';
+import {rollItem, addItem} from '../lib/plaza-items.mjs';
+import {golpeHerr, siguienteHerr, herrDe, RECETAS_HERR, NIVELES_HERR, DANO_HERR, PODER_VETA} from '../lib/plaza-herramientas.mjs';
+import {RECURSOS_TIERRAS} from '../lib/plaza-tierras.mjs';
+
+const T0 = Date.UTC(2026, 11, 15, 15, 0, 0);
+function entrar(now = T0) {
+  const room = core.createRoom();
+  core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
+  const p = room.players.get('c1'); p.x = 150; p.y = 6; core.handle(room, 'c1', {t: 'warp'}, now);
+  p.x = 320; p.y = 143; core.handle(room, 'c1', {t: 'warp'}, now);
+  return {room, p, f: room.profiles.get('o1')};
+}
+test('herramientas: seis niveles por mineral, cada uno pega más y el pico abre la veta siguiente', () => {
+  assert.deepEqual(NIVELES_HERR, ['piedra', 'cobre', 'hierro', 'plata', 'obsidiana', 'lunar']);
+  for (let i = 1; i < DANO_HERR.length; i++) assert.ok(DANO_HERR[i] >= DANO_HERR[i - 1]);
+  assert.deepEqual(herrDe({}), {pico: 0, hacha: 0}, 'todos parten con las de piedra');
+  assert.equal(golpeHerr({}, 'recCobre').dano, 1); assert.equal(golpeHerr({}, 'recArbol').tipo, 'hacha');
+  assert.equal(golpeHerr({picos: 1}, 'recPlata').dura, 2, 'la plata pide pico de hierro');
+  assert.equal(golpeHerr({picos: 2}, 'recPlata').dano, 2);
+  assert.equal(golpeHerr({picos: 3}, 'recObsidiana').dano, 3); assert.equal(golpeHerr({picos: 3}, 'recLunar').dura, 4);
+  assert.equal(golpeHerr({picos: 5, hachas: 0}, 'recArbol').dano, 1, 'un buen pico no tala');
+  assert.ok(Object.values(PODER_VETA).every((n) => RECETAS_HERR[n]));
+});
+test('Bruni forja el nivel siguiente con los materiales, y no se salta niveles', () => {
+  const {room, p, f} = entrar(); let now = T0 + 1000;
+  const dar = (tpl, n) => { const it = rollItem(tpl, {now}); it.n = n; assert.ok(addItem(room, 'o1', it)); };
+  let out = core.handle(room, 'c1', {t: 'herr', tipo: 'pico'}, now); now += 1000;
+  assert.ok(out.some((o) => o.msg.t === 'aviso')); assert.equal(f.picos | 0, 0);
+  dar('cobre', 8); dar('madera', 3);
+  out = core.handle(room, 'c1', {t: 'herr', tipo: 'pico'}, now); now += 1000;
+  assert.equal(f.picos, 1); assert.ok(out.some((o) => o.msg.t === 'herrNueva' && o.msg.nivel === 1));
+  assert.ok(out.some((o) => o.msg.t === 'me' && o.msg.herr.pico === 1));
+  assert.equal(siguienteHerr(f, 'pico', () => 0).nivel, 2, 'el siguiente es el de hierro');
+  dar('plata', 20); out = core.handle(room, 'c1', {t: 'herr', tipo: 'pico'}, now);
+  assert.equal(f.picos, 1, 'sin hierro no hay pico de hierro, aunque sobre plata');
+});
+test('con pico de cobre la plata no cede; con el de hierro sí, y los demás ven la herramienta', () => {
+  const {room, p, f} = entrar(); let now = T0 + 200; core.tick(room, now);
+  const n = RECURSOS_TIERRAS.find((r) => r.k === 'recPlata'), c = room.cosas.get(n.id);
+  p.x = n.x + 10; p.y = n.y; room.sombras.clear(); f.picos = 1; c.f0 = 0;
+  const pega = () => { const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now); now += 700; return out.find((o) => o.msg.t === 'hit').msg; };
+  let m = pega(); let h = m.hits.find((x) => x.id === n.id);
+  assert.equal(h.dura, 2); assert.equal(c.hp, c.max); assert.deepEqual(m.hr, ['pico', 1]);
+  f.picos = 2; const antes = c.hp; m = pega(); h = m.hits.find((x) => x.id === n.id);
+  assert.ok(!h.dura); assert.ok(antes - c.hp === 2 || antes - c.hp === 4, 'pega 2 (o 4 si fue justo): ' + (antes - c.hp)); assert.deepEqual(m.hr, ['pico', 2]);
+});

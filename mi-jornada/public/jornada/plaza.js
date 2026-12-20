@@ -2,6 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
+import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=32';
@@ -129,6 +130,7 @@ function onMsg(m) {
       break;
     }
     case 'me': {
+      if (m.herr) S.herr = m.herr; // el mejor pico y hacha que tiene (los forja Bruni)
       const gained = m.coins - S.coins;
       if (!firstMe && gained > 0 && me) { // monedas seguidas: un solo número que crece y un tintineo que sube de tono
         const cf = S.coinFloat, junto = cf && t - cf.start < 450 && S.floats.includes(cf);
@@ -383,6 +385,7 @@ function onMsg(m) {
     case 'armeria': S.armeria = m; if (!$('herrero').hidden) renderHerrero(); break;
     case 'armaComprada': toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); sonar('moneda'); break;
     case 'legendaria': { const t = TEMPLATES[m.tpl]; if (!t) break; toast(`${m.name} consiguió ${t.name}`, true, 'leg', {icono: iconoDe(m.tpl), q: 5}); sonar('legendario'); break; }
+    case 'herrNueva': S.tallerFx = {tpl: 'herr_' + m.tipo, t0: now0()}; toast(`${NOMBRE_HERR[m.tipo][m.nivel]}: ${TXT_HERR[m.tipo][m.nivel]}`, true, '', {rotulo: 'Forjado'}); sonar('espadazo'); if (!$('herrero').hidden) renderHerrero(); break;
     case 'fabricado': S.tallerFx = {tpl: m.it?.tpl, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Objeto'}: a tu mochila.`, true, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q, rotulo: 'Obtenido'}); sonar('espadazo'); break;
     case 'templado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Pieza'} ${NIVELES[m.it?.nv] || ''}`, m.it?.nv >= 2, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); sonar(m.it?.nv >= 2 ? 'victoria' : 'brillo'); break;
     case 'forjado': S.forjaFx = {uid: m.it?.uid, t0: now0()}; toast(`${TEMPLATES[m.it?.tpl]?.name || 'Arma'} +${m.it?.fo}`, m.it?.fo >= 5, '', {icono: iconoDe(m.it?.tpl), q: TEMPLATES[m.it?.tpl]?.q}); sonar(m.it?.fo >= 10 ? 'victoria' : m.it?.fo >= 5 ? 'brillo' : 'espadazo'); break;
@@ -1002,6 +1005,7 @@ function applyHits(hits, t, by, por) {
         o.justoT = t + 200; trozos(o.x, o.y - 16, ['#ffee83', '#fff3a0', '#ffffff'], 8, 1);
         if (por === S.me) { floatText('¡Justo!', o.x, o.y - 44, '#ffee83'); S.stopUntil = Math.max(S.stopUntil, t + 60); sonar('brillo', {vol: 0.5, rate: 1.2}); }
       }
+      if (h.dura && por === S.me) { floatText(`Pide pico de ${NIVELES_HERR[h.dura]}`, o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#fff3a0', '#ffffff'], 3, 0.5); sonar('cloc', {vol: 0.5, rate: 2}); }
       if (h.triz) { o.triz = h.triz; if (por === S.me) floatText(h.triz >= 3 ? 'trizada' : 'se trizó', o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#6e6a80', '#4a4660'], 3, 0.5); }
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
         o.prepAt = 0; floatText('¡CONTRA!', o.x, o.y - 40, '#8fe6ff', true);
@@ -1064,6 +1068,8 @@ function onHit(m, t) {
   const p = S.players.get(m.id); if (!p) return;
   const a = typeof m.a === 'number' ? m.a : m.dir < 0 ? Math.PI : 0, fam = FAM[m.fam] ? m.fam : 'puño', f = FAM[fam];
   p.swingAt = t; p.swingA = a; p.flip = Math.cos(a) < 0; p.sit = false; p.prepara = null; p.combo = m.combo || 0;
+  if (m.hr) { p.herrT = t; p.herrK = m.hr[0]; p.herrN = m.hr[1]; } // le pegó a una veta o un árbol: con el pico o el hacha
+  if (m.hr && m.hits.length && m.hits.every((h) => h.hr)) { applyHits(m.hits, t, '', m.id); return; } // sin corte de arma: solo la herramienta
   const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set, p.weapon || {}), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
   if (fam === 'puño') addFx('puño', p.x, p.y - 10, 280, {a});
   else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
@@ -1882,12 +1888,12 @@ const QCOLOR = ['#8f98b5', '#3a3346', '#3f943e', '#3f6fb0', '#7a4b9c', '#d9721f'
 const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante', cri: 'Crítico', vel: 'Velocidad', def: 'Defensa', dcr: 'Daño crítico'};
 const ELNOM = {fuego: 'Fuego', hielo: 'Hielo', luz: 'Luz', sombra: 'Sombra', arcano: 'Arcano', veneno: 'Veneno', rosa: 'Rosa', agua: 'Agua'};
 const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón'};
-function filaArma(tpl, nombre, sub, boton) {
+function filaArma(tpl, nombre, sub, boton, icono = null) {
   const t = TEMPLATES[tpl], li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
   li.className = 'arma-fila' + (t?.q >= 5 ? ' leg' : ''); n.textContent = nombre; n.style.color = QCOLOR[t?.q ?? 0]; d.textContent = sub;
   txt.append(n, d);
   if (t?.poder && t.txt) { const p = document.createElement('small'); p.className = 'poder'; p.textContent = t.txt.split(':')[0]; p.title = t.txt; txt.append(p); }
-  li.append(iconoObj(t?.icon), txt, boton); return li;
+  li.append(icono || iconoObj(t?.icon), txt, boton); return li;
 }
 // El ícono a su tamaño, sin escalar (para el colado).
 function iconoNativo(icon) {
@@ -1934,6 +1940,15 @@ function renderHerrero() {
   if (S.herTab === 'taller') {
     const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
     $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`)].join(' · ');
+    for (const tipo of ['pico', 'hacha']) { // el pico y el hacha del nivel siguiente (como en Terraria: uno por mineral)
+      const ya = S.herr?.[tipo] || 0, sig = ya + 1, r = RECETAS_HERR[sig], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
+      const nombres = {mineral: 'hierro', madera: 'madera', cobre: 'cobre', plata: 'plata', obsidiana: 'obsidiana', piedra_lunar: 'piedra lunar'};
+      if (!r) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = 'Forjar'; b.disabled = Object.entries(r).some(([k, n]) => cuantoHay(bag, k) < n); b.onclick = () => { sonar('click'); send({t: 'herr', tipo}); }; }
+      const pide = r ? Object.entries(r).map(([k, n]) => `${n} ${nombres[k] || k}`).join(' · ') : TXT_HERR[tipo][ya];
+      const fila = filaArma(null, r ? NOMBRE_HERR[tipo][sig] : NOMBRE_HERR[tipo][ya], (r ? `Tienes: ${NOMBRE_HERR[tipo][ya].toLowerCase()} · ` : 'La mejor · ') + pide, b, iconoHerr(tipo, r ? sig : ya));
+      if (S.tallerFx?.tpl === 'herr_' + tipo && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
+      box.append(fila);
+    }
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
       b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
@@ -2062,7 +2077,9 @@ function drawPlayer0(p, t) {
     ctx.save(); ctx.translate(Math.round(x), Math.round(p.y - 8 * big)); ctx.rotate((Math.cos(p.rodar.a) < 0 ? -1 : 1) * rod * Math.PI * 2);
     drawCharArm(ctx, c, 1, 2, 0, 8 * big, flip, big, p.arm, t); ctx.restore(); return;
   }
-  if (p.weapon && !(t < p.hurtUntil) && !p.sit && !pez) drawArmaMano(p, t, x, big, sw, flip);
+  const herrSw = p.herrT ? t - p.herrT : 1e9, herrAng = herrSw < 330 ? herrAngulo(herrSw) : null; // golpe en arco con el pico o el hacha (como en Terraria)
+  if (herrAng !== null && herrAng > 40) drawHerrMano(p, t, x, big, herrAng);
+  else if (herrAng === null && p.weapon && !(t < p.hurtUntil) && !p.sit && !pez) drawArmaMano(p, t, x, big, sw, flip);
   if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
   // armadura: al ponérsela sube la luz y la pieza se funde con un destello; puesta, cada mineral brilla a su manera
   const armK = p.arm && (p.arm.pecho || p.arm.pies), aq = p.armFx && t - p.armFx.t0 < 18 * 45 ? Math.floor((t - p.armFx.t0) / 45) : -1;
@@ -2074,7 +2091,26 @@ function drawPlayer0(p, t) {
   if (aq === 9 || aq === 10) { ctx.globalAlpha = aq === 9 ? 0.45 : 0.25; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
   if (aFila !== undefined) dibujaHoja(hFrente, aCua, aFila, x, p.y, false, big);
   if (t < (p.blanco || 0)) { ctx.globalAlpha = 0.85; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
+  if (herrAng !== null && herrAng <= 40) drawHerrMano(p, t, x, big, herrAng);
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
+}
+// Picos y hachas de Bruni (art/herramientas): fila 0 picos, fila 1 hachas; columnas = nivel (la lunar tiene 3 cuadros de brillo).
+// El mango queda en (4, 35) de cada cuadro de 40; el golpe sube por detrás de la cabeza y baja hacia adelante.
+const HERR_IMG = Object.assign(new Image(), {src: './plaza/herramientas.png?v=1'}), HERR_C = 40;
+const herrAngulo = (sw) => { const k = Math.min(1, sw / 220); return 125 - 145 * (1 - (1 - k) * (1 - k)); };
+function herrCuadro(nivel, t) { return nivel >= 5 ? [5, 6, 7][Math.floor(t / 260) % 3] : nivel; }
+function drawHerrMano(p, t, x, big, ang) {
+  if (!HERR_IMG.complete || !HERR_IMG.naturalWidth) return;
+  const dir = p.flip ? -1 : 1, fila = p.herrK === 'hacha' ? 1 : 0, col = herrCuadro(p.herrN || 0, t);
+  ctx.save(); ctx.translate(Math.round(x + dir * 4 * big), Math.round(p.y - 8 * big)); ctx.scale(dir * 0.8 * big, 0.8 * big); ctx.rotate(-ang * Math.PI / 180);
+  ctx.drawImage(HERR_IMG, col * HERR_C, fila * HERR_C, HERR_C, HERR_C, -4, -35, HERR_C, HERR_C); ctx.restore();
+}
+// Ícono de una herramienta para la hoja del herrero.
+function iconoHerr(tipo, nivel) {
+  const c = document.createElement('canvas'); c.width = c.height = HERR_C; c.className = 'herr-ico';
+  const pinta = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, HERR_C, HERR_C); x.drawImage(HERR_IMG, herrCuadro(nivel, 0) * HERR_C, (tipo === 'hacha' ? 1 : 0) * HERR_C, HERR_C, HERR_C, 0, 0, HERR_C, HERR_C); };
+  if (HERR_IMG.complete) pinta(); else HERR_IMG.addEventListener('load', pinta, {once: true});
+  return c;
 }
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
 function drawArmaMano(p, t, x, big, sw, flip) {
@@ -2823,9 +2859,18 @@ function drawOndas(t) {
     ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r * (0.3 + 0.7 * q), o.r * 0.55 * (0.3 + 0.7 * q), 0, 0, 7); ctx.stroke();
   }
 }
+// ¿Hay una veta o un árbol justo delante (y ninguna bestia más cerca)? Entonces se saca el pico o el hacha.
+function recursoDelante(me, a) {
+  if (S.map !== 'tierras') return null;
+  let mejor = null, dm = 30;
+  for (const c of S.cosas.values()) { if (!COSAS[c.k]?.recurso) continue; const dx = c.x - me.x, dy = c.y - me.y, d = Math.hypot(dx, dy); if (d < dm && (d < 8 || (dx * Math.cos(a) + dy * Math.sin(a)) / d > 0.3)) { dm = d; mejor = c; } }
+  if (mejor) for (const b of S.sombras.values()) if (Math.hypot(b.x - me.x, b.y - me.y) < dm) return null;
+  return mejor;
+}
 function attack(a = aimAngle(), extra = {}) {
   const me = meP(); if (!me || S.mode !== 'game' || (me.ko && now0() >= me.ko.start)) return;
   const t = now0(); me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a; S.ultAtk = performance.now();
+  const rec = recursoDelante(me, a); if (rec) { me.herrT = t; me.herrK = HACHA_DE.has(rec.k) ? 'hacha' : 'pico'; me.herrN = S.herr?.[me.herrK] || 0; }
   flushMove(t, true); send({t: 'hit', a: Math.round(a * 1000) / 1000, ...extra});
 }
 // Arco: mantener carga (se tensa y suena la cuerda); al soltar se dispara con la carga en ms.

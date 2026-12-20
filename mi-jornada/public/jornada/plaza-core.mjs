@@ -10,6 +10,7 @@ import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
+import {golpeHerr, siguienteHerr, herrDe} from './plaza-herramientas.mjs';
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
@@ -167,7 +168,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -662,6 +663,10 @@ const critMundo = (p, cb) => (cb.crit || 0) + (p.map === 'tierras' ? 0.08 : 0);
 function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   const out = [], esSombra = room.sombras.has(o.id);
   if (!forzar && now < (o.inv || 0)) return {hit: null, out};
+  // los recursos se trabajan con el pico o el hacha de Bruni, no con el arma: pega lo que dé su nivel (y la veta dura no cede)
+  const gh = !room.sombras.has(o.id) && COSAS[o.k]?.recurso && p.owner ? golpeHerr(prof(room, p), o.k) : null;
+  if (gh?.dura) { o.inv = now + 120; return {hit: {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, dura: gh.dura, hr: [gh.tipo, gh.nivel]}, out}; }
+  if (gh) dmg = gh.dano;
   if (bendDe(p, now) === 'filo') dmg = Math.floor(dmg * BENDICIONES_MUNDO.filo.dano + Math.random());
   // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
   const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
@@ -673,7 +678,7 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false) {
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {})};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
@@ -1127,7 +1132,8 @@ function golpear(room, p, g, now) {
   }
   const w = g.w || {};
   soltarPoderes(room, p, g.a, danoPlaza(g.fam, g.st), hits, now);
-  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits}}, ...out, ...cargarEsp(room, p, hits)];
+  const hr = hits.find((h) => h.hr)?.hr; // le pegó a un recurso: los demás lo ven con el pico o el hacha en la mano
+  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits, ...(hr ? {hr} : {})}}, ...out, ...cargarEsp(room, p, hits)];
 }
 // Plata completa: un crítico cura un corazón (cada 10 s).
 function curaPlata(p, now) {
@@ -1577,6 +1583,15 @@ export function handle(room, connId, msg, now) {
       const out = [{to: 'self', msg: {t: 'templado', it: pubInst(it)}}, meMsg(room, p)];
       if (it.lugar.startsWith('equipo:') && refresh(room, p, now)) out.push(gearMsg(p));
       return done(out);
+    }
+    case 'herr': { // Bruni forja el pico o el hacha del nivel siguiente con lo que se picó y taló (como en Terraria)
+      if (slow(p, 'herr', 400, now)) return done([]);
+      const bag = bagOf(room, p.owner), tipo = msg.tipo === 'hacha' ? 'hacha' : 'pico';
+      const r = siguienteHerr(f, tipo, (k) => cuantoHay([...bag.values()], k));
+      if (r.no) return done([{to: 'self', msg: {t: 'aviso', k: 'material', txt: r.no}}]);
+      for (const [k, n] of Object.entries(r.receta)) for (let i = 0; i < n; i++) { const x = [...bag.values()].find((o) => o.tpl === k && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); }
+      f[tipo === 'pico' ? 'picos' : 'hachas'] = r.nivel;
+      return done([{to: 'self', msg: {t: 'herrNueva', tipo, nivel: r.nivel}}, meMsg(room, p)]);
     }
     case 'fabricar': { // el taller del herrero: madera y mineral de las Tierras, más monedas, dan un objeto del catálogo
       if (slow(p, 'fabricar', 400, now)) return done([]);
