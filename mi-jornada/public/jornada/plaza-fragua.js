@@ -14,7 +14,7 @@ let listo = null;
 export function init(d) {
   try { cargarFuentes(); } catch {}
   dep = d;
-  listo ||= Promise.all([cargar('./plaza/fragua.png?v=3'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=3'), fetch('./plaza/pesca.json?v=3').then((r) => r.json()).catch(() => null)])
+  listo ||= Promise.all([cargar('./plaza/fragua.png?v=4'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=3'), fetch('./plaza/pesca.json?v=3').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
       G.fr = a; G.frM = b; G.pe = c; G.peM = e; cargar('./plaza/agua-fragua.png?v=1').then((w) => { G.agua = w; });
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
