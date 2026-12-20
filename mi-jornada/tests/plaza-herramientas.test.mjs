@@ -48,3 +48,25 @@ test('con pico de cobre la plata no cede; con el de hierro sí, y los demás ven
   f.picos = 2; const antes = c.hp; m = pega(); h = m.hits.find((x) => x.id === n.id);
   assert.ok(!h.dura); assert.ok(antes - c.hp === 2 || antes - c.hp === 4, 'pega 2 (o 4 si fue justo): ' + (antes - c.hp)); assert.deepEqual(m.hr, ['pico', 2]);
 });
+
+// ---------- armas propias (art/armas/propias.py) ----------
+import {ARMAS_PROPIAS} from '../lib/plaza-armas-propias.mjs';
+import {TEMPLATES} from '../lib/plaza-catalog.mjs';
+import {RECETAS} from '../lib/plaza-forja.mjs';
+import {readFileSync} from 'node:fs';
+test('armas propias: 30, seis familias por cinco minerales, con ícono, receta en el taller y calidad según el mineral', () => {
+  assert.equal(ARMAS_PROPIAS.length, 30);
+  const iconos = JSON.parse(readFileSync(new URL('../public/jornada/plaza/objetos.json', import.meta.url)));
+  for (const w of ARMAS_PROPIAS) {
+    const t = TEMPLATES[w.id]; assert.ok(t && t.slot === 'arma' && t.fam === w.fam && t.q === w.q, w.id);
+    assert.ok(iconos[t.icon], 'ícono ' + t.icon); assert.ok(RECETAS.some((r) => r.tpl === w.id), 'receta ' + w.id);
+  }
+  assert.ok(ARMAS_PROPIAS.filter((w) => w.id.endsWith('_lunar')).every((w) => w.q === 5));
+});
+test('Bruni fabrica una espada de cobre con cobre y madera', () => {
+  const {room} = entrar(); const now = T0 + 5000;
+  const dar = (tpl, n) => { const it = rollItem(tpl, {now}); it.n = n; assert.ok(addItem(room, 'o1', it)); };
+  dar('cobre', 6); dar('madera', 3);
+  const out = core.handle(room, 'c1', {t: 'fabricar', tpl: 'bruni_espada_cobre'}, now);
+  assert.ok(out.some((o) => o.msg?.t === 'fabricado' && o.msg.it.tpl === 'bruni_espada_cobre'));
+});

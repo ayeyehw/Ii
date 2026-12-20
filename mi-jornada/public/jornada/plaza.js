@@ -6,7 +6,7 @@ import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE} from './pla
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=32';
-import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=21';
+import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=22';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -18,7 +18,7 @@ import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=4';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
-import {abrirAntesala} from './antesala.js?v=3';
+import {abrirAntesala} from './antesala.js?v=4';
 import {abrirColado} from './plaza-colado.js?v=7';
 import * as FR from './plaza-fragua.js?v=13'; // la Fragua del Portón: zona, luz, estanque y pesca
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
@@ -3337,7 +3337,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=27').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=28').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

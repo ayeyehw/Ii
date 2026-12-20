@@ -3,6 +3,7 @@
 // Estadísticas: fue (fuerza), agi (agilidad), int (intelecto), agu (vida), cri (prob. crítico), vel (velocidad), def (defensa), dcr (daño crítico).
 
 import {ARMAS} from './plaza-armas-lista.mjs';
+import {ARMAS_PROPIAS} from './plaza-armas-propias.mjs';
 import {PODERES, poderDe, nombreLegendario} from './plaza-legendarias.mjs';
 import {PIEZAS as PIEZAS_ARMADURA} from './plaza-armaduras.mjs';
 
@@ -71,6 +72,8 @@ for (let [id, name, fam, q, el, propio] of ARMAS) {
   const poder = q >= 5 ? poderDe(fam, el) : undefined; if (poder && !propio) { nLeg[poder] = (nLeg[poder] || 0) + 1; name = nombreLegendario(name, poder, nLeg[poder] - 1); }
   gear(id, name, 'arma', q, 'hx_' + id.slice(2), st, {sub: ARMA_SUB[fam], fam, el, maz: true, ...(poder ? {poder, txt: PODERES[poder].nombre + ': ' + PODERES[poder].txt.toLowerCase()} : {})});
 }
+// ── armas propias de La Plaza (art/armas/propias.py): las forja Bruni con los minerales de las vetas ──
+for (const w of ARMAS_PROPIAS) gear(w.id, w.nombre, 'arma', w.q, w.icon, w.st, {sub: ARMA_SUB[w.fam], fam: w.fam, txt: w.txt, propia: true});
 // ── mano secundaria ──
 gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3], def: [2, 3]}, {sub: 'escudos'});
 gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2], def: [3, 5]}, {sub: 'escudos', set: 'guardian'});

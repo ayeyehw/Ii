@@ -16,3 +16,10 @@ Entran como legendarias (calidad 5) con nombre propio y poder; `lista.json` guar
 Son arte temporal: reemplazar por arte propio antes de publicar el juego para más gente.
 
 Reemplazo pendiente: hx366 a hx380 (15 íconos).
+
+## Armas propias (art/armas/propias.py)
+
+30 armas de arte propio: espada, lanza, martillo, arco, ballesta y bastón en cobre, hierro, plata, obsidiana y lunar (32x32).
+`python3 -I art/armas/propias.py <carpeta>` saca cada una y la lámina `propias.png`; sus íconos están en `objetos.png` como
+`ap_<familia>_<mineral>`. Los datos (nombre, calidad, estadísticas, receta de Bruni) están en `lib/plaza-armas-propias.mjs`.
+`detalladas.py` fueron las tres muestras aprobadas; `bases.py`, la primera propuesta a 16 px (rechazada por simple).

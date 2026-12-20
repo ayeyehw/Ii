@@ -1,4 +1,5 @@
 import {RECETAS as ARM_RECETAS} from './plaza-armaduras.mjs';
+import {ARMAS_PROPIAS} from './plaza-armas-propias.mjs';
 // Forja del herrero: sube un arma de +0 a +10. Cada nivel cuesta más monedas y, desde +3, cristales de forja.
 // Datos puros, compartidos por el servidor y el navegador.
 export const MAX_FORJA = 10;
@@ -29,6 +30,7 @@ export const RECETAS = [
   receta('ballesta', 5, 4, 28), receta('yelmo_hierro', 0, 6, 28),
   receta('pocion_roja', 0, 0, 3, 3), receta('pocion_verde', 0, 0, 3, 3), receta('pocion_azul', 0, 1, 8, 4),
   ...ARM_RECETAS.map((r) => ({madera: 0, mineral: 0, hierba: 0, ...r})),
+  ...ARMAS_PROPIAS.map((w) => ({madera: 0, mineral: 0, hierba: 0, tpl: w.id, ...w.pide, monedas: w.monedas})), // las armas propias, de cobre a lunar
 ];
 // Cuánto de un material hay en la mochila (sumando pilas).
 export const cuantoHay = (items, tpl) => items.reduce((a, it) => a + (it.tpl === tpl && it.lugar === 'mochila' ? it.n || 1 : 0), 0);
