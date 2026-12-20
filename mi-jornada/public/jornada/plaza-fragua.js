@@ -257,7 +257,7 @@ export function abrir() {
   cancelAnimationFrame(raf); raf = requestAnimationFrame(cuadro);
 }
 // Abrir directo el puesto de la pescadera (o la cesta, desde cualquier parte).
-export function abrirTienda() { abrir(); P.panel = 'tienda'; P.sel = null; P.dice = DICE.hola[Math.floor(Math.random() * DICE.hola.length)]; P.diceT = performance.now(); }
+export function abrirTienda() { abrir(); P.panel = 'tienda'; P.sel = null; P.dice = decir(ahora(Date.now()).luna ? 'luna' : 'hola'); P.diceT = performance.now(); }
 export function abrirCesta() { abrir(); P.panel = 'cesta'; P.sel = null; }
 export function cerrar() {
   if (!P.abierto) return;
@@ -277,7 +277,7 @@ export function mensaje(m) {
   if (m.a === 'cana') { dep.sonar('brillo'); avisar('Ahora pescas con la ' + CANA[m.cana].n.toLowerCase() + '.'); return; }
   if (m.a === 'vendido') {
     P.sel = null; const caro = m.vendidos && Math.max(0, ...(P.vendiendo || []).map((c) => ESPIRITU[c.k]?.r || 0));
-    P.dice = !m.vendidos ? (m.tope ? DICE.tope : DICE.nada) : caro >= 4 ? DICE.mitico : caro >= 2 ? DICE.raro : m.tope ? DICE.tope : DICE.vendido;
+    P.dice = decir(!m.vendidos ? (m.tope ? 'tope' : 'nada') : caro >= 4 ? 'mitico' : caro >= 2 ? 'raro' : m.tope ? 'tope' : 'vendido');
     P.diceT = performance.now(); if (m.monedas) { dep.sonar('moneda', {vol: 0.7}); avisar(`+${m.monedas} monedas`); } return;
   }
   if (m.a === 'lejos') { avisar('Acércate al puesto de la pescadera.'); return; }
@@ -547,16 +547,19 @@ function dibujarCarta(t) { // la captura: el espíritu en alto y su nombre en el
   if (t - P.t0 > 900) { g.globalAlpha = 0.45 + 0.35 * Math.sin(t / 320); guia('Toca para seguir', H - 10 * U, {tam: 6.5}); }
   g.globalAlpha = 1;
 }
-// Lo que dice la pescadera (provisorio: falta que elijas cómo es ella).
+// La del velo: la pescadera. Nunca se le ve la cara; compra espíritus "para devolverlos a donde iban".
 const PESCADERA_NOMBRE = 'La del velo';
 const DICE = {
-  hola: ['Tráeme lo que el agua no quiere devolver.', 'Los espíritus pesan más de lo que marca la balanza. Yo pago la balanza.', 'No me mires la cara. A ellos tampoco les gusta.'],
-  nada: 'Una cesta vacía también pesa. Vuelve cuando no.',
-  vendido: 'Hecho. Este va a donde iba.',
-  raro: 'Ese… a ese lo estaba esperando alguien.',
-  mitico: 'No le digas a nadie que me lo vendiste.',
-  tope: 'Por hoy no me quedan monedas. Lo demás, mañana.',
+  hola: ['Tráeme lo que el agua no quiere devolver.', 'Los espíritus pesan más de lo que marca la balanza. Yo pago la balanza.', 'No me mires la cara. A ellos tampoco les gusta.',
+    'Llegas tarde. O temprano. Aquí cuesta saberlo.', 'Dejaste algo en el agua. No, no un pez.'],
+  luna: ['Esta noche la luna sangra. Pago lo mismo. Cobro distinto.'],
+  nada: ['Una cesta vacía también pesa. Vuelve cuando no.', 'No traes nada. Y aun así viniste. Eso me gusta.'],
+  vendido: ['Hecho. Este va a donde iba.', 'Contado. No preguntes a dónde.', 'Gracias. Él también te las da, a su manera.'],
+  raro: ['Ese… a ese lo estaba esperando alguien.', 'Hace años que no veía uno así. Hace años que no veía.'],
+  mitico: ['No le digas a nadie que me lo vendiste.', 'Ahora te debo algo. O tú a mí. Ya veremos.'],
+  tope: ['Por hoy no me quedan monedas. Lo demás, mañana.', 'La balanza ya se cansó. Vuelve mañana.'],
 };
+const decir = (k) => { const l = DICE[k]; return l[Math.floor(Math.random() * l.length)]; };
 // ----- la cesta (y el puesto de la pescadera, que es la misma cesta con botones de vender) -----
 function dibujarCesta(t, tienda) {
   const W = cv.width, H = cv.height, d = P.datos || {cesta: [], mano: null}, cesta = d.cesta || [];
