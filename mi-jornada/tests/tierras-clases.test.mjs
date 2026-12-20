@@ -44,7 +44,7 @@ test('el mago marca dónde estabas y la magia cae ahí: si te mueves a tiempo, f
 test('el invocador llama bestias de su bioma y no pasa de su tope', () => {
   const room = core.createRoom();
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, T0, null);
-  const p = room.players.get('c1'); p.x = 150; p.y = 6; core.handle(room, 'c1', {t: 'warp'}, T0);
+  const p = room.players.get('c1'); p.x = 150; p.y = 6; core.handle(room, 'c1', {t: 'warp'}, T0); p.x = 320; p.y = 143; core.handle(room, 'c1', {t: 'warp'}, T0); // plaza → fragua → torii
   const [x0, y0] = punto('cementerio', 520, 1500);
   let now = T0 + 1000;
   const k = BESTIAS_ZONA.cementerio.find((b) => claseBestia(b) === 'invocador'), s = SOMBRAS[k];

@@ -22,6 +22,7 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc} from './plaza-mascotas.mjs';
+import {limpiarPesca, albumPub, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
@@ -104,6 +105,7 @@ export function cleanProfile(x, seedLook) {
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
+    pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
   };
 }
 
@@ -1581,6 +1583,31 @@ export function handle(room, connId, msg, now) {
       f.coins -= r.monedas; hist(it, it.cal === 2 ? 'Colado raro en el taller del herrero' : it.cal === 1 ? 'Colado excelente en el taller del herrero' : 'Hecha en el taller del herrero');
       if (!addItem(room, p.owner, it)) return done([meMsg(room, p)]);
       return done([{to: 'self', msg: {t: 'fabricado', it: pubInst(it)}}, meMsg(room, p)]);
+    }
+    case 'pesca': { // el Estanque de los espíritus (Fragua del Portón): lanzar, atrapar o soltar, el álbum y las cañas
+      const pe = (f.pesca ||= limpiarPesca(null)), a = String(msg.a || ''), aqui = p.map === 'fragua' && Math.hypot(p.x - MUELLE.x, p.y - MUELLE.y) <= MUELLE.r;
+      const yo = (m) => ({to: 'self', msg: {t: 'pesca', ...m}});
+      if (a === 'album') return done([yo({a: 'album', ...albumPub(pe), hoy: pe.dia?.d === today(now) ? pe.dia.m : 0})]);
+      if (a === 'cana') {
+        if (slow(p, 'cana', 300, now)) return done([]);
+        const r = comprarCana(pe, String(msg.k || ''), f.coins);
+        if (r.no) return done([{to: 'self', msg: {t: 'aviso', k: 'falta', txt: r.no}}]);
+        f.coins -= r.gasto;
+        return done([yo({a: 'cana', ...albumPub(pe)}), meMsg(room, p)]);
+      }
+      if (a === 'lanzar') { // el servidor elige quién pica (según la hora, el clima, la luna, la caña y qué tan lejos cayó)
+        if (!aqui || slow(p, 'pesca', 500, now)) return done([yo({a: 'nada'})]);
+        const t = p.pesca = lanzarPesca(pe, msg.fuerza, now);
+        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza)}}]); // los demás ven la caña y la boya
+      }
+      if (a === 'atrapar') { // se gana solo si pasó el tiempo de la espera y del juego (no se puede atrapar antes de que pique)
+        const t = p.pesca; p.pesca = null;
+        if (!t || !aqui || now < t.at + t.espera + JUEGO_MIN || now > t.at + PESCA_VENCE) return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]);
+        const c = atraparPesca(pe, t, today(now)); f.coins += c.monedas;
+        return done([yo({a: 'captura', ...c}), meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v}}]);
+      }
+      if (a === 'soltar') { const t = p.pesca; p.pesca = null; return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]); }
+      return done([]);
     }
     case 'armeria': return done([{to: 'self', msg: {t: 'armeria', day: today(now), armas: armasDelDia(today(now)).map((tpl) => ({tpl, precio: precioArma(tpl)}))}}]);
     case 'comprarArma': {

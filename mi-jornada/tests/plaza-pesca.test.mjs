@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as core from '../lib/plaza-core.mjs';
+import {MAPS, walkable, findPath, exitAt, alcanzable, HERRERO} from '../lib/plaza-maps.mjs';
+import {ESPIRITUS, ESPIRITU, CANAS, RAREZAS, VARIANTES, MUELLE, PESCA_DIA, elegir, pica, pista, limpiarPesca, atrapar, lanzar, franja, climaEn, dificultad, monedasDe} from '../lib/plaza-pesca.mjs';
+import {ESTANQUE, MUELLE_RECT, FAROLES, DECOR, enAgua} from '../lib/plaza-fragua.mjs';
+
+const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
+const NOCHE = Date.UTC(2026, 11, 16, 2, 0, 0); // 23:00 en Chile
+
+test('la Fragua del Portón: de la plaza se llega, el torii lleva a las Tierras y el portón de las Tierras vuelve aquí', () => {
+  const m = MAPS.fragua;
+  assert.equal(MAPS.plaza.exits.find((e) => e.x === 132).to, 'fragua');
+  assert.deepEqual(m.exits.map((e) => e.to).sort(), ['plaza', 'tierras']);
+  assert.equal(MAPS.tierras.exits[0].to, 'fragua');
+  assert.ok(walkable('fragua', ...MAPS.tierras.exits[0].tx === undefined ? m.spawn : [MAPS.tierras.exits[0].tx, MAPS.tierras.exits[0].ty]));
+  assert.equal(HERRERO.map, 'fragua');
+  assert.ok(findPath('fragua', ...m.spawn, HERRERO.x - 2, HERRERO.y + 10), 'se llega a Bruni');
+});
+
+test('el estanque no se pisa, pero el muelle sí, y se llega caminando a la punta', () => {
+  assert.ok(enAgua(ESTANQUE.x, ESTANQUE.y));
+  assert.ok(!walkable('fragua', ESTANQUE.x - 40, ESTANQUE.y));
+  assert.ok(walkable('fragua', MUELLE.x, MUELLE.y));
+  assert.ok(alcanzable('fragua', MUELLE.x, MUELLE.y));
+  const [mx, my, mw, mh] = MUELLE_RECT; assert.ok(MUELLE.x >= mx && MUELLE.x < mx + mw && MUELLE.y >= my && MUELLE.y < my + mh);
+  for (const [x, y] of FAROLES) assert.ok(!walkable('fragua', x, y - 3), 'el farol choca');
+  assert.ok(DECOR.length > 20);
+});
+
+test('cada espíritu tiene nombre, texto, rareza y pesos; hay de todas las rarezas', () => {
+  assert.equal(ESPIRITUS.length, 20);
+  for (const e of ESPIRITUS) {
+    assert.ok(e.n && e.txt && RAREZAS[e.r] && e.kg[0] > 0 && e.kg[1] > e.kg[0], e.k);
+    assert.ok(['calmo', 'flota', 'salton', 'nervioso', 'dardo'].includes(e.mov), e.k);
+    assert.ok(pista(e).endsWith('.'), e.k);
+  }
+  for (let r = 0; r < RAREZAS.length; r++) assert.ok(ESPIRITUS.some((e) => e.r === r), 'rareza ' + r);
+});
+
+test('solo pica lo que corresponde a la hora, el clima y la luna', () => {
+  const dia = {hora: 'dia', clima: 'sol', luna: false}, noche = {hora: 'noche', clima: 'lluvia', luna: false}, luna = {hora: 'noche', clima: 'sol', luna: true};
+  assert.ok(!pica(ESPIRITU.koi_luna, dia)); assert.ok(pica(ESPIRITU.koi_luna, noche));
+  assert.ok(!pica(ESPIRITU.ojo_estanque, noche)); assert.ok(pica(ESPIRITU.ojo_estanque, luna));
+  assert.ok(pica(ESPIRITU.carpa_reina, noche)); assert.ok(!pica(ESPIRITU.carpa_reina, luna));
+  for (let i = 0; i < 300; i++) assert.ok(pica(elegir(dia, Math.random(), 'bambu'), dia));
+  assert.equal(franja(T0), 'dia'); assert.equal(franja(NOCHE), 'noche');
+  assert.ok(['sol', 'lluvia', 'hojas'].includes(climaEn(T0)));
+});
+
+test('lanzar lejos y una caña mejor traen más espíritus raros', () => {
+  const c = {hora: 'noche', clima: 'lluvia', luna: false}; let s = 0;
+  const raros = (fuerza, cana) => { let n = 0; for (let i = 0; i < 4000; i++) { s = (s * 9301 + 49297) % 233280; const e = elegir(c, fuerza, cana, () => (s = (s * 9301 + 49297) % 233280) / 233280); if (e.r >= 2) n++; } return n; };
+  assert.ok(raros(1, 'bambu') > raros(0, 'bambu'));
+  assert.ok(raros(1, 'runa') > raros(1, 'bambu'));
+  const d1 = dificultad(ESPIRITU.pez_farol, 'bambu'), d4 = dificultad(ESPIRITU.carpa_reina, 'bambu');
+  assert.ok(d4.vel > d1.vel && d4.agitas > d1.agitas);
+  assert.ok(dificultad(ESPIRITU.pez_farol, 'runa').ancho > d1.ancho);
+});
+
+test('el álbum suma, marca nuevos y récords, y el estanque paga hasta su tope del día', () => {
+  const pe = limpiarPesca(null), e = ESPIRITU.koi_luna;
+  const a = atrapar(pe, {k: e.k, kg: 2, v: ''}, '2026-12-15');
+  assert.ok(a.nuevo && !a.record && a.monedas === monedasDe(e, 2, '') && a.n === 1);
+  const b = atrapar(pe, {k: e.k, kg: 3, v: 'brillante'}, '2026-12-15');
+  assert.ok(!b.nuevo && b.record && b.varNueva && b.monedas === monedasDe(e, 3, 'brillante'));
+  assert.equal(pe.album[e.k].n, 2); assert.equal(pe.album[e.k].max, 3); assert.deepEqual(pe.album[e.k].v, ['brillante']);
+  let pagado = a.monedas + b.monedas;
+  for (let i = 0; i < 200; i++) pagado += atrapar(pe, {k: 'ojo_estanque', kg: 60, v: 'dorada'}, '2026-12-15').monedas;
+  assert.equal(pagado, PESCA_DIA);
+  assert.ok(atrapar(pe, {k: 'pez_farol', kg: 1, v: ''}, '2026-12-16').monedas > 0, 'otro día vuelve a pagar');
+  assert.ok(VARIANTES.dorada.x > VARIANTES.brillante.x);
+});
+
+test('el perfil se limpia: nada inventado en el álbum ni cañas que no existen', () => {
+  const pe = limpiarPesca({album: {koi_luna: {n: 3, max: 4.5, v: ['brillante', 'falsa']}, pez_inventado: {n: 9}}, canas: ['hueso', 'laser'], cana: 'laser', total: 3});
+  assert.deepEqual(Object.keys(pe.album), ['koi_luna']); assert.deepEqual(pe.album.koi_luna.v, ['brillante']);
+  assert.deepEqual(pe.canas, ['bambu', 'hueso']); assert.equal(pe.cana, 'bambu');
+  assert.equal(CANAS[0].precio, 0);
+});
+
+function alMuelle(now = T0) {
+  const room = core.createRoom();
+  core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
+  const p = room.players.get('c1'); p.x = 150; p.y = 6;
+  core.handle(room, 'c1', {t: 'warp'}, now);
+  assert.equal(p.map, 'fragua');
+  p.x = MUELLE.x; p.y = MUELLE.y;
+  return {room, p};
+}
+const de = (out, a) => out.find((o) => o.msg?.t === 'pesca' && o.msg.a === a)?.msg;
+
+test('servidor: lanzar en el muelle, no atrapar antes de tiempo, y atrapar después', () => {
+  const {room, p} = alMuelle();
+  const l = de(core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.7}, T0), 'lanzado');
+  assert.ok(l && l.espera > 0 && l.dif && l.dif.agitas >= 1);
+  assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 100), 'escapo'), 'muy rápido: se escapa');
+  core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.7}, T0 + 1000);
+  const antes = room.profiles.get('o1').coins;
+  const c = de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 1000 + 9000), 'captura');
+  assert.ok(c && ESPIRITU[c.k] && c.nuevo && c.monedas > 0);
+  assert.equal(room.profiles.get('o1').coins, antes + c.monedas);
+  const al = de(core.handle(room, 'c1', {t: 'pesca', a: 'album'}, T0 + 11000), 'album');
+  assert.ok(al.album[c.k] && al.album[c.k].n === 1);
+});
+
+test('servidor: lejos del muelle no se pesca, y las cañas se compran con monedas', () => {
+  const {room, p} = alMuelle(); p.x = 320; p.y = 300;
+  assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 1}, T0), 'nada'));
+  const f = room.profiles.get('o1'); f.coins = 100;
+  assert.ok(core.handle(room, 'c1', {t: 'pesca', a: 'cana', k: 'hueso'}, T0).some((o) => o.msg?.t === 'aviso'), 'sin monedas no');
+  f.coins = 1000;
+  const r = de(core.handle(room, 'c1', {t: 'pesca', a: 'cana', k: 'hueso'}, T0 + 1000), 'cana');
+  assert.ok(r.canas.includes('hueso') && r.cana === 'hueso'); assert.equal(f.coins, 850);
+  core.handle(room, 'c1', {t: 'pesca', a: 'cana', k: 'bambu'}, T0 + 2000);
+  assert.equal(f.coins, 850, 'volver a una caña que ya tienes no cobra');
+});
+
+test('lanzar de noche con luna roja puede subir el Ojo del Estanque', () => {
+  const pe = limpiarPesca(null); let ojo = false;
+  const luna = 2400000 * 1000 + 2400000 - 60000; // dentro de una luna roja
+  for (let i = 0; i < 3000 && !ojo; i++) ojo = lanzar(pe, 1, luna).k === 'ojo_estanque';
+  assert.ok(ojo);
+});

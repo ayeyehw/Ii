@@ -10,7 +10,8 @@ function entrar(now = T0, owner = 'o1', conn = 'c1') {
   const room = core.createRoom();
   core.join(room, conn, {owner, name: 'Ana', look: {c: 0}}, now, null);
   const p = room.players.get(conn); p.x = 150; p.y = 6;
-  core.handle(room, conn, {t: 'warp'}, now);
+  core.handle(room, conn, {t: 'warp'}, now); // a la Fragua del Portón
+  p.x = 320; p.y = 143; core.handle(room, conn, {t: 'warp'}, now); // y por su torii, a las Tierras
   return {room, p};
 }
 const buscar = (room, id, now, conn = 'c1') => core.handle(room, conn, {t: 'secretoT', id}, now);
@@ -44,7 +45,7 @@ test('al entrar a las Tierras llegan los secretos ya encontrados', () => {
   const {room, p} = entrar(); const s = SECRETOS_TIERRAS.find((k) => k.id === 'comedor');
   p.x = s.bx; p.y = s.by; buscar(room, 'comedor', T0);
   p.x = 1600; p.y = 2346; core.handle(room, 'c1', {t: 'warp'}, T0 + 1000);
-  p.x = 150; p.y = 6;
+  p.x = 320; p.y = 143;
   const hola = core.handle(room, 'c1', {t: 'warp'}, T0 + 2000).find((x) => x.msg?.t === 'hello');
   assert.deepEqual(hola.msg.secT, ['comedor']);
 });

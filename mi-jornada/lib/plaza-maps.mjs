@@ -2,6 +2,7 @@
 // Lo usan el servidor (validar movimientos y cambios de mapa) y el navegador (dibujar, caminar, evitar choques).
 // Coordenadas en píxeles del mundo. La posición de un personaje es la de sus pies.
 import {MAPA_TIERRAS} from './plaza-tierras.mjs';
+import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
 const LADO = 13; // ni el cuerpo a los bordes de los costados (salvo en una salida)
@@ -43,7 +44,7 @@ export const MAPS = {
     sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60], [132, 0, 36, 70]],
     spawn: [240, 224],
     exits: [
-      {x: 132, y: 0, w: 36, h: 22, to: 'tierras', tx: 1600, ty: 2300, label: 'Tierras Calladas'},
+      {x: 132, y: 0, w: 36, h: 22, to: 'fragua', tx: 320, ty: 352, label: 'Fragua del Portón'}, // la fragua de Bruni; su torii lleva a las Tierras
       {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
       {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
       {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
@@ -144,6 +145,7 @@ export const MAPS = {
     ],
     itemSpots: [[100, 116], [380, 96], [96, 240], [400, 236], [240, 252], [170, 120], [310, 120], [300, 200]],
   },
+  fragua: MAPA_FRAGUA,
   tierras: MAPA_TIERRAS,
 };
 export const MAP_IDS = Object.keys(MAPS);
@@ -156,7 +158,7 @@ export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en
 export const PORTAL = {map: 'bosque', x: 352, y: 122};           // portal del bosque: entrada al calabozo
 export const BOARD = {map: 'plaza', x: 240, y: 80};              // tablón: apuestas de la carrera de gallinas
 export const CASAS_DOOR = {map: 'plaza', x: 274, y: 0, w: 36, h: 22}; // camino de arriba de la plaza: lleva a las casas (casa.html)
-export const HERRERO = {map: 'plaza', x: 404, y: 166};           // el herrero: armería del día y forja
+export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
 export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
 export const SECRETS = [{id: 'arbol', map: 'plaza', x: 100, y: 100, r: 10}]; // escondite detrás del árbol rosado

@@ -12,9 +12,17 @@ const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
 function entrar(now = T0) {
   const room = core.createRoom();
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
-  const p = room.players.get('c1'); p.x = 150; p.y = 6;
-  core.handle(room, 'c1', {t: 'warp'}, now);
+  const p = room.players.get('c1');
+  aTierras(room, 'c1', now);
   return {room, p};
+}
+// De La Plaza se sale a la Fragua del Portón, y su torii lleva a las Tierras.
+function aTierras(room, id, now = T0) {
+  const p = room.players.get(id); p.x = 150; p.y = 6;
+  const r = core.handle(room, id, {t: 'warp'}, now);
+  if (p.map !== 'fragua') return r;
+  p.x = 320; p.y = 143;
+  return core.handle(room, id, {t: 'warp'}, now);
 }
 // el primer punto, en espiral desde (x0, y0) cada 8 px y hasta 400 px, que se pisa, es de esa zona, no es seguro y se alcanza a pie
 function punto(zona, x0, y0) {
@@ -41,7 +49,7 @@ function llega([x0, y0], [x1, y1], tapado) {
   return false;
 }
 
-test('desde La Plaza se sale a las Tierras y se aparece en la zona segura', () => {
+test('desde La Plaza se pasa por la Fragua del Portón a las Tierras y se aparece en la zona segura', () => {
   const {p} = entrar();
   assert.equal(p.map, 'tierras');
   assert.ok(zonaSegura(p.x, p.y + 40));
@@ -302,7 +310,7 @@ test('mientras juega una mazmorra, su cuerpo en la entrada no recibe golpes; al 
 test('al bajar a una mazmorra se va del mapa para los demás y al volver reaparece donde entró', () => {
   const {room, p} = entrar(); const now = T0 + 1000;
   core.join(room, 'c2', {owner: 'o2', name: 'Beto', look: {c: 1}}, now, null);
-  const q = room.players.get('c2'); q.x = 150; q.y = 6; core.handle(room, 'c2', {t: 'warp'}, now);
+  const q = room.players.get('c2'); aTierras(room, 'c2', now);
   assert.equal(q.map, 'tierras');
   const d = DUNGEONS[1]; p.x = d.x; p.y = d.y + 40;
   const baja = core.handle(room, 'c1', {t: 'abajo', on: 1}, now);
@@ -310,8 +318,7 @@ test('al bajar a una mazmorra se va del mapa para los demás y al volver reapare
   assert.ok(!core.handle(room, 'c1', {t: 'abajo', on: 1}, now).some((o) => o.msg?.t === 'leave'), 'avisar dos veces no repite');
   // quien llega mientras él juega abajo no lo ve parado en la entrada
   core.join(room, 'c3', {owner: 'o3', name: 'Caro', look: {c: 2}}, now, null);
-  const r = room.players.get('c3'); r.x = 150; r.y = 6;
-  const hola = core.handle(room, 'c3', {t: 'warp'}, now).find((o) => o.msg?.t === 'hello')?.msg;
+  const hola = aTierras(room, 'c3', now).find((o) => o.msg?.t === 'hello')?.msg;
   assert.ok(hola && !hola.players.some((x) => x.id === p.id), 'no aparece en la lista');
   assert.ok(hola.players.some((x) => x.id === q.id));
   const sube = core.handle(room, 'c1', {t: 'abajo', on: 0}, now + 5000);

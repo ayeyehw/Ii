@@ -1,0 +1,155 @@
+// El Estanque de los espíritus, en la Fragua del Portón: qué espíritu pica según la hora, el clima y la luna,
+// cuánto pesa, si sale con variante, el álbum de cada persona y las cañas. Lo usan el servidor y el teléfono.
+// La pesca se juega como en Fisch: lanzar (mantener y soltar), agitar (tocar botones) y recoger (la barra).
+import {lunaRoja} from './plaza-tierras.mjs';
+
+export const RAREZAS = [
+  {k: 'comun', n: 'Común', tono: 'crema', peso: 60, base: 2},
+  {k: 'poco', n: 'Poco común', tono: 'menta', peso: 26, base: 5},
+  {k: 'rara', n: 'Rara', tono: 'cielo', peso: 10, base: 12},
+  {k: 'leyenda', n: 'Legendaria', tono: 'lila', peso: 3.4, base: 35},
+  {k: 'mitica', n: 'Mítica', tono: 'oro', peso: 0.6, base: 120},
+];
+// Variantes (como las mutaciones de Fisch): cambian el color del espíritu y multiplican lo que se paga.
+export const VARIANTES = {
+  brillante: {n: 'Brillante', x: 2, p: 0.06, tono: 'oro'},
+  sombria: {n: 'Sombría', x: 1.5, p: 0.1, solo: 'noche', tono: 'lila'},
+  lunar: {n: 'Lunar', x: 3, p: 0.3, solo: 'luna', tono: 'durazno'},
+  dorada: {n: 'Dorada', x: 5, p: 0.008, tono: 'oro'},
+};
+// mov: cómo se mueve en la barra al recoger. calmo · flota (sube y baja lento) · salton (saltos cortos) · nervioso (cambia
+// seguido) · dardo (se queda quieto y de pronto cruza la barra). cuando: hora (manana, dia, tarde, noche), clima (sol,
+// lluvia, hojas) y luna (solo con luna roja). Sin `cuando`, pica a cualquier hora.
+export const ESPIRITUS = [
+  {k: 'pez_farol', n: 'Pez farol', r: 0, kg: [0.2, 1.1], mov: 'calmo', txt: 'Alumbra justo lo que no querías ver.'},
+  {k: 'carpa_niebla', n: 'Carpa de niebla', r: 0, kg: [0.6, 2.4], mov: 'flota', txt: 'Si la miras fijo, se va. Como tus planes.'},
+  {k: 'renacuajo_alma', n: 'Renacuajo de alma', r: 0, kg: [0.05, 0.3], mov: 'salton', txt: 'Todavía no decide en qué convertirse. Tú tampoco.'},
+  {k: 'guppy_eco', n: 'Guppy eco', r: 0, kg: [0.1, 0.5], mov: 'nervioso', txt: 'Repite lo último que dijiste. Mal.'},
+  {k: 'koi_ceniza', n: 'Koi de ceniza', r: 0, kg: [0.8, 3.2], mov: 'calmo', cuando: {hora: ['manana', 'dia', 'tarde']}, txt: 'Huele a fogata que nadie prendió.'},
+  {k: 'anguila_tinta', n: 'Anguila de tinta', r: 1, kg: [0.7, 2.8], mov: 'nervioso', cuando: {hora: ['noche']}, txt: 'Escribe tu nombre en el agua. Con faltas.'},
+  {k: 'pez_campana', n: 'Pez campana', r: 1, kg: [0.4, 1.6], mov: 'flota', cuando: {hora: ['manana', 'tarde']}, txt: 'Suena cuando alguien se acuerda de ti.'},
+  {k: 'medusa_te', n: 'Medusa de té', r: 1, kg: [0.3, 1.2], mov: 'flota', cuando: {clima: ['lluvia']}, txt: 'Tibia. Un poco amarga. Dulce si esperas.'},
+  {k: 'pez_moneda', n: 'Pez moneda', r: 1, kg: [0.2, 0.9], mov: 'salton', cuando: {hora: ['dia']}, txt: 'Vale más de lo que pesa. No te lo tomes personal.'},
+  {k: 'polilla_agua', n: 'Polilla de agua', r: 1, kg: [0.1, 0.6], mov: 'nervioso', cuando: {hora: ['noche', 'tarde']}, txt: 'Buscaba la luz bajo el agua. Encontró a Bruni.'},
+  {k: 'koi_luna', n: 'Koi lunar', r: 2, kg: [1.5, 5.5], mov: 'flota', cuando: {hora: ['noche']}, txt: 'Nadie la pescó dos veces. Nadie lo intentó tres.'},
+  {k: 'raya_vela', n: 'Raya de vela', r: 2, kg: [2, 7], mov: 'calmo', cuando: {hora: ['noche'], clima: ['sol', 'hojas']}, txt: 'Lleva la llama de alguien que ya no viene.'},
+  {k: 'pez_nube', n: 'Pez nube', r: 2, kg: [0.5, 2.5], mov: 'salton', cuando: {clima: ['lluvia']}, txt: 'Se infla cuando llueve. Llora cuando para.'},
+  {k: 'caballito_runa', n: 'Caballito de runa', r: 2, kg: [0.1, 0.7], mov: 'dardo', cuando: {hora: ['manana', 'dia']}, txt: 'Tiene escrita una palabra. No te va a decir cuál.'},
+  {k: 'hoja_viva', n: 'Hoja viva', r: 2, kg: [0.05, 0.2], mov: 'nervioso', cuando: {clima: ['hojas']}, txt: 'Se cayó del árbol y decidió seguir.'},
+  {k: 'ballena_farol', n: 'Ballenita del farol', r: 3, kg: [8, 22], mov: 'calmo', cuando: {hora: ['noche']}, txt: 'Cabe en tu mano. No cabe en el estanque. Nadie entiende.'},
+  {k: 'koi_jotun', n: 'Koi de Jötunheim', r: 3, kg: [4, 12], mov: 'dardo', cuando: {hora: ['tarde', 'manana']}, txt: 'Vino del frío. Todavía no se le pasa.'},
+  {k: 'sierpe_yunque', n: 'Sierpe del yunque', r: 3, kg: [3, 9], mov: 'nervioso', txt: 'Nació de una chispa que cayó al agua. Bruni lo niega.'},
+  {k: 'ojo_estanque', n: 'El Ojo del Estanque', r: 4, kg: [30, 66], mov: 'dardo', cuando: {luna: true}, txt: 'Te estaba mirando antes de que llegaras.'},
+  {k: 'carpa_reina', n: 'La Carpa Reina', r: 4, kg: [20, 45], mov: 'flota', cuando: {hora: ['noche'], clima: ['lluvia']}, txt: 'Si la sueltas, vuelve. Si no, también.'},
+];
+export const ESPIRITU = Object.fromEntries(ESPIRITUS.map((e) => [e.k, e]));
+
+// Cañas: barra más ancha, más suerte (espíritus raros) y menos botones al agitar. Se compran en el muelle.
+export const CANAS = [
+  {k: 'bambu', n: 'Caña de bambú', ancho: 0.24, suerte: 0, agita: 0, precio: 0, txt: 'La primera. Se dobla, pero no se rinde.'},
+  {k: 'hueso', n: 'Caña de hueso', ancho: 0.28, suerte: 0.2, agita: 0, precio: 150, txt: 'De algo grande que ya no la necesita.'},
+  {k: 'farol', n: 'Caña del farol', ancho: 0.31, suerte: 0.45, agita: 1, precio: 600, txt: 'Lleva una lucecita. Los espíritus se acercan a mirar.'},
+  {k: 'runa', n: 'Caña de runa', ancho: 0.35, suerte: 0.8, agita: 1, precio: 2000, txt: 'Bruni grabó algo en el mango. Dice que es "suerte".'},
+];
+export const CANA = Object.fromEntries(CANAS.map((c) => [c.k, c]));
+export const PESCA_DIA = 300; // monedas por día que paga el estanque (después, los espíritus solo van al álbum)
+export const MUELLE = {x: 503, y: 320, r: 22}; // la punta del muelle (pies) en la Fragua del Portón
+// Dónde cae la boya según la fuerza del lanzamiento (todos la ven en el mismo lugar).
+export const boyaDe = (fuerza) => { const f = Math.max(0, Math.min(1, +fuerza || 0)); return [Math.round(MUELLE.x - 8 - f * 20), Math.round(MUELLE.y - 16 - f * 26)]; };
+
+// ---------- el tiempo (igual en el servidor y en el teléfono) ----------
+export const horaChile = (now) => ((now / 3600000) - 3 + 240) % 24;
+export function franja(now) {
+  const h = horaChile(now);
+  return h >= 6 && h < 10 ? 'manana' : h >= 10 && h < 17.5 ? 'dia' : h >= 17.5 && h < 20.5 ? 'tarde' : 'noche';
+}
+// el mismo clima que dibuja el teléfono (cambia cada 2 horas)
+export function climaEn(now) {
+  const block = Math.floor(now / 7200000);
+  let h = block * 2654435761 >>> 0; h = (h ^ (h >>> 15)) * 2246822519 >>> 0; const r = (h % 1000) / 1000;
+  return r < 0.18 ? 'lluvia' : r < 0.33 ? 'hojas' : 'sol';
+}
+export function ahora(now) { return {hora: franja(now), clima: climaEn(now), luna: lunaRoja(now)}; }
+export function pica(e, c) {
+  const w = e.cuando; if (!w) return true;
+  if (w.luna && !c.luna) return false;
+  if (w.hora && !w.hora.includes(c.hora)) return false;
+  if (w.clima && !w.clima.includes(c.clima)) return false;
+  return true;
+}
+// Pista para el álbum (lo que se ve bajo la silueta de los que faltan).
+const HORAS = {manana: 'en la mañana', dia: 'de día', tarde: 'al atardecer', noche: 'de noche'}, CLIMAS = {lluvia: 'cuando llueve', sol: 'con cielo despejado', hojas: 'cuando vuelan las hojas'};
+export function pista(e) {
+  const w = e.cuando; if (!w) return 'Pica a cualquier hora.';
+  if (w.luna) return 'Solo sube con la luna roja.';
+  const partes = [];
+  if (w.hora) partes.push(['manana', 'dia', 'tarde'].every((h) => w.hora.includes(h)) ? 'mientras hay luz' : w.hora.map((h) => HORAS[h]).join(' o '));
+  if (w.clima) partes.push(w.clima.map((c) => CLIMAS[c]).join(' o '));
+  return 'Pica ' + partes.join(', ') + '.';
+}
+
+// ---------- el tirón ----------
+// fuerza: 0..1 (qué tan lejos cayó la boya). Lejos pican más los raros.
+export function elegir(c, fuerza, cana, rnd = Math.random) {
+  const lista = ESPIRITUS.filter((e) => pica(e, c)), su = (CANA[cana] || CANAS[0]).suerte, f = Math.max(0, Math.min(1, +fuerza || 0));
+  const pesoDe = (e) => RAREZAS[e.r].peso * (e.r >= 2 ? (0.55 + f * 0.9) * (1 + su) : e.r === 1 ? 1 + su * 0.4 : Math.max(0.35, 1 - su * 0.5));
+  const total = lista.reduce((s, e) => s + pesoDe(e), 0);
+  let x = rnd() * total;
+  for (const e of lista) { x -= pesoDe(e); if (x <= 0) return e; }
+  return lista[lista.length - 1];
+}
+export function variante(c, rnd = Math.random) {
+  if (c.luna && rnd() < VARIANTES.lunar.p) return 'lunar';
+  if (rnd() < VARIANTES.dorada.p) return 'dorada';
+  if (rnd() < VARIANTES.brillante.p) return 'brillante';
+  if (c.hora === 'noche' && rnd() < VARIANTES.sombria.p) return 'sombria';
+  return '';
+}
+export const pesoDe = (e, rnd = Math.random) => Math.round((e.kg[0] + (e.kg[1] - e.kg[0]) * rnd() ** 2) * 100) / 100;
+// Cómo se juega cada uno al recoger: velocidad del espíritu en la barra, cuánto llena y vacía la línea, y botones al agitar.
+export function dificultad(e, cana) {
+  const ca = CANA[cana] || CANAS[0], r = e.r;
+  return {
+    mov: e.mov, vel: 0.35 + r * 0.16 + (e.mov === 'nervioso' ? 0.15 : e.mov === 'dardo' ? 0.1 : 0),
+    llena: 0.34 - r * 0.035, vacia: 0.22 + r * 0.05, ancho: ca.ancho, agitas: Math.max(1, 2 + Math.ceil(r * 0.75) - ca.agita),
+  };
+}
+export const monedasDe = (e, kg, v) => Math.max(1, Math.round(RAREZAS[e.r].base * (1 + kg / e.kg[1]) * (VARIANTES[v]?.x || 1)));
+
+// ---------- el perfil ----------
+export function limpiarPesca(x) {
+  const p = x && typeof x === 'object' ? x : {}, album = {};
+  if (p.album && typeof p.album === 'object') for (const [k, v] of Object.entries(p.album)) {
+    if (!ESPIRITU[k] || !v || typeof v !== 'object') continue;
+    album[k] = {n: Number.isInteger(v.n) && v.n > 0 ? Math.min(v.n, 99999) : 1, max: Number.isFinite(v.max) && v.max > 0 ? Math.min(v.max, 999) : 0,
+      v: Array.isArray(v.v) ? [...new Set(v.v.filter((s) => VARIANTES[s]))] : []};
+  }
+  const canas = [...new Set(['bambu', ...(Array.isArray(p.canas) ? p.canas.filter((k) => CANA[k]) : [])])];
+  return {album, canas, cana: canas.includes(p.cana) ? p.cana : 'bambu', dia: p.dia && typeof p.dia.d === 'string' && Number.isInteger(p.dia.m) ? {d: p.dia.d, m: Math.max(0, p.dia.m)} : null,
+    total: Number.isInteger(p.total) && p.total > 0 ? Math.min(p.total, 1e7) : 0};
+}
+export const albumPub = (pe) => ({album: pe.album, canas: pe.canas, cana: pe.cana, total: pe.total});
+
+// Una tirada en curso vive en la conexión (no en el perfil): si se corta, se pierde, como en cualquier estanque.
+// Los pasos: lanzar → (espera) → pica → agitar → recoger → atrapar/soltar. El servidor elige el espíritu y mide el tiempo.
+export const ESPERA = [1400, 5200], JUEGO_MIN = 1800, VENCE = 70000;
+export function lanzar(pe, fuerza, now, rnd = Math.random) {
+  const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), espera = Math.round(ESPERA[0] + (ESPERA[1] - ESPERA[0]) * rnd() * (1 - Math.max(0, Math.min(1, +fuerza || 0)) * 0.3));
+  return {k: e.k, kg: pesoDe(e, rnd), v: variante(c, rnd), at: now, espera, dif: dificultad(e, pe.cana)};
+}
+// Al atrapar: suma al álbum y paga (con tope diario). Devuelve lo que se le cuenta a la persona.
+export function atrapar(pe, t, dia) {
+  const e = ESPIRITU[t?.k]; if (!e) return null;
+  const a = pe.album[e.k], nuevo = !a, record = !a || t.kg > a.max, varNueva = !!t.v && !(a?.v || []).includes(t.v);
+  pe.album[e.k] = {n: (a?.n || 0) + 1, max: Math.max(a?.max || 0, t.kg), v: t.v ? [...new Set([...(a?.v || []), t.v])] : a?.v || []};
+  pe.total = (pe.total || 0) + 1;
+  if (!pe.dia || pe.dia.d !== dia) pe.dia = {d: dia, m: 0};
+  const quiere = monedasDe(e, t.kg, t.v), paga = Math.max(0, Math.min(quiere, PESCA_DIA - pe.dia.m)); pe.dia.m += paga;
+  return {k: e.k, kg: t.kg, v: t.v, nuevo, record: record && !nuevo, varNueva, monedas: paga, tope: paga < quiere, n: Object.keys(pe.album).length, de: ESPIRITUS.length};
+}
+export function comprarCana(pe, k, coins) {
+  const c = CANA[k]; if (!c) return {no: 'Esa caña no existe.'};
+  if (pe.canas.includes(k)) { pe.cana = k; return {ok: true, gasto: 0}; }
+  if (coins < c.precio) return {no: 'Te faltan monedas.'};
+  pe.canas.push(k); pe.cana = k; return {ok: true, gasto: c.precio};
+}

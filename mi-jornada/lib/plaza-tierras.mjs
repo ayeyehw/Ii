@@ -614,7 +614,7 @@ export const MAPA_TIERRAS = {
   name: 'Tierras Calladas', grass: 'claro', w: TW, h: TH, mundo: true,
   sand: [],
   spawn: [...SPAWN],
-  exits: [{...PORTON, to: 'plaza', tx: 150, ty: 36, label: 'La Plaza'}],
+  exits: [{...PORTON, to: 'fragua', tx: 320, ty: 196, label: 'Fragua del Portón'}], // el portón vuelve a la fragua (y de ahí a la plaza)
   objects: ARMADO.objects,
   itemSpots: [[1540, 2235], [1665, 2240], [1600, 2195]],
   terreno: pisable,
