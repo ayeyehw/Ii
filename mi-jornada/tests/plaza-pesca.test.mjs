@@ -122,3 +122,21 @@ test('lanzar de noche con luna roja puede subir el Ojo del Estanque', () => {
   for (let i = 0; i < 3000 && !ojo; i++) ojo = lanzar(pe, 1, luna).k === 'ojo_estanque';
   assert.ok(ojo);
 });
+
+test('peso, tamaños y precio por kilo', async () => {
+  const {pesoDe, tamanoDe, precioKg, TAMANO, GIGANTE, COLOSAL} = await import('../lib/plaza-pesca.mjs');
+  const e = ESPIRITU.koi_luna;
+  // casi todos caen dentro del rango; algunos gigantes y muy pocos colosales
+  let rng = 7; const rnd = () => { rng = (rng * 16807) % 2147483647; return rng / 2147483647; };
+  const cuenta = {}; for (let i = 0; i < 20000; i++) { const kg = pesoDe(e, rnd); const t = tamanoDe(e, kg); cuenta[t] = (cuenta[t] || 0) + 1; assert.ok(kg >= e.kg[0] && kg <= e.kg[1] * 4, kg); }
+  for (const k of Object.keys(TAMANO)) assert.ok(cuenta[k] > 0, 'sale ' + k);
+  assert.ok(Math.abs(cuenta.gigante / 20000 - GIGANTE) < 0.01 && cuenta.colosal / 20000 < COLOSAL * 2);
+  assert.equal(tamanoDe(e, e.kg[0]), 'diminuto'); assert.equal(tamanoDe(e, e.kg[1]), 'grande'); assert.equal(tamanoDe(e, e.kg[1] * 2), 'gigante'); assert.equal(tamanoDe(e, e.kg[1] * 3), 'colosal');
+  // se paga por kilo: el doble de kilos, el doble de monedas; los raros valen más por kilo
+  assert.equal(monedasDe(e, 4, ''), Math.round(precioKg(e) * 4)); assert.ok(Math.abs(monedasDe(e, 8, '') - 2 * monedasDe(e, 4, '')) <= 1);
+  assert.equal(monedasDe(e, 4, 'brillante'), Math.round(precioKg(e) * 4 * 2));
+  assert.ok(precioKg(ESPIRITU.koi_luna) > precioKg(ESPIRITU.koi_ceniza));
+  // la captura dice su tamaño
+  const pe = limpiarPesca({}); const c = atrapar(pe, {k: 'koi_luna', kg: e.kg[1] * 2, v: ''}, '2026-12-20');
+  assert.equal(c.tam, 'gigante');
+});

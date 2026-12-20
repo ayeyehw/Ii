@@ -105,7 +105,30 @@ export function variante(c, rnd = Math.random) {
   if (c.hora === 'noche' && rnd() < VARIANTES.sombria.p) return 'sombria';
   return '';
 }
-export const pesoDe = (e, rnd = Math.random) => Math.round((e.kg[0] + (e.kg[1] - e.kg[0]) * rnd() ** 2) * 100) / 100;
+// El peso: casi siempre dentro de lo normal de la especie, pero a veces sale uno gigante (más pesado que el máximo)
+// y muy de vez en cuando uno colosal. El tamaño se nombra según dónde cae el peso.
+export const TAMANOS = [
+  {k: 'diminuto', n: 'Diminuto', esc: 0.8},
+  {k: 'pequeno', n: 'Pequeño', esc: 0.9},
+  {k: 'normal', n: 'Normal', esc: 1},
+  {k: 'grande', n: 'Grande', esc: 1.12},
+  {k: 'gigante', n: 'Gigante', esc: 1.3},
+  {k: 'colosal', n: 'Colosal', esc: 1.5},
+];
+export const TAMANO = Object.fromEntries(TAMANOS.map((t) => [t.k, t]));
+export const GIGANTE = 0.04, COLOSAL = 0.006; // probabilidad de cada uno
+export function pesoDe(e, rnd = Math.random) {
+  const [a, b] = e.kg, r = rnd();
+  const kg = r < COLOSAL ? b * (2.5 + rnd() * 1.5) : r < COLOSAL + GIGANTE ? b * (1.3 + rnd() * 0.9) : a + (b - a) * rnd() ** 1.6;
+  return Math.round(kg * 100) / 100;
+}
+export function tamanoDe(e, kg) {
+  const [a, b] = e.kg;
+  if (kg >= b * 2.4) return 'colosal';
+  if (kg > b * 1.2) return 'gigante';
+  const q = (kg - a) / Math.max(0.001, b - a);
+  return q >= 0.8 ? 'grande' : q < 0.1 ? 'diminuto' : q < 0.33 ? 'pequeno' : 'normal';
+}
 // Cómo se juega cada uno al recoger: velocidad del espíritu en la barra, cuánto llena y vacía la línea, y botones al agitar.
 export function dificultad(e, cana) {
   const ca = CANA[cana] || CANAS[0], r = e.r;
@@ -114,7 +137,9 @@ export function dificultad(e, cana) {
     llena: 0.34 - r * 0.035, vacia: 0.22 + r * 0.05, ancho: ca.ancho, agitas: Math.max(1, 2 + Math.ceil(r * 0.75) - ca.agita),
   };
 }
-export const monedasDe = (e, kg, v) => Math.max(1, Math.round(RAREZAS[e.r].base * (1 + kg / e.kg[1]) * (VARIANTES[v]?.x || 1)));
+// Se paga por kilo: cada especie tiene su precio por kg (los raros valen más por kilo) y la variante lo multiplica.
+export const precioKg = (e) => Math.round(RAREZAS[e.r].base * 2 / ((e.kg[0] + e.kg[1]) / 2) * 100) / 100;
+export const monedasDe = (e, kg, v) => Math.max(1, Math.round(precioKg(e) * kg * (VARIANTES[v]?.x || 1)));
 
 // ---------- el perfil ----------
 export function limpiarPesca(x) {
@@ -145,7 +170,7 @@ export function atrapar(pe, t, dia) {
   pe.total = (pe.total || 0) + 1;
   if (!pe.dia || pe.dia.d !== dia) pe.dia = {d: dia, m: 0};
   const quiere = monedasDe(e, t.kg, t.v), paga = Math.max(0, Math.min(quiere, PESCA_DIA - pe.dia.m)); pe.dia.m += paga;
-  return {k: e.k, kg: t.kg, v: t.v, nuevo, record: record && !nuevo, varNueva, monedas: paga, tope: paga < quiere, n: Object.keys(pe.album).length, de: ESPIRITUS.length};
+  return {k: e.k, kg: t.kg, tam: tamanoDe(e, t.kg), v: t.v, nuevo, record: record && !nuevo, varNueva, monedas: paga, tope: paga < quiere, n: Object.keys(pe.album).length, de: ESPIRITUS.length};
 }
 export function comprarCana(pe, k, coins) {
   const c = CANA[k]; if (!c) return {no: 'Esa caña no existe.'};

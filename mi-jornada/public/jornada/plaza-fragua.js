@@ -3,7 +3,9 @@
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=1';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=1';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, TAMANO, tamanoDe, precioKg, pista, boyaDe, ahora, pica} from './plaza-pesca.mjs?v=2';
+// el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
+const TALLA = [70, 74, 92, 116, 150];
 
 let dep = null; // {S, send, Audio, sonar, toast, meP, aPantalla, dpr}
 const G = {fr: null, frM: null, pe: null, peM: null};
@@ -12,7 +14,7 @@ let listo = null;
 export function init(d) {
   try { cargarFuentes(); } catch {}
   dep = d;
-  listo ||= Promise.all([cargar('./plaza/fragua.png?v=1'), fetch('./plaza/fragua.json?v=1').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=1'), fetch('./plaza/pesca.json?v=1').then((r) => r.json()).catch(() => null)])
+  listo ||= Promise.all([cargar('./plaza/fragua.png?v=1'), fetch('./plaza/fragua.json?v=1').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=2'), fetch('./plaza/pesca.json?v=2').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
       G.fr = a; G.frM = b; G.pe = c; G.peM = e;
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
@@ -31,10 +33,19 @@ const BRILLO = {pez_farol: '170,190,255', carpa_niebla: '210,220,255', renacuajo
   sierpe_yunque: '255,140,60', ojo_estanque: '255,120,170', carpa_reina: '255,150,110'};
 
 // ---------- un espíritu del pliego (cuadro de nado y variante) ----------
+// Cada espíritu tiene su fila en el pliego: [y, ancho, alto, cuadros]. Los raros son más grandes y tienen más cuadros.
+function celda(k) {
+  const M = G.peM; if (!M) return null;
+  if (M.pos) return M.pos[k] || null;
+  const fi = M.orden.indexOf(k); return fi < 0 ? null : [fi * M.ch, M.cw, M.ch, 4];
+}
+// Cuánto se agranda un espíritu para que llene `ancho` píxeles de pantalla (siempre en píxeles enteros).
+export const anchoDe = (k) => celda(k)?.[1] || 32;
+const escPara = (k, ancho) => Math.max(1, Math.round(ancho / anchoDe(k)));
 function espiritu(ctx, k, v, fr, x, y, {esc = 1, flip = false, alfa = 1, silueta = false} = {}) {
   if (!G.pe || !G.peM) return;
-  const fi = G.peM.orden.indexOf(k); if (fi < 0) return;
-  const vi = Math.max(0, G.peM.variantes.indexOf(v || '')), {cw, ch} = G.peM, sx = (vi * 4 + (fr & 3)) * cw, sy = fi * ch;
+  const q = celda(k); if (!q) return;
+  const [sy, cw, ch, n] = q, vi = Math.max(0, G.peM.variantes.indexOf(v || '')), sx = (vi * n + (((fr % n) + n) % n)) * cw;
   ctx.save(); ctx.globalAlpha *= alfa; ctx.translate(Math.round(x), Math.round(y));
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(silueta && G.sil ? G.sil : G.pe, sx, sy, cw, ch, Math.round(-cw * esc / 2), Math.round(-ch * esc / 2), cw * esc, ch * esc);
@@ -66,7 +77,7 @@ export function suelo(ctx, t) {
   }
   // los espíritus bajo el agua (borrosos y azulados) y su luz
   for (const n of NADAN) {
-    const p = posNadador(n, t), fr = Math.floor(t / 160 + n.ph * 3) % 4;
+    const p = posNadador(n, t), fr = Math.floor(t / 160 + n.ph * 3);
     ctx.globalAlpha = 0.55; espiritu(ctx, n.k, '', fr, p.x, p.y, {flip: p.flip});
     ctx.globalAlpha = 1;
   }
@@ -90,7 +101,7 @@ function dibujarSalto(ctx, t) {
   if (k >= 1) { ONDAS.push({x: salto.x + salto.dx, y: salto.y, t0: t, r: 9}); chapuzon(salto.x + salto.dx, salto.y, 8); salto = null; return; }
   if (k < 0.05 && !salto.ola) { salto.ola = 1; ONDAS.push({x: salto.x, y: salto.y, t0: t, r: 7}); chapuzon(salto.x, salto.y, 5); }
   const x = salto.x + salto.dx * k, y = salto.y - Math.sin(k * Math.PI) * 16;
-  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((k - 0.5) * (salto.dx > 0 ? 1.4 : -1.4)); espiritu(ctx, salto.k, '', Math.floor(t / 90) % 4, 0, 0, {flip: salto.dx < 0}); ctx.restore();
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((k - 0.5) * (salto.dx > 0 ? 1.4 : -1.4)); espiritu(ctx, salto.k, '', Math.floor(t / 90), 0, 0, {flip: salto.dx < 0}); ctx.restore();
 }
 const GOTAS = [];
 function chapuzon(x, y, n) {
@@ -375,7 +386,7 @@ function cuadro(t) {
   if (P.fase === 'escapo') {
     const k = Math.min(1, (t - P.t0) / 300), e = ESPIRITU[P.escapo];
     g.globalAlpha = k; textoF(e ? (e.r >= 2 ? 'Se fue… y brillaba de una forma rara.' : 'Se fue…') : P.aviso || 'Se fue…', W / 2, H * 0.42, {tam: 10, col: '#ff8a8a', peso: 600, borde: 2});
-    if (e) espiritu(g, e.k, '', 0, W / 2, H * 0.42 - 22 * U, {esc: U * 2, silueta: true, alfa: 0.6});
+    if (e) espiritu(g, e.k, '', 0, W / 2, H * 0.42 - 26 * U, {esc: escPara(e.k, TALLA[e.r] * U * 1.6), silueta: true, alfa: 0.6});
     g.globalAlpha = 1; if (t - P.t0 > 2200) P.fase = 'listo';
   }
   if (P.panel === 'album') dibujarAlbum(t);
@@ -466,16 +477,17 @@ function pezSombra(x, y, col) { // la silueta de un pez, de lado
 function dibujarCarta(t) { // la captura: el espíritu en alto y su nombre en el color de su rareza, como en Fisch
   const m = P.carta, e = ESPIRITU[m.k]; if (!e) return;
   const W = cv.width, H = cv.height, k = Math.min(1, (t - P.t0) / 420), ease = 1 - Math.pow(1 - k, 3), col = COLOR_RAREZA[e.r];
-  const cx = W / 2, cy = H * 0.36 - (1 - ease) * 14 * U;
+  const cx = W / 2, cy = H * 0.3 - (1 - ease) * 14 * U;
   g.globalAlpha = Math.min(1, k * 2);
   // un halo suave del color del espíritu (más grande si es raro)
   const glow = BRILLO[e.k] || '255,255,255', rad = (28 + e.r * 8) * U, gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
   gr.addColorStop(0, `rgba(${glow},${0.35 + e.r * 0.06})`); gr.addColorStop(1, `rgba(${glow},0)`); g.fillStyle = gr; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
   if (e.r >= 3) { g.save(); g.translate(cx, cy); g.rotate(t / 3000); g.fillStyle = `rgba(${glow},.10)`; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(-6 * U, -110 * U); g.lineTo(6 * U, -110 * U); g.fill(); } g.restore(); }
-  espiritu(g, e.k, m.v, Math.floor(t / 140) % 4, cx, cy + Math.sin(t / 320) * 1.5 * U, {esc: U * 2.2});
+  const q = celda(e.k) || [0, 32, 22, 4], esc = Math.max(1, Math.min(escPara(e.k, TALLA[e.r] * U * (TAMANO[m.tam]?.esc || 1)), Math.floor(H * 0.4 / q[2])));
+  espiritu(g, e.k, m.v, Math.floor(t / 140), cx, cy + Math.sin(t / 320) * 1.5 * U, {esc});
   // los textos: nombre (con la variante delante), peso y rareza
-  let y = cy + 30 * U;
-  const nombre = (m.v ? VARIANTES[m.v].n + ' · ' : '') + e.n;
+  let y = cy + q[2] * esc * 0.42 + 12 * U;
+  const tm = TAMANO[m.tam], nombre = (tm && tm.k !== 'normal' ? tm.n + ' · ' : '') + (m.v ? VARIANTES[m.v].n + ' · ' : '') + e.n;
   textoF(nombre, cx, y, {tam: 13, col, peso: 700, borde: 2.2}); y += 13 * U;
   textoF(`${String(m.kg).replace('.', ',')} kg${m.record ? '  ·  ¡récord!' : ''}`, cx, y, {tam: 8, col: '#ffffff', peso: 600, borde: 1.6}); y += 10 * U;
   textoF(RAREZAS[e.r].n, cx, y, {tam: 7.5, col, peso: 600, borde: 1.6}); y += 13 * U;
@@ -507,7 +519,7 @@ function dibujarAlbum(t) {
     const cx = x + Math.round((pw - cols * cel) / 2 + 1) * U + (i % cols) * cel * U, cy = y + 24 * U + Math.floor(i / cols) * cel * U, a = d.album[e.k], sel = P.sel === e.k, m = (cel - 3) / 2;
     dibujarCaja(cx, cy, cel - 3, cel - 3, {r: 4, hueco: true, relleno: sel ? '#fff1c4' : a ? K().hueco : '#e8d8b4'});
     if (a) { const gw = BRILLO[e.k]; const gr = g.createRadialGradient(cx + m * U, cy + m * U, 0, cx + m * U, cy + m * U, m * U); gr.addColorStop(0, `rgba(${gw},.35)`); gr.addColorStop(1, `rgba(${gw},0)`); g.fillStyle = gr; g.fillRect(cx + U, cy + U, (cel - 5) * U, (cel - 5) * U); }
-    espiritu(g, e.k, '', a ? Math.floor(t / 160 + i) % 4 : 0, cx + m * U, cy + m * U, {esc: Math.max(1, Math.round(U * 0.9 * cel / 34)), silueta: !a, alfa: a ? 1 : 0.35});
+    espiritu(g, e.k, '', a ? Math.floor(t / 160 + i) : 0, cx + m * U, cy + m * U, {esc: Math.max(1, Math.floor((cel - 4) * U * 1.05 / anchoDe(e.k))), silueta: !a, alfa: a ? 1 : 0.35});
     if (!a) texto('?', cx + m * U, cy + (m + 7) * U, {tam: 7, col: '#b99467', al: 'center'});
     else if (a.v?.length) { g.fillStyle = K().oro[1]; g.fillRect(cx + (cel - 8) * U, cy + 3 * U, 2 * U, 2 * U); }
     zonas.push({x: cx, y: cy, w: (cel - 3) * U, h: (cel - 3) * U, fn: () => { P.sel = e.k; dep.sonar('click', {vol: 0.4}); }});
@@ -517,7 +529,8 @@ function dibujarAlbum(t) {
   if (e) {
     const a = d.album[e.k];
     texto(a ? e.n : '???', x + 9 * U, fy, {tam: 8});
-    const linea = a ? `${RAREZAS[e.r].n} · atrapados: ${a.n} · récord: ${String(a.max).replace('.', ',')} kg` : RAREZAS[e.r].n + ' · ' + pista(e);
+    const kg = (n) => String(n).replace('.', ','), tm = a ? TAMANO[tamanoDe(e, a.max)] : null;
+    const linea = a ? `${RAREZAS[e.r].n} · ${kg(precioKg(e))} monedas el kilo · atrapados: ${a.n} · récord: ${kg(a.max)} kg${tm && tm.k !== 'normal' ? ' (' + tm.n.toLowerCase() + ')' : ''}` : RAREZAS[e.r].n + ' · ' + pista(e);
     partir(linea, (pw - 18) * U, 6).slice(0, 2).forEach((l, i) => texto(l, x + 9 * U, fy + (10 + i * 8) * U, {tam: 6, col: '#8a6a52'}));
   } else texto('Toca uno para ver de dónde sale.', x + 9 * U, fy + 4 * U, {tam: 7, col: '#8a6a52'});
 }

@@ -1604,7 +1604,7 @@ export function handle(room, connId, msg, now) {
         const t = p.pesca; p.pesca = null;
         if (!t || !aqui || now < t.at + t.espera + JUEGO_MIN || now > t.at + PESCA_VENCE) return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]);
         const c = atraparPesca(pe, t, today(now)); f.coins += c.monedas;
-        return done([yo({a: 'captura', ...c}), meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v}}]);
+        return done([yo({a: 'captura', ...c}), meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v, tam: c.tam}}]);
       }
       if (a === 'soltar') { const t = p.pesca; p.pesca = null; return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]); }
       return done([]);
