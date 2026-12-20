@@ -15,7 +15,7 @@ import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
-import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=6';
+import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=7';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=4';
@@ -2082,7 +2082,8 @@ function drawPlayer0(p, t) {
   }
   const herrSw = p.herrT ? t - p.herrT : 1e9, herrAng = herrSw < 330 ? herrAngulo(herrSw) : null; // golpe en arco con el pico o el hacha (como en Terraria)
   if (herrAng !== null && herrAng > 40) drawHerrMano(p, t, x, big, herrAng);
-  else if (herrAng === null && p.weapon && !(t < p.hurtUntil) && !p.sit && !pez) drawArmaMano(p, t, x, big, sw, flip);
+  const armaVa = herrAng === null && p.weapon && !(t < p.hurtUntil) && !p.sit && !pez, armaDelante = armaVa && esPropia(p), flip0 = flip;
+  if (armaVa && !armaDelante) drawArmaMano(p, t, x, big, sw, flip); // las propias se sostienen al frente: van encima del cuerpo
   if (p.giroT && t - p.giroT < 330 && Math.floor((t - p.giroT) / 55) % 2) flip = !flip; // remolino
   // armadura: al ponérsela sube la luz y la pieza se funde con un destello; puesta, cada mineral brilla a su manera
   const armK = p.arm && (p.arm.pecho || p.arm.pies), aq = p.armFx && t - p.armFx.t0 < 18 * 45 ? Math.floor((t - p.armFx.t0) / 45) : -1;
@@ -2094,6 +2095,7 @@ function drawPlayer0(p, t) {
   if (aq === 9 || aq === 10) { ctx.globalAlpha = aq === 9 ? 0.45 : 0.25; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
   if (aFila !== undefined) dibujaHoja(hFrente, aCua, aFila, x, p.y, false, big);
   if (t < (p.blanco || 0)) { ctx.globalAlpha = 0.85; drawBlanco(c, row, col, x, p.y, flip, big); ctx.globalAlpha = 1; }
+  if (armaDelante) drawArmaMano(p, t, x, big, sw, flip0);
   if (herrAng !== null && herrAng <= 40) drawHerrMano(p, t, x, big, herrAng);
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
 }
@@ -2133,24 +2135,30 @@ function iconoHerr(tipo, nivel) {
   if (HERR_IMG.complete) pinta(); else HERR_IMG.addEventListener('load', pinta, {once: true});
   return c;
 }
-// Las armas propias en la mano salen de su hoja chica (art/armas/propias.py a 22 px): columnas = familia, filas = mineral.
-const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=1'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
+// Las armas propias en la mano salen de su hoja al estilo Soul Knight (art/armas/soulknight.py): de lado, en cuadros de 28x18;
+// columnas = familia, filas = mineral.
+const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=2'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
 function frManoPropia(id) {
   const [, f, m] = String(id).split('_'), i = MANO_FAM.indexOf(f), j = MANO_MIN.indexOf(m);
-  return i >= 0 && j >= 0 && MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [i * 22, j * 22, 22, 22] : null;
+  return i >= 0 && j >= 0 && MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [i * 28, j * 18, 28, 18] : null;
 }
+const esPropia = (p) => !!(p.weapon && TEMPLATES[p.weapon.k]?.propia);
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
 function drawArmaMano(p, t, x, big, sw, flip) {
   const w = p.weapon, fam = FAM[w.fam] ? w.fam : 'espada', tpl = TEMPLATES[w.k], o = tpl?.icon && G.objMap?.[tpl.icon];
   const mia = p.id === S.me, carga = mia && S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
   const prep = p.prepara && t < p.prepara.until ? (t - p.prepara.t0) / (p.prepara.until - p.prepara.t0) : 0;
-  let a = sw < 260 || prep ? (p.swingA ?? (flip ? Math.PI : 0)) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
+  const mano = tpl?.propia && frManoPropia(tpl.id);
+  // quieta: la propia va al frente y en alto (como en Soul Knight; el arco y la ballesta casi derechos), las demás cuelgan hacia adelante
+  const alto = fam === 'arco' ? 0.21 : fam === 'tirador' ? 0.3 : 0.66, reposo = mano ? (flip ? Math.PI + alto : -alto) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
+  let a = sw < 260 || prep ? (p.swingA ?? (flip ? Math.PI : 0)) : reposo;
   if (mia && (carga || S.actPress?.a != null)) a = S.actPress?.a ?? aimAngle();
   const tipo = FAM[fam].tipo, k = Math.min(1, sw / 220);
   const swing = sw < 220 && !prep ? (tipo === 'corte' ? ((p.combo === 1 ? 1 : -1) * (1 - 2 * k) * 1.1) : tipo === 'giro' ? k * Math.PI * 2 : 0) : prep ? -0.9 : 0;
   const empuje = tipo === 'estocada' && sw < 180 ? Math.sin(sw / 180 * Math.PI) * 6 : 0;
-  const hx = x + ((Math.cos(a) < 0 ? -4 : 4) + Math.cos(a) * (2 + empuje)) * big, hy = p.y - 6 * big + Math.sin(a) * 2 * big; // en la mano, al costado
-  const mano = tpl?.propia && frManoPropia(tpl.id);
+  const lado = Math.cos(a) < 0 ? -1 : 1;
+  const [hx, hy] = mano ? [x + (lado * (fam === 'arco' ? 8 : 5) + Math.cos(a) * empuje) * big, p.y - 8 * big] // en la mano, delante del cuerpo
+    : [x + (lado * 4 + Math.cos(a) * (2 + empuje)) * big, p.y - 6 * big + Math.sin(a) * 2 * big]; // en la mano, al costado
   if (mano) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: MANO_ARMAS, fr: mano, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t, propia: true});
   else if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t});
   else { ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(a + Math.PI / 4 + swing); drawFrame(ctx, 'item_espada', -4, -14, false, big * 0.85); ctx.restore(); }

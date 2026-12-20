@@ -23,5 +23,8 @@ Reemplazo pendiente: hx366 a hx380 (15 íconos).
 `python3 -I art/armas/propias.py <carpeta>` saca cada una y la lámina `propias.png`; sus íconos están en `objetos.png` como
 `ap_<familia>_<mineral>`. Los datos (nombre, calidad, estadísticas, receta de Bruni) están en `lib/plaza-armas-propias.mjs`.
 `detalladas.py` fueron las tres muestras aprobadas; `bases.py`, la primera propuesta a 16 px (rechazada por simple).
-En la mano se usa `public/jornada/plaza/armas-mano.png`: `python3 -I art/armas/propias.py <carpeta> 22` (las mismas formas a 22 px,
-con las bandas de luz ensanchadas para que sigan midiendo un pixel). El puño de cada familia está en `PUNO_PROPIA` (plaza-armas-fx.js).
+En la mano se usa `public/jornada/plaza/armas-mano.png`, dibujada al estilo Soul Knight (aprobado el 20 dic):
+`python3 -I art/armas/soulknight.py <carpeta>` saca las 30 de lado apuntando a la derecha, con silueta limpia, contorno oscuro y
+pocos tonos, en cuadros de 28x18 (columnas = familia, filas = mineral), más `agarres.json`. El juego no las gira 45°: las sostiene
+al frente y en alto, delante del cuerpo, con un puño de 3x3 encima del mango (`PUNO_PROPIA` en plaza-armas-fx.js). La versión a
+22 px de `propias.py` (las mismas formas del ícono achicadas) se descartó porque en la mano se veía pixelada y sin forma.
