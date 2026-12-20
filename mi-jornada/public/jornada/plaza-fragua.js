@@ -2,7 +2,7 @@
 // los espíritus que nadan en él) y la pesca, que se juega como en Fisch: lanzar (mantener y soltar), agitar (tocar los
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
-import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=3';
+import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=4';
 import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS} from './plaza-pesca.mjs?v=5';
 // el ancho (en píxeles del juego) con que se muestra un espíritu al atraparlo, según su rareza: los raros se ven más grandes
 const TALLA = [70, 74, 92, 116, 150];
@@ -17,6 +17,7 @@ export function init(d) {
   listo ||= Promise.all([cargar('./plaza/fragua.png?v=4'), fetch('./plaza/fragua.json?v=3').then((r) => r.json()).catch(() => null), cargar('./plaza/pesca.png?v=3'), fetch('./plaza/pesca.json?v=3').then((r) => r.json()).catch(() => null)])
     .then(([a, b, c, e]) => {
       G.fr = a; G.frM = b; G.pe = c; G.peM = e; cargar('./plaza/agua-fragua.png?v=1').then((w) => { G.agua = w; });
+      cargar('./plaza/forja.png?v=1').then((w) => { G.fo = w; }); fetch('./plaza/forja.json?v=1').then((r) => r.json()).then((j) => { G.foM = j; }).catch(() => {});
       cargar('./plaza/canas-mano.png?v=1').then((w) => { G.cm = w; }); cargar('./plaza/canas-icono.png?v=1').then((w) => { G.ci = w; });
       cargar('./plaza/canas-fx.png?v=1').then((w) => { G.cf = w; }); fetch('./plaza/canas-fx.json?v=1').then((r) => r.json()).then((j) => { G.cfM = j; }).catch(() => {});
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
@@ -136,9 +137,14 @@ function dibujarGotas(ctx, t) {
 
 // ---------- la zona: lo que tiene profundidad (va en la lista ordenada por los pies) ----------
 const HUMO = []; let humoAt = 0;
+// El yunque de Bruni (hecho en Blender), para plaza.js; false si la hoja todavía no carga.
+export function yunque(ctx, x, y) { const f = G.foM?.yunque; if (!f || !G.fo) return false; ctx.drawImage(G.fo, f[0], f[1], f[2], f[3], x - f[4], y - f[5], f[2], f[3]); return true; }
 export function objetos(list, t) {
   if (!G.fr || !G.frM) return;
-  for (const [k, x, y] of DECOR) { const m = G.frM[k]; if (m) list.push({y, fn: () => adorno(k, x, y, m, t)}); }
+  for (const [k, x, y] of DECOR) {
+    const m = G.frM[k]; if (m) { list.push({y, fn: () => adorno(k, x, y, m, t)}); continue; }
+    const f = G.foM?.[k]; if (f && G.fo) list.push({y: y + 0.5, fn: () => { const n = f[6] || 1, c = Math.floor(t / 140) % n; dep.ctx().drawImage(G.fo, f[0] + c * f[2], f[1], f[2], f[3], x - f[4], y - f[5], f[2], f[3]); }}); // la fragua de Blender (el fuego se mueve)
+  }
   list.push({y: PESCADERA.y - 1, fn: () => pescadera(dep.ctx(), t)});
   list.push({y: 9998, fn: () => humo(t)}); // el humo y las chispas de la chimenea van sobre el techo
   list.push({y: 9999, fn: () => { dibujarSalto(dep.ctx(), t); dibujarGotas(dep.ctx(), t); }});
@@ -176,6 +182,7 @@ export function luz(ctx, t, noche) {
   const brilla = (x, y, r, col, a, ry = 0.75) => { if (a <= 0) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.5, `rgba(${col},${a * 0.45})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * ry, 0, 0, 7); ctx.fill(); };
   brilla(HORNO.x, HORNO.y + 6, 96 * fl, '255,130,50', 0.22 + 0.2 * noche);
   brilla(HORNO.x, HORNO.y, 22 * fl, '255,200,120', 0.35 + 0.15 * noche, 1);
+  brilla(HORNO.x - 20, HORNO.y + 32, 46 * fl, '255,140,60', 0.1 + 0.22 * noche); // la luz del horno cae sobre Bruni y su yunque
   for (const [x, y] of FAROLES) { const f = 0.85 + 0.15 * Math.sin(t / 130 + x); brilla(x, y - 42, 12 * f, '255,200,130', 0.25 + 0.35 * noche, 1); brilla(x, y - 6, 44 * f, '255,180,100', 0.06 + 0.22 * noche); }
   brilla(ESTANQUE.x, ESTANQUE.y, 110, '80,160,255', 0.05 + 0.12 * noche, 0.5);
   ctx.save(); ctx.beginPath(); ctx.ellipse(ESTANQUE.x, ESTANQUE.y, ESTANQUE.rx * 0.88, ESTANQUE.ry * 0.86, 0, 0, 7); ctx.clip(); // la luz de los espíritus no sale del agua

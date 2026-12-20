@@ -5,7 +5,7 @@
 import {MUELLE, PESCADERA} from './plaza-pesca.mjs';
 
 export const FRAGUA_W = 640, FRAGUA_H = 384;
-export const BRUNI = {x: 164, y: 272}; // el herrero, frente a su fragua (yunque a la izquierda, brasero a la derecha)
+export const BRUNI = {x: 186, y: 262}; // el herrero, frente a su horno (el yunque a su izquierda, el barril de temple al lado del horno)
 export const ESTANQUE = {x: 506, y: 300, rx: 84, ry: 40};
 export const MUELLE_RECT = [493, 314, 21, 38]; // x, y, ancho, alto: las tablas del muelle (se pisan aunque estén sobre el agua)
 export const TORII = {x: 320, y: 178};
@@ -15,8 +15,8 @@ export const DECOR = [
   ['bambuG', 46, 96], ['bambuG', 132, 82], ['bambuG', 214, 92], ['bambuG', 430, 90], ['bambuG', 520, 76],
   ['arbolM', 22, 150], ['arbolM2', 600, 150], ['arbolG', 640, 250],
   ['torii', TORII.x, TORII.y],
-  ['casa', 150, 236], ['chimenea', 209, 237], ['horno', 209, 238], ['letrero', 112, 238],
-  ['pila', 88, 286], ['cajonCobre', 228, 262], ['cajonLuna', 246, 272], ['lena', 52, 258], ['molde', 198, 284], ['molde2', 210, 290],
+  ['casa', 150, 236], ['forja', 209, 238], ['temple', 249, 252], ['letrero', 112, 238],
+  ['pila', 88, 286], ['cajonCobre', 262, 270], ['cajonLuna', 278, 280], ['lena', 52, 258], ['molde', 198, 284], ['molde2', 210, 290],
   ['farol', 272, 236], ['farol', 368, 236], ['farol', 286, 334], ['farol', 356, 334],
   ['baranda', 452, 232], ['baranda', 532, 232],
   ['roca', 612, 330], ['puesto', PESCADERA.x, PESCADERA.y], ['barril', 602, 358], ['cajonHielo', 532, 359], ['piedra1', 414, 352], ['piedra2', 262, 340],
@@ -26,7 +26,7 @@ export const DECOR = [
 // Faroles (donde brilla la llama) y la boca de la forja, para la luz.
 export const FAROLES = [[272, 236], [368, 236], [286, 334], [356, 334]];
 export const HORNO = {x: 209, y: 222};
-export const CHIMENEA = {x: 209, y: 128};
+export const CHIMENEA = {x: 209, y: 152};
 
 // Rectángulos que chocan [x, y, ancho, alto]
 const MUROS = [
@@ -34,9 +34,9 @@ const MUROS = [
   [0, 0, 22, FRAGUA_H], [FRAGUA_W - 18, 0, 18, FRAGUA_H], // bordes de bambú
   [0, 362, 292, 22], [348, 362, 292, 22], // abajo: arbustos (la salida a la plaza queda al medio)
   [257, 156, 32, 24], [351, 156, 34, 24], // los pies del torii
-  [70, 150, 162, 90], // la fragua (casa, chimenea y horno)
-  [68, 276, 42, 12], [40, 248, 26, 12], [216, 252, 42, 22], // pila, leña, cajones de mineral
-  [BRUNI.x - 36, BRUNI.y - 8, 58, 10], // yunque, herrero y brasero
+  [70, 150, 182, 90], // la fragua (casa y horno con su fuelle)
+  [68, 276, 42, 12], [40, 248, 26, 12], [250, 260, 42, 24], [238, 244, 22, 10], // pila, leña, cajones de mineral, barril de temple
+  [BRUNI.x - 46, BRUNI.y - 8, 52, 10], // el yunque y el herrero
   [264, 228, 16, 9], [360, 228, 16, 9], [278, 326, 16, 9], [348, 326, 16, 9], // faroles
   [410, 220, 164, 13], // barandas
   [578, 314, 62, 18], [400, 342, 28, 12], [250, 330, 24, 12], // rocas

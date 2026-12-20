@@ -19,8 +19,8 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=3';
 import {abrirColado} from './plaza-colado.js?v=7';
-import * as FR from './plaza-fragua.js?v=11'; // la Fragua del Portón: zona, luz, estanque y pesca
-import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=3';
+import * as FR from './plaza-fragua.js?v=12'; // la Fragua del Portón: zona, luz, estanque y pesca
+import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=4';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -1847,6 +1847,14 @@ const PORTAL_IMG = new Image(); PORTAL_IMG.src = './plaza/portal.png?v=1';
 const HERRERO_LOOK = 12;
 function drawHerrero(t) {
   const {x, y} = HERRERO, k = (t % 1400) / 1400, pega = k > 0.55 && k < 0.7;
+  if (HERRERO.map === 'fragua' && S.map === 'fragua') { // en su fragua: el yunque de Blender a su izquierda, frente al horno
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x - 14, y - 1, 24, 3, 0, 0, 7); ctx.fill();
+    if (FR.yunque(ctx, x - 27, y)) {
+      drawChar(ctx, HERRERO_LOOK, pega ? 1 : 0, pega ? 2 : Math.floor(t / 400) % 2, x - 6, y, true);
+      if (pega) for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.45, d = (k - 0.55) * 140; ctx.fillStyle = i % 2 ? '#ffee83' : '#f0b541'; ctx.fillRect(Math.round(x - 26 + Math.cos(a) * d), Math.round(y - 16 + Math.sin(a) * d), 1, 1); }
+      return;
+    }
+  }
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x - 30, y - 1, 46, 3);
   // brasero
   ctx.fillStyle = '#3a2f3f'; ctx.fillRect(x + 6, y - 10, 12, 9); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(x + 5, y - 12, 14, 3); ctx.fillStyle = Math.floor(t / 200) % 2 ? '#de523e' : '#f0743e'; ctx.fillRect(x + 6, y - 12, 12, 1); ctx.fillStyle = '#ffb347'; ctx.fillRect(x + 8 + (Math.floor(t / 300) % 3) * 3, y - 12, 2, 1);
