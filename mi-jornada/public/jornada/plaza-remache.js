@@ -107,7 +107,9 @@ const rot = {conocer: 0, buscando: 0, despues: 0};
 const siguiente = (k) => { const l = DICE[k], s = l[rot[k] % l.length]; rot[k]++; return s; };
 const NOMBRE = {calamina: 'calamina', cobre: 'cobre', cristal: 'cristal callado', sanguina: 'sanguina', vidrio_grieta: 'vidrio de grieta', mineral: 'hierro', plata: 'plata'};
 const listaMat = (pide) => Object.entries(pide).map(([k, n]) => `${n} ${NOMBRE[k] || k}`).join(', ');
-function material() { const f = falta(ENTREGA, est.tiene); return f ? 'faltan ' + f : 'completo'; }
+// Lo que llevas AHORA (la mochila y los cristales que llegan con cada 'me'): así el pedido se entera de lo que picaste recién.
+function vivo() { const S = dep?.S || {}, n = {...est.tiene}; if (S.bag) { for (const k of Object.keys(n)) n[k] = 0; for (const it of S.bag) if (it.lugar === 'mochila') n[it.tpl] = (n[it.tpl] || 0) + (it.n || 1); } n.cristal = S.cristales ?? n.cristal ?? 0; return n; }
+function material() { const f = falta(ENTREGA, vivo()); return f ? 'faltan ' + f : 'completo'; }
 
 export function hablar() { dep.send({t: 'remache', a: 'hablar'}); }
 export function recoger(id) { dep.send({t: 'remache', a: 'hoja', id}); }
@@ -126,7 +128,7 @@ function charla() {
       {txt: 'Ahora no', fn: () => conversar([yo('Entendido. Voy a estar aquí. El cable no me deja otra opción.')])},
     ]);
   } else if (est.e === 'trato') {
-    const listo = est.h.length >= HOJAS.length && !falta(ENTREGA, est.tiene);
+    const listo = est.h.length >= HOJAS.length && !falta(ENTREGA, vivo());
     const l = siguiente('buscando').replace('{h}', est.h.length).replace('{m}', material());
     conversar([yo(l)], listo ? [{txt: 'Entregar todo', fn: () => dep.send({t: 'remache', a: 'entregar'})}, {txt: 'Todavía no', fn: null}] : null);
   } else {
@@ -134,7 +136,7 @@ function charla() {
   }
 }
 function menuImprimir() {
-  conversar([{txt: '¿Cuál? Elige rápido. O lento. Yo no tengo apuro.', cara: true}], null, RECETAS_REMACHE.map((r) => ({r, nombre: TEMPLATES[r.tpl]?.name || r.tpl, falta: falta(r.pide, est.tiene) || (est.coins < r.monedas ? `${r.monedas - est.coins} monedas` : '')})));
+  conversar([{txt: '¿Cuál? Elige rápido. O lento. Yo no tengo apuro.', cara: true}], null, RECETAS_REMACHE.map((r) => ({r, nombre: TEMPLATES[r.tpl]?.name || r.tpl, falta: falta(r.pide, vivo()) || (est.coins < r.monedas ? `${r.monedas - est.coins} monedas` : '')})));
 }
 
 export function mensaje(m) {

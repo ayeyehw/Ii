@@ -34,6 +34,8 @@ let BAG = [], EQ = {};
 function sync() {
   BAG = []; EQ = {};
   for (const it of CTX.S.bag || []) { const v = view(it); if (it.lugar === 'mochila') BAG.push(v); else if (it.lugar?.startsWith('equipo:')) EQ[it.lugar.slice(7)] = v; }
+  // los cristales callados se cuentan aparte (no ocupan casilla), pero se ven en la mochila con los materiales
+  if (CTX.S.cristales > 0) BAG.push({uid: 'cristales', tplId: 'cristal', cristal: true, cat: 'material', name: 'Cristal callado', n: CTX.S.cristales, q: 3, tipo: 'Material'});
   if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || peces().find((x) => x.uid === sel.uid) || null;
 }
 // Los peces (espíritus del estanque) van aparte: se guardan solos al pescarlos y se venden a La del velo.
@@ -43,6 +45,12 @@ function peces() {
   return (d.cesta || []).map((c) => { const e = ESPIRITU[c.k] || {n: c.k, r: 0}, tm = TAMANO[c.tam];
     return {...c, uid: 'pez' + c.id, pez: true, mano: d.mano === c.id, q: PEZ_Q[e.r], r: e.r, txt: e.txt,
       name: (tm && tm.k !== 'normal' ? tm.n + ' ' : '') + e.n + (c.v ? ' ' + (VARIANTES[c.v]?.n || '') : '')}; });
+}
+// Un cristal callado de 9x12, dibujado a mano (celeste con brillo), centrado en (x, y).
+function cristalIcon(x, y) {
+  const F = ['...o.....', '..oco....', '.occbo...', '.ocbbbo..', 'occbwbbo.', 'occbwbbbo', 'occbbbbdo', '.ocbbbdo.', '.occbddo.', '..ocddo..', '...odo...', '....o....'];
+  const C = {o: '#2a2448', c: '#bfe9ff', b: '#6cc4f0', w: '#ffffff', d: '#3d82c4'};
+  F.forEach((r, j) => [...r].forEach((ch, i) => { if (C[ch]) { ctx.fillStyle = C[ch]; ctx.fillRect(X(x - 4 + i), Y(y - 6 + j), U, U); } }));
 }
 function pezLines(i) {
   const L = [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: 'Espíritu', right: RAREZAS[i.r]?.n || ''},
@@ -126,6 +134,9 @@ function slot(item, x, y, {key = null, onTap}) {
     CTX.dibujaPez?.(ctx, item.k, item.v, X(x + 10), Y(y + 10), 16 * U);
     if (item.q >= 2) { ctx.fillStyle = QC[item.q]; ctx.fillRect(X(x + 3), Y(y + 3), 3 * U, U); ctx.fillRect(X(x + 3), Y(y + 3), U, 3 * U); }
     if (item.mano) { ctx.fillStyle = '#f0b541'; ctx.fillRect(X(x + 14), Y(y + 3), 3 * U, 3 * U); }
+  } else if (item?.cristal) {
+    cristalIcon(x + 10, y + 10);
+    { ctx.font = `700 ${Math.round(7 * U)}px ${FONT}`; const tw = Math.ceil(ctx.measureText(String(item.n)).width / U); ctx.fillStyle = '#f6e8c4'; ctx.fillRect(X(x + 17 - tw - 1), Y(y + 12), (tw + 2) * U, 7 * U); text(String(item.n), x + 17, y + 18, {size: 7, align: 'right', weight: 700}); }
   } else if (item) {
     icon(item, x + 10, y + 10);
     if (item.q >= 2) { ctx.fillStyle = QC[item.q]; ctx.fillRect(X(x + 3), Y(y + 3), 3 * U, U); ctx.fillRect(X(x + 3), Y(y + 3), U, 3 * U); }
@@ -165,7 +176,7 @@ function draw() {
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const item = list[r * cols + q]; slot(item, 17 + q * 22, 22 + r * 22, {onTap: () => pick(item || null)}); }
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
   text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
-  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
+  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
   // página derecha: personaje con su equipo
   const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
@@ -188,6 +199,7 @@ function draw() {
 // ---- papelito de descripción ----
 function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni el detalle del set (pantallas bajas)
   if (i.pez) return pezLines(i);
+  if (i.cristal) return [{t: i.name, color: QC[3], size: 9, weight: 700}, {t: 'Material', right: 'x' + i.n}, {t: 'Lo pide Remache en su taller y Bruni para forjar.', color: TEAL, wrap: true}, {t: 'Se pica en las vetas de cristal de las Tierras.', color: INK2, size: 7, wrap: true, gap: 3}];
   const L = [];
   const add = (t, o = {}) => L.push({t, ...o});
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
@@ -245,13 +257,13 @@ function drawTip() {
   else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
   else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
   // Desmontar: lo deshaces por monedas. Lo bueno (raro o mejor), lo puesto en otra casilla o un montón entero piden un segundo toque.
-  if (!sel.pez && !worn && !sel.unico && sel.precio > 0) {
+  if (!sel.pez && !sel.cristal && !worn && !sel.unico && sel.precio > 0) {
     const pide = (key, label, fn) => acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; fn(); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); // mismo ancho: el segundo toque cae en el mismo lugar
     const uno = () => act({t: 'desmontar', uid: sel.uid});
     if ((sel.q || 1) >= 3) pide(sel.uid, `Desmontar +${sel.precio}`, uno); else acts.push([`Desmontar +${sel.precio}`, uno]);
     if (sel.n > 1) pide(sel.uid + ':todo', `Todo +${sel.precio * sel.n}`, () => act({t: 'desmontar', uid: sel.uid, todo: true}));
   }
-  if (!sel.pez && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
+  if (!sel.pez && !sel.cristal && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
   for (const [label, fn, main, otro] of acts) { const bw = Math.ceil(Math.max(ctx.measureText(label).width, otro ? ctx.measureText(otro).width : 0) / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
