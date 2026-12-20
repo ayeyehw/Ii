@@ -2,7 +2,7 @@
 // lleva a las Tierras. A la izquierda la fragua de Bruni (el herrero) y a la derecha el Estanque de los espíritus.
 // Arte de prototipo: jardín nocturno de CrossCode (la hoja Old Hideout que el grupo pasó), como el claro de las adopciones.
 // Aquí vive solo la forma del lugar (dónde se choca, salidas, adornos con su pie); el dibujo está en plaza-fragua.js.
-import {MUELLE} from './plaza-pesca.mjs';
+import {MUELLE, PESCADERA} from './plaza-pesca.mjs';
 
 export const FRAGUA_W = 640, FRAGUA_H = 384;
 export const BRUNI = {x: 164, y: 272}; // el herrero, frente a su fragua (yunque a la izquierda, brasero a la derecha)
@@ -18,7 +18,7 @@ export const DECOR = [
   ['pila', 88, 286], ['cajonCobre', 228, 262], ['cajonLuna', 246, 272], ['lena', 52, 258], ['molde', 198, 284], ['molde2', 210, 290],
   ['farol', 272, 236], ['farol', 368, 236], ['farol', 286, 334], ['farol', 356, 334],
   ['baranda', 452, 232], ['baranda', 532, 232],
-  ['roca', 612, 330], ['piedra1', 414, 352], ['piedra2', 262, 340],
+  ['roca', 612, 330], ['puesto', PESCADERA.x, PESCADERA.y], ['piedra1', 414, 352], ['piedra2', 262, 340],
   ['bambu1', 236, 380], ['bambu2', 256, 386], ['bambu3', 400, 384], ['bambu1', 14, 316], ['bambu2', 624, 290],
   ['arbusto', 50, 386], ['arbusto', 140, 392], ['arbusto', 540, 398], ['arbusto', 628, 384],
 ];
@@ -40,6 +40,7 @@ const MUROS = [
   [410, 220, 164, 13], // barandas
   [578, 314, 62, 18], [400, 342, 28, 12], [250, 330, 24, 12], // rocas
   [596, 226, 44, 26], // el tronco del árbol grande
+  [PESCADERA.x - 29, PESCADERA.y - 12, 58, 12], // el puesto de la pescadera
 ];
 const enRect = (x, y, [rx, ry, rw, rh]) => x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 export function enAgua(x, y) {
@@ -64,3 +65,4 @@ export const MAPA_FRAGUA = {
 };
 // Lo que se toca: el herrero (como antes) y la punta del muelle, para pescar.
 export const PESCAR = {x: MUELLE.x, y: MUELLE.y};
+export {PESCADERA};

@@ -19,8 +19,8 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
 import {abrirAntesala} from './antesala.js?v=3';
 import {abrirColado} from './plaza-colado.js?v=7';
-import * as FR from './plaza-fragua.js?v=3'; // la Fragua del Portón: zona, luz, estanque y pesca
-import {PESCAR} from './plaza-fragua.mjs?v=1';
+import * as FR from './plaza-fragua.js?v=4'; // la Fragua del Portón: zona, luz, estanque y pesca
+import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=2';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
@@ -302,6 +302,7 @@ function onMsg(m) {
     case 'gear': { const p = S.players.get(m.id); if (p) { const ant = p.arm?.pecho || p.arm?.pies, nue = m.arm?.pecho || m.arm?.pies; if (nue && nue !== ant) p.armFx = {t0: t, k: nue}; p.weapon = m.weapon; p.arm = m.arm || null; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) sonar('espadazo', {vol: 0.6}); } break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
     case 'masc': { const p = S.players.get(m.id); if (p) p.masc = m.masc; break; }
+    case 'mano': { const p = S.players.get(m.id); if (p) p.mano = m.mano; break; } // el espíritu que alguien lleva en alto
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } sonar('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
     case 'prepara': { const p = S.players.get(m.id); if (p) { p.prepara = {a: m.a, t0: t, until: t + m.ms}; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; } break; }
@@ -1610,6 +1611,7 @@ function interactables(map) {
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y, d.w, d.h + 30]}); }
   if (map === 'fragua') list.push({kind: 'pescar', x: PESCAR.x, y: PESCAR.y + 2, label: 'Pescar', icon: 'item_estrella', rect: [PESCAR.x - 12, PESCAR.y - 26, 24, 30]});
+  if (map === 'fragua') list.push({kind: 'pescadera', x: PESCADERA.x - 34, y: PESCADERA.y - 2, label: 'Pescadera', icon: 'item_estrella', rect: [PESCADERA.x - 30, PESCADERA.y - 56, 60, 56]});
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
   if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
   if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel, S.tz?.cofT, S.tz?.secT));
@@ -1692,7 +1694,7 @@ function render(t) {
   for (const o of list) {
     if (o.portal) drawPortal(t);
     else if (o.herrero) drawHerrero(t);
-    else if (o.p) { drawPlayer(o.p, t); if (S.map === 'fragua') FR.cana(ctx, o.p, t); }
+    else if (o.p) { drawPlayer(o.p, t); if (S.map === 'fragua') FR.cana(ctx, o.p, t); if (o.p.mano) FR.mano(ctx, o.p, t); }
     else if (o.c) drawChick(o.c, t);
     else if (o.sm) { drawSombra(o.sm, t); if (o.sm.zz) TZ.dibujarSueno(ctx, o.sm, t); }
     else if (o.cs) drawCosa(o.cs, t);
@@ -2684,6 +2686,7 @@ function interact(it) {
   else if (it.kind === 'pull') { if (S.sword.empty) toast('La piedra está vacía. La espada vuelve en un rato.'); else send({t: 'pull'}); }
   else if (it.kind === 'wish') openSheet('fuente');
   else if (it.kind === 'pescar') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para pescar.'); else FR.abrir(); }
+  else if (it.kind === 'pescadera') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para venderle a la pescadera.'); else FR.abrirTienda(); }
   else if (it.kind === 'herrero') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para ver al herrero.'); else openSheet('herrero'); }
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
@@ -3255,7 +3258,7 @@ if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {p
 $('bagBtn').hidden = false; import('./plaza-inv.js?v=27').then((m) => { invMod = m; m.initInv({S, send, toast, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
-  FR.init({S, send, Audio, sonar, toast, meP, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
+  FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
   try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo)); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
   // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso).
   // Si no llega (mala señal), se vuelve a pedir a los 2, 4, 8, 16 y 32 s; si aún así no llega, se avisa.

@@ -52,7 +52,9 @@ export const CANAS = [
   {k: 'runa', n: 'Caña de runa', ancho: 0.35, suerte: 0.8, agita: 1, precio: 2000, txt: 'Bruni grabó algo en el mango. Dice que es "suerte".'},
 ];
 export const CANA = Object.fromEntries(CANAS.map((c) => [c.k, c]));
-export const PESCA_DIA = 300; // monedas por día que paga el estanque (después, los espíritus solo van al álbum)
+export const PESCA_DIA = 300; // monedas por día que paga la pescadera (después, ya no compra hasta mañana)
+export const CESTA = 24; // cuántos espíritus caben en la cesta
+export const PESCADERA = {x: 566, y: 354, r: 36}; // su puesto, junto al estanque (dónde está y qué tan cerca hay que llegar)
 export const MUELLE = {x: 503, y: 320, r: 22}; // la punta del muelle (pies) en la Fragua del Portón
 // Dónde cae la boya según la fuerza del lanzamiento (todos la ven en el mismo lugar).
 export const boyaDe = (fuerza) => { const f = Math.max(0, Math.min(1, +fuerza || 0)); return [Math.round(MUELLE.x - 8 - f * 20), Math.round(MUELLE.y - 16 - f * 26)]; };
@@ -150,10 +152,24 @@ export function limpiarPesca(x) {
       v: Array.isArray(v.v) ? [...new Set(v.v.filter((s) => VARIANTES[s]))] : []};
   }
   const canas = [...new Set(['bambu', ...(Array.isArray(p.canas) ? p.canas.filter((k) => CANA[k]) : [])])];
-  return {album, canas, cana: canas.includes(p.cana) ? p.cana : 'bambu', dia: p.dia && typeof p.dia.d === 'string' && Number.isInteger(p.dia.m) ? {d: p.dia.d, m: Math.max(0, p.dia.m)} : null,
+  const cesta = [], ids = new Set();
+  if (Array.isArray(p.cesta)) for (const c of p.cesta) {
+    if (cesta.length >= CESTA) break;
+    if (!c || !ESPIRITU[c.k] || !Number.isInteger(c.id) || c.id < 1 || ids.has(c.id) || !Number.isFinite(c.kg) || c.kg <= 0) continue;
+    ids.add(c.id); cesta.push({id: c.id, k: c.k, kg: Math.min(Math.round(c.kg * 100) / 100, 999), v: VARIANTES[c.v] ? c.v : ''});
+  }
+  const sig = Math.max(Number.isInteger(p.sig) ? p.sig : 1, ...cesta.map((c) => c.id + 1), 1);
+  return {album, canas, cesta, sig, mano: ids.has(p.mano) ? p.mano : null, cana: canas.includes(p.cana) ? p.cana : 'bambu', dia: p.dia && typeof p.dia.d === 'string' && Number.isInteger(p.dia.m) ? {d: p.dia.d, m: Math.max(0, p.dia.m)} : null,
     total: Number.isInteger(p.total) && p.total > 0 ? Math.min(p.total, 1e7) : 0};
 }
-export const albumPub = (pe) => ({album: pe.album, canas: pe.canas, cana: pe.cana, total: pe.total});
+export const valorDe = (c) => monedasDe(ESPIRITU[c.k], c.kg, c.v);
+const cestaPub = (pe) => (pe.cesta || []).map((c) => ({...c, tam: tamanoDe(ESPIRITU[c.k], c.kg), valor: valorDe(c)}));
+export const albumPub = (pe) => ({album: pe.album, canas: pe.canas, cana: pe.cana, total: pe.total, cesta: cestaPub(pe), mano: pe.mano ?? null});
+// Lo que los demás ven en tu mano (o null).
+export function manoPub(pe) {
+  const c = (pe.cesta || []).find((x) => x.id === pe.mano); if (!c) return null;
+  return {k: c.k, v: c.v, kg: c.kg, tam: tamanoDe(ESPIRITU[c.k], c.kg)};
+}
 
 // Una tirada en curso vive en la conexión (no en el perfil): si se corta, se pierde, como en cualquier estanque.
 // Los pasos: lanzar → (espera) → pica → agitar → recoger → atrapar/soltar. El servidor elige el espíritu y mide el tiempo.
@@ -168,9 +184,37 @@ export function atrapar(pe, t, dia) {
   const a = pe.album[e.k], nuevo = !a, record = !a || t.kg > a.max, varNueva = !!t.v && !(a?.v || []).includes(t.v);
   pe.album[e.k] = {n: (a?.n || 0) + 1, max: Math.max(a?.max || 0, t.kg), v: t.v ? [...new Set([...(a?.v || []), t.v])] : a?.v || []};
   pe.total = (pe.total || 0) + 1;
+  // va a la cesta (si cabe); se cobra cuando se le vende a la pescadera
+  pe.cesta ||= []; pe.sig ||= 1;
+  const cabe = pe.cesta.length < CESTA, id = cabe ? pe.sig++ : 0;
+  if (cabe) pe.cesta.push({id, k: e.k, kg: t.kg, v: t.v || ''});
+  return {k: e.k, kg: t.kg, tam: tamanoDe(e, t.kg), v: t.v, id, enCesta: cabe, lleno: !cabe, valor: monedasDe(e, t.kg, t.v), nuevo, record: record && !nuevo, varNueva, n: Object.keys(pe.album).length, de: ESPIRITUS.length};
+}
+// Tener uno en la mano (o ninguno, con null).
+export function sostener(pe, id) {
+  if (id == null || id === 0) { pe.mano = null; return true; }
+  if (!(pe.cesta || []).some((c) => c.id === id)) return false;
+  pe.mano = id; return true;
+}
+// Soltar uno de vuelta al estanque (se va de la cesta; sigue en el álbum).
+export function devolver(pe, id) {
+  const i = (pe.cesta || []).findIndex((c) => c.id === id); if (i < 0) return false;
+  pe.cesta.splice(i, 1); if (pe.mano === id) pe.mano = null; return true;
+}
+// Vender a la pescadera: los pedidos (o todos), del más barato al más caro hasta el tope del día. Los que no
+// alcanzan a pagarse se quedan en la cesta para mañana.
+export function vender(pe, ids, dia) {
   if (!pe.dia || pe.dia.d !== dia) pe.dia = {d: dia, m: 0};
-  const quiere = monedasDe(e, t.kg, t.v), paga = Math.max(0, Math.min(quiere, PESCA_DIA - pe.dia.m)); pe.dia.m += paga;
-  return {k: e.k, kg: t.kg, tam: tamanoDe(e, t.kg), v: t.v, nuevo, record: record && !nuevo, varNueva, monedas: paga, tope: paga < quiere, n: Object.keys(pe.album).length, de: ESPIRITUS.length};
+  const quiere = ids === 'todo' ? [...pe.cesta] : pe.cesta.filter((c) => ids.includes(c.id));
+  quiere.sort((a, b) => valorDe(a) - valorDe(b));
+  let monedas = 0; const vendidos = [], quedan = [];
+  for (const c of quiere) {
+    const v = valorDe(c);
+    if (pe.dia.m + monedas + v <= PESCA_DIA) { monedas += v; vendidos.push(c.id); } else quedan.push(c.id);
+  }
+  pe.cesta = pe.cesta.filter((c) => !vendidos.includes(c.id)); if (vendidos.includes(pe.mano)) pe.mano = null;
+  pe.dia.m += monedas;
+  return {monedas, vendidos: vendidos.length, quedan: quedan.length, tope: quedan.length > 0};
 }
 export function comprarCana(pe, k, coins) {
   const c = CANA[k]; if (!c) return {no: 'Esa caña no existe.'};

@@ -22,7 +22,7 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc} from './plaza-mascotas.mjs';
-import {limpiarPesca, albumPub, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
+import {limpiarPesca, albumPub, manoPub, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
@@ -149,7 +149,7 @@ export function isBanned(room, owner, now) { const u = room.bans.get(owner); ret
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const maxOf = (p) => p.maxHp || MAX_HP;
 const hpNow = (p, now) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null, arm: p.arm || null});
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null, arm: p.arm || null, mano: p.mano || null});
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1, ...(i.de ? {de: i.de} : {})});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
@@ -768,7 +768,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   const prevMap = prev ? prev.map : null;
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
+  Object.assign(p, {name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, mano: f.pesca ? manoPub(f.pesca) : null, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
   refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now));
@@ -1603,8 +1603,23 @@ export function handle(room, connId, msg, now) {
       if (a === 'atrapar') { // se gana solo si pasó el tiempo de la espera y del juego (no se puede atrapar antes de que pique)
         const t = p.pesca; p.pesca = null;
         if (!t || !aqui || now < t.at + t.espera + JUEGO_MIN || now > t.at + PESCA_VENCE) return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]);
-        const c = atraparPesca(pe, t, today(now)); f.coins += c.monedas;
-        return done([yo({a: 'captura', ...c}), meMsg(room, p), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v, tam: c.tam}}]);
+        const c = atraparPesca(pe, t, today(now));
+        return done([yo({a: 'captura', ...c, ...albumPub(pe)}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v, tam: c.tam}}]);
+      }
+      if (a === 'sostener' || a === 'devolver') { // en alto (los demás lo ven) o de vuelta al agua
+        if (slow(p, 'mano', 200, now)) return done([]);
+        const id = msg.id == null ? null : Number(msg.id);
+        const ok = a === 'sostener' ? sostenerPesca(pe, id) : devolverPesca(pe, id); if (!ok) return done([]);
+        const antes = p.mano; p.mano = manoPub(pe);
+        return done([yo({a: 'cesta', ...albumPub(pe)}), ...(JSON.stringify(antes) !== JSON.stringify(p.mano) ? [{to: 'map', map: p.map, msg: {t: 'mano', id: p.id, mano: p.mano}}] : [])]);
+      }
+      if (a === 'vender') { // a la pescadera, en su puesto
+        if (slow(p, 'vender', 400, now)) return done([]);
+        if (p.map !== 'fragua' || Math.hypot(p.x - PESCADERA.x, p.y - PESCADERA.y) > PESCADERA.r + 6) return done([yo({a: 'lejos'})]);
+        const ids = msg.todo ? 'todo' : (Array.isArray(msg.ids) ? msg.ids.map(Number).filter(Number.isInteger).slice(0, 30) : []);
+        const r = venderPesca(pe, ids, today(now)); f.coins += r.monedas;
+        const antes = p.mano; p.mano = manoPub(pe);
+        return done([yo({a: 'vendido', ...r, ...albumPub(pe), hoy: pe.dia.m}), meMsg(room, p), ...(JSON.stringify(antes) !== JSON.stringify(p.mano) ? [{to: 'map', map: p.map, msg: {t: 'mano', id: p.id, mano: p.mano}}] : [])]);
       }
       if (a === 'soltar') { const t = p.pesca; p.pesca = null; return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]); }
       return done([]);

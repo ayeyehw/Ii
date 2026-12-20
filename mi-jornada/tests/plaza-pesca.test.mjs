@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as core from '../lib/plaza-core.mjs';
 import {MAPS, walkable, findPath, exitAt, alcanzable, HERRERO} from '../lib/plaza-maps.mjs';
-import {ESPIRITUS, ESPIRITU, CANAS, RAREZAS, VARIANTES, MUELLE, PESCA_DIA, elegir, pica, pista, limpiarPesca, atrapar, lanzar, franja, climaEn, dificultad, monedasDe} from '../lib/plaza-pesca.mjs';
+import {ESPIRITUS, ESPIRITU, CANAS, RAREZAS, VARIANTES, MUELLE, PESCA_DIA, CESTA, PESCADERA, sostener, devolver, vender, manoPub, elegir, pica, pista, limpiarPesca, atrapar, lanzar, franja, climaEn, dificultad, monedasDe} from '../lib/plaza-pesca.mjs';
 import {ESTANQUE, MUELLE_RECT, FAROLES, DECOR, enAgua} from '../lib/plaza-fragua.mjs';
 
 const T0 = Date.UTC(2026, 11, 15, 15, 0, 0); // de día en Chile
@@ -58,18 +58,34 @@ test('lanzar lejos y una caña mejor traen más espíritus raros', () => {
   assert.ok(dificultad(ESPIRITU.pez_farol, 'runa').ancho > d1.ancho);
 });
 
-test('el álbum suma, marca nuevos y récords, y el estanque paga hasta su tope del día', () => {
+test('el álbum suma, marca nuevos y récords, y lo pescado va a la cesta', () => {
   const pe = limpiarPesca(null), e = ESPIRITU.koi_luna;
   const a = atrapar(pe, {k: e.k, kg: 2, v: ''}, '2026-12-15');
-  assert.ok(a.nuevo && !a.record && a.monedas === monedasDe(e, 2, '') && a.n === 1);
+  assert.ok(a.nuevo && !a.record && a.valor === monedasDe(e, 2, '') && a.n === 1 && a.enCesta && a.id > 0);
   const b = atrapar(pe, {k: e.k, kg: 3, v: 'brillante'}, '2026-12-15');
-  assert.ok(!b.nuevo && b.record && b.varNueva && b.monedas === monedasDe(e, 3, 'brillante'));
+  assert.ok(!b.nuevo && b.record && b.varNueva && b.valor === monedasDe(e, 3, 'brillante') && b.id !== a.id);
   assert.equal(pe.album[e.k].n, 2); assert.equal(pe.album[e.k].max, 3); assert.deepEqual(pe.album[e.k].v, ['brillante']);
-  let pagado = a.monedas + b.monedas;
-  for (let i = 0; i < 200; i++) pagado += atrapar(pe, {k: 'ojo_estanque', kg: 60, v: 'dorada'}, '2026-12-15').monedas;
-  assert.equal(pagado, PESCA_DIA);
-  assert.ok(atrapar(pe, {k: 'pez_farol', kg: 1, v: ''}, '2026-12-16').monedas > 0, 'otro día vuelve a pagar');
+  assert.equal(pe.cesta.length, 2);
+  for (let i = 0; i < 40; i++) atrapar(pe, {k: 'pez_farol', kg: 1, v: ''}, '2026-12-15');
+  assert.equal(pe.cesta.length, CESTA, 'la cesta tiene un tope');
+  const ll = atrapar(pe, {k: 'pez_farol', kg: 1, v: ''}, '2026-12-15'); assert.ok(ll.lleno && !ll.enCesta);
   assert.ok(VARIANTES.dorada.x > VARIANTES.brillante.x);
+});
+
+test('sostener, devolver y vender: paga por kilo hasta el tope del día; lo que no alcanza queda para mañana', () => {
+  const pe = limpiarPesca(null);
+  const a = atrapar(pe, {k: 'koi_luna', kg: 4, v: ''}, 'd1'), b = atrapar(pe, {k: 'pez_farol', kg: 1, v: ''}, 'd1');
+  assert.ok(sostener(pe, a.id) && pe.mano === a.id); assert.equal(manoPub(pe).k, 'koi_luna');
+  assert.ok(!sostener(pe, 999)); assert.ok(sostener(pe, null) && pe.mano === null);
+  sostener(pe, b.id); assert.ok(devolver(pe, b.id) && pe.mano === null && pe.cesta.length === 1);
+  const r = vender(pe, 'todo', 'd1'); assert.equal(r.monedas, monedasDe(ESPIRITU.koi_luna, 4, '')); assert.equal(pe.cesta.length, 0);
+  for (let i = 0; i < 6; i++) atrapar(pe, {k: 'ojo_estanque', kg: 60, v: ''}, 'd1');
+  const r2 = vender(pe, 'todo', 'd1'); assert.ok(r2.tope && r2.quedan > 0 && pe.dia.m <= PESCA_DIA);
+  assert.equal(pe.cesta.length, r2.quedan);
+  const r3 = vender(pe, 'todo', 'd2'); assert.ok(r3.monedas > 0, 'otro día vuelve a comprar');
+  // el perfil guarda la cesta limpia
+  const pl = limpiarPesca({cesta: [{id: 3, k: 'koi_luna', kg: 2, v: 'brillante'}, {id: 3, k: 'koi_luna', kg: 1}, {id: 4, k: 'inventado', kg: 1}, {id: 5, k: 'pez_farol', kg: -1}], mano: 3, sig: 1});
+  assert.equal(pl.cesta.length, 1); assert.equal(pl.mano, 3); assert.ok(pl.sig >= 4);
 });
 
 test('el perfil se limpia: nada inventado en el álbum ni cañas que no existen', () => {
@@ -98,8 +114,17 @@ test('servidor: lanzar en el muelle, no atrapar antes de tiempo, y atrapar despu
   core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.7}, T0 + 1000);
   const antes = room.profiles.get('o1').coins;
   const c = de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 1000 + 9000), 'captura');
-  assert.ok(c && ESPIRITU[c.k] && c.nuevo && c.monedas > 0);
-  assert.equal(room.profiles.get('o1').coins, antes + c.monedas);
+  assert.ok(c && ESPIRITU[c.k] && c.nuevo && c.valor > 0 && c.cesta.length === 1);
+  assert.equal(room.profiles.get('o1').coins, antes, 'no se paga al pescar');
+  // en alto: los demás lo ven
+  const out = core.handle(room, 'c1', {t: 'pesca', a: 'sostener', id: c.id}, T0 + 10500);
+  assert.ok(out.some((o) => o.msg?.t === 'mano' && o.msg.mano?.k === c.k));
+  // vender lejos de la pescadera no; cerca sí
+  assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'vender', todo: true}, T0 + 11000), 'lejos'));
+  p.x = PESCADERA.x - 30; p.y = PESCADERA.y;
+  const v = de(core.handle(room, 'c1', {t: 'pesca', a: 'vender', todo: true}, T0 + 12000), 'vendido');
+  assert.ok(v.monedas === c.valor && v.cesta.length === 0);
+  assert.equal(room.profiles.get('o1').coins, antes + c.valor);
   const al = de(core.handle(room, 'c1', {t: 'pesca', a: 'album'}, T0 + 11000), 'album');
   assert.ok(al.album[c.k] && al.album[c.k].n === 1);
 });
