@@ -1933,6 +1933,18 @@ function vestirHerrero() {
   }
   for (const b of box.querySelectorAll('.her-btn')) { const s2 = document.createElement('span'); s2.textContent = b.textContent; b.replaceChildren(s2); PX.fondo(b, b.disabled ? {r: 5, relleno: C.huecoD, borde: C.huecoB, alzado: 0} : boton('menta', 2)()); }
 }
+// El pico y el hacha del nivel siguiente (como en Terraria: uno por mineral). Salen arriba en el Taller y en la Forja.
+function filasHerr(box, bag) {
+  for (const tipo of ['pico', 'hacha']) { // el pico y el hacha del nivel siguiente (como en Terraria: uno por mineral)
+    const ya = S.herr?.[tipo] || 0, sig = ya + 1, r = RECETAS_HERR[sig], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
+    const nombres = {mineral: 'hierro', madera: 'madera', cobre: 'cobre', plata: 'plata', obsidiana: 'obsidiana', piedra_lunar: 'piedra lunar'};
+    if (!r) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = 'Forjar'; b.disabled = Object.entries(r).some(([k, n]) => cuantoHay(bag, k) < n); b.onclick = () => { sonar('click'); send({t: 'herr', tipo}); }; }
+    const pide = r ? Object.entries(r).map(([k, n]) => `${n} ${nombres[k] || k}`).join(' · ') : TXT_HERR[tipo][ya];
+    const fila = filaArma(null, r ? NOMBRE_HERR[tipo][sig] : NOMBRE_HERR[tipo][ya], (r ? `Tienes: ${NOMBRE_HERR[tipo][ya].toLowerCase()} · ` : 'La mejor · ') + pide, b, iconoHerr(tipo, r ? sig : ya));
+    if (S.tallerFx?.tpl === 'herr_' + tipo && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
+    box.append(fila);
+  }
+}
 function renderHerrero() {
   const box = $('herLista'); if (!box) return; box.replaceChildren();
   queueMicrotask(vestirHerrero);
@@ -1951,15 +1963,7 @@ function renderHerrero() {
   if (S.herTab === 'taller') {
     const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
     $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`)].join(' · ');
-    for (const tipo of ['pico', 'hacha']) { // el pico y el hacha del nivel siguiente (como en Terraria: uno por mineral)
-      const ya = S.herr?.[tipo] || 0, sig = ya + 1, r = RECETAS_HERR[sig], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
-      const nombres = {mineral: 'hierro', madera: 'madera', cobre: 'cobre', plata: 'plata', obsidiana: 'obsidiana', piedra_lunar: 'piedra lunar'};
-      if (!r) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = 'Forjar'; b.disabled = Object.entries(r).some(([k, n]) => cuantoHay(bag, k) < n); b.onclick = () => { sonar('click'); send({t: 'herr', tipo}); }; }
-      const pide = r ? Object.entries(r).map(([k, n]) => `${n} ${nombres[k] || k}`).join(' · ') : TXT_HERR[tipo][ya];
-      const fila = filaArma(null, r ? NOMBRE_HERR[tipo][sig] : NOMBRE_HERR[tipo][ya], (r ? `Tienes: ${NOMBRE_HERR[tipo][ya].toLowerCase()} · ` : 'La mejor · ') + pide, b, iconoHerr(tipo, r ? sig : ya));
-      if (S.tallerFx?.tpl === 'herr_' + tipo && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
-      box.append(fila);
-    }
+    filasHerr(box, bag);
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
       b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
@@ -1976,6 +1980,7 @@ function renderHerrero() {
     }
     return;
   }
+  filasHerr(box, S.bag || []);
   const armas = (S.bag || []).filter((it) => TEMPLATES[it.tpl]?.slot === 'arma' && !TEMPLATES[it.tpl].unico).sort((a, b) => (b.lugar === 'equipo:arma') - (a.lugar === 'equipo:arma') || (b.fo || 0) - (a.fo || 0) || b.q - a.q);
   for (const it of armas) {
     const t = TEMPLATES[it.tpl], fo = it.fo || 0, c = costoForja(t.q, fo), b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
