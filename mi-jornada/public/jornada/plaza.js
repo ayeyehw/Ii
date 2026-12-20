@@ -1069,7 +1069,10 @@ function onHit(m, t) {
   const a = typeof m.a === 'number' ? m.a : m.dir < 0 ? Math.PI : 0, fam = FAM[m.fam] ? m.fam : 'puño', f = FAM[fam];
   p.swingAt = t; p.swingA = a; p.flip = Math.cos(a) < 0; p.sit = false; p.prepara = null; p.combo = m.combo || 0;
   if (m.hr) { p.herrT = t; p.herrK = m.hr[0]; p.herrN = m.hr[1]; } // le pegó a una veta o un árbol: con el pico o el hacha
-  if (m.hr && m.hits.length && m.hits.every((h) => h.hr)) { applyHits(m.hits, t, '', m.id); return; } // sin corte de arma: solo la herramienta
+  if (m.hr && m.hits.length && m.hits.every((h) => h.hr)) { // sin corte de arma: la herramienta y sus chispas, del color del mineral
+    for (const h of m.hits) if (!h.dura) trozos(h.x, h.y - 14, HERR_CHISPAS[m.hr[1]] || HERR_CHISPAS[0], 3 + m.hr[1], 0.6 + m.hr[1] * 0.08);
+    applyHits(m.hits, t, '', m.id); return;
+  }
   const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set, p.weapon || {}), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
   if (fam === 'puño') addFx('puño', p.x, p.y - 10, 280, {a});
   else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
@@ -2094,16 +2097,34 @@ function drawPlayer0(p, t) {
   if (herrAng !== null && herrAng <= 40) drawHerrMano(p, t, x, big, herrAng);
   if (t < p.starUntil && Math.floor(t / 100) % 3 === 0) { ctx.fillStyle = '#f7c548'; ctx.fillRect(Math.round(p.x + Math.sin(t) * 6), Math.round(p.y - 4 - (t % 300) / 30), 1, 1); }
 }
-// Picos y hachas de Bruni (art/herramientas): fila 0 picos, fila 1 hachas; columnas = nivel (la lunar tiene 3 cuadros de brillo).
-// El mango queda en (4, 35) de cada cuadro de 40; el golpe sube por detrás de la cabeza y baja hacia adelante.
-const HERR_IMG = Object.assign(new Image(), {src: './plaza/herramientas.png?v=1'}), HERR_C = 40;
+// Picos y hachas de Bruni (art/herramientas/chicas.py): fila 0 picos, fila 1 hachas; columnas = nivel (la lunar tiene 3 cuadros
+// de brillo). Van a su tamaño, junto al personaje: cuadro de 26 con el mango en (3, 23). El golpe sube por detrás de la cabeza y baja
+// hacia adelante, con una estela del color del mineral; la de obsidiana suelta brasas y la lunar, motas de luz.
+const HERR_IMG = Object.assign(new Image(), {src: './plaza/herramientas.png?v=2'}), HERR_C = 26;
+const HERR_ESTELA = ['#d6d2e6', '#ffb070', '#e6eaf2', '#ffffff', '#ff8a3a', '#9fe6ff'];
+const HERR_CHISPAS = [['#9e99b8', '#d6d2e6'], ['#eb9a55', '#ffd6a8'], ['#aab1c2', '#e6eaf2'], ['#dde3f1', '#ffffff'], ['#ff9a3a', '#ffe08a', '#7c4cb8'], ['#8ed2f2', '#effcff', '#ffffff']];
 const herrAngulo = (sw) => { const k = Math.min(1, sw / 220); return 125 - 145 * (1 - (1 - k) * (1 - k)); };
 function herrCuadro(nivel, t) { return nivel >= 5 ? [5, 6, 7][Math.floor(t / 260) % 3] : nivel; }
+// dónde va la cabeza de la herramienta para un ángulo (el cuadro apunta arriba a la derecha; el ángulo la gira al revés del reloj)
+function herrPunta(p, x, big, ang) {
+  const dir = p.flip ? -1 : 1, l = ((p.herrN || 0) >= 4 ? 18 : 15) * big, f = (-45 - ang) * Math.PI / 180;
+  return [x + dir * 4 * big + dir * Math.cos(f) * l, p.y - 8 * big + Math.sin(f) * l];
+}
 function drawHerrMano(p, t, x, big, ang) {
   if (!HERR_IMG.complete || !HERR_IMG.naturalWidth) return;
-  const dir = p.flip ? -1 : 1, fila = p.herrK === 'hacha' ? 1 : 0, col = herrCuadro(p.herrN || 0, t);
-  ctx.save(); ctx.translate(Math.round(x + dir * 4 * big), Math.round(p.y - 8 * big)); ctx.scale(dir * 0.8 * big, 0.8 * big); ctx.rotate(-ang * Math.PI / 180);
-  ctx.drawImage(HERR_IMG, col * HERR_C, fila * HERR_C, HERR_C, HERR_C, -4, -35, HERR_C, HERR_C); ctx.restore();
+  const dir = p.flip ? -1 : 1, nv = p.herrN || 0, fila = p.herrK === 'hacha' ? 1 : 0, col = herrCuadro(nv, t), sw = t - p.herrT;
+  if (sw < 240) { // la estela: el camino que acaba de hacer la cabeza
+    ctx.save(); ctx.globalCompositeOperation = nv >= 4 ? 'lighter' : 'source-over'; ctx.lineCap = 'round'; ctx.strokeStyle = HERR_ESTELA[nv];
+    let prev = herrPunta(p, x, big, herrAngulo(Math.max(0, sw - 90)));
+    for (let d = 70; d >= 0; d -= 15) {
+      const q = herrPunta(p, x, big, herrAngulo(Math.max(0, sw - d))); ctx.globalAlpha = (1 - d / 90) * (nv >= 4 ? 0.7 : 0.45); ctx.lineWidth = (1 + (1 - d / 90) * 2) * big;
+      ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); prev = q;
+    }
+    ctx.restore();
+    if (nv >= 4 && Math.random() < 0.6) { const [hx2, hy2] = herrPunta(p, x, big, ang); trozos(hx2, hy2, nv === 4 ? ['#ff9a3a', '#ffe08a'] : ['#effcff', '#8ed2f2'], 1, 0.25); }
+  }
+  ctx.save(); ctx.translate(Math.round(x + dir * 4 * big), Math.round(p.y - 8 * big)); ctx.scale(dir * big, big); ctx.rotate(-ang * Math.PI / 180);
+  ctx.drawImage(HERR_IMG, col * HERR_C, fila * HERR_C, HERR_C, HERR_C, -3, -23, HERR_C, HERR_C); ctx.restore();
 }
 // Ícono de una herramienta para la hoja del herrero.
 function iconoHerr(tipo, nivel) {
