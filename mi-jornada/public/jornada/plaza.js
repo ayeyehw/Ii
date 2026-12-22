@@ -5,7 +5,7 @@ import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-for
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=33';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=34';
 import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=25';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
