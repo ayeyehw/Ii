@@ -55,10 +55,16 @@ test('la hoja de dibujos trae una fila por animación, sin saltos ni repetidas, 
   assert.equal(png.readUInt32BE(16), 336); assert.equal(png.readUInt32BE(20), filas.length * 44);
 });
 test('los de siempre: avisan, sueltan el golpe y vuelven a caminar', () => {
-  for (const k of Object.keys(CLASICOS)) {
+  for (const k of Object.keys(CLASICOS).filter((q) => !'PO'.includes(q))) {
     const m = {k, x: 0, y: 0, st: 'anda', t: 0, fase: 0, mueve: true};
     for (const t of [0, 900, 5000]) { const [an, f] = cuadro(m, t); assert.ok(FILAS[k][an] && f >= 0 && f < FILAS[k][an][1], `${k} ${an} ${f}`); }
     if (FILAS[k].prepara) { m.st = 'prepara'; m.t = 5000; assert.equal(cuadro(m, 5010)[0], 'prepara'); m.st = 'anda'; if (FILAS[k].golpe) assert.equal(cuadro(m, 5400)[0], 'golpe'); assert.notEqual(cuadro(m, 5900)[0], 'golpe'); }
     m.muerto = 6000; assert.deepEqual(cuadro(m, 9000), ['muere', 5]);
   }
+});
+test('pilar vivo y ojo alado: cada momento tiene su dibujo', () => {
+  const ver = (m, t, an) => { const [a, f] = cuadro(m, t); assert.equal(a, an); assert.ok(f >= 0 && f < FILAS[m.k][a][1], `${m.k} ${a} ${f}`); };
+  const p = {k: 'P', st: 'oculto', t: 0, fase: 0}; ver(p, 100, 'oculto'); p.st = 'sale'; ver(p, 430, 'sale'); p.st = 'anda'; for (const t of [0, 419, 420, 999, 1500]) ver(p, t, 'anda');
+  p.carga = 1600; ver(p, 1700, 'prepara'); p.carga = 0; ver(p, 1990, 'golpe'); ver(p, 2400, 'anda'); p.muerto = 2500; ver(p, 9000, 'muere');
+  const o = {k: 'O', st: 'anda', t: 0, fase: 0}; ver(o, 500, 'quieto'); o.st = 'carga'; o.ataque = 'aro'; ver(o, 300, 'prepara'); o.ataque = 'pica'; ver(o, 479, 'pliega'); o.st = 'pica'; ver(o, 400, 'golpe'); o.muerto = 500; ver(o, 700, 'muere');
 });

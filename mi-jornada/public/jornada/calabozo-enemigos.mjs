@@ -27,10 +27,12 @@ export const FILAS = {
   f: {quieto: [62, 6], anda: [63, 6], prepara: [64, 4], golpe: [65, 4], muere: [66, 6]},
   i: {quieto: [67, 6], anda: [68, 6], prepara: [69, 4], golpe: [70, 4], muere: [71, 6]},
   v: {quieto: [72, 6], anda: [73, 6], prepara: [74, 4], golpe: [75, 4], muere: [76, 6]},
+  P: {oculto: [77, 6], sale: [78, 4], anda: [79, 6], prepara: [80, 4], golpe: [81, 4], muere: [82, 6]}, // pilar vivo
+  O: {quieto: [83, 6], prepara: [84, 4], pliega: [85, 4], golpe: [86, 4], muere: [87, 6]}, // ojo alado
 };
 // cuánto dura el aviso de cada uno (el mismo tiempo que usa calabozo.js para pegar o disparar)
 const AVISO = {z: 380, r: 380, G: 700, k: 560, c: 620, g: 520, a: 700, e: 420, f: 1150, i: 700, v: 820}, PASO = {z: 110, r: 75, G: 150, k: 70, m: 160, T: 70, c: 120, g: 95};
-export const CLASICOS = Object.fromEntries('zrGkcmgTaefiv'.split('').map((k) => [k, 1]));
+export const CLASICOS = Object.fromEntries('zrGkcmgTaefivPO'.split('').map((k) => [k, 1]));
 export const MS = {toca: 950, susto: 1400, golpe: 900, lanza: 430, cava: 650, avisa: 680, salta: 700, palada: 640, sale: 320, agarra: 1000, espera: 1700, prisa: 4000, muere: 600};
 export const PRISA = 1.45; // cuánto más rápido caminan los que oyeron la campana
 
@@ -109,6 +111,19 @@ const de = (e, ms, n) => Math.max(0, Math.min(n - 1, Math.floor(e / ms * n)));
 export function cuadro(m, t) { // [animación, cuadro]
   const e = t - m.t, F = FILAS[m.k], g = (ms, n) => Math.floor((t + (m.fase || 0)) / ms) % n;
   if (m.muerto) return ['muere', de(t - m.muerto, MS.muere, 6)];
+  if (m.k === 'P') { // salta 420 ms y descansa el resto del segundo
+    if (m.st === 'oculto') return ['oculto', (t + (m.fase || 0)) % 2900 < 260 ? 4 : 0]; // dormido, a veces entreabre los ojos
+    if (m.st === 'sale') return ['sale', de(e, 440, 4)];
+    if (m.carga) { m._av = 1; return ['prepara', de(t - m.carga, 380, 4)]; }
+    if (m._av) { m._av = 0; m._gv = t; }
+    if (t - (m._gv ?? -1e9) < 260) return ['golpe', de(t - m._gv, 260, 4)];
+    const s = e % 1000; return ['anda', s < 420 ? de(s, 420, 3) : 3 + de(s - 420, 300, 3)];
+  }
+  if (m.k === 'O') {
+    if (m.st === 'pica') return ['golpe', g(60, 4)];
+    if (m.st === 'carga') return m.ataque === 'pica' ? ['pliega', de(e, 480, 4)] : ['prepara', g(80, 4)];
+    return ['quieto', g(95, 6)];
+  }
   if (CLASICOS[m.k]) {
     const av = m.st2 ? t - m.st2 : m.st === 'prepara' ? e : -1; // avisando: con st2 (disparan) o en 'prepara' (pegan)
     if (av >= 0 && F.prepara) { m._av = 1; return ['prepara', de(av, AVISO[m.k], 4)]; }

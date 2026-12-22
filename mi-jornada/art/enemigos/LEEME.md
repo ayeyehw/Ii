@@ -11,3 +11,5 @@ Los sonidos (`calabozo/x-e-*.mp3`) se hicieron con ElevenLabs; el de la mano que
 ## Los de siempre, rehechos
 
 `zombi`, `corredor`, `bruto`, `bomba`, `craneo`, `limo`, `gargola`, `duende` (antes, un zombi teñido de colores) y `arquero`, `escudero`, `francotirador`, `brujo`, `invocador` (antes, un soldado teñido). Piensan igual que siempre en `calabozo.js`; el dibujo y las filas están en `lib/calabozo-enemigos.mjs` (`CLASICOS`). `hoja.py` imprime las filas al armar la hoja.
+
+`pilar` (P) y `ojo` (O) son los de la Catedral que antes venían de una hoja prestada; piensan en `calabozo.js` (`iaPilar`, `iaOjo`).

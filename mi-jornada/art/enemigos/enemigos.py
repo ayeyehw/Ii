@@ -2,10 +2,10 @@
 # Usa las piezas, la cámara y la luz de criaturas.py. Uso: python enemigos.py <monaguillo|vitral|sepulturero|mano> lado <carpeta>
 import os, sys
 AQUI = os.environ.get('CRIATURAS') or os.path.dirname(os.path.abspath(__file__)) + '/../criaturas'; src = open(AQUI + '/criaturas.py').read()
-cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
-MATS_ = ['', 'vino', 'roquete', 'negro', 'brillo', 'bronce', 'verdin', 'piel', 'plomo', 'vRojo', 'vAzul', 'vAmbar', 'vVerde', 'vClaro', 'acero', 'madera', 'abrigo', 'sombrero', 'tierra', 'hueso', 'bufanda', 'manga', 'fantasma', 'mortaja', 'carne', 'muerto', 'piedra', 'alma', 'limo', 'duende', 'losa', 'cutis', 'verde', 'brasa', 'morado']
+cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6, 'pilar': 13.2, 'ojo': 14}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
+MATS_ = ['', 'vino', 'roquete', 'negro', 'brillo', 'bronce', 'verdin', 'piel', 'plomo', 'vRojo', 'vAzul', 'vAmbar', 'vVerde', 'vClaro', 'acero', 'madera', 'abrigo', 'sombrero', 'tierra', 'hueso', 'bufanda', 'manga', 'fantasma', 'mortaja', 'carne', 'muerto', 'piedra', 'alma', 'limo', 'duende', 'losa', 'cutis', 'verde', 'brasa', 'morado', 'talla', 'pluma', 'iris']
 exec(cab[:i] + 'MATS = MATS_' + cab[j:].replace('k * 8 / 255', 'k * 4 / 255')); k = src.index('R = random.Random(4)'); exec(src[k:src.index('def ANIM_topo')])
-BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5}.get(QUIEN, -.95))
+BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5, 'pilar': -1.05, 'ojo': -1.2}.get(QUIEN, -.95))
 def plano(f, **a):
     me = malla(f, **a); [setattr(p, 'use_smooth', False) for p in me.polygons]; return me
 CUBO = plano(P.primitive_cube_add, size=1); HEX = plano(P.primitive_cylinder_add, vertices=6, radius=1, depth=1); PUNTA = plano(P.primitive_cone_add, vertices=6, radius1=1, radius2=.02, depth=1); ESQ = plano(P.primitive_ico_sphere_add, subdivisions=1, radius=1)
@@ -383,6 +383,69 @@ def ANIM_invocador():
         if f < 3: invocador(BASE @ S(1 + .06 * f, 1 + .06 * f, 1), (.2, .45, .5), (.2, -.45, .5), f=f, ojos=1 - f * .4, alto=q, conB=0)
         else: pon(TUNICA, BASE @ S(1.15, 1.2, q), 'morado', 1); pon(CIL, BASE @ T(0, 0, .02) @ S(.47, .5, .04), 'bronce', 2); calavera(BASE @ T(.16, -.1, q * .7 + .12) @ G(.25, .1, 0), .62, 0, 0, g=10)
         baston(BASE @ T(.3 + .06 * f, .42, [.6, .62, .5, .3, .14, .1][f]) @ G(0, [.1, .4, .8, 1.2, 1.45, 1.5][f], .5), max(.1, 1 - f * .2), f); yield 'muere', f
+# ---------- los dos de la Catedral: pilar vivo (una columna que despierta) y ojo alado (un querubín) ----------
+TAMBOR = torno([(.001, 0), (.3, 0), (.31, .03), (.29, .06), (.29, .34), (.31, .37), (.3, .4), (.001, .4)]); CAPITEL = torno([(.001, 0), (.29, 0), (.33, .05), (.3, .09), (.36, .2), (.46, .3), (.001, .3)])
+def cabezal(M, ojos=1, boca=0, luz=0, g=10):  # el capitel es la cabeza: la cara asoma bajo la losa de arriba
+    pon(CAPITEL, M @ S(1.04, 1.04, 1.35), 'talla', g); pon(ARO, M @ T(0, 0, -.21) @ S(.98, .98, 1), 'bronce', g + 1); cubo(M, (0, 0, .47), (1.02, 1.02, .15), 'talla', g + 2); cubo(M, (0, 0, .58), (.8, .8, .08), 'talla', g + 3)
+    for s in (-1, 1): esf(M, (.36, s * .44, .33), (.13, .13, .13), 'talla', g + 4); esf(M, (.42, s * .46, .33), (.08, .07, .07), 'bronce', g + 5)
+    if ojos or boca: cubo(M, (.3, 0, .2), (.2, .5, .22), 'negro', g + 6)
+    if ojos: [cubo(M, (.42, s * .13, .22), (.05, .12, .13 * ojos), 'brillo', g + 7) for s in (-1, 1)]
+    if boca: esf(M, (.4, 0, .1), (.12, .2 * boca, .16 * boca), 'negro', g + 8)
+    if luz: esf(M, (.52, 0, .1), .15 * luz, 'vRojo', g + 9); esf(M, (.6, 0, .13), .08 * luz, 'vAmbar', g + 9)
+def pilar(M, h=0, ojos=1, boca=0, luz=0, pie=(0, 0), br=(0, 0), cab=(0, 0), sep=0, tieso=0):  # h: cuánto se estira; tieso: columna dormida
+    if tieso: cubo(M, (0, 0, .1), (.86, .86, .2), 'talla', 1); cubo(M, (0, 0, .24), (.72, .72, .1), 'talla', 2)
+    else: [(cubo(M, (.06 + pie[i], s * .24, .1 + max(0, pie[i]) * .3), (.44, .36, .2), 'talla', 1 + i), cubo(M, (pie[i] * .7, s * .2, .26), (.24, .22, .16), 'negro', 3)) for i, s in enumerate((-1, 1))]
+    z = .29
+    for i in range(3 if tieso else 2): pon(TAMBOR, M @ T(0, 0, z) @ G(0, 0, i * .7) @ S(1, 1, 1 + h), 'talla', 4 + i); palo(M, (.29, -.1 + i * .12, z + .06), (.3, .02 + i * .06, z + .3), .022, 'negro', 7); z += .4 * (1 + h) + sep
+    esf(M, (.24, -.14, .42), (.12, .12, .07), 'verdin', 8); esf(M, (-.05, .3, .7), (.13, .1, .09), 'verdin', 8)
+    if not tieso:
+        for i, s in enumerate((-1, 1)): cubo(M @ T(.12 + br[i] * .3, s * .5, .62 + br[i] * .4) @ G(.2 * s, -br[i], .2 * s), (0, 0, 0), (.26, .24, .3), 'talla', 24 + i); cubo(M @ T(.12 + br[i] * .3, s * .5, .62 + br[i] * .4) @ G(.2 * s, -br[i], .2 * s), (0, 0, .12), (.28, .26, .06), 'bronce', 26 + i)
+    cabezal(M @ T(0, 0, z + .02) @ G(cab[0], cab[1], 0), ojos, boca, luz)
+R6 = random.Random(9); CASCOTE = [(R6.uniform(-.4, .4), R6.uniform(-.5, .5), R6.uniform(.3, 1.5), R6.uniform(.08, .17), R6.uniform(0, 6)) for _ in range(12)]
+def ANIM_pilar():
+    for f in range(6): pilar(BASE, tieso=1, ojos=[0, 0, 0, 0, .35, .35][f]); yield 'oculto', f
+    for f in range(4):  # despierta: se sacude, se agacha y saca los puños
+        pilar(BASE @ G(.07 * (-1) ** f, 0, 0) @ S(1 + .05 * f, 1 + .05 * f, 1), [.2, .05, -.12, .05][f], [.5, 1, 1, 1.2][f], [0, 0, .5, .8][f], br=([-.4, 0, .5, .8][f],) * 2, sep=[.05, .03, 0, .05][f]); yield 'sale', f
+    for f in range(6):  # 0-2 en el aire, 3-5 cae y se aplasta
+        a = f < 3; pilar(BASE @ G(0, [.05, .1, .12, .04, 0, 0][f], 0) @ S(*[(1, 1, 1), (.96, .96, 1.05), (1, 1, 1), (1.1, 1.1, .86), (1.05, 1.05, .94), (1, 1, 1)][f]), sep=[.03, .06, .04, 0, 0, 0][f], pie=[(-.1, .1), (-.16, .16), (.05, .1), (0, 0), (0, 0), (0, 0)][f], br=([.3, .7, .6, -.3, -.1, 0][f],) * 2); yield 'anda', f
+    for f in range(4): pilar(BASE @ T(-.02 * f, 0, 0), [.05, .1, .12, .12][f], 1.3, [.5, .8, 1, 1][f], [.4, .7, 1, 1.25][f], br=(-.4, -.4), cab=(0, -.12 - .05 * f), sep=.02 * f); yield 'prepara', f
+    for f in range(4): k = [1, .6, .3, 0][f]; pilar(BASE @ T(.06 * k, 0, 0) @ S(1 + .08 * k, 1 + .08 * k, 1 - .1 * k), 0, 1, 1.1 * k + .1, br=(.4 * k, .4 * k), cab=(0, .22 * k)); yield 'golpe', f
+    for f in range(6):  # se desarma: los tambores ruedan y la cabeza queda en el piso
+        t = f / 5; e = sua(t)
+        if f == 0: pilar(BASE @ G(0, -.12, 0), ojos=.4, boca=.6, sep=.08, br=(.9, .9)); yield 'muere', f; continue
+        for i, (dx, dy, gi) in enumerate(((-.5, -.42, 1.57), (.12, .56, 1.5))): z = max(.29, .3 + i * .42 - 1.2 * t * t + .2 * t); pon(TAMBOR, BASE @ T(dx * e, dy * e, z) @ G(gi * e * (1 if i else -1), 0, .6 + i) @ T(0, 0, -.2), 'talla', 4 + i)
+        z = max(.02, 1.15 - 1.5 * t * t); cabezal(BASE @ T(.34 * e, -.05 * e, z + .2 * e) @ G(-.5 * e, .3 * e, .2 * e) @ S(.95), 0, 0)
+        for i, (x, y, z, r, a_) in enumerate(CASCOTE): pon(ESQ, BASE @ T(x * (1 + 1.1 * e), y * (1 + .8 * e), max(r * .5, z + 1.1 * t - 3 * t * t)) @ G(a_ + 3 * t, a_, 0) @ S(r, r * .9, r * .8), 'talla' if i % 4 else 'bronce', 30 + i)
+        yield 'muere', f
+PLUMA = [(0, .1), (.2, .36), (.52, .6), (.92, .66), (.8, .5), (.98, .42), (.82, .3), (.92, .18), (.72, .1), (.74, -.02), (.5, -.02), (.42, -.14), (.24, -.1), (0, -.12)]; ALAP = placa(PLUMA, -.03, .03); ALAP2 = placa([(-y, z) for y, z in PLUMA][::-1], -.03, .03)
+PLUMON = [(y * .62, z * .6 + .02) for y, z in PLUMA]; ALAC = placa(PLUMON, .02, .07); ALAC2 = placa([(-y, z) for y, z in PLUMON][::-1], .02, .07)
+AURO = torno([(.5, -.03), (.58, -.03), (.6, 0), (.58, .03), (.5, .03), (.48, 0), (.5, -.03)])
+def ojo(M, ala=0, atras=0, parp=1, luz=0, aro=1, giro=0, mira=0, pup=1):
+    for s, me, me2 in ((1, ALAP, ALAC), (-1, ALAP2, ALAC2)):
+        A_ = M @ T(-.12, s * .26, .06) @ G(s * ala, 0, -s * atras); pon(me, A_ @ S(1, 1, 1.05), 'pluma', 1 + (s > 0)); pon(me2, A_ @ S(1, .7, .8), 'vAmbar', 3 + (s > 0))
+        pon(me, M @ T(-.1, s * .2, -.1) @ G(s * (-.75 - ala * .6), 0, -s * atras) @ S(1, .6, .62), 'pluma', 5 + (s > 0))
+    esf(M, (0, 0, 0), (.38, .4, .4), 'pluma', 7); E = M @ G(0, mira, 0)
+    esf(E, (.2, 0, -.02), (.26, .29, .29), 'vClaro' if luz else 'iris', 8); esf(E, (.4, 0, -.02), (.1, .1 * pup, .2), 'negro', 9); esf(E, (.46, -.09, .1), .055, 'vClaro', 10)
+    esf(M, (0, 0, .12 + .2 * parp), (.38, .4, .15), 'bronce', 11); esf(M, (0, 0, -.22 - .15 * parp), (.33, .35, .08), 'bronce', 12)
+    for i in range(3): palo(M, (.2, (i - 1) * .22, .36 + .14 * parp), (.3, (i - 1) * .36, .52 + .14 * parp), .035, 'bronce', 13, CONO)
+    if aro:
+        H_ = M @ T(-.12, 0, .68 - .6 * (aro - 1)) @ G(.12, -.35 - 1.1 * max(0, aro - 1), 0) @ S(.66 * aro); pon(AURO, H_, 'vClaro' if luz > 1 else 'brillo', 15)
+        for i in range(8): a = giro + i * TAU / 8; palo(H_, (math.cos(a) * .6, math.sin(a) * .6, 0), (math.cos(a) * .82, math.sin(a) * .82, 0), .06, 'brillo', 16, CONO)
+R7 = random.Random(3); PLUMAS = [(R7.uniform(-.5, .5), R7.uniform(-.9, .9), R7.uniform(.5, 1.2), R7.uniform(0, 6), R7.uniform(.5, 1)) for _ in range(9)]
+def ANIM_ojo():
+    F = BASE @ T(0, 0, .92)
+    for f in range(6): a = ol(f, 6); ojo(F @ T(0, 0, -.07 * a), .42 * a + .05, .1, 1 if f != 4 else .2, giro=f * .13, mira=.05 * a); yield 'quieto', f
+    for f in range(4): ojo(F @ T(-.02, 0, .03 * (f % 2)), .55, .05, 1.15, 1 + f % 2, 1.1 + .14 * f, f * .35, pup=.5); yield 'prepara', f
+    for f in range(4): k = [.3, .7, 1, 1][f]; ojo(F @ T(-.14 * k, 0, .12 * k) @ G(0, -.25 * k, 0), .75 * k, .7 * k, 1 - .5 * k, giro=f * .3, mira=.2 * k); yield 'pliega', f
+    for f in range(4): ojo(F @ T(.06, 0, -.22) @ G(0, -.1, 0) @ S(1.1, .94, .94), .1 + .12 * (f % 2), .85, 1.25, 0, .9, f * .4, pup=.6); yield 'golpe', f
+    for f in range(6):
+        t = f / 5; z = max(.2, .92 - 1.1 * t * t)
+        if f < 2: ojo(BASE @ T(0, 0, z) @ G(.2 * f, -.3, 0), -.5, .2, -.1, aro=0)
+        else: esf(BASE, (0, 0, z), (.32, .34, .24), 'pluma', 7); esf(BASE, (.14, 0, z + .04), (.22, .3, .22), 'bronce', 8)
+        pon(AURO, BASE @ T(-.1 + .3 * t, .5 * t, max(.05, 1.5 - 1.6 * t * t)) @ G(.2 * (1 - t), 1.2 * t * (1 - t), 0) @ S(.62), 'brillo', 15)
+        for i, (x, y, zz, a, r) in enumerate(PLUMAS):
+            if f: esf(BASE @ T(x * (1 + .5 * t) + .05 * ol(f, 3, a), y * (1 + .35 * t), max(.04, zz + .4 * t - 1.35 * t)) @ G(a * (1 - t), .6 * (1 - t), a), (0, 0, 0), (.26 * r, .1 * r, .03), 'pluma', 20 + i)
+        yield 'muere', f
 for n, f in globals()['ANIM_' + QUIEN]():
     if os.environ.get('SOLO') and n not in os.environ['SOLO'].split(','):
         for o, *_ in obs: bpy.data.objects.remove(o)

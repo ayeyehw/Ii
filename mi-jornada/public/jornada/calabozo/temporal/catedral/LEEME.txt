@@ -1,3 +1,6 @@
+ACTUALIZACIÓN: los dibujos de esta carpeta YA NO SE USAN. La Catedral tiene arte propio en ../../catedral
+(se hace con art/catedral y art/enemigos). Del prototipo solo siguen en uso las voces de Kiki, voz-1.mp3 a voz-10.mp3.
+
 ARTE TEMPORAL DE LA CATEDRAL (prototipo, solo para uso privado)
 Todo sale de una sola familia de hojas para que la mazmorra no mezcle estilos.
 Viene de hojas de sprites de otro juego y NO se puede publicar ni vender.
