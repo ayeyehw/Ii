@@ -5,6 +5,7 @@ import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=24';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
+import {NOMBRE_HERR, TXT_HERR} from './plaza-herramientas.mjs';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
 import {MUESTRAS} from './casa/mochila.js?v=2';
 import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=6';
@@ -36,6 +37,8 @@ function sync() {
   for (const it of CTX.S.bag || []) { const v = view(it); if (it.lugar === 'mochila') BAG.push(v); else if (it.lugar?.startsWith('equipo:')) EQ[it.lugar.slice(7)] = v; }
   // los cristales callados se cuentan aparte (no ocupan casilla), pero se ven en la mochila con los materiales
   if (CTX.S.cristales > 0) BAG.push({uid: 'cristales', tplId: 'cristal', cristal: true, cat: 'material', name: 'Cristal callado', n: CTX.S.cristales, q: 3, tipo: 'Material'});
+  // el pico y el hacha: no ocupan casilla, pero se ven aquí y se ponen o se sacan de la barra de abajo
+  for (const k of ['hacha', 'pico']) { const nv = CTX.S.herr?.[k] || 0; BAG.unshift({uid: 'herr-' + k, herr: k, nivel: nv, cat: 'equipo', name: NOMBRE_HERR[k][nv], tipo: 'Herramienta', q: Math.min(5, nv), txt: TXT_HERR[k][nv]}); }
   if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || peces().find((x) => x.uid === sel.uid) || null;
 }
 // Los peces (espíritus del estanque) van aparte: se guardan solos al pescarlos y se venden a La del velo.
@@ -93,7 +96,8 @@ function spr(name, x, y, {flipX = false, alpha = 1} = {}) {
 function icon(item, x, y, {alpha = 1, gray = false} = {}) { // 16x16 centrado en (x,y)
   ctx.globalAlpha = alpha;
   if (gray) ctx.filter = 'grayscale(1) brightness(.55) sepia(.6)';
-  if (item.icon && art.objMap[item.icon]) { // las armas de 32 px se dibujan a la mitad para caber en la casilla de 16
+  if (item.herr) { const im = CTX.herrImg; if (im?.naturalWidth) { const q = 17; ctx.drawImage(im, item.nivel * 26, item.herr === 'hacha' ? 26 : 0, 26, 26, X(x) - q * U / 2, Y(y) - q * U / 2, q * U, q * U); } }
+  else if (item.icon && art.objMap[item.icon]) { // las armas de 32 px se dibujan a la mitad para caber en la casilla de 16
     const [sx, sy, w, h] = art.objMap[item.icon], k = Math.max(w, h) > 20 ? 0.5 : 1;
     ctx.drawImage(art.obj, sx, sy, w, h, Math.round(X(x) - w * U * k / 2), Math.round(Y(y) - h * U * k / 2), Math.round(w * U * k), Math.round(h * U * k));
     if (item.fo) brilloForja(item.fo, X(x), Y(y));
@@ -176,7 +180,7 @@ function draw() {
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const item = list[r * cols + q]; slot(item, 17 + q * 22, 22 + r * 22, {onTap: () => pick(item || null)}); }
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
   text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
-  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
+  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal && !i.herr).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
   // página derecha: personaje con su equipo
   const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();
@@ -200,6 +204,7 @@ function draw() {
 function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni el detalle del set (pantallas bajas)
   if (i.pez) return pezLines(i);
   if (i.cristal) return [{t: i.name, color: QC[3], size: 9, weight: 700}, {t: 'Material', right: 'x' + i.n}, {t: 'Lo pide Remache en su taller y Bruni para forjar.', color: TEAL, wrap: true}, {t: 'Se pica en las vetas de cristal de las Tierras.', color: INK2, size: 7, wrap: true, gap: 3}];
+  if (i.herr) return [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: 'Herramienta'}, {t: i.herr === 'pico' ? 'Para picar las vetas de las Tierras.' : 'Para talar los árboles viejos de las Tierras.', color: TEAL, wrap: true}, {t: '“' + i.txt + '”', color: '#9a6a3a', wrap: true, gap: 3}];
   const L = [];
   const add = (t, o = {}) => L.push({t, ...o});
   add(i.name, {color: QC[i.q], size: 9, weight: 700});
@@ -253,17 +258,19 @@ function drawTip() {
     const id = sel.id;
     acts.push([sel.mano ? 'Guardar' : 'Sostener', () => act({t: 'pesca', a: 'sostener', id: sel.mano ? null : id}), true]);
     acts.push(confirma === sel.uid ? ['¿Seguro? Sí', () => { confirma = null; act({t: 'pesca', a: 'devolver', id}); }, true, 'Al agua'] : ['Al agua', () => { confirma = sel.uid; draw(); }, false, '¿Seguro? Sí']);
-  } else if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
+  } else if (sel.herr) { if (CTX.S.mano !== sel.herr) acts.push(['En la mano', () => { CTX.usarHerr?.(sel.herr); draw(); }, true]); }
+  else if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
   else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
   else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
+  { const k = sel.herr || (sel.tplId && CTX.rapido?.(sel.tplId) ? sel.tplId : null); if (k) acts.push([CTX.enBarra?.(k) ? 'Sacar de la barra' : 'A la barra', () => { CTX.alternarBarra?.(k); draw(); }, !!sel.herr]); }
   // Desmontar: lo deshaces por monedas. Lo bueno (raro o mejor), lo puesto en otra casilla o un montón entero piden un segundo toque.
-  if (!sel.pez && !sel.cristal && !worn && !sel.unico && sel.precio > 0) {
+  if (!sel.pez && !sel.cristal && !sel.herr && !worn && !sel.unico && sel.precio > 0) {
     const pide = (key, label, fn) => acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; fn(); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); // mismo ancho: el segundo toque cae en el mismo lugar
     const uno = () => act({t: 'desmontar', uid: sel.uid});
     if ((sel.q || 1) >= 3) pide(sel.uid, `Desmontar +${sel.precio}`, uno); else acts.push([`Desmontar +${sel.precio}`, uno]);
     if (sel.n > 1) pide(sel.uid + ':todo', `Todo +${sel.precio * sel.n}`, () => act({t: 'desmontar', uid: sel.uid, todo: true}));
   }
-  if (!sel.pez && !sel.cristal && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
+  if (!sel.pez && !sel.cristal && !sel.herr && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
   for (const [label, fn, main, otro] of acts) { const bw = Math.ceil(Math.max(ctx.measureText(label).width, otro ? ctx.measureText(otro).width : 0) / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
@@ -294,8 +301,8 @@ function pick(item, key = null) {
 }
 // El servidor decide; el cuaderno se redibuja cuando llega el 'me' con la mochila nueva.
 function act(msg) { CTX.send(msg); sel = null; confirma = null; draw(); }
-function equip(item, key) { act({t: 'equip', uid: item.uid, slot: key}); }
-function unequip(item) { if (BAG.length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
+function equip(item, key) { if (item.herr) { CTX.usarHerr?.(item.herr); draw(); return; } act({t: 'equip', uid: item.uid, slot: key}); }
+function unequip(item) { if (BAG.filter((i) => !i.cristal && !i.herr).length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
 function note(msg) { CTX?.toast?.(msg); }
 
 function onDown(e) {

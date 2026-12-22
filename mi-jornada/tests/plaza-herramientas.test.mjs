@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as core from '../lib/plaza-core.mjs';
-import {rollItem, addItem} from '../lib/plaza-items.mjs';
+import {rollItem, addItem, bagOf} from '../lib/plaza-items.mjs';
 import {golpeHerr, siguienteHerr, herrDe, RECETAS_HERR, NIVELES_HERR, DANO_HERR, PODER_VETA} from '../lib/plaza-herramientas.mjs';
 import {RECURSOS_TIERRAS} from '../lib/plaza-tierras.mjs';
 
@@ -42,11 +42,32 @@ test('con pico de cobre la plata no cede; con el de hierro sí, y los demás ven
   const {room, p, f} = entrar(); let now = T0 + 200; core.tick(room, now);
   const n = RECURSOS_TIERRAS.find((r) => r.k === 'recPlata'), c = room.cosas.get(n.id);
   p.x = n.x + 10; p.y = n.y; room.sombras.clear(); f.picos = 1; c.f0 = 0;
-  const pega = () => { const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now); now += 700; return out.find((o) => o.msg.t === 'hit').msg; };
+  const pega = () => { const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI, h: 'pico'}, now); now += 700; return out.find((o) => o.msg.t === 'hit').msg; };
   let m = pega(); let h = m.hits.find((x) => x.id === n.id);
   assert.equal(h.dura, 2); assert.equal(c.hp, c.max); assert.deepEqual(m.hr, ['pico', 1]);
   f.picos = 2; const antes = c.hp; m = pega(); h = m.hits.find((x) => x.id === n.id);
   assert.ok(!h.dura); assert.ok(antes - c.hp === 2 || antes - c.hp === 4, 'pega 2 (o 4 si fue justo): ' + (antes - c.hp)); assert.deepEqual(m.hr, ['pico', 2]);
+});
+
+test('un arma no pica: hay que tener la herramienta que corresponde en la mano', () => {
+  const {room, p, f} = entrar(); let now = T0 + 200; core.tick(room, now); f.picos = 5; f.hachas = 5;
+  const con = (k, h) => { const n = RECURSOS_TIERRAS.find((r) => r.k === k), c = room.cosas.get(n.id), hp = c.hp; p.x = n.x + 10; p.y = n.y; room.sombras.clear(); now += 700;
+    const m = core.handle(room, 'c1', {t: 'hit', a: Math.PI, ...(h ? {h} : {})}, now).find((o) => o.msg.t === 'hit').msg; return [hp - (room.cosas.get(n.id)?.hp ?? 0), m.hits.find((x) => x.id === n.id), m]; };
+  let [d, h] = con('recCobre'); assert.equal(d, 0, 'con el arma no baja'); assert.equal(h.mal, 'pico');
+  [d, h] = con('recCobre', 'hacha'); assert.equal(d, 0); assert.equal(h.mal, 'pico');
+  [d, h] = con('recArbol', 'pico'); assert.equal(d, 0); assert.equal(h.mal, 'hacha');
+  let m; [d, h, m] = con('recArbol', 'hacha'); assert.ok(d >= 4); assert.deepEqual(m.hr, ['hacha', 5]);
+  [d] = con('recCobre', 'pico'); assert.ok(d >= 4);
+});
+test('los golpes con la herramienta tienen su ritmo', () => {
+  const {room} = entrar(); const now = T0 + 5000, g = (t) => core.handle(room, 'c1', {t: 'hit', a: 0, h: 'pico'}, t).some((o) => o.msg.t === 'hit');
+  assert.ok(g(now)); assert.ok(!g(now + 200)); assert.ok(g(now + 460));
+});
+test('una forja Rara del pico guarda 3 del mineral principal', () => {
+  const {room, f} = entrar(); const now = T0 + 1000, dar = (tpl, n) => { const it = rollItem(tpl, {now}); it.n = n; assert.ok(addItem(room, 'o1', it)); };
+  dar('cobre', 8); dar('madera', 3); core.handle(room, 'c1', {t: 'herr', tipo: 'pico', cal: 2}, now);
+  const hay = (k) => [...bagOf(room, 'o1').values()].filter((o) => o.tpl === k).reduce((a, b) => a + b.n, 0);
+  assert.equal(f.picos, 1); assert.equal(hay('cobre'), 3); assert.equal(hay('madera'), 0);
 });
 
 // ---------- armas propias (art/armas/propias.py) ----------

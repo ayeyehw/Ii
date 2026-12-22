@@ -659,7 +659,7 @@ test('veta: golpe justo vale doble y suelta más; a destiempo se triza y suelta 
   const n = RECURSOS_TIERRAS.find((r) => r.k === 'recCobre'), c = room.cosas.get(n.id), P = cicloVeta('recCobre');
   assert.ok(c && c.f0 !== undefined);
   p.x = n.x + 10; p.y = n.y; room.sombras.clear();
-  const golpe = (fase) => { c.f0 = ((fase - now) % P + P) % P; const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now); now += 700; return out.find((o) => o.msg.t === 'hit')?.msg.hits.find((h) => h.id === n.id); };
+  const golpe = (fase) => { c.f0 = ((fase - now) % P + P) % P; const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI, h: 'pico'}, now); now += 700; return out.find((o) => o.msg.t === 'hit')?.msg.hits.find((h) => h.id === n.id); };
   c.hp = c.max = 50; const h1 = golpe(P * LUZ_CORRE / 2); assert.equal(h1.justo, 1); const d1 = 50 - c.hp;
   const antes = c.hp, h2 = golpe(P * LUZ_CORRE * 0.1); assert.ok(!h2.justo && !h2.triz); assert.equal(d1, 2 * (antes - c.hp), 'el justo hace el doble');
   for (let i = 1; i <= 4; i++) assert.equal(golpe(P * 0.95).triz, Math.min(3, i));

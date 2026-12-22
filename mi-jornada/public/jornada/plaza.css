@@ -390,3 +390,19 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 @media (max-height:500px){.hud .xp{bottom:6px}}
 /* El botoncito de la mascota (arriba a la derecha): su cara, que se mueve como ella. Guardada en casa queda en sombra. */
 #mascBtn canvas{width:80%;height:80%;image-rendering:pixelated}
+/* la barra de abajo: nueve casillas que se ordenan arrastrando; la que está en la mano, con marco claro y un poco levantada */
+.slot{touch-action:none}.slot .num{position:absolute;left:4px;top:2px;font:normal 10px/1 Pixelify,monospace;color:rgba(236,229,216,.6);pointer-events:none}
+.hud .px-btn.slot.mano{transform:translateY(-3px);filter:brightness(1.2)}
+.hud .slot canvas.herr-ico{width:84%;height:84%;image-rendering:pixelated}
+.slot.dest{filter:brightness(1.6)}body.barra-mueve .slot.empty{display:grid;opacity:.75}
+.slot.empty{pointer-events:none}
+.fantasma{position:fixed;left:0;top:0;width:40px;height:40px;z-index:60;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
+@media(pointer:coarse){.slot .num{display:none}}
+@media(hover:hover) and (pointer:fine) and (min-width:900px){.slot.empty{display:grid;opacity:.45}}
+/* picos y hachas en la hoja de Bruni */
+.her-tit{list-style:none;font-weight:700;color:#8a6a52;padding:6px 4px 2px;font-size:15px}
+.herr-tira{display:flex;gap:2px;margin-top:3px}.herr-tira canvas{width:26px;height:26px;image-rendering:pixelated}
+.herr-tira .sig{filter:drop-shadow(0 0 2px #f7c548)}.herr-tira .no{filter:brightness(0);opacity:.28}
+.her-btn.falta{opacity:.6}
+#herrero .fila-herr .herr-tira{flex-direction:row;gap:calc(var(--u)*.6)}#herrero .fila-herr .herr-tira canvas:not(.pxfondo){width:calc(var(--u)*7);height:calc(var(--u)*7)}
+#herrero .her-tit{font-size:calc(var(--u)*4);padding:calc(var(--u)*1) calc(var(--u)*2) 0}
