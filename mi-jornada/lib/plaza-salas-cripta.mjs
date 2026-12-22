@@ -1,0 +1,55 @@
+// Salas de la Cripta hechas a mano: cada una es una pelea con su propia idea, sus lugares y sus oleadas.
+// Reglas puras: con la misma semilla todos arman lo mismo. Todo va en la grilla de 16 de la sala de siempre (384×224).
+import {azar} from './plaza-salas.mjs';
+
+const bra = (x, y, f = 0) => ({tipo: 'brasero', x, y, f}), sar = (x, y) => ({tipo: 'sarcofago', x, y, f: 0});
+const tablas = []; for (let y = 112; y <= 160; y += 16) for (let x = 128; x <= 240; x += 16) tablas.push([x, y]);
+// e: [monstruo, x, y, oleada]. Las oleadas entran cuando casi no queda nadie de la anterior.
+export const SALAS_CRIPTA = {
+  puentes: {nom: 'Dos puentes', // cuatro hoyos dejan una isla al medio y un solo paso a cada lado
+    hoyos: [[112, 64, 32, 48], [112, 160, 32, 48], [240, 64, 32, 48], [240, 160, 32, 48]], deco: [bra(152, 60), bra(216, 60, 2)], jarrones: [[44, 76], [60, 196], [340, 80], [326, 72]],
+    e: [['G', 192, 146, 1], ['c', 62, 104, 1], ['c', 322, 182, 1], ['z', 90, 136, 2], ['z', 294, 136, 2], ['r', 74, 156, 2], ['r', 310, 112, 2]]},
+  duermen: {nom: 'Los que duermen', // ocho sarcófagos: cada oleada sale de adentro y al final despierta el bruto
+    deco: [sar(48, 70), sar(112, 70), sar(224, 70), sar(288, 70), sar(48, 150), sar(112, 150), sar(224, 150), sar(288, 150)], jarrones: [[176, 72], [208, 72]],
+    e: [['z', 72, 118, 1], ['z', 312, 118, 1], ['z', 136, 198, 1], ['z', 248, 198, 2], ['z', 136, 118, 2], ['r', 312, 198, 2], ['z', 72, 198, 2], ['G', 192, 120, 3], ['z', 248, 118, 3]]},
+  podrido: {nom: 'Piso podrido', // las tablas del centro se caen donde las pisas; si hay un enemigo encima, le duele
+    grietas: tablas, pilares: [[96, 96], [288, 96], [96, 190], [288, 190]], jarrones: [[140, 200], [246, 200], [48, 74], [336, 74]],
+    e: [['G', 192, 140, 1], ['z', 150, 126, 1], ['z', 234, 126, 1], ['m', 70, 150, 2], ['r', 326, 150, 2], ['r', 326, 116, 2], ['z', 70, 112, 2]]},
+  bodega: {nom: 'La bodega', // jarrones, cajas y seis barriles que se encienden entre ellos
+    jarrones: [[44, 76], [58, 74], [74, 78], [50, 90, 'caja'], [104, 92, 'barril'], [286, 92, 'barril'], [340, 76], [326, 72], [310, 76, 'caja'], [336, 90], [44, 196], [60, 198, 'caja'], [76, 196], [108, 176, 'barril'], [276, 176, 'barril'], [340, 196], [324, 198], [308, 194, 'caja'], [143, 102, 'barril'], [238, 164, 'barril']],
+    e: [['z', 172, 92, 1], ['z', 254, 104, 1], ['z', 90, 140, 1], ['k', 192, 140, 1], ['z', 130, 190, 2], ['z', 254, 190, 2], ['k', 60, 130, 2], ['k', 326, 130, 2], ['z', 300, 150, 2]]},
+  ritual: {nom: 'El ritual', elite: true, // el invocador llama zombis desde el altar: hay que entrar por los lados
+    hoyos: [[80, 80, 32, 32], [272, 80, 32, 32], [80, 160, 32, 32], [272, 160, 32, 32]], muros: [[144, 96, 96, 16], [144, 160, 96, 16]], deco: [bra(128, 80), bra(240, 80, 1), bra(128, 152, 2), bra(240, 152, 3)], jarrones: [[48, 74], [336, 74]],
+    e: [['v', 192, 142, 1], ['z', 60, 120, 1], ['z', 324, 120, 1], ['z', 150, 200, 1], ['z', 234, 200, 1], ['G', 192, 86, 2], ['r', 60, 150, 2], ['r', 324, 150, 2]]},
+};
+const CAJA = {sarcofago: [3, 14, 42, 16], brasero: [3, 22, 10, 8]}, ANCHO = {sarcofago: 48, brasero: 16};
+const cajaDe = (q) => { const [dx, dy, w, h] = CAJA[q.tipo]; return [q.x + dx, q.y + dy, w, h]; };
+
+// Convierte una sala del mapa en la sala k. flip: la misma, vista en un espejo.
+export function ponerSala(s, k, {flip = false, piso = 4} = {}) {
+  const P = SALAS_CRIPTA[k], fx = (x) => (flip ? 384 - x : x), rect = ([x, y, w, h]) => [flip ? 384 - x - w : x, y, w, h];
+  for (const c of ['hoyos', 'muros', 'grietas', 'pinchos', 'troneras']) delete s[c];
+  s.hecha = k; s.pilares = (P.pilares || []).map(([x, y]) => [fx(x), y]);
+  if (P.hoyos) s.hoyos = P.hoyos.map(rect);
+  if (P.muros) s.muros = P.muros.map(rect);
+  if (P.grietas) { s.grietas = P.grietas.map(([x, y]) => [flip ? 368 - x : x, y]); s.podrido = true; }
+  s.jarrones = P.jarrones.map(([x, y, t = 'jarron']) => [fx(x), y, t]);
+  s.deco = (P.deco || []).map((q) => { const o = {...q, x: flip ? 384 - q.x - ANCHO[q.tipo] : q.x}; return {...o, caja: cajaDe(o)}; });
+  // en el primer piso todavía no hay brutos ni tanta gente; más abajo, los que sobran del grupo de siempre entran por las puertas
+  const antes = s.monstruos, e = P.e.map(([m, x, y, o]) => [m === 'G' && piso === 1 && !P.elite ? 'm' : m, fx(x), y, o]);
+  if (piso === 1) while (e.length > Math.max(7, antes.length)) e.splice(e.findLastIndex(([m]) => m === 'z'), 1);
+  s.lugares = e.map(([, x, y, ola]) => ({x, y, ola}));
+  s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length)];
+  return s;
+}
+// Dos por piso: en los cuatro pisos cada sala sale dos veces, la segunda en espejo y nunca en el mismo piso.
+export function salasCripta(m, base, n) {
+  const r = azar(((base >>> 0) * 83 + 2311) >>> 0), ks = Object.keys(SALAS_CRIPTA).filter((k) => !SALAS_CRIPTA[k].elite);
+  for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; }
+  const peleas = m.salas.filter((s) => s.tipo === 'pelea').sort((a, b) => a.dist - b.dist || a.id - b.id), portal = m.salas.find((s) => s.tipo === 'portal');
+  const van = [...peleas, ...(portal ? [portal] : [])].slice(0, 2), hoy = [[ks[n - 1], false], [ks[(n + 1) % 4], true]];
+  if (van[1]?.tipo === 'portal' && hoy[1][0] === 'podrido') hoy.reverse(); // el portal se abre al centro: ahí no pueden faltar las tablas
+  van.forEach((s, i) => ponerSala(s, hoy[i][0], {flip: hoy[i][1], piso: n}));
+  const e = m.salas.find((s) => s.tipo === 'elite'); if (e) ponerSala(e, 'ritual', {flip: r() < 0.5, piso: n});
+  return m;
+}
