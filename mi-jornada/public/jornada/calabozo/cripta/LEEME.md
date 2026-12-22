@@ -8,3 +8,5 @@
 | luciernagas.png | PVFX Foundry, de Pixel VFX Studio (ambient/fireflies, lit, cuadros de 96x64) | CC0 1.0 |
 
 Créditos sugeridos: SubtleCorpse, TinyPixelDev, PVFX Foundry.
+
+La hiedra, los pilares, los hoyos, los pinchos y el muro rajado de la Cripta ya no salen de aquí: son dibujo propio, en `../piezas.png` (código en `calabozo-piezas.js`). `enredaderas.png` la sigue usando `scripts/tierras-suelo.mjs`.
