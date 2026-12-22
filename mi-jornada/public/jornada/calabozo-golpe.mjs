@@ -64,7 +64,7 @@ const ESTILOS = {Estoque: 'estoque', Sable: 'sable', Filo: 'filo', Montante: 'pe
 export const estiloGolpe = (nombre = '') => ESTILOS[String(nombre).split(' ')[0]] || null;
 // peso de cada estilo: [cuánto tarda entre golpes, cuánto pega]. Lo rápido pega menos; lo pesado tarda y pega más.
 // en el calabozo la espada y la lanza pegan algo más (en la plaza el daño va en corazones enteros)
-export const DANO_MAZ = {espada: 1.15, lanza: 1.3};
+export const DANO_MAZ = {espada: 1.15, lanza: 1.3, hacha: 1.2};
 export const PESO = {estoque: [0.75, 0.72], filo: [0.88, 0.86], pesada: [1.45, 1.6]};
 // anillo: el giro completo (sable en su tercer golpe, hachas)
 export function dibujarAnillo(ctx, {x, y, k, R = 34, sc = 2, borde = '#ffd6e4'}) {
