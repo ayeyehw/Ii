@@ -90,6 +90,15 @@ export function fogonazo(x, y, a, fam, q, t, vel = 0, alcance = 0) {
   const n = filaTiro(fam, q), [bx, by, m] = bocaDe(n, a); fx.push({k: 'fogonazo', x: x + bx, y: y + by, a, n, t0: t, dur: n === 4 ? 340 : n === 2 ? 210 : 170});
   if (n === 3 && vel) fx.push({k: 'rastro', x: x + bx, y: y + by, x1: x + Math.cos(a) * alcance, y1: y + Math.sin(a) * alcance, a, t0: t, v: vel, largo: alcance - m, dur: alcance / vel * 1000 + 260});
 }
+// La especial de cada arma: el dibujo del suelo alrededor de quien la suelta (x, y: sus pies) y, en el fusil, el gran rayo de `largo` px
+export function ulti(x, y, a, fam, q, t, largo = 0) {
+  const n = filaTiro(fam, q); fx.push({k: 'ulti', x, y, n, t0: t, dur: 640});
+  if (n === 3 && largo) { const [bx, by, m] = bocaDe(n, a); fogonazo(x, y - 9, a, fam, q, t); fx.push({k: 'rayo', x: x + bx, y: y - 9 + by, a, n, t0: t, largo: largo - m, dur: 560}); }
+}
+// Lo que va en el suelo, debajo de los personajes
+export function dibujarSuelo(ctx, t, SX, SY, z) {
+  if (lista(HOJA)) for (const f of fx) { const k = (t - f.t0) / f.dur; if (f.k === 'ulti' && k >= 0 && k < 1) cuadro(ctx, Math.floor(k * 8), 15 + f.n, 32, SX(f.x), SY(f.y), 0, z); }
+}
 // leve: la bala se apagó sola, sin pegarle a nadie
 export function impacto(x, y, a, fam, q, t, leve = false) { const n = filaTiro(fam, q); fx.push({k: 'impacto', x, y, a: n === 4 ? 0 : a, n, t0: leve && n !== 4 ? t - 110 : t, dur: n === 4 ? 560 : 270}); }
 // el Tajo del Glaciar: x, y el pie de quien lo suelta; picos: dónde revientan los picos de hielo
@@ -108,7 +117,7 @@ export const vivos = () => fx.length > 0;
 // De noche los disparos alumbran: glow(x, y, radio, 'r,g,b', fuerza) es el del mapa de luz de la plaza; balas: [[x, y, fam, q]...]
 const LUZ = ['90,230,220', '255,190,90', '255,90,100', '200,130,255', '255,150,60'];
 export function luces(glow, t, fuerza, balas) {
-  for (const f of fx) { const k = (t - f.t0) / f.dur; if (k < 0 || k > 1 || (f.k !== 'fogonazo' && f.k !== 'impacto')) continue; const R = f.n === 4 ? (f.k === 'impacto' ? 60 : 40) : f.n >= 2 ? 32 : 24; glow(f.x, f.y + 6, R, LUZ[f.n], 0.85 * fuerza * (1 - k)); }
+  for (const f of fx) { const k = (t - f.t0) / f.dur; if (k >= 0 && k <= 1 && f.k === 'ulti') glow(f.x, f.y, 44, LUZ[f.n], 0.8 * fuerza * (1 - k)); if (k >= 0 && k <= 1 && f.k === 'rayo') for (let s = 20; s < f.largo; s += 34) glow(f.x + Math.cos(f.a) * s, f.y + Math.sin(f.a) * s + 6, 34, LUZ[3], 0.7 * fuerza * (1 - k)); if (k < 0 || k > 1 || (f.k !== 'fogonazo' && f.k !== 'impacto')) continue; const R = f.n === 4 ? (f.k === 'impacto' ? 60 : 40) : f.n >= 2 ? 32 : 24; glow(f.x, f.y + 6, R, LUZ[f.n], 0.85 * fuerza * (1 - k)); }
   for (const [x, y, fam, q] of balas) { const n = filaTiro(fam, q); glow(x, y + 4, n === 4 ? 22 : 15, LUZ[n], 0.5 * fuerza); }
 }
 // la media luna de escarcha: en coordenadas giradas, un arco grueso que mira hacia adelante
@@ -149,6 +158,13 @@ export function dibujarFx(ctx, t, SX, SY, z) {
     if (e < 0) continue;
     const k = e / f.dur;
     if (f.k === 'fogonazo' || f.k === 'impacto') { if (lista(HOJA)) { const b = f.k === 'fogonazo'; cuadro(ctx, Math.floor(k * (b ? 5 : f.n === 4 ? 8 : 6)), f.n * 3 + (b ? 1 : 2), b ? 22 : 32, SX(f.x), SY(f.y), f.a, z); }
+    } else if (f.k === 'rayo') { // tramos de 64 que calzan entre sí y la punta deshilachada
+      if (!lista(HOJA)) continue;
+      const col = Math.floor(k * 8), fin = Math.max(0, f.largo - 48);
+      ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(SX(f.x)), Math.round(SY(f.y))); ctx.rotate(f.a);
+      for (let s = 0; s < 12; s++) { const h = Math.round(FH * (0.3 + 0.7 * Math.sqrt(s / 12)) / 2) * 2; ctx.drawImage(HOJA, col * FW + s, 20 * FH, 1, FH, s * z, -h / 2 * z, z + 0.5, h * z); } // sale angosto de la boca y se abre
+      for (let s = 12; s < fin; s += FW) { const w = Math.min(FW, fin - s); ctx.drawImage(HOJA, col * FW, 20 * FH, w, FH, s * z, -FH / 2 * z, w * z + 1, FH * z); }
+      ctx.drawImage(HOJA, col * FW, 21 * FH, FW, FH, fin * z, -FH / 2 * z, FW * z, FH * z); ctx.restore();
     } else if (f.k === 'rastro') { // la grieta queda abierta un momento por donde pasó el rayo y se cierra sola
       const d = Math.min(f.largo, e / 1000 * f.v), dx = (f.x1 - f.x) / f.largo, dy = (f.y1 - f.y) / f.largo, sem = Math.floor(e / 60);
       for (let s = 0; s < d; s++) {

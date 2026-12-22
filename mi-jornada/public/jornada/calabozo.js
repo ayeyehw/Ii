@@ -911,7 +911,7 @@ export function iniciarCalabozo(dep) {
   function especialYa() {
     if (!vivo() || eleccion || espN < espMax() || clock - yo.golpeT < 120 || clock < (yo.quieto || 0)) return;
     espN = 0; const a = mira(), cx = yo.x, cy = yo.y - 9, base = F.dano * mult, ca = Math.cos(a), sa = Math.sin(a);
-    yo.golpeT = clock; yo.a = a; yo.flip = ca < 0; flotar('¡' + nomEsp() + '!', yo.x, yo.y - 34, '#fff3a0', true); evento({k: 'esp', n: nomEsp()}); stopHasta = performance.now() + 110;
+    yo.golpeT = clock; yo.a = a; yo.flip = ca < 0; flotar('¡' + nomEsp() + '!', yo.x, yo.y - 34, '#fff3a0', true); evento({k: 'esp', n: nomEsp(), ...(SK.esTiro(fam) ? {f: fam, q, a: Math.round(a * 100) / 100} : {})}); stopHasta = performance.now() + 110;
     if (fam === 'espada') { // media luna enorme que cruza la sala y atraviesa a todos
       balas.push({x: cx + ca * 12, y: cy + sa * 12, vx: ca * 250, vy: sa * 250, a, dano: base * 3, mia: true, fam, vida: 1500, t0: clock, radio: 0, r: 16, tajo: new Set(), grande: 1.9, esp: true});
       brillo(EL === 'fuego' ? 'lunaFuego' : EL === 'rosa' || EL === 'sombra' ? 'lunaRosa' : 'lunaAzul', cx + ca * 16, cy + sa * 16, 1.3, {rot: a, ms: 25}); son('corte_fuerte'); son('p-impacto', 0.5); temblor = 5;
@@ -938,9 +938,10 @@ export function iniciarCalabozo(dep) {
     } else if (SK.esTiro(fam)) { // las de fuego: la misma especial que en la plaza
       const una = (aa, mas = {}) => { const v = F.vel * 1.25; balas.push({x: yo.x + Math.cos(aa) * 8, y: yo.y - 9 + Math.sin(aa) * 8, ox: yo.x, oy: yo.y - 9, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: base * 1.5, mia: true, fam, q, vida: F.alcance * 1.4 / v * 1000, t0: clock, radio: F.radio || 0, r: 4, rebotes: 0, pasa: 0, esp: true, ...mas}); };
       const tira = (aa) => { SK.fogonazo(yo.x, yo.y - 9, aa, fam, q, clock, F.vel * 1.25, F.alcance * 1.4); yo.fogT = clock; yo.fogA = aa; Audio.play(fam === 'fusil' ? 'hechizo' : 'disparo'); temblor = Math.max(temblor, 4); };
+      SK.ulti(yo.x, yo.y, a, fam, q, clock, 320); temblor = Math.max(temblor, 5);
       if (fam === 'pistola') for (let i = 0; i < 6; i++) despues(i * 70, () => { if (!vivo()) return; const aa = yo.a + (i % 2 ? 1 : -1) * 0.05; tira(aa); una(aa, {dano: base * 2.5}); });
       else if (fam === 'escopeta') { tira(yo.a); for (let i = 0; i < 14; i++) una(yo.a + i / 14 * Math.PI * 2, {dano: base * 2.5, pasa: 1}); }
-      else if (fam === 'fusil') for (let i = 0; i < 3; i++) despues(i * 160, () => { if (!vivo()) return; tira(yo.a); una(yo.a, {dano: base * 2.5, pasa: 99, r: 9}); });
+      else if (fam === 'fusil') { yo.fogT = clock; yo.fogA = a; Audio.play('hechizo'); Audio.play('explosion_chica'); enLineaEsp(cx, cy, a, 320, 10, (e) => golpeEsp(e, base * 5, a, 14)); for (const j of jarrones) { const dx = j.x - cx, dy = j.y - cy, lo = dx * ca + dy * sa; if (j.hp > 0 && lo > 0 && lo < 320 && Math.abs(dy * ca - dx * sa) < 14) romper(j); } } // un solo gran rayo que abre la grieta
       else for (let i = 0; i < 4; i++) despues(i * 110, () => { if (!vivo()) return; const aa = yo.a + (i - 1.5) * 0.3; tira(aa); una(aa, {dano: base * 1.6}); });
     } else if (fam === 'baston') {
       const ob = objetivos().sort((p, r) => Math.hypot(p.x - yo.x, p.y - yo.y) - Math.hypot(r.x - yo.x, r.y - yo.y))[0];
@@ -2517,7 +2518,7 @@ export function iniciarCalabozo(dep) {
         else if (!lista) { const k = ev.s + ':' + ev.i; rotosLejos.set(k, (rotosLejos.get(k) || 0) + 1); } } break;
       case 'at': if (!g.lejos) { const FF = FAM[ev.fam] || F; if (FF.tipo !== 'disparo' && FF.tipo !== 'hechizo') fxAdd('corte', {x: g.x, y: g.y - 9, a: ev.a, combo: (ev.cb || 0) + 1, dur: FF.tipo === 'giro' ? 320 : 240, fam: ev.fam, q: ev.q, es: ev.es}); son('corte', 0.35); } break;
       case 'tiro': if (!g.lejos) balas.push({x: ev.x, y: ev.y, ox: ev.x, oy: ev.y, vx: ev.vx, vy: ev.vy, a: ev.a, fam: ev.fam, q: ev.q, mia: true, fantasma: true, vida: ev.vida, t0: clock, r: 4, radio: 0}); break;
-      case 'esp': if (!g.lejos) { flotar('¡' + ev.n + '!', g.x, g.y - 34, '#fff3a0', true); brillo('ondaOro', g.x, g.y - 6, 0.8, {crece: 1.6, ms: 16}); son('estrella', 0.4); } break;
+      case 'esp': if (!g.lejos) { flotar('¡' + ev.n + '!', g.x, g.y - 34, '#fff3a0', true); if (SK.esTiro(ev.f)) SK.ulti(g.x, g.y, ev.a || 0, ev.f, ev.q, clock, 320); else brillo('ondaOro', g.x, g.y - 6, 0.8, {crece: 1.6, ms: 16}); son('estrella', 0.4); } break;
     }
   }
   function bajarJuntos() { yo.sigo = 0; if (!pend.jefe && !yo.caido && !fin) {} if (yo.caido) revivir(); portal = null; cambio = {t0: clock, piso: piso + 1, hecho: false}; son('portal', 0.8); }
@@ -2923,6 +2924,7 @@ export function iniciarCalabozo(dep) {
     }
   }
   function dibujarMarcas() {
+    SK.dibujarSuelo(ctx, clock, (x) => x, (y) => y, 1); // las especiales de las armas de fuego
     for (const b of babas) { const v = Math.min(1, (clock - b.t0) / 200, (b.hasta - clock) / 500); ctx.globalAlpha = 0.55 * v; ctx.fillStyle = '#2f6a24'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.55, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#5aa04a'; ctx.beginPath(); ctx.ellipse(b.x - 1, b.y - 1, b.r * 0.6, b.r * 0.32, 0, 0, 7); ctx.fill(); if (Math.floor((clock + b.t0) / 500) % 3 === 0) { ctx.fillStyle = '#d4f5b0'; ctx.fillRect(Math.round(b.x + 2), Math.round(b.y - 2), 1, 1); } }
     ctx.globalAlpha = 1;
     for (const mk of marcas) {

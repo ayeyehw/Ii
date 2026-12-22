@@ -118,9 +118,54 @@ def impacto(f):  # 6 cuadros (el trabuco, 8)
             else: bola(x, z, R, .7 + u * 1.7, y=10 + i)
         if f < 4: arcos(12 + e * 17, 3.6 * (1 - u), 3, u * .8, 5, f * .2)
         for i in range(9): a = i * .7 + r(.2); d = 10 + e * r(12, 21); f < 7 and cuad(math.cos(a) * d, math.sin(a) * d - u * u * 8, 1.3 * (1 - u * .5), 3 if (i + f) % 2 else 2)
+def ulti(f):  # 8 cuadros, alrededor de los pies (aplastado, el centro queda libre: ahí va el personaje)
+    u = f / 7; e = 1 - (1 - u) ** 2; r = rnd(9); K = .5
+    if ARMA in ('r1', 'laton'):  # el tambor: seis casquillos de luz giran y se van gastando
+        arcos2(17 + (f == 0) * -5, 1.6 if f < 6 else .9, 2 if f < 5 else 1, K, .9 - u * .5, 6, f * .35)
+        for i in range(max(0, 6 - max(0, f - 1))):
+            a = i * math.pi / 3 + f * .35; x, z = math.cos(a) * 21, math.sin(a) * 21 * K; plano([(x - 2, z - 3), (x + 2, z - 3), (x + 2, z + 2), (x, z + 5), (x - 2, z + 2)], 2, y=-z * .1); plano([(x - 1, z - 2), (x + .6, z - 2), (x + .6, z + 2.4), (x - .4, z + 3.6)], 4, y=-1)
+    elif ARMA == 'sanguina':  # la rosa: tres coronas de pétalos de cristal que se abren y se quiebran
+        for c, (n, R, l) in enumerate(((7, 12, 10), (9, 19, 11), (11, 26, 9))):
+            v = min(1, max(0, (f - c * .8) / 2)); q = max(0, (f - 4 - c * .4) / 3)
+            if v <= 0 or q >= 1: continue
+            for i in range(n):
+                a = i * 2 * math.pi / n + c * .3; d = R * v + q * 7; ang = math.atan2(math.sin(a) * K + .35, math.cos(a)); rombo(math.cos(a) * d, math.sin(a) * d * K - q * 2, l * .62 * v * (1 - q), 2.9 * v * (1 - q), ang, (1, 2, 2)[c])
+        if f > 3:
+            for i in range(12): a = i * .52 + r(.2); d = 20 + (f - 3) * 3.2; cuad(math.cos(a) * d, math.sin(a) * d * K, .7, 3 if i % 2 else 2)
+    elif ARMA == 'grieta':  # el suelo se quiebra bajo quien dispara
+        for i in range(9):
+            a = i * .7 + r(.2); l = r(17, 28) * min(1, .4 + e); p = [(math.cos(a + (k % 2) * .22) * (6 + (l - 6) * k / 4), math.sin(a + (k % 2) * .22) * (6 + (l - 6) * k / 4) * K) for k in range(5)]
+            if f < 7: quebrado(p, 2.1 * (1 - u), 1 if f > 4 else 2); f < 5 and quebrado(p, 1 * (1 - u), 3 if f > 1 else 4)
+    else:  # el pisotón del trabuco: anillo de fuego y polvo a ras de suelo
+        for i in range(14):
+            a = i * .449 + r(.1); d = 10 + e * 15; f > 1 and bola(math.cos(a) * d, math.sin(a) * d * K + u * 3, (4.6 - u * 3.4), .8 + u * 1.5, y=20 - math.sin(a) * 5)
+            f < 5 and pua(math.cos(a) * (d + 1), math.sin(a) * (d + 1) * K, math.pi / 2, (10 - f * 1.7), 2.4, 2 if i % 2 else 1); f < 4 and pua(math.cos(a) * (d + 1), math.sin(a) * (d + 1) * K, math.pi / 2, (6 - f), 1.4, 3)
+def arcos2(r, g, tono, K, lleno, n, giro):
+    for i in range(n):
+        a0 = giro + i * 2 * math.pi / n; v = []
+        for j in range(9): a = a0 + lleno * math.pi * 2 / n * j / 8; v += [(r * math.cos(a), -tono, r * K * math.sin(a)), ((r - g) * math.cos(a), -tono, (r - g) * K * math.sin(a))]
+        pon(v, [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(8)], mat(MIA, tono))
+def franja(z0, z1, tono): plano([(-33, z0), (33, z0), (33, z1), (-33, z1)], tono)
+def rayo(f):  # un tramo de 64 px del gran rayo: calza consigo mismo por los lados. Se abre, aguanta y se cierra
+    g = (1, 4.6, 5.6, 5.2, 3.2, 1.2, .5, 0)[f]; r = rnd(40 + f)
+    for s in (-1, 1):
+        for cap, (amp, w, t) in enumerate(((5.5, 1.5, 2), (3, 1.2, 1))):
+            z0 = s * (g + 1.2); p = [(-33, z0)] + [(-32 + i * 8, z0 + s * abs(r(amp)) * (1 if i % 2 else .25)) for i in range(1, 8)] + [(33, z0)]
+            v = []
+            for x, z in p: v += [(x, -t, z - w * .5), (x, -t, z + w * .5)]
+            f < 7 and pon(v, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(len(p) - 1)], mat(MIA, t))
+    if g > .4: franja(-g - .9, g + .9, 1); franja(-g, g, 2); franja(-g * .72, g * .72, 3); f < 5 and franja(-g * .42, g * .42, 4)
+    for i in range(5): x, z = r(30), r(3, 11) * (1 if i % 2 else -1); cuad(x, z, .7 if f < 6 else .5, 3 if i % 2 else 2)
+def punta(f):  # donde termina el gran rayo: se deshilacha hacia adelante
+    g = (1, 4.6, 5.6, 5.2, 3.2, 1.2, .5, 0)[f]; r = rnd(60 + f)
+    if g > .4:
+        for k, t in ((1.12, 1), (1, 2), (.72, 3), (.42, 4)):
+            if t == 4 and f > 4: continue
+            plano([(-33, -g * k), (-14, -g * k), (-4 + r(4), -g * k * .55), (10 * k + r(4), 0), (-4 + r(4), g * k * .55), (-14, g * k), (-33, g * k)], t)
+    for i in range(6): a = r(1.1); l = r(8, 22); f < 7 and quebrado([(-8, 0), (-8 + math.cos(a) * l * .5, math.sin(a) * l * .5 + r(2)), (-8 + math.cos(a) * l, math.sin(a) * l)], 1.4 * (1 - f / 8), 2 if i % 2 else 3)
 # tamaño final de cada efecto: que no tapen al personaje (unos 16 px); la explosión del trabuco mide lo que su área de daño
-ESC = {'bala': .62, 'boca': .55, 'impacto': .8 if ARMA == 'trabuco' else .6}
-for ef, fn, n in (('bala', bala, 4), ('boca', boca, 5), ('impacto', impacto, 8 if ARMA == 'trabuco' else 6)):
+ESC = {'bala': .62, 'boca': .55, 'impacto': .8 if ARMA == 'trabuco' else .6, 'ulti': .8, 'rayo': 1, 'punta': 1}
+for ef, fn, n in (('ulti', ulti, 8), *((('rayo', rayo, 8), ('punta', punta, 8)) if ARMA == 'grieta' else ()), ('bala', bala, 4), ('boca', boca, 5), ('impacto', impacto, 8 if ARMA == 'trabuco' else 6)):
     cam.data.ortho_scale = W / ESC[ef]
     for f in range(n):
         fn(f); sc.render.filepath = f'{OUT}/{ARMA}_{ef}{f}.png'; bpy.ops.render.render(write_still=True)

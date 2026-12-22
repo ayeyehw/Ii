@@ -12,11 +12,13 @@ def bajar(p, borde):
     if borde:  # contorno oscuro solo en las balas: se leen sobre cualquier suelo
         q = np.pad(s & (pal != 6), 1); b = (q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]) & ~s; o[b] = [*C[borde][0], 235]
     return Image.fromarray(o)
-A = ['r1', 'laton', 'sanguina', 'grieta', 'trabuco']; h = Image.new('RGBA', (W * 8, H * 15))
+A = ['r1', 'laton', 'sanguina', 'grieta', 'trabuco']; h = Image.new('RGBA', (W * 8, H * 22))
 for j, a in enumerate(A):
     for q, e in enumerate(('bala', 'boca', 'impacto')):
         for f in range(8):
             p = f'{D}/{a}_{e}{f}.png'
             if os.path.exists(p): h.paste(bajar(p, j + 1 if e == 'bala' else 0), (f * W, (j * 3 + q) * H))
+for j, n in enumerate([f'{a}_ulti' for a in A] + ['grieta_rayo', 'grieta_punta']):  # filas 15 a 21: las especiales
+    for f in range(8): h.paste(bajar(f'{D}/{n}{f}.png', 0), (f * W, (15 + j) * H))
 h.save(O, optimize=True)
 if len(sys.argv) > 3: v = Image.new('RGBA', h.size, (74, 92, 66, 255)); v.paste(h, (0, 0), h); v = v.resize((h.width * 2, h.height * 2), 0); v.save(sys.argv[3])

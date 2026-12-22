@@ -1746,7 +1746,7 @@ function render(t) {
   if (S.map === 'huerto') drawEggs(t, true);
   if (S.map === JEFE.map) drawNido();
   if (S.jefe && S.map === JEFE.map) drawJefeSuelo(t);
-  drawOndas(t);
+  drawOndas(t); SK.dibujarSuelo(ctx, t, (x) => x, (y) => y, 1);
   for (const f of S.fx) if (f.suelo && t < f.until) drawFx(f, t); // lo que queda pegado al suelo va debajo de todos
   // si algo de la escena falla en un cuadro, la luz y la lluvia se dibujan igual (si no, se ve un destello de día)
   try {
@@ -2958,13 +2958,15 @@ function onEspecial(m, t) {
   floatText('¡' + e.nombre + '!', m.x, m.y - 34, '#fff3a0', true);
   const r = e.r || e.alcance || e.largo || 30, col = ['#fff3a0', '#f7c548', '#ffffff'];
   if (e.forma === 'circulo' || e.forma === 'meteoro') { S.ondas.push({x: m.cx, y: m.cy, r, t0: t, dur: 420}); trozos(m.cx, m.cy - 4, m.fam === 'martillo' ? ['#8a6a4a', '#b49070', '#5a4a3a'] : col, m.fam === 'martillo' ? 22 : 14, 1.2); }
+  const tiro = SK.esTiro(m.fam);
+  if (tiro) { SK.ulti(m.x, m.y, m.a, m.fam, p?.weapon?.q ?? 1, t, e.largo); const [son, rate] = {pistola: ['disparo', 0.8], escopeta: ['crack', 0.9], fusil: ['hechizo', 0.6], trabuco: ['explosion', 1.1]}[m.fam]; sonar(son, {vol, rate}); if (m.fam === 'fusil') sonar('explosion_chica', {vol: vol * 0.8, rate: 1.5}); }
   if (m.fam === 'hacha') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
   if (m.ulti === 'glaciar') { SK.glaciar(m.x, m.y, m.a, m.picos, t); trozos(m.x + Math.cos(m.a) * 20, m.y - 8, ['#e0fffc', '#9af5ec', '#ffffff'], 12, 0.9); setTimeout(() => sonar('crack', {vol: vol * 0.7, rate: 1.3}), 260); }
   else if (m.fam === 'espada') { cargarPoderFx(); const el = TEMPLATES[p?.weapon?.k]?.el, ca = Math.cos(m.a), sa = Math.sin(m.a); brillo(el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul', m.x + ca * 14, m.y - 9 + sa * 14, 1.25, {rot: m.a, ms: 25, va: [ca * 90, sa * 90]}, t); }
   if (m.fam === 'baston') pvFx('explota', m.cx, m.cy - 6, {esc: 0.8});
   if (m.fam === 'lanza') { pvFx('lanza', m.x + Math.cos(m.a) * 10, m.y - 9 + Math.sin(m.a) * 10, {esc: 1, rot: m.a}); addFx('polvo', m.x - Math.cos(m.a) * 10, m.y, 380); }
   if (m.fam === 'puño') { addFx('puño', m.x, m.y - 10, 320, {a: m.a}); S.ondas.push({x: m.x + Math.cos(m.a) * 14, y: m.y + Math.sin(m.a) * 10, r: 26, t0: t, dur: 300}); }
-  sonar(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
+  if (!tiro) sonar(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
   if (mio || m.hits.some((h) => h.id === S.me)) { shake(m.fam === 'martillo' || m.fam === 'baston' ? 7 : 4, 300); S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; }
   for (const h of m.hits) golpePv(h.x, h.y, m.a, estiloEfecto(4, null, {}), true, 'golpe');
   applyHits(m.hits, t, 'espada', m.id);
