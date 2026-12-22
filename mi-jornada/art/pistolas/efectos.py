@@ -118,7 +118,10 @@ def impacto(f):  # 6 cuadros (el trabuco, 8)
             else: bola(x, z, R, .7 + u * 1.7, y=10 + i)
         if f < 4: arcos(12 + e * 17, 3.6 * (1 - u), 3, u * .8, 5, f * .2)
         for i in range(9): a = i * .7 + r(.2); d = 10 + e * r(12, 21); f < 7 and cuad(math.cos(a) * d, math.sin(a) * d - u * u * 8, 1.3 * (1 - u * .5), 3 if (i + f) % 2 else 2)
+# tamaño final de cada efecto: que no tapen al personaje (unos 16 px); la explosión del trabuco mide lo que su área de daño
+ESC = {'bala': .62, 'boca': .55, 'impacto': .8 if ARMA == 'trabuco' else .6}
 for ef, fn, n in (('bala', bala, 4), ('boca', boca, 5), ('impacto', impacto, 8 if ARMA == 'trabuco' else 6)):
+    cam.data.ortho_scale = W / ESC[ef]
     for f in range(n):
         fn(f); sc.render.filepath = f'{OUT}/{ARMA}_{ef}{f}.png'; bpy.ops.render.render(write_still=True)
         for o in OBJ: me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)

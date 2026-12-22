@@ -19,7 +19,7 @@ export const FAM = {
   escopeta: {tipo: 'disparo', alcance: 105, espera: 900, dano: 1, empuje: 14, vel: 260, dispersion: 0.05, energia: 22, perdigones: 5, abre: 0.6, cerca: 42}, // la de cerca: cinco astillas en abanico; a quemarropa (`cerca` px) cada una pega uno más
   fusil: {tipo: 'disparo', alcance: 300, espera: 1050, dano: 3, empuje: 8, vel: 620, energia: 26, atraviesa: true},             // la de lejos: un rayo que atraviesa la fila entera; lento y caro
   // El Trabuco de Brasa sí es de pólvora: un solo bolazo que revienta en área y empuja a todos hacia afuera.
-  trabuco: {tipo: 'disparo', alcance: 135, espera: 1150, dano: 3, empuje: 22, vel: 190, dispersion: 0.07, energia: 28, radio: 28},
+  trabuco: {tipo: 'disparo', alcance: 135, espera: 1150, dano: 3, empuje: 22, vel: 190, dispersion: 0.07, energia: 28, radio: 24},
 };
 const STAT = {corte: 'fue', estocada: 'fue', giro: 'fue', disparo: 'agi', hechizo: 'int'};
 export const DE_REMACHE = new Set(['pistola', 'escopeta', 'fusil']); // las de cristal (se dibujan sus balas al estilo Soul Knight)

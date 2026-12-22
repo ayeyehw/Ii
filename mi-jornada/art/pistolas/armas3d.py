@@ -104,7 +104,7 @@ def trabuco(p, luz, f):  # boca enorme de campana con brasas adentro; fierro neg
     perfil([(6 - p, .8), (13 - p, .8), (12 - p, -2.4), (7 - p, -2.4)], 'madera', 4.6, bisel=1)
     v = {'d0': 2, 'd1': 4, 'd2': 2.4, 'q1': .8}.get(f, 0); perfil([(-6.4, 1.6), (-3.8, 2), (-5 - v, -4.4 + v), (-7.6 - v, -3.2 + v * .8)], 'rojo', 1.4, y=-2.8, bisel=.3)
     if luz > .4: torno([(19.6 - p, 6.4), (22 - p, 5.4), (23 - p, 2)], 'brasa', z=4)
-ESC = {'r1': .7, 'laton': .7, 'sanguina': .66, 'grieta': .66, 'trabuco': .68}[ARMA]  # tamaño en la mano: el personaje mide unos 16 px de ancho
+ESC = {'r1': .52, 'laton': .52, 'sanguina': .48, 'grieta': .48, 'trabuco': .5}[ARMA]  # tamaño en la mano: el personaje mide unos 16 px de ancho
 P = {'r1': (0, 0, 2.2, 1.4, .5, 0), 'laton': (0, 0, 2.4, 1.6, .6, 0), 'sanguina': (0, 0, 3.4, 2.6, 1.2, .3), 'grieta': (0, 0, 2.6, 3.4, 2, .8), 'trabuco': (0, 0, 4, 3, 1.4, .4)}[ARMA]
 LUZ = (0, .3, 1, .9, .55, .2)
 def limpia():

@@ -40,8 +40,8 @@ const PIS = img('./plaza/pistolas.png?v=1'), HOJA = img('./plaza/pistolas-fx.png
 const FW = 64, FH = 48, AW = 56, AH = 32, AGARRE = [22, 20];
 // boca: hasta dónde llega el cañón desde la mano; hx: cuánto va la mano por delante del cuerpo (a MANO_Y px del suelo); atras y sube: lo que se mueve al disparar (las de cristal casi no patean; el trabuco sí); ms: lo que dura el disparo
 const TIRO = [
-  {boca: 10, hx: 10, atras: 1, sube: 0.06, ms: 230}, {boca: 12, hx: 10, atras: 1, sube: 0.06, ms: 230}, {boca: 13, hx: 10, atras: 2.5, sube: 0.14, ms: 330},
-  {boca: 16, hx: 10, atras: 2, sube: 0.04, ms: 420}, {boca: 13, hx: 10, atras: 5, sube: 0.36, ms: 520}];
+  {boca: 7, hx: 8, atras: 1, sube: 0.06, ms: 230}, {boca: 9, hx: 8, atras: 1, sube: 0.06, ms: 230}, {boca: 9, hx: 8, atras: 2, sube: 0.14, ms: 330},
+  {boca: 12, hx: 8, atras: 1.5, sube: 0.04, ms: 420}, {boca: 10, hx: 8, atras: 3.5, sube: 0.36, ms: 520}];
 export const MANO_Y = 4;
 const FILA = {escopeta: 2, fusil: 3, trabuco: 4};
 export const esTiro = (fam) => fam === 'pistola' || fam in FILA;
@@ -54,7 +54,7 @@ export function armaTiro(n, sw, t) {
 }
 // La boca del arma respecto de (0, 0) = quien dispara a la altura de la bala: [x, y, avance sobre la línea de tiro]
 function bocaDe(n, a) {
-  const lado = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), m = TIRO[n].boca, bx = TIRO[n].hx * lado + m * c + 5 * lado * s, by = 9 - MANO_Y + m * s - 5 * lado * c;
+  const lado = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), m = TIRO[n].boca, bx = TIRO[n].hx * lado + m * c + 4 * lado * s, by = 9 - MANO_Y + m * s - 4 * lado * c;
   return [bx, by, bx * c + by * s];
 }
 function cuadro(ctx, col, fila, px0, x, y, a, z) {
@@ -108,8 +108,8 @@ export const vivos = () => fx.length > 0;
 // De noche los disparos alumbran: glow(x, y, radio, 'r,g,b', fuerza) es el del mapa de luz de la plaza; balas: [[x, y, fam, q]...]
 const LUZ = ['90,230,220', '255,190,90', '255,90,100', '200,130,255', '255,150,60'];
 export function luces(glow, t, fuerza, balas) {
-  for (const f of fx) { const k = (t - f.t0) / f.dur; if (k < 0 || k > 1 || (f.k !== 'fogonazo' && f.k !== 'impacto')) continue; const R = f.n === 4 ? (f.k === 'impacto' ? 95 : 70) : f.n >= 2 ? 52 : 38; glow(f.x, f.y + 6, R, LUZ[f.n], 0.85 * fuerza * (1 - k)); }
-  for (const [x, y, fam, q] of balas) { const n = filaTiro(fam, q); glow(x, y + 4, n === 4 ? 34 : 22, LUZ[n], 0.5 * fuerza); }
+  for (const f of fx) { const k = (t - f.t0) / f.dur; if (k < 0 || k > 1 || (f.k !== 'fogonazo' && f.k !== 'impacto')) continue; const R = f.n === 4 ? (f.k === 'impacto' ? 60 : 40) : f.n >= 2 ? 32 : 24; glow(f.x, f.y + 6, R, LUZ[f.n], 0.85 * fuerza * (1 - k)); }
+  for (const [x, y, fam, q] of balas) { const n = filaTiro(fam, q); glow(x, y + 4, n === 4 ? 22 : 15, LUZ[n], 0.5 * fuerza); }
 }
 // la media luna de escarcha: en coordenadas giradas, un arco grueso que mira hacia adelante
 function lunaEscarcha(ctx, x, y, a, z, alfa) {
@@ -148,7 +148,7 @@ export function dibujarFx(ctx, t, SX, SY, z) {
     if (e >= f.dur || e < -3000) { fx.splice(i, 1); continue; }
     if (e < 0) continue;
     const k = e / f.dur;
-    if (f.k === 'fogonazo' || f.k === 'impacto') { if (lista(HOJA)) { const b = f.k === 'fogonazo'; cuadro(ctx, Math.floor(k * (b ? 5 : f.n === 4 ? 8 : 6)), f.n * 3 + (b ? 1 : 2), b ? 14 : 32, SX(f.x), SY(f.y), f.a, z); }
+    if (f.k === 'fogonazo' || f.k === 'impacto') { if (lista(HOJA)) { const b = f.k === 'fogonazo'; cuadro(ctx, Math.floor(k * (b ? 5 : f.n === 4 ? 8 : 6)), f.n * 3 + (b ? 1 : 2), b ? 22 : 32, SX(f.x), SY(f.y), f.a, z); }
     } else if (f.k === 'rastro') { // la grieta queda abierta un momento por donde pasó el rayo y se cierra sola
       const d = Math.min(f.largo, e / 1000 * f.v), dx = (f.x1 - f.x) / f.largo, dy = (f.y1 - f.y) / f.largo, sem = Math.floor(e / 60);
       for (let s = 0; s < d; s++) {
