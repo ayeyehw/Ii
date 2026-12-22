@@ -158,6 +158,7 @@ export function iconCanvas(name, s = 3) {
 
 // Texto pixel con borde oscuro (en coordenadas de pantalla). px = tamaño de un "píxel" del mundo en pantalla.
 export function pixelText(ctx, text, x, y, size, {fill = '#fff8e6', stroke = '#2a1c28', align = 'center', px = 1, weight = 600} = {}) {
+  text = String(text).replace(/f(?=[il])/g, 'f\u200c'); // la fuente junta «fi» y «fl» en un dibujo que se lee como una A
   ctx.font = `${weight} ${Math.round(size)}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   const o = Math.max(1, Math.round(px));
   if (stroke) { ctx.fillStyle = stroke; for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o], [0, 2 * o]]) ctx.fillText(text, Math.round(x + dx), Math.round(y + dy)); }

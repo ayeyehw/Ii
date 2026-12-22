@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe} from '../lib/calabozo-jefes.mjs';
+
+const X0 = 24, X1 = 360, Y0 = 60, Y1 = 240, lim = (v, a, b) => Math.max(a, Math.min(b, v));
+const azarDe = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+// un calabozo de mentira: sala vacía, reloj propio y registro de todo lo que el jefe suelta
+function pelea(maz, {f2 = 0, seed = 7} = {}) {
+  const j = {x: 192, y: 70, r: JEFES[maz].r, hp: f2 ? 45 : 100, max: 100, st: 'entra', entrando: true, t: 0, n: 0, f2}, yo = {x: 192, y: 200}, sale = [], cola = [];
+  const J = {j, yo, clock: 0, azar: azarDe(seed), chocar: (o) => { o.x = lim(o.x, X0, X1); o.y = lim(o.y, Y0, Y1); }, limX: (x) => lim(x, X0, X1), limY: (y) => lim(y, Y0, Y1), vivos: () => 0,
+    despues: (ms, f) => cola.push([J.clock + ms, f])};
+  for (const k of ['son', 'vfx', 'temblor', 'flota', 'nacer', 'marca', 'onda', 'charco', 'golpe', 'bala', 'tiro']) J[k] = (...a) => sale.push([k, ...a]);
+  const paso = (dt = 1 / 60) => { J.clock += dt * 1000; for (let i = cola.length; i--;) if (J.clock >= cola[i][0]) cola.splice(i, 1)[0][1](); pensar(J, maz, dt); };
+  return {j, yo, J, sale, paso};
+}
+const dataW = (f) => { const b = readFileSync(new URL('../public/jornada/calabozo/jefes/' + f, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+
+for (const maz of Object.keys(JEFES)) for (const f2 of [0, 1]) test(`${JEFES[maz].nombre}, fase ${f2 + 1}: usa todos sus ataques, nunca se traba ni sale de la sala`, () => {
+  const Q = JEFES[maz], P = pelea(maz, {f2}), vio = {}, NOTA = 60 * 120;
+  let ant = '', desde = 0;
+  for (let i = 0; i < NOTA; i++) {
+    P.yo.x = 192 + Math.cos(i / 150) * 110; P.yo.y = 150 + Math.sin(i / 90) * 60; P.paso();
+    if (P.j.st !== ant) { ant = P.j.st; desde = P.J.clock; vio[ant] = 1; }
+    assert.ok(P.J.clock - desde < 8000, `trabado en ${ant}`);
+    assert.ok(P.j.x >= X0 && P.j.x <= X1 && P.j.y >= Y0 && P.j.y <= Y1 && Number.isFinite(P.j.x), `${ant} en ${P.j.x},${P.j.y}`);
+    const [n, f] = cuadroDe(P.j, P.J.clock); assert.ok(Q.filas.includes(n) && f >= 0 && f < 6 && Number.isInteger(f), `${ant}: ${n} ${f}`);
+    assert.ok(!(P.j.z < 0));
+  }
+  for (const a of f2 ? Q.ataques2 : Q.ataques) assert.ok(vio[a], `no usó ${a}`);
+  for (const [k, , , , , spr] of P.sale) if (k === 'bala' && spr) assert.ok(CUADROS[spr], spr);
+});
+test('la hoja y los retratos de cada jefe calzan con sus filas', () => {
+  for (const Q of Object.values(JEFES)) { assert.deepEqual(dataW(Q.hoja + '.png'), [480, 72 * Q.filas.length * 2]); assert.deepEqual(dataW(Q.hoja + '-caras.png'), [900, 160]); }
+  for (const [k, n] of Object.entries(CUADROS)) assert.equal(dataW(k + '.png')[0] % n, 0, k);
+});
+test('baraja: salen todos antes de repetir la vuelta y nunca dos iguales seguidos', () => {
+  const j = {}, l = ['a', 'b', 'c', 'd'], az = azarDe(3), s = Array.from({length: 400}, () => barajar(j, l, az));
+  for (let i = 1; i < s.length; i++) assert.notEqual(s[i], s[i - 1]);
+  for (const k of l) assert.equal(s.filter((x) => x === k).length, 100);
+  const g = {}, dos = ['a', 'b', 'x', 'x'], t = Array.from({length: 200}, () => barajar(g, dos, az)); for (let i = 1; i < t.length; i++) assert.notEqual(t[i], t[i - 1]);
+});
+test('en el baile de focos siempre queda dónde pararse, y al tiempo siguiente cambia', () => {
+  const a = focos(X0, X1, Y0, Y1, 0), b = focos(X0, X1, Y0, Y1, 1);
+  for (const [x, y] of b) assert.ok(a.every(([p, q]) => Math.hypot(p - x, q - y) > 19 + 4 + 3), 'el foco apagado es un lugar seguro');
+  assert.ok(a.length > 8 && b.length > 8);
+});
+test('el portón del Cabo chupa menos de lo que caminas y solo mientras aspira', () => {
+  const j = {st: 'aspira', t: 0, x: 100, y: 100}, yo = {x: 160, y: 100};
+  for (let c = 400; c < 1900; c += 50) { const [x, y] = tiron(j, yo, c); assert.ok(x < 0 && Math.hypot(x, y) < 72 * 0.8); }
+  assert.equal(tiron(j, yo, 100), null); assert.equal(tiron(j, yo, 2100), null); assert.equal(tiron({...j, st: 'piensa'}, yo, 900), null);
+});

@@ -6,9 +6,9 @@
 export const INTRO = {barras: 300, oscuro: 420, nombre: 620, letra: 50, apodo: 220, tecla: 22, sale: 3300, fin: 3650};
 
 export const APODO = {
-  cripta: 'Dueño de cada hueso de la cripta',
-  fortaleza: 'Mil años sin moverse. Hasta hoy.',
-  infierno: 'La brasa que nunca se apaga',
+  cripta: 'Tres mil años y todavía con sueño',
+  fortaleza: 'Guardia de turno. Desde siempre.',
+  infierno: 'Hoy el menú eres tú',
   catedral: 'Su público eres tú',
 };
 // tinta: color del nombre; acento: línea y rombos; sombra: el borde grueso y la sombra dura
