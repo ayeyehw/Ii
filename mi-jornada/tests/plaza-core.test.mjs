@@ -556,3 +556,11 @@ test('armería: lista del día y comprar un arma de la lista',()=>{
  assert.equal(self(out,'armaComprada').it.tpl,tpl);assert.equal(f.coins,0);
  assert.equal(self(handle(r,'c1',{t:'comprarArma',tpl:'espada_piedra'},4000),'aviso').k,'no');
 });
+
+test('pelear: en plena animación de tu golpe no te dañan, y después sí; el empujón es chico y viaja en e',()=>{
+ const {r,b}=duelo();
+ handle(r,'c2',{t:'hit',a:0},1000); // b pega al aire: queda protegido un instante
+ assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1100)).hits.length,0);
+ const x=b.x,h=golpe(handle(r,'c1',{t:'hit',a:0},1600)).hits[0];
+ assert.equal(h.id,b.id);assert.ok(h.e[0]>0&&h.e[0]<=5);assert.equal(b.x,x+h.e[0]);
+});

@@ -1,6 +1,6 @@
 // Reglas puras del combate: familias, geometría de los golpes, daño de la plaza y balas.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {FAM, TOPE_PLAZA, angulo, enCono, enLinea, segmentoToca, danoPlaza, nuevaBala, posBala, esperaDe, cargaLlena, rodarEspera, RODAR_ESPERA} from '../lib/plaza-armas.mjs';
+import {FAM, TOPE_PLAZA, angulo, enCono, enLinea, segmentoToca, danoPlaza, nuevaBala, posBala, esperaDe, cargaLlena, rodarEspera, RODAR_ESPERA, AMPARO, amparoHasta, retroceso} from '../lib/plaza-armas.mjs';
 
 test('enCono: la espada pega en diagonal y no por la espalda', () => {
   assert.ok(enCono(0, 0, Math.PI / 4, 30, 120, 15, 15));
@@ -44,4 +44,17 @@ test('Velocidad acorta la espera hasta 20 %; Agilidad carga el arco más rápido
 });
 test('todas las familias tienen tipo y espera', () => {
   for (const f of ['puño', 'espada', 'lanza', 'hacha', 'arco', 'tirador', 'baston']) assert.ok(FAM[f]?.tipo && FAM[f].espera > 0, f);
+});
+
+test('retroceso: al jugador lo corren a lo más 5 px y nunca al revés', () => {
+  for (const f of Object.values(FAM)) { const [x, y] = retroceso([f.empuje * 1.6, 0]); assert.ok(x >= 0 && x <= 5, `${x}`); assert.equal(y, 0); }
+  assert.deepEqual(retroceso([0, 0]), [0, 0]); assert.ok(retroceso([-22, 0])[0] >= -5);
+});
+
+test('amparo: protege durante el golpe y siempre deja un hueco entre golpes normales', () => {
+  let hasta = 0, cubierto = 0; const cada = 250; // el arma más rápida, pegando sin parar 10 s
+  for (let t = 0; t < 10000; t++) { if (t % cada === 0) hasta = amparoHasta(hasta, t, 'golpe'); if (t < hasta) cubierto++; }
+  assert.ok(cubierto < 5000, `${cubierto} ms de 10000`);
+  assert.equal(amparoHasta(0, 1000, 'golpe'), 1000 + AMPARO.golpe);
+  assert.equal(amparoHasta(1100, 1000, 'gracia'), 1000 + AMPARO.gracia); // el de gracia y el especial protegen siempre
 });

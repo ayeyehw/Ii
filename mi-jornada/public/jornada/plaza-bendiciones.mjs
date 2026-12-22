@@ -43,7 +43,7 @@ export const BENDICIONES = {
   embestida: {nom: 'Embestida', fam: 'rayo', v: [0.8, 1.2, 1.6], txt: (v) => `Rodar daña a quien atraviesas (${pc(v)} % de tu golpe).`},
   carrerilla: {nom: 'Carrerilla', v: [0.1, 0.2, 0.3], txt: (v) => `Peleando te vas acelerando, hasta un ${pc(v)} % más rápido.`},
   pisoton: {nom: 'Pisotón', v: [0.6, 0.9, 1.2], txt: (v) => `Al terminar de rodar caes con una onda que empuja (${pc(v)} % de tu golpe).`},
-  fantasma: {nom: 'Fantasma', fam: 'sombra', v: [250, 330, 420], txt: (v) => `Rodando atraviesas balas y golpes durante ${coma(v / 1000)} s.`},
+  fantasma: {nom: 'Fantasma', fam: 'sombra', v: [400, 520, 650], txt: (v) => `Al rodar atraviesas balas y golpes durante ${coma(v / 1000)} s.`},
   // ---- botín ----
   doble: {nom: 'Codicia', fam: 'oro', v: [0.1, 0.15, 0.2], txt: (v) => `Cada 10 monedas que juntas en la partida: +1 % de daño (hasta ${pc(v)} %).`},
   alcancia: {nom: 'Alcancía', fam: 'oro', v: [20, 14, 9], txt: (v) => `Con 10 monedas o más, un golpe te cuesta 10 monedas en vez de vida (cada ${v} s).`},

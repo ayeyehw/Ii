@@ -68,6 +68,13 @@ export function danoPlaza(fam, stats = {}, {carga = 0, crit = false} = {}) {
 
 const rebaja = (v, por, tope) => 1 - Math.min(tope, Math.max(0, Number(v) || 0) * por);
 export const esperaDe = (fam, {vel = 0} = {}) => Math.round((FAM[fam] || FAM['puño']).espera * rebaja(vel, 0.01, 0.2));
+// Mientras dura la animación de un golpe cuerpo a cuerpo (o de un especial) nada te daña, como en el dash. Entre un golpe
+// normal y otro siempre queda un hueco sin protección (AMPARO.hueco): pegar sin parar no te hace intocable.
+export const AMPARO = {golpe: 180, gracia: 300, especial: 400, hueco: 200};
+export const amparoHasta = (hasta, now, tipo, extra = 0) => tipo === 'golpe' && now < hasta + AMPARO.hueco ? hasta : Math.max(hasta, now + AMPARO[tipo] + extra);
+// Lo que se corre un jugador cuando le pegan: un toquecito, nunca más de 5 px (a los monstruos se los empuja completo).
+export const RETROCESO = 0.3, RETROCESO_MAX = 5;
+export const retroceso = ([x, y]) => { const d = Math.hypot(x, y); if (!d) return [0, 0]; const k = Math.min(RETROCESO, RETROCESO_MAX / d); return [Math.round(x * k), Math.round(y * k)]; };
 export const rodarEspera = ({vel = 0} = {}) => Math.round(RODAR_ESPERA * rebaja(vel, 0.01, 0.2));
 export const cargaLlena = ({agi = 0} = {}) => Math.round(FAM.arco.carga[1] * rebaja(agi, 0.01, 0.25));
 

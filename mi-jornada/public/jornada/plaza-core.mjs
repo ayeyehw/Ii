@@ -29,7 +29,7 @@ import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sosten
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
-import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, danoBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
+import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, danoBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA, amparoHasta, retroceso} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 50, WISH10_COST = 450, START_COINS = 60;
@@ -864,8 +864,8 @@ function estallido(room, p, now) {
 }
 function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   const out = [];
-  // rodando, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
-  if (now < (target.rodar || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
+  // rodando, en plena animación de un golpe, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
+  if (now < (target.rodar || 0) || now < (target.amparo || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
   // con el menú de pausa abierto nadie te toca (y al primer gesto la pausa se suelta sola)
   if (target.abajo || (target.pausa && by !== target)) return {hit: null, out}; // abajo ni sus propias bombas le llegan: no está aquí
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
@@ -881,8 +881,10 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   target.inv = now + INVULN_GOLPE;
   if (dmg <= 0) return {hit: {id: target.id, hp: target.hp, x: target.x, y: target.y, para: 1}, out};
   target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.ultDano = now; target.sit = false;
-  if (push) { const nx = target.x + push[0], ny = target.y + push[1]; if (walkable(target.map, nx, ny)) { target.x = Math.round(nx); target.y = Math.round(ny); } }
-  const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y};
+  // el empujón viaja aparte (e): quien lo recibe se corre eso desde donde se ve, no salta a donde lo tenía el servidor
+  let e = null;
+  if (push) { const [ex, ey] = retroceso(push), nx = target.x + ex, ny = target.y + ey; if ((ex || ey) && walkable(target.map, nx, ny)) { target.x = nx; target.y = ny; e = [ex, ey]; } }
+  const hit = {id: target.id, hp: target.hp, x: target.x, y: target.y, ...(e ? {e} : {})};
   if (target.armEf === 'obsidiana' && target.hp > 0 && target.hp * 2 <= maxOf(target) && now >= (target.obsCd || 0)) out.push(...estallido(room, target, now));
   if (target.hp <= 0) {
     const [sx, sy] = MAPS[target.map].spawn, x0 = target.x, y0 = target.y;
@@ -1518,6 +1520,7 @@ export function handle(room, connId, msg, now) {
       p.sit = false; p.swingA = a; p.swingAt = now;
       if (f.tipo === 'disparo' || f.tipo === 'hechizo') return done(disparar(room, p, a, fam, w, st, msg, prev, now));
       p.combo = f.combo && prev !== undefined && now - prev < f.espera + 350 ? ((p.combo || 0) + 1) % f.combo : 0;
+      p.amparo = amparoHasta(p.amparo || 0, now, f.combo && p.combo === f.combo - 1 ? 'gracia' : 'golpe', f.prepara || 0);
       const g = {por: p.id, map: p.map, a, fam, w, st, combo: p.combo, x: p.x, y: p.y};
       if (f.prepara) {
         room.golpes.push({...g, at: now + f.prepara});
@@ -1779,6 +1782,7 @@ export function handle(room, connId, msg, now) {
     case 'especial': {
       const a = angulo(msg.a);
       if (a === null || isCasa(p.map) || (p.esp || 0) < espMax(p) || slow(p, 'especial', 400, now)) return done([]);
+      p.amparo = amparoHasta(p.amparo || 0, now, 'especial');
       return done(especial(room, p, a, now));
     } // latido: hace avanzar golpes preparados y balas
     case 'rodar': {
