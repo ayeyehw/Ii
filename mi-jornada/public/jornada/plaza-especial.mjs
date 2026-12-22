@@ -14,6 +14,7 @@ export const ESPECIALES = {
   pistola: {nombre: 'Seis de latón', forma: 'balas', n: 6, abre: 0.32, dano: 2},
   escopeta: {nombre: 'Rosa de sangre', forma: 'balas', n: 12, abre: 2 * Math.PI * 11 / 12, dano: 2}, // un anillo de perdigones alrededor tuyo
   fusil: {nombre: 'Corte de la grieta', forma: 'linea', largo: 300, ancho: 16, dano: 3, empuje: 14},
+  trabuco: {nombre: 'Salva de brasa', forma: 'balas', n: 4, abre: 0.9, dano: 2}, // cuatro bolazos en abanico, cada uno revienta
   // la ulti de las armas de hielo (las lunares de mano): una media luna de escarcha que avanza y deja picos que revientan
   glaciar: {nombre: 'Tajo del Glaciar', forma: 'linea', largo: 130, ancho: 34, dano: 3, empuje: 18, picos: [44, 84, 124], rPico: 16, danoPico: 1},
 };

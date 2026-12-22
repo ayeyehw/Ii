@@ -428,8 +428,9 @@ test('balas: el dueño se va y la bala igual termina, sin dar monedas',()=>{
 });
 test('balas: flecha cargada atraviesa a dos',()=>{
  const {r,b}=tiro('arco_rama');enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:330,y:224});
- handle(r,'c1',{t:'hit',a:0,carga:900},1000);for(let t=1100;t<3000;t+=100)handle(r,'c2',{t:'tic'},t);
+ handle(r,'c1',{t:'hit',a:0,carga:900},1000);const pums=[];for(let t=1100;t<3000;t+=100)pums.push(...handle(r,'c2',{t:'tic'},t).filter(o=>o.msg.t==='pum').map(o=>o.msg));
  assert.ok(b.hp<MAX_HP);assert.ok(c.hp<MAX_HP);
+ assert.ok(pums.some(m=>m.pasa&&m.hits.some(h=>h.id===b.id)),'el golpe al del medio también se avisa');
 });
 test('balas: bastón sin energía no dispara; con energía explota alrededor',()=>{
  let {r,a,b}=tiro('baston_aprendiz');a.energia=10;a.energiaT=1000;

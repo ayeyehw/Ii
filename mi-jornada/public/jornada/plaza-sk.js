@@ -1,12 +1,11 @@
 // Efectos al estilo Soul Knight (muestras aprobadas en la-plaza/armero/efectos-soul-knight/, art fx_sk.py):
-// las balas de las armas de Remache (orbe de latón, perdigones de sanguina, rayo de la grieta), su fogonazo,
+// las armas de fuego (Remache y el trabuco): cómo se sostienen, su bala, su fogonazo y su impacto,
 // el Tajo del Glaciar (media luna de escarcha que avanza y deja picos que revientan) y las balas de los enemigos
 // de las Tierras (anillo rojo y cápsula). Todo se pinta en bloques de `z` px de pantalla (el zoom entero del juego),
 // muestreando la grilla del mundo para que lo girado quede nítido y sin huecos.
 const hx = (h) => h;
 const LATON = ['#ffffff', '#fff4c0', '#ecb440', '#4a3a10'];
 const SANG = ['#ffffff', '#ffd0d6', '#ff3a4a', '#3e0812'];
-const GRIETA = {alma: '#ffffff', cian: '#7af2ea', canto: '#ff5ae6', sombra: '#2a1c4a'};
 const HI = ['#ffffff', '#e0fffc', '#9af5ec', '#4ac8dc', '#2a7ab0', '#142c56'];
 const ROJO = {O: '#3e0812', r: '#a8162c', R: '#ff3a4a', p: '#ff9aa6', w: '#ffffff'};
 const ANILLO = ['..OOOOO..', '.OrrrrrO.', 'OrRRRRRrO', 'OrRpppRrO', 'OrRpwpRrO', 'OrRpppRrO', 'OrRRRRRrO', '.OrrrrrO.', '..OOOOO..'];
@@ -34,36 +33,43 @@ function girado(ctx, x, y, a, z, rad, f) {
   }
 }
 
-// ---------- balas de las armas de Remache ----------
-// Hechas en Blender (art/remache-fx): orbe, perdigón, rayo y fogonazo, mirando a la derecha. [x, y, ancho, alto, cuadros, punta]
-// donde «punta» es la columna que va justo en la posición de la bala (o en la boca del arma, el fogonazo).
-const HOJA = typeof Image !== 'undefined' ? Object.assign(new Image(), {src: './plaza/remache-fx.png?v=1'}) : null;
-const SPR = {pistola: [0, 0, 24, 16, 4, 17], escopeta: [0, 16, 16, 12, 4, 11], fusil: [0, 28, 48, 16, 4, 43]};
-const FOG = {pistola: 44, escopeta: 68, fusil: 92};
-const lista = () => HOJA && HOJA.complete && HOJA.naturalWidth > 0;
-function cuadro(ctx, sx, sy, w, h, punta, x, y, a, z) {
-  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a);
-  ctx.drawImage(HOJA, sx, sy, w, h, -punta * z, -h / 2 * z, w * z, h * z); ctx.restore();
+// ---------- las armas de fuego: el arma en la mano, su bala, su fogonazo y su impacto ----------
+// Todo hecho en Blender (art/pistolas). Una fila por arma: 0 Prototipo R-1, 1 latón, 2 sanguina, 3 grieta, 4 trabuco.
+const img = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), {src}) : null), lista = (h) => !!h && h.complete && h.naturalWidth > 0;
+const PIS = img('./plaza/pistolas.png?v=1'), HOJA = img('./plaza/pistolas-fx.png?v=1');
+const FW = 64, FH = 48, AW = 56, AH = 32, AGARRE = [22, 20];
+// boca: hasta dónde llega el cañón desde la mano; hx: cuánto va la mano por delante del cuerpo (a MANO_Y px del suelo); atras y sube: lo que se mueve al disparar (las de cristal casi no patean; el trabuco sí); ms: lo que dura el disparo
+const TIRO = [
+  {boca: 10, hx: 10, atras: 1, sube: 0.06, ms: 230}, {boca: 12, hx: 10, atras: 1, sube: 0.06, ms: 230}, {boca: 13, hx: 10, atras: 2.5, sube: 0.14, ms: 330},
+  {boca: 16, hx: 10, atras: 2, sube: 0.04, ms: 420}, {boca: 13, hx: 10, atras: 5, sube: 0.36, ms: 520}];
+export const MANO_Y = 4;
+const FILA = {escopeta: 2, fusil: 3, trabuco: 4};
+export const esTiro = (fam) => fam === 'pistola' || fam in FILA;
+export const filaTiro = (fam, q = 3) => FILA[fam] ?? (q <= 2 ? 0 : 1);
+// El cuadro del arma `n` a los `sw` ms del disparo: quieta le late el cristal; al disparar se abre, retrocede y vuelve.
+export function armaTiro(n, sw, t) {
+  const T = TIRO[n]; if (!T || !lista(PIS)) return null;
+  const k = sw / T.ms, f = k < 0.12 ? 2 : k < 0.35 ? 3 : k < 0.65 ? 4 : k < 1 ? 5 : Math.floor(t / 520) % 2, g = k < 1 ? Math.min(1, k / 0.08) * (1 - k) ** 2 : 0;
+  return {img: PIS, fr: [f * AW, n * AH, AW, AH], agarre: AGARRE, hx: T.hx, atras: T.atras * g, sube: T.sube * g};
 }
-export function balaSK(ctx, {x, y, a, fam, t = 0, z = 2, ox, oy}) {
-  const q = SPR[fam]; if (q && lista()) { const f = Math.floor(t / 60) % q[4]; cuadro(ctx, q[0] + f * q[2], q[1], q[2], q[3], q[5], x, y, a, z); return true; }
-  if (fam === 'pistola') { estela(ctx, x, y, a, z, LATON[2]); orbe(ctx, x, y, z, LATON, 2); return true; }
-  if (fam === 'escopeta') { estela(ctx, x, y, a, z, SANG[2], 3); orbe(ctx, x, y, z, SANG, 1); return true; }
-  if (fam === 'fusil') { // el rayo: desde atrás de la punta hasta la punta, con su canto magenta que titila
-    const d = Math.hypot(x - ox, y - oy) / z, largo = Math.min(d, 70), n = Math.floor(largo), ancho = Math.floor(t / 50) % 2 ? 2 : 1;
-    const ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
-    for (let s = 0; s < n; s++) {
-      const bx = x - ux * s * z, by = y - uy * s * z, cola = s / Math.max(1, n);
-      ctx.globalAlpha = Math.max(0.15, 1 - cola * 0.8);
-      for (let w = -ancho - 1; w <= ancho + 1; w++) {
-        const c = w === 0 ? GRIETA.alma : Math.abs(w) <= ancho ? GRIETA.cian : GRIETA.canto;
-        px(ctx, bx + vx * w * z, by + vy * w * z, z, c);
-      }
-    }
-    ctx.globalAlpha = 1; orbe(ctx, x, y, z, [GRIETA.alma, GRIETA.alma, GRIETA.cian, GRIETA.canto], 2);
-    return true;
-  }
-  return false;
+// La boca del arma respecto de (0, 0) = quien dispara a la altura de la bala: [x, y, avance sobre la línea de tiro]
+function bocaDe(n, a) {
+  const lado = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), m = TIRO[n].boca, bx = TIRO[n].hx * lado + m * c + 5 * lado * s, by = 9 - MANO_Y + m * s - 5 * lado * c;
+  return [bx, by, bx * c + by * s];
+}
+function cuadro(ctx, col, fila, px0, x, y, a, z) {
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1);
+  ctx.drawImage(HOJA, col * FW, fila * FH, FW, FH, -px0 * z, -FH / 2 * z, FW * z, FH * z); ctx.restore();
+}
+// (ox, oy): de dónde salió. La bala aparece en la boca del arma y se acomoda a su línea en los primeros pasos.
+export function balaSK(ctx, {x, y, a, fam, q, t = 0, z = 2, ox = x, oy = y}) {
+  if (!esTiro(fam)) return false;
+  const n = filaTiro(fam, q), [bx, by, m] = bocaDe(n, a), d = Math.hypot(x - ox, y - oy) / z;
+  if (d < m) return true;
+  const k = Math.max(0, 1 - (d - m) / (n === 3 ? 270 : 45)), dx = (bx - Math.cos(a) * m) * k * z, dy = (by - Math.sin(a) * m) * k * z;
+  if (lista(HOJA)) cuadro(ctx, Math.floor(t / 55) % 4, n * 3, 32, x + dx, y + dy, a, z);
+  else { const c = [HI, LATON, SANG, HI, LATON][n]; estela(ctx, x + dx, y + dy, a, z, c[2]); orbe(ctx, x + dx, y + dy, z, c, 2); }
+  return true;
 }
 // ---------- balas de los enemigos (las flechas y los orbes de las bestias de las Tierras) ----------
 export function anillo(ctx, x, y, z, t = 0) {
@@ -79,7 +85,13 @@ export function capsula(ctx, x, y, a, z) {
 
 // ---------- efectos que viven un rato (fogonazos y el Tajo del Glaciar) ----------
 const fx = [];
-export function fogonazo(x, y, a, fam, t) { fx.push({k: 'fogonazo', x, y, a, fam, t0: t, dur: 120}); }
+// x, y: quien dispara, a la altura de la bala; vel y alcance: solo para la estela que deja el rayo del fusil
+export function fogonazo(x, y, a, fam, q, t, vel = 0, alcance = 0) {
+  const n = filaTiro(fam, q), [bx, by, m] = bocaDe(n, a); fx.push({k: 'fogonazo', x: x + bx, y: y + by, a, n, t0: t, dur: n === 4 ? 340 : n === 2 ? 210 : 170});
+  if (n === 3 && vel) fx.push({k: 'rastro', x: x + bx, y: y + by, x1: x + Math.cos(a) * alcance, y1: y + Math.sin(a) * alcance, a, t0: t, v: vel, largo: alcance - m, dur: alcance / vel * 1000 + 260});
+}
+// leve: la bala se apagó sola, sin pegarle a nadie
+export function impacto(x, y, a, fam, q, t, leve = false) { const n = filaTiro(fam, q); fx.push({k: 'impacto', x, y, a: n === 4 ? 0 : a, n, t0: leve && n !== 4 ? t - 110 : t, dur: n === 4 ? 560 : 270}); }
 // el Tajo del Glaciar: x, y el pie de quien lo suelta; picos: dónde revientan los picos de hielo
 export function glaciar(x, y, a, picos, t) {
   fx.push({k: 'tajo', x, y: y - 9, a, t0: t, dur: 380, largo: 130});
@@ -93,6 +105,12 @@ export function glaciar(x, y, a, picos, t) {
   }
 }
 export const vivos = () => fx.length > 0;
+// De noche los disparos alumbran: glow(x, y, radio, 'r,g,b', fuerza) es el del mapa de luz de la plaza; balas: [[x, y, fam, q]...]
+const LUZ = ['90,230,220', '255,190,90', '255,90,100', '200,130,255', '255,150,60'];
+export function luces(glow, t, fuerza, balas) {
+  for (const f of fx) { const k = (t - f.t0) / f.dur; if (k < 0 || k > 1 || (f.k !== 'fogonazo' && f.k !== 'impacto')) continue; const R = f.n === 4 ? (f.k === 'impacto' ? 95 : 70) : f.n >= 2 ? 52 : 38; glow(f.x, f.y + 6, R, LUZ[f.n], 0.85 * fuerza * (1 - k)); }
+  for (const [x, y, fam, q] of balas) { const n = filaTiro(fam, q); glow(x, y + 4, n === 4 ? 34 : 22, LUZ[n], 0.5 * fuerza); }
+}
 // la media luna de escarcha: en coordenadas giradas, un arco grueso que mira hacia adelante
 function lunaEscarcha(ctx, x, y, a, z, alfa) {
   const R = 22;
@@ -127,14 +145,18 @@ function pua(ctx, x, y, z, alto, crece) {
 export function dibujarFx(ctx, t, SX, SY, z) {
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i], e = t - f.t0;
-    if (e > f.dur) { fx.splice(i, 1); continue; }
+    if (e >= f.dur || e < -3000) { fx.splice(i, 1); continue; }
     if (e < 0) continue;
     const k = e / f.dur;
-    if (f.k === 'fogonazo') { // destello en la boca del arma, del color del cristal
-      const cols = f.fam === 'escopeta' ? ['#ffffff', '#ffd0d6', '#ff7080', 'rgba(255,58,74,.5)'] : f.fam === 'fusil' ? ['#ffffff', '#e0fffc', '#7af2ea', 'rgba(255,90,230,.5)'] : ['#ffffff', '#fff4c0', '#ffe08a', 'rgba(255,176,64,.6)'];
-      const mx = SX(f.x + Math.cos(f.a) * 15), my = SY(f.y - 9 + Math.sin(f.a) * 15);
-      if (lista() && FOG[f.fam] != null) cuadro(ctx, Math.min(2, Math.floor(k * 3)) * 24, FOG[f.fam], 24, 24, 5, mx, my, f.a, z);
-      else orbe(ctx, mx, my, z, cols, k < 0.5 ? 3 : 2);
+    if (f.k === 'fogonazo' || f.k === 'impacto') { if (lista(HOJA)) { const b = f.k === 'fogonazo'; cuadro(ctx, Math.floor(k * (b ? 5 : f.n === 4 ? 8 : 6)), f.n * 3 + (b ? 1 : 2), b ? 14 : 32, SX(f.x), SY(f.y), f.a, z); }
+    } else if (f.k === 'rastro') { // la grieta queda abierta un momento por donde pasó el rayo y se cierra sola
+      const d = Math.min(f.largo, e / 1000 * f.v), dx = (f.x1 - f.x) / f.largo, dy = (f.y1 - f.y) / f.largo, sem = Math.floor(e / 60);
+      for (let s = 0; s < d; s++) {
+        const edad = (e - s / f.v * 1000) / 260; if (edad > 1) continue;
+        const v = ((((s >> 2) * 37 + sem * 11) % 5) - 2) * (0.4 + edad), qx = SX(f.x + dx * s), qy = SY(f.y + dy * s); ctx.globalAlpha = (1 - edad) * 0.9;
+        px(ctx, qx, qy, z, edad < 0.35 ? '#ffffff' : '#86f6f0'); if (s % 2) px(ctx, qx - Math.sin(f.a) * v * z, qy + Math.cos(f.a) * v * z, z, edad < 0.6 ? '#ff7cee' : '#c23ad8');
+      }
+      ctx.globalAlpha = 1;
     } else if (f.k === 'tajo') { // la media luna avanza y se deshace al final
       const d = f.largo * Math.min(1, k * 1.15), alfa = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       ctx.globalAlpha = Math.max(0, alfa);

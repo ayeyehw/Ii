@@ -15,14 +15,14 @@ import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
 import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=4';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
-import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=8';
+import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=152';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=153';
 import {abrirAntesala} from './antesala.js?v=4';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=14'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
-import * as SK from './plaza-sk.js?v=2'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
+import * as SK from './plaza-sk.js?v=3'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -1151,16 +1151,27 @@ function acerto(hits, por, t, ms, estilo) {
 function onBala(m, t) {
   const estilo = estiloEfecto(m.q ?? 1, m.set, S.players.get(m.por)?.weapon || {});
   S.balas.set(m.id, {...m, x: m.x, y: m.y, t0: t, estilo});
-  const p = S.players.get(m.por); if (p) { p.swingAt = t; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.sit = false; }
+  const am = m.a0 ?? m.a; // a0: hacia dónde apuntaba quien soltó varias a la vez
+  const p = S.players.get(m.por); if (p) { p.swingAt = t; p.swingA = am; p.flip = Math.cos(am) < 0; p.sit = false; }
   if (m.por === S.me) S.carga = null;
-  if (SK_FAM.has(m.fam)) { if (!S.fogonazo?.[m.por] || t - S.fogonazo[m.por] > 40) { (S.fogonazo ||= {})[m.por] = t; SK.fogonazo(m.x, m.y, m.a, m.fam, t); sonar(m.fam === 'fusil' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y), rate: m.fam === 'escopeta' ? 0.75 : m.fam === 'fusil' ? 1.6 : 1.25}); } return; } // las de cristal: un solo fogonazo por disparo (la escopeta suelta cinco balas a la vez)
+  if (SK.esTiro(m.fam)) { // las de fuego: un solo fogonazo por disparo (la escopeta suelta cinco balas a la vez)
+    const f = (S.fogonazo ||= {}); if (f[m.por] && t - f[m.por] <= 40) return; f[m.por] = t;
+    SK.fogonazo(m.x, m.y - 9, am, m.fam, m.q ?? 1, t, m.v, m.alcance);
+    const [son, rate, tiembla] = {pistola: ['disparo', 1.25, 0], escopeta: ['disparo', 0.72, 3], fusil: ['hechizo', 1.6, 2], trabuco: ['explosion_chica', 1.35, 5]}[m.fam];
+    sonar(son, {vol: cerca(m.x, m.y), rate}); if (m.por === S.me && tiembla) shake(tiembla, 40 + tiembla * 30);
+    if (m.fam === 'trabuco') addFx('polvo', m.x - Math.cos(m.a) * 8, m.y, 380);
+    return;
+  }
   sonar(m.fam === 'arco' ? 'flecha' : m.fam === 'baston' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y)});
 }
 function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b.t0) * b.v / 1000)); return [b.x + Math.cos(b.a) * d, b.y + Math.sin(b.a) * d, d >= b.alcance]; }
 function onPum(m, t) {
-  const b = S.balas.get(m.id); S.balas.delete(m.id);
+  const b = S.balas.get(m.id); if (!m.pasa) S.balas.delete(m.id); // pasa: la que atraviesa toca y sigue
   const estilo = b?.estilo || estiloEfecto(1);
-  if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); sonar('explosion_chica', {vol: cerca(m.x, m.y)}); }
+  if (b && SK.esTiro(b.fam)) {
+    SK.impacto(m.x, m.y - (b.radio ? 6 : 9), b.a, b.fam, b.q ?? 1, t, !m.hits.length); for (const h of m.hits) golpePv(h.x, h.y, b.a, estilo, b.fam !== 'pistola');
+    if (b.radio) { trozos(m.x, m.y - 4, ['#ff962c', '#ffdc64', '#575066'], 14, 1.2); addFx('polvo', m.x, m.y, 420); const v = cerca(m.x, m.y); sonar('explosion_chica', {vol: v, rate: 0.85}); if (v > 0.4) shake(4, 200); }
+  } else if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); sonar('explosion_chica', {vol: cerca(m.x, m.y)}); }
   else if (m.hits.length) { addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260); const a = b?.a ?? 0; if (b?.fam === 'arco') pvFx('flecha', m.x, m.y - 9, {esc: 0.55, flip: Math.cos(a) < 0}); else if (b?.fam === 'baston') pvFx('magia', m.x, m.y - 9, {esc: 0.6}); for (const h of m.hits) golpePv(h.x, h.y, a, estilo, false); }
   acerto(m.hits, b?.por, t, 45, estilo);
   applyHits(m.hits, t, b?.por === S.me ? 'mine' : '', b?.por);
@@ -1493,6 +1504,10 @@ function drawSky(t) {
   if (lamp) for (const [x, y, fria, ph] of LAMPS[S.map]) { if (!enVista(x, y)) continue; if (fria) { const f2 = llamaFria(t, ph); glow(x, y + 20, 54 * f2, '110,220,200', 0.45 * lamp * f2); glow(x, y + 4, 20, '180,255,235', 0.3 * lamp * f2); } else { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); } }
   if (lamp && S.map === 'tierras') TZ.lucesTierras(glow, lamp, [lx, ly, lw, lh], S.tz, S.cosas, t);
   if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
+  if (lamp) { // el cristal o la brasa de las armas de fuego alumbra a quien la lleva, y los disparos, lo que tienen cerca
+    for (const p of scenePlayers().values()) if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.62 * lamp);
+    SK.luces(glow, t, lamp, [...S.balas.values()].filter((b) => SK.esTiro(b.fam)).map((b) => [...posBalaCliente(b, t).slice(0, 2), b.fam, b.q]));
+  }
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(lightCv, lx, ly); ctx.restore();
   // el farol en sí: núcleo cálido pequeño, sin halo gigante
   if (lamp) {
@@ -1867,9 +1882,9 @@ function drawCombate(t, SX, SY) {
   }
   for (const b of S.balas.values()) {
     const [x, y, fin] = posBalaCliente(b, t); if (fin && t - b.t0 > b.alcance / b.v * 1000 + 120) continue;
-    if (!SK.balaSK(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, t: t - b.t0, z, ox: SX(b.x), oy: SY(b.y - 9)})) dibujarBala(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, estilo: b.estilo, t: t - b.t0, zoom: z});
+    if (!SK.balaSK(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, q: b.q, t: t - b.t0, z, ox: SX(b.x), oy: SY(b.y - 9)})) dibujarBala(ctx, {x: SX(x), y: SY(y - 9), a: b.a, fam: b.fam, estilo: b.estilo, t: t - b.t0, zoom: z});
   }
-  SK.dibujarFx(ctx, t, SX, SY, z); // fogonazos y el Tajo del Glaciar
+  SK.dibujarFx(ctx, t, SX, SY, z); // fogonazos, impactos y el Tajo del Glaciar
   const me = meP(), pr = S.actPress;
   if (me && S.mode === 'game' && (pr?.a != null || S.carga)) { // línea fina de mira (nunca se pega a otro jugador)
     const a = pr?.a ?? aimAngle(), largo = FAM[famMia()].alcance, carga = S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
@@ -1941,7 +1956,7 @@ function iconoObj(icon, px = 40) {
 const QCOLOR = ['#8f98b5', '#3a3346', '#3f943e', '#3f6fb0', '#7a4b9c', '#d9721f'];
 const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante', cri: 'Crítico', vel: 'Velocidad', def: 'Defensa', dcr: 'Daño crítico'};
 const ELNOM = {fuego: 'Fuego', hielo: 'Hielo', luz: 'Luz', sombra: 'Sombra', arcano: 'Arcano', veneno: 'Veneno', rosa: 'Rosa', agua: 'Agua'};
-const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón', pistola: 'Pistola', escopeta: 'Escopeta', fusil: 'Fusil'};
+const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón', pistola: 'Pistola', escopeta: 'Escopeta', fusil: 'Fusil', trabuco: 'Trabuco'};
 function filaArma(tpl, nombre, sub, boton, icono = null) {
   const t = TEMPLATES[tpl], li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
   li.className = 'arma-fila' + (t?.q >= 5 ? ' leg' : ''); n.textContent = nombre; n.style.color = QCOLOR[t?.q ?? 0]; d.textContent = sub;
@@ -2220,27 +2235,30 @@ function iconoHerr(tipo, nivel) {
 // columnas = familia, filas = mineral.
 const MANO_ARMAS = Object.assign(new Image(), {src: './plaza/armas-mano.png?v=3'}), MANO_FAM = ['espada', 'lanza', 'martillo', 'arco', 'ballesta', 'baston'], MANO_MIN = ['cobre', 'hierro', 'plata', 'obsidiana', 'lunar'];
 function frManoPropia(id) {
-  const mn = TEMPLATES[id]?.mano; if (mn) return MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [mn[0] * 28, mn[1] * 18, 28, 18] : null; // las de Remache: su cuadro en la fila 5
   const [, f, m] = String(id).split('_'), i = MANO_FAM.indexOf(f), j = MANO_MIN.indexOf(m);
   return i >= 0 && j >= 0 && MANO_ARMAS.complete && MANO_ARMAS.naturalWidth ? [i * 28, j * 18, 28, 18] : null;
 }
 const esPropia = (p) => !!(p.weapon && TEMPLATES[p.weapon.k]?.propia);
-const SK_FAM = new Set(['pistola', 'escopeta', 'fusil']); // las de Remache: casi derechas, apuntando al frente
 // El arma equipada en la mano: apunta hacia el último golpe y hace el vaivén; el arco se tensa al cargar.
 function drawArmaMano(p, t, x, big, sw, flip) {
   const w = p.weapon, fam = FAM[w.fam] ? w.fam : 'espada', tpl = TEMPLATES[w.k], o = tpl?.icon && G.objMap?.[tpl.icon];
   const mia = p.id === S.me, carga = mia && S.carga ? Math.min(1, cargaMs(t) / 900) : 0;
   const prep = p.prepara && t < p.prepara.until ? (t - p.prepara.t0) / (p.prepara.until - p.prepara.t0) : 0;
-  const mano = tpl?.propia && frManoPropia(tpl.id);
+  const fuego = tpl?.tiro != null ? SK.armaTiro(tpl.tiro, sw, t) : null, mano = !fuego && tpl?.propia && frManoPropia(tpl.id);
   // quieta: la propia va al frente y en alto (como en Soul Knight; el arco y la ballesta casi derechos), las demás cuelgan hacia adelante
-  const alto = fam === 'arco' ? 0.21 : fam === 'tirador' ? 0.3 : SK_FAM.has(fam) ? 0.12 : 0.66, reposo = mano ? (flip ? Math.PI + alto : -alto) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
+  const alto = fam === 'arco' ? 0.21 : fam === 'tirador' ? 0.3 : fuego ? 0.06 : 0.66, reposo = mano || fuego ? (flip ? Math.PI + alto : -alto) : flip ? Math.PI * 0.8 : Math.PI * 0.2;
   let a = sw < 260 || prep ? (p.swingA ?? (flip ? Math.PI : 0)) : reposo;
   if (mia && (carga || S.actPress?.a != null)) a = S.actPress?.a ?? aimAngle();
+  if (fuego) { // las de fuego quedan apuntando un rato, y al disparar el cañón retrocede y se levanta
+    if (sw < 700 && p.swingA != null) a = p.swingA; if (mia && S.actPress?.a != null) a = S.actPress.a;
+    const l = Math.cos(a) < 0 ? -1 : 1;
+    dibujarArmaEnMano(ctx, {x: x + (fuego.hx * l - Math.cos(a) * fuego.atras) * big, y: p.y - (SK.MANO_Y + Math.sin(a) * fuego.atras) * big, a, fam, img: fuego.img, fr: fuego.fr, agarre: fuego.agarre, zoom: big, swing: -l * fuego.sube, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t}); return;
+  }
   const tipo = FAM[fam].tipo, k = Math.min(1, sw / 220);
   const swing = sw < 220 && !prep ? (tipo === 'corte' ? ((p.combo === 1 ? 1 : -1) * (1 - 2 * k) * 1.1) : tipo === 'giro' ? k * Math.PI * 2 : 0) : prep ? -0.9 : 0;
   const empuje = tipo === 'estocada' && sw < 180 ? Math.sin(sw / 180 * Math.PI) * 6 : 0;
   const lado = Math.cos(a) < 0 ? -1 : 1;
-  const [hx, hy] = mano ? [x + (lado * (fam === 'arco' ? 8 : SK_FAM.has(fam) ? 6 : 5) + Math.cos(a) * empuje) * big, p.y - 8 * big] // en la mano, delante del cuerpo
+  const [hx, hy] = mano ? [x + (lado * (fam === 'arco' ? 8 : 5) + Math.cos(a) * empuje) * big, p.y - 8 * big] // en la mano, delante del cuerpo
     : [x + (lado * 4 + Math.cos(a) * (2 + empuje)) * big, p.y - 6 * big + Math.sin(a) * 2 * big]; // en la mano, al costado
   if (mano) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: MANO_ARMAS, fr: mano, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t, propia: true});
   else if (o) dibujarArmaEnMano(ctx, {x: hx, y: hy, a, fam, img: G.obj, fr: o, carga, prepara: prep, zoom: big, swing, forja: w.fo >= 10 ? 2 : w.fo >= 5 ? 1 : 0, t});

@@ -124,16 +124,16 @@ const AGARRE = {espada: 0.2, hacha: 0.22, martillo: 0.22, lanza: 0.38, baston: 0
 // Las armas propias (art/armas/soulknight.py) tienen su hoja para la mano (plaza/armas-mano.png): dibujadas de lado apuntando a
 // la derecha, al estilo Soul Knight, a su tamaño y sin girarlas 45°. Se agarran por el pixel del puño de cada familia y la mano
 // del personaje (un puño de 3x3) va encima del mango.
-const PUNO_PROPIA = {espada: [4, 4], lanza: [8, 4], martillo: [5, 5.5], arco: [6.5, 8], tirador: [4, 6.5], baston: [6, 5], pistola: [3, 7], escopeta: [5, 6.5], fusil: [8, 7]}; // las tres últimas: las de Remache (art/armero/armas.py)
+const PUNO_PROPIA = {espada: [4, 4], lanza: [8, 4], martillo: [5, 5.5], arco: [6.5, 8], tirador: [4, 6.5], baston: [6, 5]}; // las de fuego traen el suyo (plaza-sk.js)
 const PIEL = ['#1d2235', '#ffae70', '#de8c69'];
 function puno(ctx, x, y, s) {
   const X = Math.round(x) - s, Y = Math.round(y) - s;
   ctx.fillStyle = PIEL[0]; ctx.fillRect(X - s, Y, 5 * s, 3 * s); ctx.fillRect(X, Y - s, 3 * s, 5 * s);
   ctx.fillStyle = PIEL[1]; ctx.fillRect(X, Y, 3 * s, 2 * s); ctx.fillStyle = PIEL[2]; ctx.fillRect(X, Y + 2 * s, 3 * s, s);
 }
-export function dibujarArmaEnMano(ctx, {x, y, a, fam = 'espada', img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0, forja = 0, t = 0, propia = false}) {
+export function dibujarArmaEnMano(ctx, {x, y, a, fam = 'espada', img, fr, carga = 0, prepara = 0, zoom: s = 2, swing = 0, forja = 0, t = 0, propia = false, agarre = null}) {
   if (!img || !fr) return;
-  const [fx, fy, fw, fh] = fr, pu = propia && PUNO_PROPIA[fam], esc = pu ? s : s * 0.75 * Math.min(1, 22 / Math.max(fw, fh)); // las armas de 32 px quedan un poco más grandes que las de 16
+  const [fx, fy, fw, fh] = fr, pu = agarre || (propia && PUNO_PROPIA[fam]), esc = pu ? s : s * 0.75 * Math.min(1, 22 / Math.max(fw, fh)); // las armas de 32 px quedan un poco más grandes que las de 16
   const g = AGARRE[fam] ?? 0.25, gx = pu ? -pu[0] * esc : -fw * g * esc, gy = pu ? -pu[1] * esc : -fh * (1 - g) * esc; // el punto de agarre queda en la mano
   ctx.save(); ctx.imageSmoothingEnabled = false;
   ctx.translate(Math.round(x), Math.round(y));

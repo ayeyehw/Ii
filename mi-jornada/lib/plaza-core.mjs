@@ -28,7 +28,7 @@ import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sosten
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
 import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
-import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
+import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, danoBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
 export const MAX_INV = 6 /* casillas de la barra rápida */, MAX_HP = 5, WISH_COST = 50, WISH10_COST = 450, START_COINS = 60;
@@ -1180,7 +1180,7 @@ function especial(room, p, a, now) {
     for (const ang of abanicoEspecial(k, a)) {
       const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w.q ?? 0, set: w.set || null, carga: 1, now, dano}); b.esp = 1;
       room.balas.set(b.id, b);
-      out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1}});
+      out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1, a0: a}});
     }
   } else {
     const emp = (o) => { const d = Math.hypot(o.x - z.cx, o.y - z.cy) || 1; return [(o.x - z.cx) / d * (e.empuje || 10), (o.y - z.cy) / d * (e.empuje || 10)]; };
@@ -1226,7 +1226,7 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     room.balas.set(b.id, b); b.base = danoPlaza(fam, st); salen.push(b);
     if (!i) soltarPoderes(room, p, ang, b.base, [], now);
   }
-  out.unshift(...salen.map((b) => ({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, ...(b.atraviesa ? {pasa: 1} : {})}})));
+  out.unshift(...salen.map((b) => ({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, ...(n > 1 ? {a0: a} : {}), ...(b.atraviesa ? {pasa: 1} : {})}})));
   return out;
 }
 
@@ -1252,14 +1252,18 @@ function balasStep(room, now) {
         desviada = true; break;
       }
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
-      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], r = o.jefe ? golpeJefe(room, by, b.dano, now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
+      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], dano = danoBala(b, Math.hypot(o.x - b.x0, o.y - b.y0)), r = o.jefe ? golpeJefe(room, by, dano, now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, dano, now, empuja) : damage(room, by, o, dano, now, empuja);
       if (r.hit && b.crit) r.hit.crit = 1;
       if (r.hit) { hits.push(r.hit); if (!b.esp && by.owner) mas.push(...cargarEsp(room, by, [r.hit])); } mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
     }
     if (desviada) continue;
     b.last = {x: cur.x, y: cur.y};
-    if (!fin) continue;
+    if (!fin) { // la que atraviesa sigue su camino, pero lo que tocó ya cuenta
+      if (hits.length || mas.length) out.push({to: 'map', map: b.map, msg: {t: 'pum', id: b.id, pasa: 1, x: Math.round(hits.at(-1)?.x ?? cur.x), y: Math.round(hits.at(-1)?.y ?? cur.y), hits}}, ...mas);
+      if (by.map === b.map && hits.length) almasTras(room, by, hits, b.base || b.dano, now);
+      continue;
+    }
     const pt = impacto || cur;
     const jr = b.radio && jefeVivo(room, b.map, now);
     if (b.radio) for (const o of [...enJuego(room, b.map), ...blancosMundo(room, b.map), ...(jr ? [{id: 'jefe', jefe: 1, ...puntoJefe(jr, pt.x, pt.y)}] : [])]) {

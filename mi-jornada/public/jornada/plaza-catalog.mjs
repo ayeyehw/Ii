@@ -56,7 +56,7 @@ gear('arco_musgo', 'Arco de musgo', 'arma', 2, 'pp_arco_esmeralda', {agi: [2, 4]
 gear('arco_halcon', 'Arco del Halcón', 'arma', 4, 'pp_arco_halcon', {agi: [4, 7], cri: [2, 4]}, {sub: 'arcos', fam: 'arco', txt: 'Silba antes de que sueltes la cuerda.'});
 gear('honda', 'Honda de goma', 'arma', 0, 'honda', {agi: [1, 1]}, {sub: 'tirador', fam: 'tirador'});
 gear('ballesta', 'Ballesta de taller', 'arma', 2, 'pp_ballesta', {agi: [2, 3], cri: [1, 2]}, {sub: 'tirador', fam: 'tirador'});
-gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cri: [2, 4], dcr: [12, 24]}, {sub: 'tirador', fam: 'tirador', set: 'brasa', txt: 'Más ruido que puntería. Casi siempre.'});
+gear('trabuco_brasa', 'Trabuco de Brasa', 'arma', 4, 'trabuco', {agi: [3, 5], cri: [2, 4], dcr: [12, 24]}, {sub: 'tirador', fam: 'trabuco', propia: true, tiro: 4, set: 'brasa', txt: 'Más ruido que puntería. Casi siempre.'});
 gear('baston_aprendiz', 'Bastón de aprendiz', 'arma', 1, 'pp_baston_madera', {int: [1, 3]}, {sub: 'bastones', fam: 'baston'});
 gear('baston_musgo', 'Bastón de musgo', 'arma', 2, 'pp_baston_esmeralda', {int: [2, 4]}, {sub: 'bastones', fam: 'baston', set: 'bosque'});
 gear('baston_brasa', 'Bastón de Brasa', 'arma', 3, 'pp_baston_fuego', {int: [4, 6], fue: [1, 2], dcr: [8, 14]}, {sub: 'bastones', fam: 'baston', set: 'brasa'});
@@ -75,11 +75,11 @@ for (let [id, name, fam, q, el, propio] of ARMAS) {
 // ── armas propias de La Plaza (art/armas/propias.py): las forja Bruni con los minerales de las vetas ──
 for (const w of ARMAS_PROPIAS) gear(w.id, w.nombre, 'arma', w.q, w.icon, w.st, {sub: ARMA_SUB[w.fam], fam: w.fam, txt: w.txt, propia: true});
 // ── las armas de Remache (lib/plaza-remache.mjs, art/armero/armas.py): disparan reflejando energía con un cristal, sin retroceso ──
-// mano: [columna, fila] en plaza/armas-mano.png (se llevan al frente, como las propias)
-gear('rm_prototipo', 'Prototipo R-1', 'arma', 2, 'rm_prototipo', {agi: [1, 2]}, {sub: 'tirador', fam: 'pistola', propia: true, mano: [0, 5], liga: 'al_recoger', precio: 12, txt: 'El primero que imprimió Remache. Tiene un cable suelto que, según él, es parte del diseño.'});
-gear('rm_pistola', 'Pistola de latón', 'arma', 3, 'rm_pistola', {agi: [3, 5], cri: [1, 2]}, {sub: 'tirador', fam: 'pistola', propia: true, mano: [1, 5], txt: 'No patea. Remache lo repite cada vez que alguien la sostiene, por si acaso.'});
-gear('rm_escopeta', 'Escopeta de sanguina', 'arma', 4, 'rm_escopeta', {agi: [3, 5], fue: [1, 2], cri: [1, 3]}, {sub: 'tirador', fam: 'escopeta', propia: true, mano: [2, 5], txt: 'Con luna roja los cañones laten. Remache dice que es el cristal. Remache no lo ha comprobado.'});
-gear('rm_fusil', 'Fusil de grieta', 'arma', 5, 'rm_fusil', {agi: [5, 7], cri: [2, 4], dcr: [10, 20]}, {sub: 'tirador', fam: 'fusil', propia: true, mano: [3, 5], txt: 'Si lo miras de reojo cambia de color. Si lo miras de frente, se hace el tonto.'});
+// tiro: su fila en plaza/pistolas.png y pistolas-fx.png (art/pistolas, hechas en Blender)
+gear('rm_prototipo', 'Prototipo R-1', 'arma', 2, 'rm_prototipo', {agi: [1, 2]}, {sub: 'tirador', fam: 'pistola', propia: true, tiro: 0, liga: 'al_recoger', precio: 12, txt: 'El primero que imprimió Remache. Tiene un cable suelto que, según él, es parte del diseño.'});
+gear('rm_pistola', 'Pistola de latón', 'arma', 3, 'rm_pistola', {agi: [3, 5], cri: [1, 2]}, {sub: 'tirador', fam: 'pistola', propia: true, tiro: 1, txt: 'No patea. Remache lo repite cada vez que alguien la sostiene, por si acaso.'});
+gear('rm_escopeta', 'Escopeta de sanguina', 'arma', 4, 'rm_escopeta', {agi: [3, 5], fue: [1, 2], cri: [1, 3]}, {sub: 'tirador', fam: 'escopeta', propia: true, tiro: 2, txt: 'Con luna roja los cañones laten. Remache dice que es el cristal. Remache no lo ha comprobado.'});
+gear('rm_fusil', 'Fusil de grieta', 'arma', 5, 'rm_fusil', {agi: [5, 7], cri: [2, 4], dcr: [10, 20]}, {sub: 'tirador', fam: 'fusil', propia: true, tiro: 3, txt: 'Si lo miras de reojo cambia de color. Si lo miras de frente, se hace el tonto.'});
 // ── mano secundaria ──
 gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3], def: [2, 3]}, {sub: 'escudos'});
 gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2], def: [3, 5]}, {sub: 'escudos', set: 'guardian'});

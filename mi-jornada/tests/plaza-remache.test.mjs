@@ -66,7 +66,7 @@ test('falta() lo dice en palabras y los textos de Remache no repiten frases', ()
 
 test('armas de cristal: gastan energía, no patean, la escopeta suelta perdigones y el fusil atraviesa', () => {
   for (const fam of ['pistola', 'escopeta', 'fusil']) { assert.equal(FAM[fam].tipo, 'disparo'); assert.ok(FAM[fam].energia > 0, fam); assert.ok(ESPECIALES[fam], fam); }
-  for (const tpl of [PREMIO, ...RECETAS_REMACHE.map((r) => r.tpl)]) { const t = TEMPLATES[tpl]; assert.ok(t && FAM[t.fam] && t.propia && t.mano, tpl); }
+  for (const tpl of [PREMIO, ...RECETAS_REMACHE.map((r) => r.tpl)]) { const t = TEMPLATES[tpl]; assert.ok(t && FAM[t.fam] && t.propia && Number.isInteger(t.tiro), tpl); }
   assert.ok(nuevaBala({id: 1, por: 'a', map: 'tierras', x: 0, y: 0, ang: 0, fam: 'fusil', now: 0}).atraviesa);
   assert.ok(!nuevaBala({id: 1, por: 'a', map: 'tierras', x: 0, y: 0, ang: 0, fam: 'pistola', now: 0}).atraviesa);
   const {room, p, f} = entrar(); p.x = REMACHE.x + 80; p.y = REMACHE.y + 40;
