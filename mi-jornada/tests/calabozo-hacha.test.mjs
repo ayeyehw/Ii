@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha} from '../lib/calabozo-hacha.mjs';
+import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha} from '../lib/calabozo-hacha.mjs';
 const libre = () => false, vuela = (h, mano, choca = libre, dt = 1 / 60) => { const v = []; for (let i = 0, t = h.t; i < 300 && h.st !== 'clavada'; i++) { t += dt * 1000; const r = pasoHacha(h, dt, t, typeof mano === 'function' ? mano(t) : mano, choca); if (r) v.push([r, Math.round(t)]); if (r === 'llega') break; h.ahora = t; } return v; };
 
 test('hacha: se alza, sale derecho y se clava en el muro', () => {
@@ -22,4 +22,13 @@ test('hacha: vuelve a la mano aunque camines, en curva y cada vez más rápido',
 test('hacha: en pleno vuelo se puede llamar; alzada o volviendo, no', () => {
   const h = lanzarHacha(0, 0, 0, 0); assert.equal(llamarHacha(h, 10), false); pasoHacha(h, 0.016, 200, {x: 0, y: 0}, libre); h.hit.add('a');
   assert.ok(llamarHacha(h, 220)); assert.equal(h.st, 'vuelve'); assert.equal(h.hit.size, 0, 'la vuelta pega otra vez'); assert.equal(llamarHacha(h, 230), false);
+});
+test('hacha en el teléfono: el arrastre se endereza hacia alguien casi en línea y si no, respeta el dedo', () => {
+  const o = [{x: 100, y: 10}]; assert.ok(Math.abs(imanHacha(0.25, 0, 0, o) - Math.atan2(10, 100)) < 1e-9); assert.equal(imanHacha(1, 0, 0, o), 1); assert.equal(imanHacha(0, 0, 0, [{x: 400, y: 5}]), 0);
+});
+test('hacha en el teléfono: de un toque busca al cercano sin muro por medio, hacia donde caminas', () => {
+  const a = {x: 60, y: 0}, b = {x: -75, y: 0};
+  assert.equal(blancoHacha(0, 0, [a, b], null, libre), a); assert.equal(blancoHacha(0, 0, [a, b], Math.PI, libre), b);
+  assert.equal(blancoHacha(0, 0, [a, b], null, (x) => x > 20 && x < 30), b); assert.equal(blancoHacha(0, 0, [a], null, (x) => x > 20 && x < 30), a, 'si no hay otro, ese'); assert.equal(blancoHacha(0, 0, [{x: 900, y: 0}], null, libre), null);
+  assert.equal(caeHacha(0, 0, 0, [{x: 90, y: 0, r: 6}], libre).x, 90); assert.ok(caeHacha(0, 0, 0, [], (x) => x > 50).d <= 60);
 });

@@ -39,3 +39,28 @@ export function pasoHacha(h, dt, t, mano, choca) {
   return null;
 }
 function marca(h) { h.huella.push([h.x, h.y, h.giro]); if (h.huella.length > 6) h.huella.shift(); }
+
+// ---------- apuntar en el teléfono ----------
+const dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+// Arrastrando: si el dedo quedó casi en línea con alguien, se endereza hacia él.
+export function imanHacha(a, x, y, objs) {
+  let mejor = a, md = 0.26;
+  for (const o of objs) { const d = Math.hypot(o.x - x, o.y - y); if (d > HACHA.largo || d < 4) continue; const b = Math.atan2(o.y - y, o.x - x), k = dif(a, b); if (k < md) { md = k; mejor = b; } }
+  return mejor;
+}
+// De un toque: el más cercano, pero antes los que están hacia donde caminas y sin un muro por medio.
+export function blancoHacha(x, y, objs, mov, choca) {
+  let mejor = null, mp = Infinity;
+  for (const o of objs) {
+    const d = Math.hypot(o.x - x, o.y - y); if (d > HACHA.largo) continue;
+    let p = d * (mov == null ? 1 : 1 + dif(Math.atan2(o.y - y, o.x - x), mov) * 0.5);
+    for (let k = 6; k < d - 8; k += 6) if (choca(x + (o.x - x) * k / d, y + (o.y - y) * k / d)) { p += 1000; break; }
+    if (p < mp) { mp = p; mejor = o; }
+  }
+  return mejor;
+}
+// Hasta dónde llegaría: para dibujar la mira.
+export function caeHacha(x, y, a, objs, choca) {
+  for (let d = 0; d < HACHA.largo; d += 5) { const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; const o = objs.find((q) => Math.hypot(q.x - px, q.y - py) < (q.r || 6) + HACHA.radio); if (o) return {x: o.x, y: o.y, d, o}; if (choca(px, py)) return {x: px, y: py, d, o: null}; }
+  return {x: x + Math.cos(a) * HACHA.largo, y: y + Math.sin(a) * HACHA.largo, d: HACHA.largo, o: null};
+}
