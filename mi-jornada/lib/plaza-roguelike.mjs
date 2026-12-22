@@ -1,13 +1,13 @@
 // Lo que hace distinta cada partida del descenso: salas que se visitan si quieres (tienda, desafío y trato) y el camino
 // que eliges al terminar cada piso. Reglas puras: con la misma semilla, el servidor y todos los del grupo arman lo mismo.
-import {azar, vecinos, bandoDe, GRILLA} from './plaza-salas.mjs';
+import {azar, vecinos, bandoDe, sumar, GRILLA} from './plaza-salas.mjs';
 
 export const EXTRAS = ['tienda', 'reto', 'trato'];
 const uno = (r, l) => l[Math.floor(r() * l.length)];
 const LADOS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
 
 // Una sala nueva colgada de UNA sola sala: siempre es un desvío, nunca el único paso, y no mueve nada del mapa de siempre.
-function colgar(r, m, tipo) {
+function colgar(r, m, tipo, n) {
   const en = new Map(m.salas.map((s) => [s.gx + ',' + s.gy, s])), huecos = [];
   for (let gx = 0; gx < GRILLA; gx++) for (let gy = 0; gy < GRILLA; gy++) {
     if (en.has(gx + ',' + gy)) continue;
@@ -16,19 +16,19 @@ function colgar(r, m, tipo) {
   }
   if (!huecos.length) return null;
   const s = {id: m.salas.length, ...uno(r, huecos), tipo, tema: m.maz === 'catedral' ? 'nave' : 'piedra', pilares: [], jarrones: [], monstruos: []};
-  if (tipo === 'reto') s.reto = monstruosReto(r, m.maz, s.dist);
+  if (tipo === 'reto') s.reto = monstruosReto(r, m.maz, s.dist, n);
   m.salas.push(s); return s;
 }
 // El desafío: una horda larga, o pocos pero todos de los grandes.
-function monstruosReto(r, maz, dist) {
-  const b = bandoDe(maz), horda = r() < 0.5;
-  return horda ? Array.from({length: 11 + Math.min(4, dist)}, () => uno(r, b.pelea)) : [uno(r, b.elite), uno(r, b.elite), ...Array.from({length: 4}, () => uno(r, b.pelea))];
+function monstruosReto(r, maz, dist, n) {
+  const b = bandoDe(maz, n), horda = r() < 0.5;
+  return sumar([], horda ? Array.from({length: 11 + Math.min(4, dist)}, () => uno(r, b.pelea)) : [uno(r, b.elite), uno(r, b.elite), ...Array.from({length: 4}, () => uno(r, b.pelea))], b.pelea[0]);
 }
 // Cada piso trae una sala optativa, y casi la mitad de las veces dos. Antes del jefe siempre hay tienda.
 export function salasExtra(m, semilla, n) {
   const r = azar(((semilla >>> 0) * 61 + 401) >>> 0), bolsa = ['tienda', 'tienda', 'reto', 'reto', 'trato'];
-  const primera = n === 4 ? 'tienda' : uno(r, bolsa); colgar(r, m, primera);
-  if (r() < 0.45) colgar(r, m, uno(r, bolsa.filter((t) => t !== primera)));
+  const primera = n === 4 ? 'tienda' : uno(r, bolsa); colgar(r, m, primera, n);
+  if (r() < 0.45) colgar(r, m, uno(r, bolsa.filter((t) => t !== primera)), n);
   return m;
 }
 
@@ -56,8 +56,8 @@ export function ofertaCaminos(semilla) {
 }
 // Deja el mapa como lo pide el camino.
 export function aplicarCamino(m, k, semilla) {
-  const r = azar(((semilla >>> 0) * 71 + 1301) >>> 0), b = bandoDe(m.maz), peleas = m.salas.filter((s) => s.tipo === 'pelea');
-  if (k === 'horda') for (const s of m.salas) { if (['pelea', 'elite', 'portal'].includes(s.tipo)) { const mas = Math.ceil(s.monstruos.length * 0.4); for (let i = 0; i < mas; i++) s.monstruos.push(uno(r, b.pelea)); } }
+  const r = azar(((semilla >>> 0) * 71 + 1301) >>> 0), b = bandoDe(m.maz, 2), peleas = m.salas.filter((s) => s.tipo === 'pelea');
+  if (k === 'horda') for (const s of m.salas) { if (['pelea', 'elite', 'portal'].includes(s.tipo)) { const mas = Math.ceil(s.monstruos.length * 0.4); sumar(s.monstruos, Array.from({length: mas}, () => uno(r, b.pelea)), b.pelea[0]); } }
   if (k === 'caceria') for (const s of peleas.sort((x, y) => y.dist - x.dist).slice(0, 2)) { s.tipo = 'elite'; s.monstruos = [uno(r, b.elite), ...s.monstruos.slice(1)]; }
   if (k === 'mercado' && !m.salas.some((s) => s.tipo === 'tienda') && !colgar(r, m, 'tienda')) { const s = m.salas.find((x) => x.tipo === 'reto' || x.tipo === 'trato'); if (s) { s.tipo = 'tienda'; delete s.reto; } }
   return m;

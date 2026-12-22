@@ -6,8 +6,8 @@ export const GRILLA = 6;
 export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12, grieta: 12, guarida: 12};
 // Monstruos de cada mazmorra: los de pelea normal y los que solo salen en las élites.
 const BANDO = {
-  cripta: {pelea: 'zzzrrkcm', elite: 'Gv'}, // c cráneo (dispara almas), m limo (deja veneno)
-  catedral: {pelea: 'PPPPOc', elite: 'O'}, // pilar vivo y ojo alado
+  cripta: {pelea: 'zzzrrkcm', hondo: 'zzzzrrrkkccmmSSHH', elite: 'Gv'}, // hondo: desde el segundo piso se suman S sepulturero y H mano de tumba; c cráneo (dispara almas), m limo (deja veneno)
+  catedral: {pelea: 'PPPPPOOcVVVM', elite: 'O'}, // pilar vivo, ojo alado, V vitral roto y M monaguillo con campana
   fortaleza: {pelea: 'zzoabgkefcm', elite: 'dGv'},
   infierno: {pelea: 'iibbgdkefcm', elite: 'ddv'},
   grieta: {pelea: 'nnnaek', elite: 'u'},
@@ -34,7 +34,10 @@ const GUARIDA = [
   {pelea: 'qhhLLnkf', elite: 'u'},
   {pelea: 'qqhhLLki', elite: 'uu'},
 ];
-export const bandoDe = (maz) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...b.pelea], elite: [...b.elite]}; };
+export const bandoDe = (maz, piso = 1) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...(piso > 1 && b.hondo || b.pelea)], elite: [...b.elite]}; };
+// Nunca más de estos por sala (el que sobra se cambia por el monstruo común de esa mazmorra).
+export const TOPE = {M: 1, V: 3, S: 2, H: 2};
+export function sumar(ms, nuevos, comun) { for (const k of nuevos) ms.push(TOPE[k] && ms.filter((q) => q === k).length >= TOPE[k] ? comun : k); return ms; }
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
 export const TEMAS = {
@@ -174,11 +177,11 @@ function temas(r, m) {
 function monstruosDe(r, maz, tipo, dist, piso) {
   // hordas: muchos monstruos por sala; el cliente los suelta de a poco con un tope de vivos a la vez
   // en el descenso (piso = 1..4 dentro de la etapa) la cantidad sube con el piso y vuelve a bajar al empezar la etapa
-  const tope = maz === 'catedral' ? 10 : maz === 'cripta' || maz === 'grieta' || maz === 'guarida' ? 14 : 18, b = (maz === 'grieta' && GRIETA[(piso || 1) - 1]) || (maz === 'guarida' && GUARIDA[(piso || 1) - 1]) || BANDO[maz], extra = tipo === 'elite' ? 2 : 0;
+  const tope = maz === 'catedral' ? 10 : maz === 'cripta' || maz === 'grieta' || maz === 'guarida' ? 14 : 18, b = (maz === 'grieta' && GRIETA[(piso || 1) - 1]) || (maz === 'guarida' && GUARIDA[(piso || 1) - 1]) || bandoDe(maz, piso), extra = tipo === 'elite' ? 2 : 0;
   const n = Math.min(tope, piso ? 5 + 2 * (piso - 1) + dist + extra : 7 + Math.floor(dist * 1.4) + extra), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
-  return out;
+  return sumar([], out, b.pelea[0]);
 }
 
 // opts (descenso): salas = cuántas salas sin contar la secreta; final = 'jefe' | 'portal' (la sala del fondo);

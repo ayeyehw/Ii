@@ -6,12 +6,12 @@ const bra = (x, y, f = 0) => ({tipo: 'brasero', x, y, f}), sar = (x, y) => ({tip
 const tablas = []; for (let y = 112; y <= 160; y += 16) for (let x = 128; x <= 240; x += 16) tablas.push([x, y]);
 // e: [monstruo, x, y, oleada]. Las oleadas entran cuando casi no queda nadie de la anterior.
 export const SALAS_CRIPTA = {
-  puentes: {nom: 'Dos puentes', // cuatro hoyos dejan una isla al medio y un solo paso a cada lado
+  puentes: {nom: 'Dos puentes', // cuatro hoyos dejan una isla al medio y un solo paso a cada lado, y una mano de tumba cuida cada paso
     hoyos: [[112, 64, 32, 48], [112, 160, 32, 48], [240, 64, 32, 48], [240, 160, 32, 48]], deco: [bra(152, 60), bra(216, 60, 2)], jarrones: [[44, 76], [60, 196], [340, 80], [326, 72]],
-    e: [['G', 192, 146, 1], ['c', 62, 104, 1], ['c', 322, 182, 1], ['z', 90, 136, 2], ['z', 294, 136, 2], ['r', 74, 156, 2], ['r', 310, 112, 2]]},
+    e: [['H', 128, 136, 1], ['H', 256, 136, 1], ['G', 192, 146, 1], ['c', 62, 104, 1], ['c', 322, 182, 1], ['z', 90, 136, 2], ['z', 294, 136, 2], ['r', 74, 156, 2], ['r', 310, 112, 2]]},
   duermen: {nom: 'Los que duermen', // ocho sarcófagos: cada oleada sale de adentro y al final despierta el bruto
     deco: [sar(48, 70), sar(112, 70), sar(224, 70), sar(288, 70), sar(48, 150), sar(112, 150), sar(224, 150), sar(288, 150)], jarrones: [[176, 72], [208, 72]],
-    e: [['z', 72, 118, 1], ['z', 312, 118, 1], ['z', 136, 198, 1], ['z', 248, 198, 2], ['z', 136, 118, 2], ['r', 312, 198, 2], ['z', 72, 198, 2], ['G', 192, 120, 3], ['z', 248, 118, 3]]},
+    e: [['z', 72, 118, 1], ['z', 312, 118, 1], ['z', 136, 198, 1], ['z', 248, 198, 2], ['z', 136, 118, 2], ['r', 312, 198, 2], ['z', 72, 198, 2], ['S', 192, 158, 2], ['G', 192, 120, 3], ['z', 248, 118, 3]]},
   podrido: {nom: 'Piso podrido', // las tablas del centro se caen donde las pisas; si hay un enemigo encima, le duele
     grietas: tablas, pilares: [[96, 96], [288, 96], [96, 190], [288, 190]], jarrones: [[140, 200], [246, 200], [48, 74], [336, 74]],
     e: [['G', 192, 140, 1], ['z', 150, 126, 1], ['z', 234, 126, 1], ['m', 70, 150, 2], ['r', 326, 150, 2], ['r', 326, 116, 2], ['z', 70, 112, 2]]},
@@ -37,9 +37,10 @@ export function ponerSala(s, k, {flip = false, piso = 4} = {}) {
   s.deco = (P.deco || []).map((q) => { const o = {...q, x: flip ? 384 - q.x - ANCHO[q.tipo] : q.x}; return {...o, caja: cajaDe(o)}; });
   // en el primer piso todavía no hay brutos ni tanta gente; más abajo, los que sobran del grupo de siempre entran por las puertas
   const antes = s.monstruos, e = P.e.map(([m, x, y, o]) => [m === 'G' && piso === 1 && !P.elite ? 'm' : m, fx(x), y, o]);
+  if (piso === 1) for (const q of e) if (q[0] === 'H' || q[0] === 'S') q[0] = 'z'; // el sepulturero y las manos esperan más abajo
   if (piso === 1) while (e.length > Math.max(7, antes.length)) e.splice(e.findLastIndex(([m]) => m === 'z'), 1);
   s.lugares = e.map(([, x, y, ola]) => ({x, y, ola}));
-  s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length)];
+  s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length).map((k) => (k === 'H' || k === 'S' ? 'z' : k))];
   return s;
 }
 // Dos por piso: en los cuatro pisos cada sala sale dos veces, la segunda en espejo y nunca en el mismo piso.
