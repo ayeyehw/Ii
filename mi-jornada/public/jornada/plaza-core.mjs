@@ -9,6 +9,7 @@ import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas,
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
+import {ABIERTO, CARNERO} from './plaza-criaturas.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
@@ -269,7 +270,7 @@ function spawnItem(room, map, k, x, y) {
 // ---------- el mundo: sombras, cosas que se rompen y el cofre dorado ----------
 const sombrasIn = (room, map) => [...room.sombras.values()].filter((m) => m.map === map);
 const cosasIn = (room, map) => [...room.cosas.values()].filter((c) => c.map === map);
-const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.vuelve ? {vu: 1} : {}), ...(m.elite ? {el: 1} : {})});
+const pubSombra = (m) => ({id: m.id, k: m.k, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, max: m.max, ...(m.t ? {t: m.t} : {}), ...(m.cor ? {cor: 1} : {}), ...(m.lu ? {lu: 1} : {}), ...(m.duerme ? {zz: 1} : {}), ...(m.vuelve ? {vu: 1} : {}), ...(m.elite ? {el: 1} : {}), ...(m.est ? {est: m.est, pa: +(m.pa || 0).toFixed(2)} : {})});
 // pd: en qué punto de su vuelta va la luz de la grieta de una veta (ms), para que el teléfono la dibuje al compás del servidor
 const pubCosa = (c, now) => ({id: c.id, k: c.k, x: c.x, y: c.y, hp: c.hp, max: c.max, ...(c.est ? {est: 1} : {}), ...(c.f0 !== undefined && now ? {pd: (now + c.f0) % cicloVeta(c.k)} : {}), ...(c.triz ? {triz: c.triz} : {})});
 // Mensaje a la conexión de una persona: sirve aunque el golpe lo haya avanzado el latido de otra (tick).
@@ -364,7 +365,8 @@ function nuevaBestia(room, x, y, now, fija, elite = false) {
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
-  if (!fija && !m.elite && k !== 'alma' && !cor && luna === 1 && !esNoche(now) && DUERMEN.includes(z.k) && Math.random() < DUERME_PROB) m.duerme = 1; // de día, algunas duermen la siesta
+  if (!fija && !m.elite && k !== 'alma' && !cor && luna === 1 && !esNoche(now) && DUERMEN.includes(z.k) && SOMBRAS[k].duerme !== 'noche' && Math.random() < DUERME_PROB) m.duerme = 1; // de día, algunas duermen la siesta
+  if (!fija && !m.elite && !cor && luna === 1 && esNoche(now) && SOMBRAS[k].duerme === 'noche' && Math.random() < 0.7) m.duerme = 1; // y otras duermen de noche
   m.noPisa = (px, py) => zonaSegura(px, py) || SANTUARIOS.some((sa) => Math.hypot(px - sa.x, py - sa.y) < SANTUARIO_LUZ); // la luz de los santuarios las espanta
   room.sombras.set(m.id, m);
   return m;
@@ -486,7 +488,7 @@ const lejania = (p) => Math.hypot(p.x - MAPA_TIERRAS.spawn[0], p.y - MAPA_TIERRA
 // Un paso de una bestia: si avisa, todos ven el aviso; si suelta el golpe, pega a quien siga ahí.
 // Dormida: no ve ni se mueve hasta que cae la noche o alguien se le acerca mucho. Devuelve el aviso si se despierta.
 function despierta(room, m, now, quieto) {
-  if (!esNoche(now) && !inMap(room, m.map).some((p) => !quieto(p) && Math.hypot(p.x - m.x, p.y - m.y) < DUERME_CERCA)) return null;
+  if (esNoche(now) === (SOMBRAS[m.k].duerme === 'noche') && !inMap(room, m.map).some((p) => !quieto(p) && Math.hypot(p.x - m.x, p.y - m.y) < DUERME_CERCA)) return null;
   m.duerme = 0; m.veAt = 0;
   return {to: 'map', map: m.map, msg: {t: 'bdespierta', id: m.id}};
 }
@@ -501,6 +503,8 @@ function bestiaStep(room, m, now, dt, quieto) {
       out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: r.ve, llamado: 1}});
     }
   }
+  if (r.est) out.push({to: 'map', map: m.map, msg: {t: 'best', id: m.id, e: r.est.e, ms: r.est.ms, a: +(m.pa || 0).toFixed(2), x: Math.round(m.x), y: Math.round(m.y), ...(r.choca ? {choca: r.choca} : {})}});
+  if (m.est === 'corre') out.push(...atropella(room, m, now));
   if (r.vuelve) out.push({to: 'map', map: m.map, msg: {t: 'bvuelve', id: m.id}});
   if (r.casa) out.push({to: 'map', map: m.map, msg: {t: 'bcasa', id: m.id, hp: m.hp}});
   if (r.prepara) out.push({to: 'map', map: m.map, msg: {t: 'bprepara', id: m.id, a: +r.a.toFixed(2), ms: r.prepara, ...(r.pt ? {pt: r.pt} : {})}});
@@ -508,12 +512,22 @@ function bestiaStep(room, m, now, dt, quieto) {
   if (r.suelta) {
     const hits = [], s = SOMBRAS[m.k];
     for (const v of r.pega) {
-      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.embiste ? 16 : s.area || s.magia ? 14 : s.tiro ? 8 : 10;
+      const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, emp = s.cri ? 18 : s.embiste ? 16 : s.area || s.magia ? 14 : s.tiro ? 8 : 10;
       const h = damage(room, m, v, m.dano || s.dano, now, [(v.x - m.x) / d * emp, (v.y - m.y) / d * emp]);
       if (h.hit) hits.push(h.hit); out.push(...h.out);
     }
     out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +r.a.toFixed(2), hits, ...(s.area ? {area: s.area} : {}), ...(r.dash ? {dash: r.dash} : {}), ...(r.tiro ? {tiro: r.tiro} : {}), ...(r.magia ? {pt: r.magia} : {})}});
   }
+  return out;
+}
+// El carnero embistiendo se lleva por delante a las otras bestias: cuenta como golpe de quien lo hizo correr.
+function atropella(room, m, now) {
+  const p = [...room.players.values()].find((q) => q.id === m.sigue), out = [], hits = []; if (!p) return out;
+  for (const o of sombrasIn(room, m.map)) {
+    if (o === m || o.k === 'carnero' || m.tocados.includes(o.id) || Math.hypot(o.x - m.x, o.y - m.y) > CARNERO.r + 3) continue;
+    m.tocados.push(o.id); const g = golpeMundo(room, p, o, CARNERO.choque, now, [Math.cos(m.pa) * 14, Math.sin(m.pa) * 14]); if (g.hit) hits.push(g.hit); out.push(...g.out);
+  }
+  if (hits.length) out.unshift({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: +m.pa.toFixed(2), hits}});
   return out;
 }
 // El invocador llama a los suyos alrededor (sin pasar de su tope de vivos); salen ya persiguiendo a quien él sigue.
@@ -677,14 +691,16 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null) { // h
   // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
   const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
   if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
-  const sorpresa = esSombra && o.duerme && !contra; if (sorpresa) dmg *= 2; // pillarla durmiendo: golpe doble
+  const abierto = esSombra && !contra && ABIERTO[o.est]; if (abierto) { dmg *= 2; push = null; } // de cabeza o aturdida: golpe doble
+  const sorpresa = esSombra && (o.duerme || o.est === 'arbusto') && !contra; if (sorpresa) dmg *= 2; // pillarla durmiendo o escondida: golpe doble
+  if (esSombra && SOMBRAS[o.k].cri) { if (o.k === 'carnero' && (o.est === 'pasta' || o.est === 'arbusto')) o.enojo = 1; if (o.est === 'corre') push = null; o.calma = 0; }
   // vetas: con la luz en el medio de la grieta es un golpe justo (doble y un mineral más); con la grieta apagada, se triza
   const pd = !esSombra && esVetaPD(o.k) ? juzgarGolpe(o.k, o.f0 || 0, now) : null;
   if (pd === 'justo') { dmg *= 2; o.justos = (o.justos || 0) + 1; } else if (pd === 'destiempo') o.triz = Math.min(TRIZ_MAX, (o.triz || 0) + 1);
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
   if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
@@ -701,6 +717,8 @@ function botinMundoPara(room, p, o, now) {
   if (o.map === 'tierras' && b.monedas) b.monedas = Math.max(1, Math.round(b.monedas / 3)); // afuera las monedas son de a poco (las bestias abundan)
   if (o.amo) { b.monedas = 0; b.objeto = null; b.xp = Math.ceil(b.xp / 3); } // los invocados no traen botín
   if (o.elite && !b.objeto) b.objeto = pick(['pocion_roja', 'pocion_verde', 'mineral', 'hierba_bruma']); // la élite siempre deja algo
+  const mat = SOMBRAS[o.k]?.suelta; // las criaturas dejan su material para la forja
+  if (mat && !o.amo && !b.objeto && (o.elite || Math.random() < mat[1])) b.objeto = mat[0];
   const rec = RECURSOS[o.k];
   if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }
   f.mundo.c += b.monedas;

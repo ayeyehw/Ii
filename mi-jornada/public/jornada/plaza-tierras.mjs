@@ -155,7 +155,7 @@ const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba', '
 
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
 export const BESTIAS_ZONA = { // cada bioma con sus cuatro clases: cuerpo a cuerpo, tiradores, magos e invocadores (repetir = sale más seguido)
-  pradera: ['zombi', 'zombi', 'zombi', 'cazador', 'cazador', 'chaman', 'pastor'],
+  pradera: ['topo', 'topo', 'topo', 'carnero', 'carnero', 'carnero', 'zombi', 'zombi', 'cazador', 'chaman', 'pastor'],
   bruma: ['zombiRojo', 'zombiRojo', 'sangre', 'arqueroBruma', 'arqueroBruma', 'bruja', 'llamador'],
   quemada: ['demonio', 'orco', 'sangre', 'arqueroCeniza', 'arqueroCeniza', 'brasa', 'cenizo'],
   ruinas: ['orco', 'orco', 'zombiPiedra', 'arquero', 'arquero', 'hechicero', 'runero'],

@@ -85,6 +85,8 @@ gear('escudo_tabla', 'Escudo de tablas', 'secundaria', 1, 'escudo', {agu: [1, 3]
 gear('escudo_guardian', 'Escudo del Guardián', 'secundaria', 2, 'escudo', {agu: [2, 4], fue: [1, 2], def: [3, 5]}, {sub: 'escudos', set: 'guardian'});
 // ── abalorios ──
 gear('trebol', 'Trébol de la suerte', 'abalorio', 1, 'abalorio', {cri: [1, 2]}, {txt: 'Tiene cuatro hojas. Casi.'});
+gear('campanita_topo', 'Campanita del topo', 'abalorio', 2, 'campanita_topo', {agu: [2, 3], def: [2, 3]}, {txt: 'Suena sola cuando algo se mueve bajo tierra. O cuando tiene hambre.'});
+gear('broche_prado', 'Broche de la Pradera', 'abalorio', 2, 'broche_prado', {agi: [2, 3], cri: [1, 2]}, {txt: 'Las flores siguen vivas. Miran un poco.'});
 gear('brasa_viva', 'Brasa viva', 'abalorio', 2, 'abalorio', {int: [1, 3], dcr: [10, 18]}, {set: 'brasa'});
 gear('ojo_mago', 'Ojo del Mago', 'abalorio', 5, 'abalorio', {int: [5, 5], cri: [4, 4]}, {unico: true, liga: 'al_recoger', precio: 0, txt: 'Lo soltó el mago cuando dejó de llover fuego.'});
 
@@ -110,6 +112,8 @@ pila('piedra_lunar', 'Piedra lunar', 'material', 'naturaleza', 3, 'piedra_lunar'
 pila('calamina', 'Calamina', 'material', 'naturaleza', 2, 'calamina', {precio: 3, txt: 'Verde y blanda. Con cobre se vuelve latón. Sale en las Ruinas.'});
 pila('sanguina', 'Sanguina', 'material', 'naturaleza', 3, 'sanguina', {precio: 6, txt: 'Late cuando la miras. Solo brota en el Cementerio con la luna roja.'});
 pila('vidrio_grieta', 'Vidrio de grieta', 'material', 'naturaleza', 4, 'vidrio_grieta', {precio: 9, txt: 'Un pedazo de otro mundo. Cambia de color si nadie lo mira.'});
+pila('bronce_campana', 'Bronce de campana', 'material', 'animales', 2, 'bronce_campana', {precio: 3, txt: 'Un trozo de la campana de un topo. Todavía vibra.'});
+pila('lana_prado', 'Lana de pasto', 'material', 'animales', 2, 'lana_prado', {precio: 3, txt: 'Suave, verde y con una flor que nadie plantó.'});
 pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
 pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
 pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});

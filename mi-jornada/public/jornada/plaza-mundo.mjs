@@ -1,5 +1,6 @@
 // El mundo de La Plaza fuera del combate entre jugadores: sombras (rivales), cosas que se rompen, el cofre dorado,
 // los encargos de los vecinos y el comerciante. Datos y reglas puras; plaza-core las conecta con la sala.
+import {pasoCriatura} from './plaza-criaturas.mjs';
 import {walkable, MAPS} from './plaza-maps.mjs';
 import {TEMPLATES, SPAWN_POOL, PRIZE_POOL} from './plaza-catalog.mjs';
 import {RECURSOS} from './plaza-tierras.mjs';
@@ -38,6 +39,9 @@ export const SOMBRAS = {
   arqueroHueso: {hp: 6, vel: 30, dano: 1, espera: 1900, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Arquero de hueso', spr: 'arqHueso', prep: 700, alcance: 18, tiro: 115},
   vidente: {hp: 7, vel: 28, dano: 1, espera: 2200, escala: 1, xp: 14, monedas: [3, 5], nombre: 'Vidente pálida', spr: 'vidente', prep: 850, alcance: 18, magia: {r: 22, lejos: 105}},
   nigromante: {hp: 10, vel: 24, dano: 1, espera: 5500, escala: 1, xp: 18, monedas: [4, 7], nombre: 'Nigromante', spr: 'nigromante', prep: 900, alcance: 18, invoca: {k: 'zombi', n: 2, max: 4}},
+  // criaturas con vida propia (sus estados están en plaza-criaturas.mjs; el arte, en art/criaturas). suelta: su material y qué tan seguido
+  topo: {hp: 10, vel: 60, dano: 1, espera: 1000, escala: 1, xp: 14, monedas: [3, 5], nombre: 'Topo campana', cri: 1, prep: 620, alcance: 17, suelta: ['bronce_campana', 0.6]},
+  carnero: {hp: 14, vel: 13, dano: 1, espera: 1000, escala: 1, xp: 16, monedas: [3, 6], nombre: 'Carnero de pasto', cri: 1, prep: 750, alcance: 20, manada: [1, 2], duerme: 'noche', suelta: ['lana_prado', 0.6]},
   alma: {hp: 8, vel: 36, dano: 1, espera: 1300, look: 39, escala: 1.1, xp: 18, monedas: [5, 9], nombre: 'Alma en pena', prep: 450, alcance: 18, alma: 1}, // solo de noche
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
@@ -99,6 +103,7 @@ export function pasoSombra(m, jugadores, now, dt, rnd = Math.random, tranquilo =
 // al terminar el aviso, hacia donde miraba: si rodaste o te alejaste, falla. tier sube vida y daño (lo pone el servidor).
 // Devuelve {pega: [jugadores], prepara: ms|0, a, dash, tiro}. m.ve y m.prisa (los pone el servidor de noche) estiran la vista y el paso.
 export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo = () => false) {
+  if (SOMBRAS[m.k].cri) return pasoCriatura(m, jugadores, now, dt, rnd, tranquilo);
   const s = SOMBRAS[m.k], out = {pega: [], prepara: 0, a: 0, dash: null};
   if (m.prep) { // está avisando: quieto hasta que suelta el golpe
     if (now < m.prep) return out;

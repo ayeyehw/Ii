@@ -224,7 +224,7 @@ test('el taller del herrero arma cosas con madera y mineral, y fabricar no deja 
   const {RECETAS} = await import('../lib/plaza-forja.mjs');
   const {TEMPLATES} = await import('../lib/plaza-catalog.mjs');
   const {rollItem, addItem, bagOf} = await import('../lib/plaza-items.mjs');
-  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(Object.entries({madera: 1, mineral: 2, hierba: 1, cobre: 2, plata: 3, obsidiana: 3, piedra_lunar: 5}).reduce((a, [k, v]) => a + (r[k] || 0) * v, r.monedas) >= TEMPLATES[r.tpl].precio, r.tpl); }
+  for (const r of RECETAS) { assert.ok(TEMPLATES[r.tpl], r.tpl); assert.ok(Object.entries({madera: 1, mineral: 2, hierba: 1, cobre: 2, plata: 3, obsidiana: 3, piedra_lunar: 5, bronce_campana: 3, lana_prado: 3}).reduce((a, [k, v]) => a + (r[k] || 0) * v, r.monedas) >= TEMPLATES[r.tpl].precio, r.tpl); }
   const {room, p} = entrar(); const now = T0 + 5000;
   core.handle(room, 'c1', {t: 'fabricar', tpl: 'espada_hierro'}, now);
   const tieneEspada = () => [...bagOf(room, 'o1').values()].some((it) => it.tpl === 'espada_hierro');
@@ -443,6 +443,7 @@ test('una bestia que vuelve a su sitio rodea la luz de un santuario', () => {
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
   // nació 300 px al oeste del santuario y está 45 px al este: el camino derecho a casa cruza la luz por el medio
+  Object.assign(m, {k: 'zombi', est: undefined, inv: 0}); // las criaturas vuelven a su manera (ver criaturas.test)
   m.hx = sa.x - 300; m.hy = sa.y; m.x = sa.x + 45; m.y = sa.y; m.duerme = 0; m.vuelve = 0; m.sigue = null; m.prep = 0;
   let llego = false;
   for (let i = 0; i < 200 && !llego; i++) {
@@ -484,6 +485,7 @@ test('de día algunas bestias duermen: no se mueven hasta que alguien se acerca 
   for (let i = 0; i < 100 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras'); assert.ok(m);
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
+  Object.assign(m, {k: 'zombi', est: undefined, inv: 0, prep: 0}); // una que duerme de día
   m.duerme = 1; p.prot = 0; p.x = m.x + 50; p.y = m.y; const x0 = m.x, y0 = m.y;
   for (let i = 0; i < 20; i++) { now += 100; p.hp = 99; p.x = m.x + 50; p.y = m.y; core.tick(room, now); }
   assert.ok(m.duerme && m.x === x0 && m.y === y0, 'dormida no se mueve aunque estés a 50 px');
@@ -500,6 +502,7 @@ test('pillar a una bestia dormida es golpe por sorpresa (doble) y la despierta',
   const m = [...room.sombras.values()].find((q) => q.map === 'tierras');
   for (const q of [...room.sombras.values()]) if (q !== m) room.sombras.delete(q.id);
   for (const c of [...room.cosas.values()]) if (c.map === 'tierras') room.cosas.delete(c.id);
+  Object.assign(m, {k: 'zombi', est: undefined, inv: 0, prep: 0}); // una que duerme de día
   m.duerme = 1; m.hp = m.max = 999; p.x = m.x + 10; p.y = m.y;
   const out = core.handle(room, 'c1', {t: 'hit', a: Math.PI}, now + 2000), txt = JSON.stringify(out);
   assert.ok(txt.includes('"sorpresa":1'), 'golpe por sorpresa');

@@ -1,6 +1,7 @@
 // Las Tierras Calladas en el teléfono: bestias con las hojas del calabozo, recursos que se pueden sacar,
 // entradas a las mazmorras, obeliscos, fogatas, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
+import * as CRI from './plaza-criaturas.js?v=1'; // topo campana y carnero de pasto
 import * as MINAS from './plaza-minas.js?v=1';
 import {luzVeta, MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
@@ -54,7 +55,7 @@ export const colorMagia = (k) => MAGIA[k] || '#d08aff';
 
 export function cargarTierras() {
   INTRO.primeraVez(); // solo la primera vez en este teléfono
-  FLO.cargar();
+  FLO.cargar(); CRI.cargar();
   if (A.pide) return A.pide;
   A.pide = (async () => {
     const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
@@ -152,11 +153,13 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
+  if (s.cri && !muerta) CRI.suelo(ctx, m, t, vis);
   // charco de sombra (morado y vivo si nació en la niebla corrupta)
   const esc = s.escala || 1;
   if (m.cor && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 260 + fase); ctx.fillStyle = `rgba(110,40,160,${0.35 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, (11 + k) * esc, (4 + k * 0.4) * esc, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(200,140,255,${0.4 + 0.3 * k})`; ctx.lineWidth = 1; ctx.stroke(); }
   if (m.lu && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 420 + fase); ctx.fillStyle = `rgba(230,40,45,${0.4 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, 12 * esc, 4 * esc, 0, 0, 7); ctx.fill(); } // la trajo la luna roja
-  ctx.fillStyle = 'rgba(20,12,30,.35)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 7 * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
+  if (!s.cri || !['bajo', 'tiembla', 'cava', 'sube'].includes(m.est)) ctx.fillStyle = 'rgba(20,12,30,.35)'; else ctx.fillStyle = 'transparent';
+  ctx.beginPath(); ctx.ellipse(m.x, m.y, (m.k === 'carnero' ? 10 : 7) * esc * (0.4 + nace * 0.6), 2.4 * esc, 0, 0, 7); ctx.fill();
   if (m.el && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 300 + fase); ctx.strokeStyle = `rgba(247,197,72,${0.55 + 0.3 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(m.x, m.y, 13 * esc, 4.5 * esc, 0, 0, 7); ctx.stroke(); }
   ctx.save();
   if (m.el) { ctx.translate(m.x, m.y); ctx.scale(1.3, 1.3); ctx.translate(-m.x, -m.y); } // la élite se ve más grande
@@ -164,7 +167,8 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
   const herido = t < m.hurtUntil;
-  if (s.zarte || s.alma) {
+  if (s.cri) CRI.pintar(ctx, m, t, muerta, fase, herido);
+  else if (s.zarte || s.alma) {
     const S2 = s.alma ? (A.alma || (A.z && (A.alma = {q: todo(A.z.q, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), c: todo(A.z.c, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), g: A.z.g, m: A.z.m}))) : A[s.zarte];
     if (S2) {
       let img = m.moving ? S2.c : S2.q, col = Math.floor((t + fase) / (m.moving ? 90 : 140)) % 8;
@@ -200,7 +204,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (m.cor && !muerta) for (let i = 0; i < 3; i++) { const k = ((t / 1300) + i / 3 + fase) % 1; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = i % 2 ? '#d8a8ff' : '#9a4ad8'; ctx.fillRect(Math.round(m.x - 6 * esc + ((i * 53 + fase * 7) % (12 * esc)) + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 26 * esc), 2, 2); }
   if (m.lu && !muerta) for (let i = 0; i < 2; i++) { const k = ((t / 1600) + i / 2 + fase / 1000) % 1; ctx.globalAlpha = (1 - k) * 0.9 * vis; ctx.fillStyle = i ? '#ff5a4a' : '#ffb070'; ctx.fillRect(Math.round(m.x + (i ? 5 : -5) * esc + Math.sin(t / 300 + i) * 2), Math.round(m.y - 4 - k * 22 * esc), 1, 1); }
   ctx.globalAlpha = 1;
-  if (muerta || nace < 1) return true;
+  if (muerta || nace < 1 || (s.cri && CRI.oculta(m))) return true;
   ctx.globalAlpha = vis;
   // vida: barrita fina sin caja, con el color del peligro (solo si ya recibió un golpe)
   const barY = Math.round(m.y - (m.el ? (s.spr ? 18 : 26) * 1.3 : 30) * esc - 3);
@@ -664,7 +668,7 @@ export function lucesTierras(glow, k, vista, estado, cosas, t) {
   for (const f of FRAGMENTOS_TIERRAS) if (ve(f.x, f.y) && !estado.leidos?.has(f.id)) glow(f.x, f.y - 4, 24 * pulso, '255,215,150', 0.32 * k); // los que faltan por leer
   // en lo oscuro, donde hay una bestia despierta se ve un brillo de ojos (rojo si nació con la luna o en la niebla)
   for (const m of yo.sombras?.values() || []) {
-    const s = SOMBRAS[m.k]; if (!s?.prep || s.alma || m.zz || m.vu || !ve(m.x, m.y, 30)) continue;
+    const s = SOMBRAS[m.k]; if (!s?.prep || s.alma || (s.cri && CRI.oculta(m)) || m.zz || m.vu || !ve(m.x, m.y, 30)) continue;
     const fase = (m.fase ??= Math.random() * 1000); if ((t + fase * 13) % 4200 < 160) continue; // parpadea de vez en cuando
     glow(m.x, m.y - 15 * (s.escala || 1) * (m.el ? 1.3 : 1), 8, m.lu || m.cor ? '255,70,60' : m.el ? '255,215,90' : '200,255,170', 0.45 * k);
   }

@@ -6,7 +6,7 @@ import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, A
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=33';
-import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=24';
+import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=25';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -18,7 +18,7 @@ import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=153';
-import {abrirAntesala} from './antesala.js?v=4';
+import {abrirAntesala} from './antesala.js?v=5';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
@@ -35,7 +35,8 @@ import {etapaDe} from './plaza-descenso.mjs?v=c35';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=51';
+import * as TZ from './plaza-tierras.js?v=52';
+import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
 import * as MASC from './plaza-mascotas.js?v=7';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
@@ -257,13 +258,14 @@ function onMsg(m) {
         else if (m.pt) { const c = TZ.colorMagia(o.k), v = cerca(m.pt[0], m.pt[1]); addFx('orbe', o.x, o.y - 14, 260, {x1: m.pt[0], y1: m.pt[1], col: c}); // la bola sale de la mano y revienta donde marcó
           setTimeout(() => { addFx('pilar', m.pt[0], m.pt[1], 520, {col: c}); trozos(m.pt[0], m.pt[1] - 4, [c, '#ffffff'], 9, 0.8); if (v > 0.5) shake(2, 140); }, 240);
           sonar('explosion_chica', {vol: 0.4 * v, rate: 1.3}); }
-        else if (SOMBRAS[o.k].invoca) {}
+        else if (SOMBRAS[o.k].invoca || SOMBRAS[o.k].cri) {}
         else if (m.area) { pvFx('explota', o.x, o.y - 6, {esc: m.area / 50}); shake(cerca(o.x, o.y) > 0.5 ? 3 : 1, 180); sonar('explosion_chica', {vol: 0.5 * cerca(o.x, o.y), rate: 0.8}); }
         else addFx('tajo', o.x + Math.cos(m.a) * 10, o.y - 8, 220, {flip: o.flip});
-        if (!m.tiro && !m.pt && !SOMBRAS[o.k].invoca) sonar('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
+        if (!m.tiro && !m.pt && !SOMBRAS[o.k].invoca && !SOMBRAS[o.k].cri) sonar('espadazo', {vol: 0.4 * cerca(o.x, o.y), rate: 0.7});
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
+    case 'best': { const o = S.sombras.get(m.id); if (o) CRI.cambio(o, m, t, {cerca, trozos, addFx, shake, son: (n, vol) => { if (vol > 0.02) sonarArchivo(n, {vol}); }}); break; } // una criatura cambió de estado
     case 'binvoca': { const o = S.sombras.get(m.id); if (o && m.n) { addFx('pilar', o.x, o.y, 600, {col: '#b07aff'}); trozos(o.x, o.y - 10, ['#b07aff', '#3a1a5a', '#ffffff'], 10, 0.7); sonar('secreto', {vol: 0.12 * cerca(o.x, o.y), rate: 0.6}); } break; } // llamó a los suyos
     case 'bvuelve': { const o = S.sombras.get(m.id); if (o) { o.vu = 1; o.sigue = null; } break; } // se alejó demasiado de su sitio: vuelve sin pelear
     case 'bcasa': { const o = S.sombras.get(m.id); if (o) { o.vu = 0; o.hp = m.hp; trozos(o.x, o.y - 14, ['#9be7a0', '#ffffff'], 5, 0.4); } break; } // llegó y se curó
@@ -1994,6 +1996,7 @@ function vestirHerrero() {
 }
 // Picos y hachas: van primero en el Taller y en la Forja. Cada fila muestra los seis niveles (los que ya tuviste, el que sigue y los que faltan)
 // y se hacen en la forja de Bruni como cualquier otra pieza. El botón siempre responde: si falta algo, dice qué.
+const MAT_CRI = {bronce_campana: 'bronce de campana', lana_prado: 'lana de pasto'}; // lo que sueltan las criaturas
 const MAT_HERR = {mineral: 'hierro', madera: 'madera', cobre: 'cobre', plata: 'plata', obsidiana: 'obsidiana', piedra_lunar: 'piedra lunar'};
 const tituloFila = (txt) => { const li = document.createElement('li'); li.className = 'her-tit'; li.textContent = txt; return li; };
 function filasHerr(box, bag) {
@@ -2036,7 +2039,7 @@ function renderHerrero() {
   }
   if (S.herTab === 'taller') {
     const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
-    $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`)].join(' · ');
+    $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`), ...Object.entries(MAT_CRI).filter(([m]) => hay[m]).map(([m, n]) => `${hay[m]} ${n}`)].join(' · ');
     filasHerr(box, bag);
     for (const r of RECETAS) {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
@@ -2047,7 +2050,7 @@ function renderHerrero() {
         if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
         abrirColado({tpl: r.tpl, nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
       };
-      const pide = [r.madera && `${r.madera} madera`, ...Object.keys(MINERALES).map((m) => r[m] && `${r[m]} ${MINERALES[m].nombre.toLowerCase()}`), r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+      const pide = [r.madera && `${r.madera} madera`, ...Object.keys(MINERALES).map((m) => r[m] && `${r[m]} ${MINERALES[m].nombre.toLowerCase()}`), ...Object.entries(MAT_CRI).map(([m, n]) => r[m] && `${r[m]} ${n}`), r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
       const fila = filaArma(r.tpl, t.name, pide, b);
       if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
       box.append(fila);
@@ -2341,10 +2344,12 @@ const GRU_N = {z: 3, o: 2, b: 2, d: 2, a: 1}, MUERE = {z: ['zmuere1', 'zmuere2']
 let voces = false;
 function cargarVoces() {
   if (voces || !Audio.ctx) return; voces = true;
+  for (const n of ['topo', 'cava', 'campana', 'bala', 'galope', 'choque']) Audio.loadFile('c-' + n, `./plaza/c-${n}.mp3?v=1`);
   for (const [g, n] of Object.entries(GRU_N)) for (let i = 1; i <= n; i++) Audio.loadFile('x-' + g + 'gru' + i, `./calabozo/x-${g}gru${i}.mp3?v=4`);
   for (const n of [...Object.values(MUERE), ...Object.values(GRITA)].flat()) Audio.loadFile('x-' + n, `./calabozo/x-${n}.mp3?v=4`);
 }
 function voz(k, cual, vol) { // cual: 'gru', 'grita' (al avisar el golpe) o 'muere'; devuelve false si aún no hay voz para esa bestia
+  if (SOMBRAS[k]?.cri) { if (cual === 'muere') sonarArchivo(k === 'topo' ? 'c-topo' : 'c-bala', {vol}); return true; }
   const g = GRU[k]; if (!g || vol <= 0.01) return false;
   const L = cual === 'muere' ? MUERE[g] : GRITA[g], n = cual === 'gru' ? g + 'gru' + (1 + Math.floor(Math.random() * GRU_N[g])) : L[Math.floor(Math.random() * L.length)];
   if (!Audio.files['x-' + n]) return false;
@@ -2740,7 +2745,7 @@ function step(dt, t) {
   for (const m of S.sombras.values()) { // las sombras se deslizan hacia la última posición que mandó el servidor
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
     if (d > 60) { m.x = m.tx; m.y = m.ty; }
-    m.moving = d > 0.6; if (m.moving) { const s = Math.min(d, Math.max(30, d * 8) * dt); m.x += dx / d * s; m.y += dy / d * s; if (Math.abs(dx) > 0.4) m.flip = dx < 0; m.vert = Math.abs(dy) > Math.abs(dx) * 1.2 ? Math.sign(dy) : 0; }
+    m.moving = d > 0.6; if (m.moving) { const s = Math.min(d, Math.max(m.est === 'corre' ? 215 : 30, d * 8) * dt); m.x += dx / d * s; m.y += dy / d * s; if (Math.abs(dx) > 0.4) m.flip = dx < 0; m.vert = Math.abs(dy) > Math.abs(dx) * 1.2 ? Math.sign(dy) : 0; }
   }
   if (S.jefe) { const j = S.jefe, dx = j.tx - j.x, dy = j.ty - j.y, d = Math.hypot(dx, dy); if (d > 80) { j.x = j.tx; j.y = j.ty; } else if (d > 0.3) { const s = Math.min(d, Math.max(20, d * 6) * dt); j.x += dx / d * s; j.y += dy / d * s; } }
   if ((S.sombras.size || (S.jefe && !S.jefe.muerto)) && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
