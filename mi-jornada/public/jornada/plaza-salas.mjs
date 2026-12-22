@@ -34,6 +34,7 @@ const GUARIDA = [
   {pelea: 'qhhLLnkf', elite: 'u'},
   {pelea: 'qqhhLLki', elite: 'uu'},
 ];
+export const bandoDe = (maz) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...b.pelea], elite: [...b.elite]}; };
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.
 export const TEMAS = {

@@ -4,6 +4,7 @@
 // y el mismo botín, así el servidor puede revisar lo que dice el teléfono.
 import {generarMazmorra} from './plaza-salas.mjs';
 import {tramoGuarida} from './plaza-guarida.mjs';
+import {salasExtra} from './plaza-roguelike.mjs';
 
 // La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
 // en cada piso. La Guarida de las Linternas (etapa 5) también va aparte: se entra por su arco en el Cementerio de los
@@ -37,11 +38,12 @@ export function escalaPiso(piso) {
   return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
 
-// El mapa de un piso: 5 o 6 salas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
+// El mapa de un piso: 5 o 6 salas más 1 o 2 optativas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
 export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
   if (maz === 'guarida' && n >= 1 && n <= 4) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1, 2 y 3 van por piezas y el 4 es el Coloso
-  return generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
+  const m = generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
+  return maz === 'guarida' ? m : salasExtra(m, semilla, n); // tienda, desafío o trato: desvíos que se visitan si quieres
 }
 
 // ---------- botín de la partida ----------
@@ -53,7 +55,7 @@ import {armasDe, RANGO_Q, PROB_LEG, LEGENDARIAS, elegirArma} from './plaza-botin
 
 export const ARMA_INICIAL = 'hx044'; // Estoque del Camino: espada común
 export const MITICAS = ['hx370', 'hx374', 'hx379'];
-const SAL = {cofre: 0x0c0f, cofre2: 0x0c1f, elite: 0x0e1e, secreta: 0x05ec, jefe: 0x0fe0};
+const SAL = {cofre: 0x0c0f, cofre2: 0x0c1f, elite: 0x0e1e, secreta: 0x05ec, jefe: 0x0fe0, tienda: 0x71e4};
 const rngDe = (seedBase, piso, sal) => azar((semillaPiso(seedBase, piso) ^ sal) >>> 0);
 
 // Legendarias solo desde la fortaleza; las míticas, solo en el infierno.
@@ -82,6 +84,8 @@ export function ofertaCofre(seedBase, piso) {
 const tiene = (seedBase, piso, tipo) => generarPiso(seedBase, piso).salas.some((s) => s.tipo === tipo);
 export const armaElite = (seedBase, piso) => (tiene(seedBase, piso, 'elite') ? armaDescenso(etapaDe(piso).maz, 'elite', rngDe(seedBase, piso, SAL.elite)) : null);
 export const armaSecreta = (seedBase, piso) => (tiene(seedBase, piso, 'secreta') ? armaDescenso(etapaDe(piso).maz, 'secreta', rngDe(seedBase, piso, SAL.secreta)) : null);
+// el arma de la tienda: puede haber tienda en cualquier piso (la feria la pone aunque el mapa no la traiga)
+export const armaTienda = (seedBase, piso) => (etapaDe(piso).maz === 'guarida' ? null : armaDescenso(etapaDe(piso).maz, 'elite', rngDe(seedBase, piso, SAL.tienda)));
 export const armaJefeEtapa = (seedBase, etapa) => { const piso = (Math.max(0, Math.min(ULTIMA, etapa | 0)) + 1) * PISOS_ETAPA; return armaDescenso(etapaDe(piso).maz, 'jefe', rngDe(seedBase, piso, SAL.jefe)); };
 
 // Todas las armas que la partida pudo ofrecer hasta pisoMax (fin: ya botó al jefe de ese piso).
@@ -89,7 +93,7 @@ export function armasPosibles(seedBase, pisoMax, fin = false) {
   const max = pisoOk(pisoMax), out = new Set([ARMA_INICIAL]);
   for (let p = 1; p <= max; p++) {
     for (const c of ofertaCofre(seedBase, p)) if (c.id) out.add(c.id);
-    for (const id of [armaElite(seedBase, p), armaSecreta(seedBase, p)]) if (id) out.add(id);
+    for (const id of [armaElite(seedBase, p), armaSecreta(seedBase, p), armaTienda(seedBase, p)]) if (id) out.add(id);
     if (p % PISOS_ETAPA === 0 && (p < max || fin)) out.add(armaJefeEtapa(seedBase, p / PISOS_ETAPA - 1));
   }
   return out;

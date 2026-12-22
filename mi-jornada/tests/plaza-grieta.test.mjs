@@ -12,7 +12,7 @@ test('la grieta: etapa aparte al final, cuatro pisos y un mundo de arte por piso
   for (let s = 1; s < 40; s++) for (let n = 2; n <= 4; n++) { // el piso 21 es el tramo 1 por piezas (plaza-guarida.test.mjs)
     const m = generarPiso(s, 16 + n);
     assert.equal(m.mundo, MUNDOS[n - 1]);
-    const normales = m.salas.filter((x) => x.tipo !== 'secreta').length;
+    const normales = m.salas.filter((x) => !['secreta', 'tienda', 'reto', 'trato'].includes(x.tipo)).length;
     assert.ok(normales === 7 || normales === 8, `piso ${16 + n} semilla ${s}: ${normales}`);
     assert.equal(m.salas.some((x) => x.tipo === 'jefe'), n === 4);
     for (const x of m.salas) assert.deepEqual(x.jarrones, []);
