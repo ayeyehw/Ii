@@ -113,6 +113,7 @@ test('servidor: lanzar en el muelle, no atrapar antes de tiempo, y atrapar despu
   assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 100), 'escapo'), 'muy rápido: se escapa');
   core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.7}, T0 + 1000);
   const antes = room.profiles.get('o1').coins;
+  p.pesca.espera = 1000;
   const c = de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 1000 + 9000), 'captura');
   assert.ok(c && ESPIRITU[c.k] && c.nuevo && c.valor > 0 && c.cesta.length === 1);
   assert.equal(room.profiles.get('o1').coins, antes, 'no se paga al pescar');
@@ -180,6 +181,7 @@ test('tasar: cobra según la rareza, vuelve a tirar peso y variante, y lejos del
   // en el servidor
   const {room, p} = alMuelle();
   core.handle(room, 'c1', {t: 'pesca', a: 'lanzar', fuerza: 0.5}, T0);
+  p.pesca.espera = 1000; // cuánto tarda en picar es al azar: aquí, siempre lo mismo
   const c = de(core.handle(room, 'c1', {t: 'pesca', a: 'atrapar'}, T0 + 9000), 'captura');
   room.profiles.get('o1').coins = 1000;
   assert.ok(de(core.handle(room, 'c1', {t: 'pesca', a: 'tasar', id: c.id}, T0 + 10000), 'lejos'));
