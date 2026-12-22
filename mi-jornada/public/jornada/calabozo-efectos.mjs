@@ -72,7 +72,7 @@ export function dibujarEfecto(ctx, {pieza, x, y, k, R = 12, gama = 'acero', s = 
 // nombre → lista de [pieza, color, radio a escala 1, duración]
 const V = {
   golpe: [['chispa', 'acero', 16, 240]], dolor: [['chispa', 'peligro', 16, 260]], sangre: [['trozos', 'polvo', 24, 340]], crit: [['chispa', 'premio', 30, 320]], flecha: [['chispa', 'acero', 16, 220]], lanza: [['chispa', 'acero', 16, 220]], hacha: [['chispa', 'acero', 30, 260]],
-  muere: [['humo', 'polvo', 24, 460], ['trozos', 'piedra', 28, 480]], muereB: [['humo', 'polvo', 40, 520], ['trozos', 'piedra', 44, 520]], muereD: [['explosion', 'fuego', 34, 560], ['trozos', 'piedra', 38, 520]],
+  muere: [['humo', 'polvo', 17, 380], ['trozos', 'piedra', 25, 460]], muereB: [['humo', 'polvo', 40, 520], ['trozos', 'piedra', 44, 520]], muereD: [['explosion', 'fuego', 34, 560], ['trozos', 'piedra', 38, 520]],
   vasija: [['trozos', 'polvo', 26, 460]], grieta: [['trozos', 'piedra', 28, 460]], pico: [['trozos', 'piedra', 34, 480]], hojas: [['trozos', 'hojas', 28, 480]],
   tumba: [['sombra', 'sombra', 26, 620]], sombra: [['sombra', 'sombra', 24, 560]], arcano: [['estrella', 'arcano', 20, 420]], circulo: [['pilar', 'arcano', 20, 560]],
   rodar: [['humo', 'polvo', 17, 360]], polvoC: [['humo', 'polvo', 16, 380]], aterriza: [['onda', 'polvo', 34, 340], ['humo', 'polvo', 16, 380]], pisa: [['onda', 'polvo', 44, 380]], crater: [['onda', 'polvo', 40, 380], ['trozos', 'piedra', 30, 480]], rugido: [['onda', 'polvo', 48, 460]], giro: [['onda', 'acero', 52, 320]],
@@ -82,7 +82,7 @@ const V = {
 const B = {
   hielo: [['hielo', 'hielo', 16, 460]], cristales: [['hielo', 'hielo', 10, 480]], bloqueHielo: [['helado', 'hielo', 14, 0]], tajoHielo: [['chispa', 'hielo', 16, 260]], chispaA: [['chispa', 'arcano', 14, 260]], flashM: [['chispa', 'arcano', 14, 260]], chispaR: [['chispa', 'fuego', 14, 260]], flashR: [['chispa', 'luz', 14, 260]],
   nubeA: [['agua', 'agua', 20, 420]], nubeR: [['explosion', 'fuego', 21, 520]], nubeOro: [['explosion', 'luz', 21, 520]], morada: [['sombra', 'arcano', 20, 480]], brasa: [['llama', 'fuego', 12, 480]], llamaAzul: [['llama', 'rayo', 9, 460]], columnaFuego: [['llama', 'fuego', 16, 540]], columnaAzul: [['pilar', 'rayo', 12, 420]], pilar: [['pilar', 'luz', 15, 460]],
-  humo: [['humo', 'polvo', 16, 460]], humoAzul: [['humo', 'sombra', 16, 460]], humoVerde: [['humo', 'veneno', 16, 480]], viento: [['humo', 'polvo', 11, 340]],
+  humo: [['humo', 'polvo', 14, 400]], humoAzul: [['humo', 'sombra', 16, 460]], humoVerde: [['humo', 'veneno', 16, 480]], viento: [['humo', 'polvo', 11, 340]],
   onda: [['onda', 'acero', 18, 340]], ondaPolvo: [['onda', 'polvo', 18, 360]], ondaOro: [['onda', 'premio', 18, 380]], ondaFuego: [['onda', 'fuego', 18, 340]], ondaMorada: [['onda', 'arcano', 18, 360]],
   estrellaAzul: [['estrella', 'rayo', 11, 340]], estrellaOro: [['estrella', 'premio', 11, 360]], sol: [['estrella', 'luz', 13, 360]], lunaAzul: [['chispa', 'hielo', 18, 300]], lunaRosa: [['chispa', 'rosa', 18, 300]], lunaFuego: [['chispa', 'fuego', 18, 300]],
 };
