@@ -5,7 +5,7 @@ import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-for
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=34';
+import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=35';
 import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=25';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
@@ -329,10 +329,13 @@ function onMsg(m) {
     case 'mercader': if (m.solo && $('mercader').hidden) break; S.mercOf = {...m, at: t}; if (!m.fuera) S.mercAqui = true; if (!$('mercader').hidden) renderMercader(); break;
     case 'gone': {
       const it = S.items.get(m.id); S.items.delete(m.id);
-      if (it && m.by === S.me) { if (it.k !== 'moneda') sonar('recoger'); /* la moneda suena con el 'me' (si no, sonaba dos veces) */ if (it.k !== 'moneda') floatText(itemName(it.k), it.x, it.y - 18, '#fff8e6'); }
-      else if (it && m.by) { // otro lo recogió: todos ven el objeto subir sobre su cabeza
+      if (it && m.by === S.me) { if (it.k !== 'moneda') sonar('recoger'); /* la moneda suena con el 'me' (si no, sonaba dos veces) */ if (it.k !== 'moneda') { // varias iguales de un tirón: un solo nombre que cuenta
+        const q = S.agarraTxt, yo2 = meP(); if (q && q.k === it.k && t - q.start < 500 && S.floats.includes(q)) { q.n++; q.text = `${itemName(it.k)} ×${q.n}`; }
+        else if (yo2) { S.agarraTxt = floatText(itemName(it.k), yo2.x, yo2.y - 40, '#fff8e6'); Object.assign(S.agarraTxt, {k: it.k, n: 1}); } } }
+      if (it && m.by && it.k !== 'moneda') { const p = S.players.get(m.by); if (p) { if (m.by !== S.me) { p.agarraT = t; if (Math.abs(it.x - p.x) > 1) p.flip = it.x < p.x; } addFx('agarra', it.x, it.y, 620, {k: it.k, id: m.by}); addFx('chispas', it.x, it.y - 6, 400); } }
+      if (it && m.by && m.by !== S.me) { // otro lo recogió
         const p = S.players.get(m.by), me = meP();
-        if (p) { addFx('sube', p.x, p.y, 800, {k: it.k}); addFx('chispas', it.x, it.y - 6, 500); }
+        if (p && it.k === 'moneda') { addFx('sube', p.x, p.y, 800, {k: it.k}); addFx('chispas', it.x, it.y - 6, 500); }
         if (me && Math.hypot(it.x - me.x, it.y - me.y) < 120) { if (it.k !== 'moneda') sonar('recoger', {vol: 0.3}); else { const son = tintineo(S.coinOtros, t); if (son) sonar('moneda', {...son, vol: 0.3 * son.vol}); } }
       }
       if (S.goal?.item === m.id) S.goal = null;
@@ -788,7 +791,7 @@ function posItem(it, t, me) {
   return [x, y, alto];
 }
 function drawItem(it, t) {
-  const me = meP(), [x, y, alto] = posItem(it, t, me), b = it.de ? 0 : Math.round(Math.sin(t / 260 + it.x) * 1.5);
+  const me = meP(), [x0, y, alto] = posItem(it, t, me), x = x0 + (it.no && t - it.no < 320 ? Math.sin((t - it.no) / 22) * 2 : 0), b = it.de ? 0 : Math.round(Math.sin(t / 260 + it.x) * 1.5);
   if (MINAS.esMineral(it.k) && MINAS.dibujarMineral(ctx, it.k, x, y, alto, it.t0 !== undefined ? t - it.t0 : 60000 + t, ((it.x * 7 + it.y * 3) % 10) / 10)) return; // los minerales tienen su propia manera de caer
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 1, 8, 2);
   if (it.de && it.k !== 'moneda' && (it.q ?? 1) >= 2) { const k = 0.5 + Math.sin(t / 200) * 0.5; ctx.fillStyle = (QCOLOR[it.q] || '#fff') + '55'; ctx.beginPath(); ctx.ellipse(x, y - 2, 8 + k * 2, 3, 0, 0, 7); ctx.fill(); } // brillo de rareza
@@ -1674,9 +1677,46 @@ function interactables(map) {
   return list;
 }
 const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m);
+// ---------- agarrar cosas del suelo ----------
+const AGARRE = 24; // hasta dónde alcanza la mano (el servidor acepta 26)
+// ¿Entra en la mochila? Una casilla libre, o un montón de lo mismo que todavía no se llena.
+function cabe(k) {
+  const tpl = tplOf(k), pila = TEMPLATES[tpl]?.stack || 1;
+  return S.bagUsed < BAG_SIZE || (pila > 1 && S.bag.some((b) => b.tpl === tpl && b.lugar === 'mochila' && (b.n || 1) < pila));
+}
+const enSuelo = (it, t) => it.k !== 'moneda' && !it.asked && (!it.de || t - it.t0 > 700);
+// Lo que agarrarías ahora: lo más cercano que quepa. Con una bestia encima o una veta a medio picar, el botón sigue pegando.
+function aMano(p) {
+  if (bestiaCerca(p, 60)) return null;
+  const c = S.apunta && S.cosas.get(S.apunta); if (c && c.hp < c.max) return null;
+  const t = now0(); let best = null, bd = AGARRE - 2;
+  for (const it of S.items.values()) { if (!enSuelo(it, t)) continue; const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < bd && cabe(it.k)) { bd = d; best = it; } }
+  return best;
+}
+// Se agacha, lo toma y lo levanta. Con el botón van también las demás iguales que tenga al alcance; tocando una, solo esa.
+function agarrar(it, sola = false) {
+  const me = meP(), t = now0(); if (!me || S.mode !== 'game') return;
+  if (!cabe(it.k)) { it.no = t; sonar('error'); toast('Tu mochila está llena.'); return; }
+  const l = sola ? [it] : [it, ...[...S.items.values()].filter((o) => o !== it && o.k === it.k && enSuelo(o, t) && Math.hypot(o.x - me.x, o.y - me.y) < AGARRE)];
+  S.path = null; me.sit = false; me.dance = 0; me.agarraT = t; if (Math.abs(it.x - me.x) > 1) me.flip = it.x < me.x; flushMove(t, true);
+  l.forEach((o, i) => { o.asked = true; setTimeout(() => { if (S.items.has(o.id)) send({t: 'take', id: o.id}); }, 90 + i * 80); setTimeout(() => { o.asked = false; }, 1500 + i * 80); });
+}
+// el objeto va del suelo a las manos en alto, se luce un momento y baja a la mochila
+function drawAgarra(f, t) {
+  const p = S.players.get(f.id); if (!p) return;
+  const e = t - f.start, arriba = p.y - 19; let x = p.x, y = arriba;
+  if (e < 170) { const k = e / 170; x = f.x + (p.x - f.x) * k; y = f.y + (arriba - f.y) * k - Math.sin(k * Math.PI) * 7; }
+  else if (e > 470) { const k = Math.min(1, (e - 470) / 150); y = arriba + 15 * k * k; ctx.globalAlpha = 1 - k; }
+  drawFrame(ctx, 'item_' + f.k, Math.round(x - 8), Math.round(y - 16)); ctx.globalAlpha = 1;
+}
+function marcaAgarrar(it, t) { // cuatro esquinitas alrededor de lo que vas a tomar
+  const b = Math.round(Math.sin(t / 160)), x = Math.round(it.x), y = Math.round(it.y) - 9, r = 10 + b;
+  for (const [o, col] of [[1, '#1d1724'], [0, '#fff3c8']]) { ctx.fillStyle = col; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.fillRect(x + sx * r - (sx > 0 ? 3 : 0), y + sy * r + o, 3, 1); ctx.fillRect(x + sx * r - (sx > 0 ? 1 : 0), y + sy * r - (sy > 0 ? 2 : 0) + o, 1, 3); } }
+}
 function nearInteract(p) {
   let best = null, bd = 24;
   for (const it of INTER[S.map]) { const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < bd) { bd = d; best = it; } }
+  if (!best) { const s = aMano(p); if (s) return {kind: 'agarrar', s, x: s.x, y: s.y, label: 'Agarrar', icon: 'item_' + s.k}; }
   if (!best) for (const a of S.animales) { if (a.vuela) continue; const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < 20 && d < bd) { bd = d; best = {kind: 'mascota', a, x: a.x, y: a.y, label: 'Acariciar', icon: 'amor'}; } }
   return best;
 }
@@ -1758,7 +1798,7 @@ function render(t) {
     else if (o.ve) drawVecino(o.ve, t);
     else if (o.merc) drawMercader(t);
     else if (o.fn) o.fn();
-    else if (o.it) drawItem(o.it, t);
+    else if (o.it) { drawItem(o.it, t); if (S.aMano === o.it.id && S.mode === 'game') marcaAgarrar(o.it, t); }
     else drawObject(o, t);
   }
   if (S.map === 'tierras' && enVista(1485, 2240, 120)) RM.luces(ctx, t); // la guirnalda del taller de Remache
@@ -1983,7 +2023,7 @@ function filasHerr(box, bag) {
       b.onclick = () => {
         if (falta.length) { sonar('error'); toast('Te falta ' + falta.map(([k, n]) => `${n} de ${MAT_HERR[k]}`).join(' y ') + '.'); return; }
         const pri = MAT_HERR[Object.keys(r)[0]]; sonar('click');
-        abrirColado({tpl: '', nombre: NOMBRE_HERR[tipo][sig], linea: TXT_HERR[tipo][sig], pieza: iconoHerr(tipo, sig), premios: ['Sale como siempre', `Sobró 1 de ${pri}`, `Sobraron 3 de ${pri}`], retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'herr', tipo, cal})});
+        abrirColado({tpl: '', nombre: NOMBRE_HERR[tipo][sig], linea: TXT_HERR[tipo][sig], pieza: iconoHerr(tipo, sig), premios: ['Sale como siempre', `Sobró 1 de ${pri}`, `Sobraron 3 de ${pri}`], retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'herr', tipo, cal, nivel: sig})});
       };
     }
     const pide = r ? Object.entries(r).map(([k, n]) => `${Math.min(n, cuantoHay(bag, k))}/${n} ${MAT_HERR[k]}`).join(' · ') : TXT_HERR[tipo][ya];
@@ -2018,6 +2058,7 @@ function renderHerrero() {
       const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
       b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
       b.onclick = () => {
+        if (!cabe(r.tpl)) { sonar('error'); toast('Tu mochila está llena: haz un espacio antes de forjar.'); return; }
         sonar('click');
         // las cosas con estadísticas salen del colado; la nota del colado las mejora (las pociones se hacen al tiro)
         if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
@@ -2135,6 +2176,7 @@ function drawPlayer0(p, t) {
   if (t < p.hurtUntil) { row = 3; col = 0; x += Math.sin(t / 20); }
   else if (sw < 200) { row = 1; col = 2; x += (flip ? -1 : 1) * Math.round(3 * Math.sin(sw / 200 * Math.PI)); }
   else if (p.moving) { row = 1; col = Math.floor(t / (t < p.starUntil ? 60 : 100)) % 4; pisada(p, t); }
+  else if (t - (p.agarraT ?? -1e9) < 170) { row = 4; col = 0; } // se agacha a tomar algo
   else if (p.sit) { row = 4; col = Math.floor(t / 700) % 2; }
   else if (t < p.dance) { col = Math.floor(t / 90) % 8; flip = Math.floor(t / 250) % 2 === 0; }
   const pez = S.map === 'fragua' && !p.moving && !(t < p.hurtUntil) ? FR.pose(p, t) : null; // pescando: tira la caña, se echa atrás al recoger
@@ -2344,6 +2386,7 @@ function drawFx(f, t) {
       }
       dibujaHoja(FX_HOJA.arbolCae, c, f.fila, f.x, f.y, f.flip); break; }
     case 'pv': dibujarPv(ctx, f.n, f.x, f.y, t - f.start, f); break;
+    case 'agarra': drawAgarra(f, t); break;
     case 'sube': ctx.globalAlpha = 1 - k; drawFrame(ctx, 'item_' + f.k, f.x - 8, f.y - 40 - k * 18); ctx.globalAlpha = 1; break;
     case 'chispas': case 'estallido': {
       const n = f.kind === 'estallido' ? 6 : 3, r = f.kind === 'estallido' ? 18 : 9;
@@ -2460,7 +2503,7 @@ function drawTags(t, SX, SY) {
     // tu nombre se aparta (casi transparente) cuando estás pegado a un vecino, el herrero o el comerciante, para no taparlos
     const tapaNpc = p.id === S.me && cercaDeNpc(p);
     if (tapaNpc) ctx.globalAlpha = 0.3;
-    pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
+    if (!(t - (p.agarraT ?? -1e9) < 780)) pixelText(ctx, p.name, x, top - zoom, nameSize, {fill: p.id === S.me ? '#f7c548' : '#fff8e6', px: Math.max(1, zoom / 2.5)});
     ctx.globalAlpha = 1;
     if (p.tranquilo) { const w2 = ctx.measureText(p.name).width / 2; drawIcon(ctx, 'hoja', x - w2 - 9 * cs * 0.8, top - zoom - nameSize * 0.75, cs * 0.8); }
     let y = top - nameSize - zoom * 2;
@@ -2772,9 +2815,14 @@ function step(dt, t) {
     if (t - S.stepAt > (t < S.speedUntil ? 170 : 260)) { S.stepAt = t; sonar(Math.random() < 0.5 ? 'paso' : 'paso2', {vol: 0.5}); }
   }
   for (const it of S.items.values()) {
-    const d = Math.hypot(it.x - me.x, it.y - me.y), iman = (it.k === 'moneda' ? d < 40 : S.map === 'tierras' && it.de && d < 24) && (!it.de || t - it.t0 > 520); // las monedas vuelan solas hacia ti; afuera, también lo que suelta un golpe si pasas al lado
-    if ((d < 10 || iman || (S.goal?.item === it.id && !S.path && d < 24)) && !it.asked && (it.k === 'moneda' || S.bagUsed < BAG_SIZE)) {
-      it.asked = true; if (iman) it.tira = t; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; it.tira = 0; }, 1500);
+    const d = Math.hypot(it.x - me.x, it.y - me.y);
+    if (it.k !== 'moneda') { // las cosas se agarran a propósito: con el botón, o tocándolas (y caminas hasta ellas)
+      if (S.goal?.item === it.id && !S.path && d < AGARRE) { S.goal = null; agarrar(it, true); }
+      else if (d < 12 && !cabe(it.k) && t - (S.llenaT || -1e9) > 8000) { S.llenaT = t; toast('Tu mochila está llena.'); }
+      continue;
+    }
+    if (d < 40 && (!it.de || t - it.t0 > 520) && !it.asked) { // las monedas vuelan solas hacia ti
+      it.asked = true; it.tira = t; flushMove(t, true); send({t: 'take', id: it.id}); setTimeout(() => { it.asked = false; it.tira = 0; }, 1500);
     }
   }
   for (const s of SECRETS) if (s.map === S.map && !S.searched.has(s.id) && Math.hypot(s.x - me.x, s.y - me.y) <= s.r && t - S.stillSince > 1500) { S.searched.add(s.id); flushMove(t, true); send({t: 'search'}); }
@@ -2867,7 +2915,8 @@ function renderViaje() {
 }
 function interact(it) {
   flushMove(now0(), true); // que el servidor sepa dónde estás antes de pedir sentarte o tirar de la espada
-  if (it.kind === 'sit') send({t: 'sit', o: it.o});
+  if (it.kind === 'agarrar') agarrar(it.s);
+  else if (it.kind === 'sit') send({t: 'sit', o: it.o});
   else if (it.kind === 'pull') { if (S.sword.empty) toast('La piedra está vacía. La espada vuelve en un rato.'); else send({t: 'pull'}); }
   else if (it.kind === 'wish') openSheet('fuente');
   else if (it.kind === 'pescar') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para pescar.'); else FR.abrir(); }
@@ -3070,7 +3119,8 @@ function action() {
 function actionKey() { const me = meP(); if (!me || S.mode !== 'game') return; const it = nearInteract(me); if (it) interact(it); else pressAttack(); }
 let lastAct = '';
 function updateActButton(me) {
-  const it = nearInteract(me), herr = !it && conHerr() ? S.mano : null, key = it ? it.kind + it.label : 'hit' + (herr ? herr + (S.herr?.[herr] || 0) : S.weapon?.k || '');
+  const it = nearInteract(me), herr = !it && conHerr() ? S.mano : null, key = it ? it.kind + it.label + (it.s?.k || '') : 'hit' + (herr ? herr + (S.herr?.[herr] || 0) : S.weapon?.k || '');
+  S.aMano = it?.kind === 'agarrar' ? it.s.id : null;
   if (key === lastAct || !G.A) return; lastAct = key;
   const c = $('actIcon'), g = c.getContext('2d'); g.clearRect(0, 0, 48, 48); g.imageSmoothingEnabled = false;
   const wIcon = !it && S.weapon?.k && TEMPLATES[S.weapon.k]?.icon, o = wIcon && G.objMap?.[wIcon];
@@ -3201,7 +3251,11 @@ function tapAt(cx, cy) {
   for (const it of INTER[S.map]) { const [rx, ry, rw, rh] = it.rect; if (wx >= rx && wx <= rx + rw && wy >= ry && wy <= ry + rh) { walkTo(it.x, it.y, {act: it}); return; } }
   let best = null, bd = 14;
   for (const it of S.items.values()) { const d = Math.hypot(it.x - wx, it.y - 8 - wy); if (d < bd) { bd = d; best = it; } }
-  if (best) { if (best.k !== 'moneda' && S.bagUsed >= BAG_SIZE) toast('Tu mochila está llena: usa o suelta algo.'); walkTo(best.x, best.y, {item: best.id}); return; }
+  if (best) { // de cerca se agarra al tiro; de lejos, caminas hasta allá
+    if (best.k !== 'moneda' && !cabe(best.k)) { best.no = now0(); sonar('error'); toast('Tu mochila está llena: usa o suelta algo.'); return; }
+    if (best.k !== 'moneda' && !best.asked && Math.hypot(best.x - me.x, best.y - me.y) < AGARRE) { agarrar(best, true); return; }
+    walkTo(best.x, best.y, {item: best.id}); return;
+  }
   walkTo(wx, wy);
 }
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];

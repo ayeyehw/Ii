@@ -106,3 +106,15 @@ test('vetas de las armas de Remache: calamina en las Ruinas, sanguina con luna r
   // lo de antes no se movió: los primeros recursos siguen en su lugar
   assert.equal(T.RECURSOS_TIERRAS.filter((r) => !['recCalamina', 'recSanguina', 'recVidrio'].includes(r.k)).length, 178);
 });
+test('el pico y el hacha se guardan: al volver a cargar el perfil siguen en su nivel', () => {
+  const g = core.cleanProfile(JSON.parse(JSON.stringify({migrated: true, picos: 2, hachas: 1})));
+  assert.deepEqual(herrDe(g), {pico: 2, hacha: 1});
+  assert.deepEqual(herrDe(core.cleanProfile({migrated: true, picos: 99, hachas: 'x'})), {pico: 5, hacha: 0}, 'lo raro se limpia');
+});
+test('si la pantalla ofrecía otro nivel, Bruni no gasta nada ni forja el equivocado', () => {
+  const {room, f} = entrar(), it = rollItem('cobre', {now: T0}); it.n = 20; addItem(room, 'o1', it); const m = rollItem('madera', {now: T0}); m.n = 9; addItem(room, 'o1', m);
+  const o = core.handle(room, 'c1', {t: 'herr', tipo: 'pico', nivel: 2}, T0 + 1000);
+  assert.equal(herrDe(f).pico, 0); assert.equal([...bagOf(room, 'o1').values()].find((x) => x.tpl === 'cobre').n, 20);
+  assert.ok(o.some((x) => x.msg.t === 'me') && o.some((x) => x.msg.t === 'aviso'));
+  core.handle(room, 'c1', {t: 'herr', tipo: 'pico', nivel: 1}, T0 + 2000); assert.equal(herrDe(f).pico, 1);
+});

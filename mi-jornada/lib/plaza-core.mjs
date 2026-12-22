@@ -55,6 +55,7 @@ const REGEN_MS = 20000, RESPAWN_KO = 1300;
 // En el suelo aparecen monedas y cosas comunes; lo bueno sale de premios y cofres.
 const SPAWN_POOL = ['moneda', 'moneda', 'moneda', 'moneda', 'moneda', 'bomba', 'fuego', 'corazon', 'huevo', ...CAT_SPAWN];
 const HIST_MAX = 20;
+const DROP_COSA = 180000; // lo que no son monedas se agarra a mano: espera tres minutos en el suelo
 const MAX_CHICKS = 8, CHICK_LIFE = 240000;
 
 export const today = (now) => new Date(now - 4 * 3600000).toISOString().slice(0, 10); // el día cambia a las 4 a. m. (UTC)
@@ -109,6 +110,7 @@ export function cleanProfile(x, seedLook) {
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
+    picos: herrDe(p).pico, hachas: herrDe(p).hacha, // el nivel del pico y del hacha que forjó Bruni
     remache: tratoOk(p.remache), // el trato de Remache: en qué va y qué hojas del plano encontró
   };
 }
@@ -564,7 +566,7 @@ function cofreEscondido(room, p, i, now) {
   if (c.campo && [...room.sombras.values()].some((m) => m.campo === c.campo)) return [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l], cerrado: 1}}]; // con guardias en pie no se abre
   f.cofT.l.push(i);
   const out = [{to: 'self', msg: {t: 'cofreT', i, l: [...f.cofT.l], abre: 1}}], de = [c.x, c.y];
-  const suelta = (k) => { const [[x, y]] = abanico('tierras', c.x, c.y + 6, 1), sp = spawnItem(room, 'tierras', k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + DROP_VIDA; it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
+  const suelta = (k) => { const [[x, y]] = abanico('tierras', c.x, c.y + 6, 1), sp = spawnItem(room, 'tierras', k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + (k === 'moneda' ? DROP_VIDA : DROP_COSA); it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
   const [a, b] = P.monedas, n = a + Math.floor(Math.random() * (b - a + 1));
   for (let j = 0; j < n; j++) suelta('moneda');
   if (Math.random() < P.objeto) { const k = pick(P.cosas.filter((x) => TEMPLATES[x])); if (k) suelta(k); }
@@ -723,7 +725,7 @@ function botinMundoPara(room, p, o, now) {
   if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }
   f.mundo.c += b.monedas;
   const out = [{to: 'map', map: o.map, msg: {t: 'cae', id: o.id, k: o.k, by: p.id, x: de[0], y: de[1], n: b.monedas}}];
-  const suelta = (k, x, y) => { const sp = spawnItem(room, o.map, k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + DROP_VIDA; it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
+  const suelta = (k, x, y) => { const sp = spawnItem(room, o.map, k, x, y), it = room.items.get(sp.msg.it.id); it.vence = now + (k === 'moneda' ? DROP_VIDA : DROP_COSA); it.de = de; if (k === 'moneda') it.v = 1; sp.msg.it.de = de; out.push(sp); };
   for (const [x, y] of abanico(o.map, o.x, o.y, b.monedas)) suelta('moneda', x, y);
   if (b.objeto && TEMPLATES[b.objeto]) { const [[x, y]] = abanico(o.map, o.x, o.y, 1); suelta(b.objeto, x, y); }
   if (rec && rec.suelta === 'cristal') { f.cristales = Math.min(9999, (f.cristales || 0) + 1); out.push(aEl(room, p, {t: 'cristal', n: 1, x: de[0], y: de[1]}), meMsg(room, p, 'conn')); }
@@ -1645,6 +1647,7 @@ export function handle(room, connId, msg, now) {
       const bag = bagOf(room, p.owner), tipo = msg.tipo === 'hacha' ? 'hacha' : 'pico';
       const cal = msg.cal === 1 || msg.cal === 2 ? msg.cal : 0, r = siguienteHerr(f, tipo, (k) => cuantoHay([...bag.values()], k));
       if (r.no) return done([{to: 'self', msg: {t: 'aviso', k: 'material', txt: r.no}}]);
+      if (Number.isInteger(msg.nivel) && msg.nivel !== r.nivel) return done([{to: 'self', msg: {t: 'aviso', k: 'material', txt: 'Bruni revisó tu herramienta. Mira de nuevo cuál sigue.'}}, meMsg(room, p)]); // la pantalla estaba atrasada: no se gasta nada
       Object.entries(r.receta).forEach(([k, n], j) => { for (let i = j ? 0 : SOBRA_HERR[cal]; i < n; i++) { const x = [...bag.values()].find((o) => o.tpl === k && o.lugar === 'mochila'); if (x) takeOne(room, p.owner, x.uid); } });
       f[tipo === 'pico' ? 'picos' : 'hachas'] = r.nivel;
       return done([{to: 'self', msg: {t: 'herrNueva', tipo, nivel: r.nivel, cal}}, meMsg(room, p)]);
