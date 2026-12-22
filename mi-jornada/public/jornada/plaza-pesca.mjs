@@ -178,6 +178,15 @@ export function tamanoDe(e, kg) {
   const q = (kg - a) / Math.max(0.001, b - a);
   return q >= 0.8 ? 'grande' : q < 0.1 ? 'diminuto' : q < 0.33 ? 'pequeno' : 'normal';
 }
+// Qué tan largo se ve en las manos, en píxeles del juego (el personaje mide 16): según lo que pesa, no según su rareza.
+// Uno de 50 gramos es una cosita entre las manos; uno de 20 kilos mide el doble que tú. El tamaño para su especie suma o resta.
+export const LARGO = [6, 60];
+export function largoDe(k, kg) {
+  const e = ESPIRITU[k]; if (!e) return 14;
+  return Math.round(Math.max(LARGO[0], Math.min(LARGO[1], 14 * Math.max(0.01, +kg || 0) ** 0.27 * {diminuto: 0.85, pequeno: 0.93, normal: 1, grande: 1.08, gigante: 1.15, colosal: 1.2}[tamanoDe(e, kg)])));
+}
+// Los enormes pelean más: se demoran más en subir. garra: 0 normal · 1 gigante · 2 colosal (se sabe al picar, sin decir cuál es).
+export const garraDe = (e, kg) => ({gigante: 1, colosal: 2}[tamanoDe(e, kg)] || 0);
 // Cómo se juega cada uno al recoger: velocidad del espíritu en la barra, cuánto llena y vacía la línea, y botones al agitar.
 export function dificultad(e, cana) {
   const ca = CANA[cana] || CANAS[0], r = e.r, s = Math.min(0.8, ca.suerte || 0); // la caña básica cuesta: el espíritu se mueve más y la barra se vacía antes
@@ -225,7 +234,8 @@ export function lanzar(pe, fuerza, now, rnd = Math.random) {
   const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), f = Math.max(0, Math.min(1, +fuerza || 0)), ca = CANA[pe.cana] || CANAS[0];
   // poco apretado = cae cerca y tarda mucho en picar; bien cargado = pica antes. Las cañas buenas atraen más rápido.
   const espera = Math.round((ESPERA[0] + (ESPERA[1] - ESPERA[0]) * Math.pow(1 - f, 1.3)) * (0.75 + rnd() * 0.5) * (1.3 - Math.min(0.8, ca.suerte || 0) * 0.6));
-  return {k: e.k, kg: pesoDe(e, rnd), v: variante(c, rnd, CANA[pe.cana]?.var || 1), at: now, espera, dif: dificultad(e, pe.cana)};
+  const kg = pesoDe(e, rnd), garra = garraDe(e, kg), dif = dificultad(e, pe.cana); dif.llena *= [1, 0.85, 0.7][garra];
+  return {k: e.k, kg, v: variante(c, rnd, CANA[pe.cana]?.var || 1), at: now, espera, dif, garra};
 }
 // Al atrapar: suma al álbum y paga (con tope diario). Devuelve lo que se le cuenta a la persona.
 export function atrapar(pe, t, dia) {
@@ -259,7 +269,8 @@ export function vender(pe, ids, dia) {
   let monedas = 0; const vendidos = [], quedan = [];
   for (const c of quiere) {
     const v = valorDe(c);
-    if (pe.dia.m + monedas + v <= PESCA_DIA) { monedas += v; vendidos.push(c.id); } else quedan.push(c.id);
+    // uno que vale más que todo un día se paga entero, si todavía no le has vendido nada hoy (si no, nunca se podría vender)
+    if (pe.dia.m + monedas + v <= PESCA_DIA || (v > PESCA_DIA && pe.dia.m + monedas === 0)) { monedas += v; vendidos.push(c.id); } else quedan.push(c.id);
   }
   pe.cesta = pe.cesta.filter((c) => !vendidos.includes(c.id)); if (vendidos.includes(pe.mano)) pe.mano = null;
   pe.dia.m += monedas;

@@ -20,7 +20,7 @@ import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=153';
 import {abrirAntesala} from './antesala.js?v=4';
 import {abrirColado} from './plaza-colado.js?v=8';
-import * as FR from './plaza-fragua.js?v=14'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
 import * as SK from './plaza-sk.js?v=3'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
@@ -1504,6 +1504,7 @@ function drawSky(t) {
   if (lamp) for (const [x, y, fria, ph] of LAMPS[S.map]) { if (!enVista(x, y)) continue; if (fria) { const f2 = llamaFria(t, ph); glow(x, y + 20, 54 * f2, '110,220,200', 0.45 * lamp * f2); glow(x, y + 4, 20, '180,255,235', 0.3 * lamp * f2); } else { glow(x, y + 20, 58 * fl, '240,140,110', 0.5 * lamp); glow(x, y + 4, 22 * fl, '255,180,140', 0.3 * lamp); } }
   if (lamp && S.map === 'tierras') TZ.lucesTierras(glow, lamp, [lx, ly, lw, lh], S.tz, S.cosas, t);
   if (night > 0.3) for (const p of scenePlayers().values()) glow(p.x, p.y - 8, 20, '120,110,90', 0.4 * night);
+  if (night > 0.2) for (const p of scenePlayers().values()) if (p.mano && !p.ko) FR.luzMano(glow, p, Math.min(1, night)); // el espíritu que lleva en las manos
   if (lamp) { // el cristal o la brasa de las armas de fuego alumbra a quien la lleva, y los disparos, lo que tienen cerca
     for (const p of scenePlayers().values()) if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.62 * lamp);
     SK.luces(glow, t, lamp, [...S.balas.values()].filter((b) => SK.esTiro(b.fam)).map((b) => [...posBalaCliente(b, t).slice(0, 2), b.fam, b.q]));
@@ -1859,7 +1860,7 @@ function render(t) {
     ctx.globalAlpha = 1;
   }
   if (S.mode === 'game' && grande) { TZ.dibujarCieloTierras(ctx, cv.width, cv.height, t, meP()); TZ.dibujarHudTierras(ctx, cv.width, cv.height, t, meP(), zoom / 2 * Math.max(1, dpr / 1.5), FONT, S.tz); }
-  if (S.mode === 'game' && !S.gacha) { drawJoy(t); drawRacha(t); }
+  if (S.mode === 'game' && !S.gacha) { if (!FR.abierto()) drawJoy(t); drawRacha(t); }
   drawFiesta(t, Math.min(0.05, (t - (S.fiestaT || t)) / 1000)); S.fiestaT = t;
   if (S.warping && S.warpT && t - S.warpT < 2600) { ctx.globalAlpha = Math.min(1, (t - S.warpT) / 180); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // se funde a negro al cruzar una salida
   if (S.llegaT && t - S.llegaT < 340) { ctx.globalAlpha = 1 - (t - S.llegaT) / 340; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; } // y al llegar se aclara de a poco
@@ -2461,7 +2462,7 @@ function drawTags(t, SX, SY) {
   for (const p of scenePlayers().values()) {
     const ko = p.ko && t >= p.ko.start;
     const px = ko ? p.ko.x0 : p.x, py = ko ? p.ko.y0 : p.y, big = t < p.giantUntil ? 2 : 1;
-    const x = SX(px), top = SY(py - (p.sit ? 18 : 25) * big), hp = hpOf(p, t);
+    const x = SX(px), top = SY(py - Math.max((p.sit ? 18 : 25) * big, ko ? 0 : FR.altoMano(p))), hp = hpOf(p, t);
     const bar = S.mode === 'game' && hp < maxOf(p) && !ko, emote = p.emote && t < p.emoteUntil;
     // la caja del cartel: desde lo más alto (gesto, vida o corona; si no hay, la letra) hasta la sombra del nombre
     let y = top - nameSize - zoom * 2, w = ctx.measureText(p.name).width + 2 * o;
@@ -3041,6 +3042,7 @@ function attack(a = aimAngle(), extra = {}) {
   const t = now0();
   { const c = libreParaPicar(me); if (c) ponerMano(herrPara(c.k)); } // al lado de una veta sin nadie que moleste, saca la herramienta solo
   if (conHerr()) { if (performance.now() - (S.ultAtk || 0) >= esperaMia() - 60) usarHerr(me, a, t); return; }
+  if (me.mano) { me.mano = null; send({t: 'pesca', a: 'sostener', id: null}); } // para pelear se guarda el espíritu que llevabas en las manos
   me.swingAt = t; me.swingA = a; me.flip = Math.cos(a) < 0; S.mira = a; S.ultAtk = performance.now();
   flushMove(t, true); send({t: 'hit', a: Math.round(a * 1000) / 1000, ...extra});
 }
@@ -3514,7 +3516,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=33').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=34').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

@@ -234,3 +234,20 @@ test('servidor: los demás ven con qué caña lanzas y cuándo pica', () => {
   assert.ok(t && t.msg.tira === 1);
   assert.equal(core.handle(room, 'c1', {t: 'pesca', a: 'tira'}, T0 + 3100).length, 0, 'no se repite enseguida');
 });
+
+test('en las manos: se ve según lo que pesa; el enorme pelea más y se sabe al picar', async () => {
+  const {largoDe, LARGO, garraDe, ESPIRITU, ESPIRITUS} = await import('../lib/plaza-pesca.mjs');
+  assert.ok(largoDe('renacuajo_alma', 0.05) <= 7, 'uno de 50 gramos es una cosita');
+  assert.ok(largoDe('koi_ceniza', 2) >= 15 && largoDe('koi_ceniza', 2) <= 20);
+  assert.ok(largoDe('ballena_farol', 20) >= 28);
+  assert.ok(largoDe('duerme_debajo', 180) >= 55 && largoDe('duerme_debajo', 700) === LARGO[1]);
+  for (const e of ESPIRITUS) { let antes = 0; for (const f of [1, 1.5, 3, 6, 12, 24]) { const l = largoDe(e.k, e.kg[0] * f); assert.ok(l >= antes && l >= LARGO[0] && l <= LARGO[1]); antes = l; } }
+  assert.equal(garraDe(ESPIRITU.koi_ceniza, 2), 0); assert.equal(garraDe(ESPIRITU.koi_ceniza, 4.5), 1); assert.equal(garraDe(ESPIRITU.koi_ceniza, 9), 2);
+});
+
+test('un espíritu que vale más que el tope del día se puede vender, pero solo si es lo primero del día', () => {
+  const pe = limpiarPesca({cesta: [{id: 1, k: 'duerme_debajo', kg: 400, v: ''}, {id: 2, k: 'koi_ceniza', kg: 2, v: ''}], sig: 3});
+  const r = vender(pe, [1], 'd1'); assert.equal(r.vendidos, 1); assert.ok(r.monedas > PESCA_DIA);
+  assert.equal(vender(pe, [2], 'd1').vendidos, 0, 'ese día ya no compra más');
+  assert.equal(vender(pe, [2], 'd2').vendidos, 1);
+});

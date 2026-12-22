@@ -1696,13 +1696,13 @@ export function handle(room, connId, msg, now) {
       if (a === 'lanzar') { // el servidor elige quién pica (según la hora, el clima, la luna, la caña y qué tan lejos cayó)
         if (!aqui || slow(p, 'pesca', 500, now)) return done([yo({a: 'nada'})]);
         const t = p.pesca = lanzarPesca(pe, msg.fuerza, now);
-        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza, msg.dir), c: pe.cana}}]); // los demás ven la caña (cuál es) y la boya
+        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r, garra: t.garra}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza, msg.dir), c: pe.cana}}]); // los demás ven la caña (cuál es) y la boya
       }
       if (a === 'atrapar') { // se gana solo si pasó el tiempo de la espera y del juego (no se puede atrapar antes de que pique)
         const t = p.pesca; p.pesca = null;
         if (!t || !aqui || now < t.at + t.espera + JUEGO_MIN || now > t.at + PESCA_VENCE) return done([yo({a: 'escapo', k: t?.k || ''}), ...(t ? [{to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null}}] : [])]);
         const c = atraparPesca(pe, t, today(now));
-        return done([yo({a: 'captura', ...c, ...albumPub(pe)}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v, tam: c.tam}}]);
+        return done([yo({a: 'captura', ...c, ...albumPub(pe)}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: null, k: c.k, v: c.v, kg: c.kg, tam: c.tam}}]);
       }
       if (a === 'sostener' || a === 'devolver') { // en alto (los demás lo ven) o de vuelta al agua
         if (slow(p, 'mano', 200, now)) return done([]);

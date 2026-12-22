@@ -8,7 +8,7 @@ import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
 import {NOMBRE_HERR, TXT_HERR} from './plaza-herramientas.mjs';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
 import {MUESTRAS} from './casa/mochila.js?v=2';
-import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=6';
+import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=7';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida', 'vida'], ['arm', 'Armadura', 'agu'], ['fue', 'Fuerza', 'fue'], ['agi', 'Agilidad', 'agi'], ['int', 'Intelecto', 'int'], ['cri', 'Prob. crítico', 'cri'], ['dcr', 'Daño crítico', 'dcr'], ['vel', 'Velocidad', 'vel']];
@@ -47,7 +47,7 @@ function peces() {
   const d = CTX.peces?.(); if (!d) return [];
   return (d.cesta || []).map((c) => { const e = ESPIRITU[c.k] || {n: c.k, r: 0}, tm = TAMANO[c.tam];
     return {...c, uid: 'pez' + c.id, pez: true, mano: d.mano === c.id, q: PEZ_Q[e.r], r: e.r, txt: e.txt,
-      name: (tm && tm.k !== 'normal' ? tm.n + ' ' : '') + e.n + (c.v ? ' ' + (VARIANTES[c.v]?.n || '') : '')}; });
+      name: e.n, rasgos: [tm && tm.k !== 'normal' ? tm.n : '', c.v ? VARIANTES[c.v]?.n : ''].filter(Boolean).join(' · ')}; });
 }
 // Un cristal callado de 9x12, dibujado a mano (celeste con brillo), centrado en (x, y).
 function cristalIcon(x, y) {
@@ -56,8 +56,8 @@ function cristalIcon(x, y) {
   F.forEach((r, j) => [...r].forEach((ch, i) => { if (C[ch]) { ctx.fillStyle = C[ch]; ctx.fillRect(X(x - 4 + i), Y(y - 6 + j), U, U); } }));
 }
 function pezLines(i) {
-  const L = [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: 'Espíritu', right: RAREZAS[i.r]?.n || ''},
-    {t: `${String(i.kg).replace('.', ',')} kg`, right: `vale ${i.valor}`}];
+  const L = [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: i.rasgos || 'Espíritu', right: RAREZAS[i.r]?.n || ''},
+    {t: i.kg < 1 ? `${Math.max(1, Math.round(i.kg * 1000))} g` : `${String(i.kg).replace('.', ',')} kg`, right: `vale ${i.valor}`}];
   if (i.mano) L.push({t: 'Lo llevas en las manos', color: GOOD});
   if (i.txt) L.push({t: '“' + i.txt + '”', color: '#9a6a3a', wrap: true, gap: 3});
   L.push({t: 'Véndelo a La del velo, en el estanque de la Fragua.', color: INK2, size: 7, wrap: true, gap: 3});
@@ -181,6 +181,10 @@ function draw() {
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
   text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
   text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal && !i.herr).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
+  if (tab === 'peces' && CTX.abrirLibro) { // al libro de pesca: los mismos peces en grande, el álbum y las cañas
+    ctx.fillStyle = INK; ctx.fillRect(X(66), Y(136), 52 * U, 13 * U); ctx.fillStyle = '#5aa985'; ctx.fillRect(X(67), Y(137), 50 * U, 11 * U); ctx.fillStyle = '#94d9b3'; ctx.fillRect(X(67), Y(137), 50 * U, 9 * U); text('Ver álbum', 92, 145, {size: 7, align: 'center', weight: 700});
+    hit(66, 134, 52, 17, () => { close(); CTX.abrirLibro('album'); });
+  }
   // página derecha: personaje con su equipo
   const look = CTX.S.look?.c ?? 0, ch = charCanvas(look, {size: 24});
   ctx.fillStyle = 'rgba(122,74,62,.18)'; ctx.beginPath(); ctx.ellipse(X(236), Y(96), 22 * U, 5 * U, 0, 0, 7); ctx.fill();

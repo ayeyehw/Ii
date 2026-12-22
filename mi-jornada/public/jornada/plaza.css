@@ -406,3 +406,4 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 .her-btn.falta{opacity:.6}
 #herrero .fila-herr .herr-tira{flex-direction:row;gap:calc(var(--u)*.6)}#herrero .fila-herr .herr-tira canvas:not(.pxfondo){width:calc(var(--u)*7);height:calc(var(--u)*7)}
 #herrero .her-tit{font-size:calc(var(--u)*4);padding:calc(var(--u)*1) calc(var(--u)*2) 0}
+body.pescando .hud-tr,body.pescando .hud-bl,body.pescando .hud-br{visibility:hidden} /* pescando, abajo van los botones de la pesca */
