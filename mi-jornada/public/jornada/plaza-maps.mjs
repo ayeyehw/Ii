@@ -231,6 +231,11 @@ function grid(mapId) {
   }
   return g;
 }
+// Celda de 8 px que se puede pisar (la misma grilla de los caminos, ya calculada: barata para buscar rutas cortas).
+export function celdaLibre(mapId, i, j) {
+  const GW = mapW(mapId) / CELL, GH = mapH(mapId) / CELL;
+  return i >= 0 && j >= 0 && i < GW && j < GH && grid(mapId)[j * GW + i] === 1;
+}
 function nearestOpen(g, ci, cj, GW, GH) {
   if (g[cj * GW + ci]) return [ci, cj];
   for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {

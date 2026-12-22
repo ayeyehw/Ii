@@ -9,7 +9,7 @@ import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas,
 import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
-import {ABIERTO, CARNERO} from './plaza-criaturas.mjs';
+import {ABIERTO, CARNERO, bajoTierra} from './plaza-criaturas.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
@@ -18,8 +18,9 @@ import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
-import {esVetaPD, cicloVeta, juzgarGolpe, mineralVeta, misticaVisible, TRIZ_MAX, ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
-import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader} from './plaza-mundo.mjs';
+import {esVetaPD, cicloVeta, juzgarGolpe, mineralVeta, misticaVisible, TRIZ_MAX, ZONAS, MAPA_TIERRAS, RECURSOS, RECURSOS_TIERRAS, BESTIAS_ZONA, BESTIAS_TIERRAS, ESCALA_TIER, NIDO_VUELVE, NIDO_LEJOS, NIDO_CERCA, OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, SANTUARIO_ESPERA, DUNGEONS, COFRES_ESCONDIDOS, COFRE_ESC, CAMPOS, COFRES_CAMPO, COFRE_CAMPO, CAMPO_VUELVE, CAMPO_CERCA, SECRETOS_TIERRAS, SECRETO, zonaDe, zonaSegura, nieblaEn, lunaRoja, esNoche} from './plaza-tierras.mjs';
+import {guaridas, apartar, pisaBestia, recta} from './plaza-rutas.mjs';
+import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader, claseBestia} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
@@ -307,7 +308,7 @@ function mundoStep(room, now) {
     room.mundoNext.set('s:' + map, now + SOMBRA_CADA);
     if (sombrasIn(room, map).length >= SOMBRAS_POR_MAPA) continue;
     let pt = null;
-    for (let i = 0; i < 6 && !lejosDeTodos(room, map, pt, 90); i++) pt = lugarLibre(map);
+    { let mejor = 0; for (let i = 0; i < 10; i++) { const q = lugarLibre(map), d = q && Math.min(...inMap(room, map).map((o) => Math.hypot(o.x - q[0], o.y - q[1]))); if (q && d > mejor) { mejor = d; pt = q; } } } // lo más lejos posible de la gente
     if (!lejosDeTodos(room, map, pt, 90)) continue;
     const m = nuevaSombra(newId(), map, tipoSombra(), pt[0], pt[1], now);
     room.sombras.set(m.id, m);
@@ -325,51 +326,51 @@ function mundoStep(room, now) {
   }
   if (hay.has(JEFE.map)) out.push(...jefeStep(room, now, dt));
   if (hay.has('tierras')) out.push(...tierrasStep(room, now));
-  const mov = new Map();
+  const mov = new Map(), turnos = new Map(); // cuántas le están pegando a cada quien: dos a la vez, las demás rodean
+  for (const m of room.sombras.values()) if (m.sigue && m.prep && !SOMBRAS[m.k].tiro && !SOMBRAS[m.k].magia && !SOMBRAS[m.k].invoca) turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1);
+  const porMapa = new Map(), delMapa = (map) => { let l = porMapa.get(map); if (!l) porMapa.set(map, l = sombrasIn(room, map)); return l; };
+  const cuerpo = (m) => { if (!m.duerme && !m.prep && !(SOMBRAS[m.k].cri && m.est !== 'pasta')) apartar(m, delMapa(m.map).filter((o) => !bajoTierra(o) && room.sombras.has(o.id) && Math.abs(o.x - m.x) < 30 && Math.abs(o.y - m.y) < 30), (o) => (o.elite ? 1.4 : SOMBRAS[o.k].escala || 1)); };
   // nadie pega a quien está tranquilo, recién aparecido, en la zona segura de las Tierras o junto a la entrada de un mapa
   const quieto = (q) => q.pausa || q.abajo || tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
     if (m.duerme) { const d = despierta(room, m, now, quieto); if (!d) continue; out.push(d); }
-    if (esBestia(m.k)) { out.push(...bestiaStep(room, m, now, dt, quieto)); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
+    if (esBestia(m.k)) { m.turno = m.prep || (turnos.get(m.sigue) || 0) < 2; const av = m.prep; out.push(...bestiaStep(room, m, now, dt, quieto)); if (!av && m.prep && claseBestia(m.k) === 'melee') turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1); cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
     const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, quieto);
     if (v) {
       const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, r = damage(room, m, v, m.dano || SOMBRAS[m.k].dano, now, [(v.x - m.x) / d * 10, (v.y - m.y) / d * 10]);
       out.push({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: Math.atan2(v.y - m.y, v.x - m.x), hits: r.hit ? [r.hit] : []}}, ...r.out);
     }
+    cuerpo(m);
     if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); }
   }
   for (const [map, l] of mov) out.push({to: 'map', map, msg: {t: 'sombras', l}});
   return out;
 }
 // ---------- las Tierras Calladas: bestias por zona, recursos que vuelven a crecer ----------
-// Las bestias aparecen alrededor de quien explora (nunca en la zona segura, encima de alguien ni donde no se llega caminando) y se van cuando nadie anda cerca.
+// Las bestias viven en guaridas fijas (nidosTierras): se pueblan cuando alguien se acerca, siempre fuera de su vista, y se van cuando nadie anda cerca.
 // Más lejos de La Plaza, más duras (tier); en la zona con niebla corrupta, un tier más; con luna roja, más vida.
-function puntoBestia(room, p) {
-  const W = MAPA_TIERRAS.w, H = MAPA_TIERRAS.h;
-  for (let i = 0; i < 14; i++) {
-    const a = Math.random() * Math.PI * 2, d = 260 + Math.random() * 320, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d * 0.8);
-    if (x < 30 || y < 90 || x > W - 30 || y > H - 30 || zonaSegura(x, y) || !walkable('tierras', x, y) || !walkable('tierras', x - 8, y) || !walkable('tierras', x + 8, y)) continue;
-    if (DUNGEONS.some((g) => Math.hypot(g.x - x, g.y - y) < 70) || !lejosDeTodos(room, 'tierras', [x, y], 220) || !alcanzable('tierras', x, y)) continue;
-    return [x, y];
-  }
-  return null;
+// Árboles, vetas y rocas del mundo por casillas de 32 px: la gente los rodea a mano, las bestias también.
+let durosHechos = null;
+function enDuro(x, y) {
+  if (!durosHechos) { durosHechos = new Map(); for (const n of RECURSOS_TIERRAS) if (n.k !== 'recHierba') for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (Math.floor(n.x / 32) + i) + ',' + (Math.floor(n.y / 32) + j); if (!durosHechos.has(k)) durosHechos.set(k, []); durosHechos.get(k).push(n); } }
+  return (durosHechos.get(Math.floor(x / 32) + ',' + Math.floor(y / 32)) || []).some((n) => Math.abs(x - n.x) < 11 && Math.abs(y - n.y) < 8);
 }
 export const ELITE_PROB = 0.07;
 export const DUERME_PROB = 0.3, DUERME_CERCA = 26, LLAMADO = 90; const DUERMEN = ['pradera', 'ruinas'];
 export const ALBA_ALMAS = 15000; // en cuánto rato se deshacen las almas al llegar el día
 export const SANTUARIO_LUZ = 30;
-function nuevaBestia(room, x, y, now, fija, elite = false) {
+function nuevaBestia(room, x, y, now, fija, elite = false, raza = null) { // raza: la de su guarida (de noche igual puede salir un alma)
   const z = zonaDe(x, y), pool = BESTIAS_ZONA[z.k] || BESTIAS_ZONA.pradera;
-  const k = fija || (esNoche(now) && Math.random() < (z.k === 'cementerio' ? 0.45 : 0.22) ? 'alma' : pool[Math.floor(Math.random() * pool.length)]); // en el cementerio, de noche, salen más almas
+  const k = fija || (z.k === 'cementerio' && esNoche(now) && Math.random() < 0.45 ? 'alma' : raza || pool[Math.floor(Math.random() * pool.length)]); // las almas en pena salen solo de noche y solo en el cementerio: en todas partes, el mundo entero parecía de fantasmas
   const cor = nieblaEn(now) === z.k, t = Math.min(4, Math.max(1, z.tier) + (cor ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
   m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
   if (!fija && !m.elite && k !== 'alma' && !cor && luna === 1 && !esNoche(now) && DUERMEN.includes(z.k) && SOMBRAS[k].duerme !== 'noche' && Math.random() < DUERME_PROB) m.duerme = 1; // de día, algunas duermen la siesta
   if (!fija && !m.elite && !cor && luna === 1 && esNoche(now) && SOMBRAS[k].duerme === 'noche' && Math.random() < 0.7) m.duerme = 1; // y otras duermen de noche
-  m.noPisa = (px, py) => zonaSegura(px, py) || SANTUARIOS.some((sa) => Math.hypot(px - sa.x, py - sa.y) < SANTUARIO_LUZ); // la luz de los santuarios las espanta
+  m.noPisa = (px, py) => zonaSegura(px, py) || (enDuro(px, py) && !enDuro(m.x, m.y)) || SANTUARIOS.some((sa) => Math.hypot(px - sa.x, py - sa.y) < SANTUARIO_LUZ); // la luz de los santuarios las espanta
   room.sombras.set(m.id, m);
   return m;
 }
@@ -389,12 +390,12 @@ function tierrasStep(room, now) {
   }
   const bestias = sombrasIn(room, 'tierras');
   // se van las que quedaron lejos de todos (sin aviso de botín: solo se esfuman)
-  for (const m of bestias) if (!m.sigue && !m.campo && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
+  for (const m of bestias) if (!m.sigue && !m.campo && gente.every((q) => Math.hypot(q.x - m.x, q.y - m.y) > 1000)) { room.sombras.delete(m.id); if (m.nido !== undefined && T.nidos) T.nidos[m.nido].hay = 0; out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id}}); }
   // al amanecer las almas en pena se deshacen con la luz (cada una a su ritmo, en los primeros segundos del día)
   if (!esNoche(now)) for (const m of bestias) {
     if (m.k !== 'alma' || !room.sombras.has(m.id)) continue;
     if (!m.solAt) { m.solAt = now + Math.random() * ALBA_ALMAS; continue; }
-    if (now >= m.solAt) { room.sombras.delete(m.id); out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id, sol: 1}}); }
+    if (now >= m.solAt) { room.sombras.delete(m.id); if (m.nido !== undefined && T.nidos) T.nidos[m.nido].hay = 0; out.push({to: 'map', map: 'tierras', msg: {t: 'bfuera', id: m.id, sol: 1}}); }
   }
   // campamentos: se pueblan cuando alguien se acerca (no en su cara) y, vaciados, descansan un rato
   T.campo = T.campo || {};
@@ -450,21 +451,23 @@ function tierrasStep(room, now) {
     if (now >= T.estrellaAt) { T.estrellaAt = now + ESTRELLA_CADA; out.push(...estrellaCae(room, gente)); }
   }
   if (now < T.sig && !sale) return out;
-  T.sig = now + (luna ? 600 : 1400);
-  let total = sombrasIn(room, 'tierras').filter((m) => !m.campo).length; // los guardias de los campamentos van aparte
+  T.sig = now + (luna ? 600 : 1000);
+  // guaridas: cada una con los suyos; la que se vació descansa (la luna roja las despierta todas)
+  const nidos = guaridas(); if (!T.nidos) { T.nidos = {}; for (const g of nidos) T.nidos[g.id] = {hay: 0, vuelve: 0}; }
+  if (sale) for (const n of Object.values(T.nidos)) n.vuelve = 0;
+  const vivos = new Map(); let total = 0; for (const m of sombrasIn(room, 'tierras')) { if (!m.campo) total++; if (m.nido !== undefined) vivos.set(m.nido, (vivos.get(m.nido) || 0) + 1); }
+  for (const g of nidos) { const st = T.nidos[g.id]; if (st.hay && !vivos.get(g.id)) { st.hay = 0; st.vuelve = now + NIDO_VUELVE * (luna ? 0.2 : 1); } }
   for (const p of gente) {
-    if (zonaSegura(p.x, p.y) && lejania(p) < 120) continue; // en pleno centro no se llena el mundo de gente quieta
-    let cerca = sombrasIn(room, 'tierras').filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < 650).length;
-    for (let i = 0; i < (sale ? 6 : 1) && total < BESTIAS_TIERRAS && cerca < (luna ? 12 : 8); i++) {
-      const pt = puntoBestia(room, p); if (!pt) break;
-      const m = nuevaBestia(room, pt[0], pt[1], now, null, sale && i === 0); total++; cerca++; // con la luna sale una élite para cada quien
-      out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}});
-      const man = SOMBRAS[m.k].manada; // las que andan en manada traen compañía
-      if (man) for (let j = 1, n = man[0] + Math.floor(Math.random() * (man[1] - man[0] + 1)); j < n && total < BESTIAS_TIERRAS; j++) {
-        const a = Math.random() * 7, x = Math.round(m.x + Math.cos(a) * 22), y = Math.round(m.y + Math.sin(a) * 16);
-        if (!walkable('tierras', x, y) || zonaSegura(x, y)) continue;
-        const c = nuevaBestia(room, x, y, now, m.k); total++; cerca++;
-        out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(c)}});
+    const cerca = nidos.map((g) => [Math.hypot(g.x - p.x, g.y - p.y), g]).filter(([d]) => d >= NIDO_LEJOS && d <= NIDO_CERCA).sort((a, b) => a[0] - b[0]);
+    let elite = sale, alrededor = sombrasIn(room, 'tierras').filter((m) => !m.campo && Math.hypot(m.x - p.x, m.y - p.y) < NIDO_CERCA).length;
+    for (const [, g] of cerca) {
+      const st = T.nidos[g.id]; if (st.hay || now < st.vuelve || total >= BESTIAS_TIERRAS || alrededor >= (luna ? 14 : 10) || !lejosDeTodos(room, 'tierras', [g.x, g.y], NIDO_LEJOS)) continue;
+      const man = SOMBRAS[g.k].manada, n = Math.max(man ? man[0] + (man[1] > man[0] && g.n > 1 ? 1 : 0) : SOMBRAS[g.k].invoca || SOMBRAS[g.k].hp >= 20 ? 1 : Math.min(2, g.n), luna ? 2 : 1);
+      for (let i = 0, puestas = 0; i < 14 && puestas < n && total < BESTIAS_TIERRAS; i++) {
+        const a = (puestas / n) * Math.PI * 2 + i * 0.7, r = puestas || i ? 20 + (i % 3) * 8 : 0, x = Math.round(g.x + Math.cos(a) * r), y = Math.round(g.y + Math.sin(a) * r * 0.8);
+        if (!walkable('tierras', x, y) || zonaSegura(x, y) || enDuro(x, y) || !recta((q, w) => walkable('tierras', q, w), g.x, g.y, x, y) || !alcanzable('tierras', x, y)) continue;
+        const m = nuevaBestia(room, x, y, now, null, elite, g.k); elite = false; m.nido = g.id; st.hay = 1; puestas++; total++; alrededor++; // con la luna sale una élite para cada quien
+        out.push({to: 'map', map: 'tierras', msg: {t: 'sombra', m: pubSombra(m)}});
       }
     }
   }
@@ -700,7 +703,8 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null) { // h
   const pd = !esSombra && esVetaPD(o.k) ? juzgarGolpe(o.k, o.f0 || 0, now) : null;
   if (pd === 'justo') { dmg *= 2; o.justos = (o.justos || 0) + 1; } else if (pd === 'destiempo') o.triz = Math.min(TRIZ_MAX, (o.triz || 0) + 1);
   o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
-  if (esSombra && push) { const nx = o.x + push[0], ny = o.y + push[1]; if (walkable(o.map, nx, ny)) { o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
+  if (esSombra && push) { for (let i = 0; i < 4; i++) { const nx = o.x + push[0] / 4, ny = o.y + push[1] / 4; if (!pisaBestia(o, nx, ny)) break; o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
+  if (esSombra && o.vuelve) { o.vuelve = 0; o.sigue = p.id; o.persigue = now; o.terco = now + 3500; out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: p.id}}); } // pegarle mientras se retira la hace volver a pelear
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));

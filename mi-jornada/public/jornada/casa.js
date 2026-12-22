@@ -2,7 +2,7 @@
 // y dónde, la pared y el piso, quién está adentro y dónde. Aquí se dibuja lo que llega y se mueve tu personaje:
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
-import {conectar} from './casa-red.js?v=6';
+import {conectar} from './casa-red.js?v=7';
 import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=9';
 import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';

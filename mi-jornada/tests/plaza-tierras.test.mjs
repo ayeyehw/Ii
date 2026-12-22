@@ -522,7 +522,7 @@ test('cuando una bestia te ve, las de su clase que están cerca se le suman (y d
   assert.equal(b.sigue, p.id); assert.ok(!b.duerme);
 });
 
-test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sitio, intocable, y llegue sana', async () => {
+test('tierras: la correa hace que una bestia que se alejó mucho vuelva caminando a su sitio, a la vista y golpeable, y llegue sana', async () => {
   const {nuevaSombra, pasoBestia, CORREA} = await import('../lib/plaza-mundo.mjs');
   const [hx, hy] = PRADERA(), now = 1e6;
   const b = nuevaSombra('c1', 'tierras', 'zombi', hx, hy, now);
@@ -530,8 +530,8 @@ test('tierras: la correa hace que una bestia que se alejó mucho vuelva a su sit
   const p = {id: 'p1', x: b.x + 10, y: b.y};
   const r = pasoBestia(b, [p], now, 100);
   assert.ok(r.vuelve && b.vuelve, 'suelta y vuelve'); assert.equal(b.sigue, null);
-  assert.ok(b.inv > now, 'no la tocan mientras vuelve');
-  let r2 = {}; for (let i = 1; i < 400 && !r2.casa; i++) r2 = pasoBestia(b, [p], now + i * 100, 100);
+  assert.ok(!(b.inv > now), 'se le puede pegar mientras vuelve');
+  let r2 = {}; for (let i = 1; i < 400 && !r2.casa; i++) { const x = b.x, y = b.y; r2 = pasoBestia(b, [p], now + i * 100, 100); assert.ok(Math.hypot(b.x - x, b.y - y) < 8, 'camina, no salta'); }
   assert.ok(r2.casa, 'llega'); assert.equal(b.vuelve, 0); assert.equal(b.hp, b.max, 'llega sana');
   assert.ok(Math.hypot(b.x - hx, b.y - hy) < 16);
 });

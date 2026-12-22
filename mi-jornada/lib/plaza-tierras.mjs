@@ -162,6 +162,22 @@ export const BESTIAS_ZONA = { // cada bioma con sus cuatro clases: cuerpo a cuer
   cementerio: ['zombi', 'zombi', 'zombiPiedra', 'arqueroHueso', 'arqueroHueso', 'vidente', 'nigromante'],
 };
 export const BESTIAS_TIERRAS = 34; // cuántos monstruos hay a la vez en todo el mapa
+// Guaridas: los lugares donde viven las bestias. Siempre los mismos, repartidos por el mapa y lejos de lo que ya tiene dueño.
+// Cada una es de una sola clase de bestia; vaciada, descansa NIDO_VUELVE antes de llenarse, y nunca a la vista de alguien.
+export const NIDO_VUELVE = 3 * 60000, NIDO_LEJOS = 290, NIDO_CERCA = 760;
+let nidosHechos = null;
+export function nidosTierras() {
+  if (nidosHechos) return nidosHechos;
+  const r = azar(4471), P = 250, out = []; // una casilla de 250 px, una guarida movida dentro de ella
+  for (let j = 0; j * P < TH; j++) for (let i = 0; i * P < TW; i++) for (let n = 0; n < 14; n++) {
+    const x = Math.round((i + 0.12 + r() * 0.76) * P), y = Math.round((j + 0.12 + r() * 0.76) * P);
+    if (x < 40 || y < 90 || x > TW - 40 || y > TH - 40 || !firme(x, y) || enElipse(AFUERAS, x, y, 1.25) || distCamino(x, y) < 34) continue;
+    if (DUNGEONS.some((g) => dist(g.x, g.y, x, y) < 110) || SANTUARIOS.some((g) => dist(g.x, g.y, x, y) < 90) || CAMPOS.some((g) => dist(g.x, g.y, x, y) < 190) || out.some((g) => dist(g.x, g.y, x, y) < 170)) continue;
+    const z = zonaDe(x, y).k, pool = BESTIAS_ZONA[z]; if (!pool) continue;
+    out.push({id: out.length, x, y, zona: z, k: pool[Math.floor(r() * pool.length)], n: 1 + Math.floor(r() * 3)}); break;
+  }
+  return (nidosHechos = out);
+}
 export const ESCALA_TIER = (t) => ({hp: 1 + 0.5 * Math.max(0, t - 1), dano: 1 + 0.5 * Math.max(0, t - 1), premio: 1 + 0.8 * Math.max(0, t - 1)});
 
 // ---------- tiempo del mundo (igual en el servidor y en el teléfono) ----------

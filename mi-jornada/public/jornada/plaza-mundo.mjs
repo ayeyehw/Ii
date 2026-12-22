@@ -1,6 +1,7 @@
 // El mundo de La Plaza fuera del combate entre jugadores: sombras (rivales), cosas que se rompen, el cofre dorado,
 // los encargos de los vecinos y el comerciante. Datos y reglas puras; plaza-core las conecta con la sala.
 import {pasoCriatura} from './plaza-criaturas.mjs';
+import {andar, loVe, recta} from './plaza-rutas.mjs';
 import {walkable, MAPS} from './plaza-maps.mjs';
 import {TEMPLATES, SPAWN_POOL, PRIZE_POOL} from './plaza-catalog.mjs';
 import {RECURSOS} from './plaza-tierras.mjs';
@@ -49,7 +50,6 @@ export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
 export const claseBestia = (k) => { const s = SOMBRAS[k] || {}; return s.tiro ? 'tirador' : s.magia ? 'mago' : s.invoca ? 'invocador' : 'melee'; };
 export const CORREA = 200; // cuánto se aleja una bestia de donde nació antes de volver
 export const PERSIGUE_MS = 8000; // cuánto rato te sigue una bestia sin rendirse; después vuelve a su sitio
-const GIROS = [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [0, 1], [0, -1]]; // derecho, 45° a un lado y al otro, 90° a un lado y al otro
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
 export const MONEDAS_MUNDO_DIA = 250; // tope diario de monedas que sueltan sombras, cosas y cofres (por quien las rompe)
 export const DROP_VIDA = 60000; // lo que sueltan desaparece al minuto
@@ -83,18 +83,14 @@ export function pasoSombra(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   if (obj && (tranquilo(obj) || Math.hypot(obj.x - m.x, obj.y - m.y) > SOMBRA_SIGUE)) obj = null;
   if (!obj) {
     let mejor = SOMBRA_VE;
-    for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } }
+    for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p) && loVe(m, p, now)) { mejor = d; obj = p; } }
   }
   m.sigue = obj ? obj.id : null;
   if (obj) { m.tx = obj.x; m.ty = obj.y; } else if (now >= m.vago) {
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 50); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 36); m.vago = now + 2500 + rnd() * 3000;
   }
   const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), v = s.vel * (obj ? 1 : 0.5) * dt / 1000;
-  if (d > (obj ? SOMBRA_ALCANCE - 4 : 2)) {
-    const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
-    const pisa = (x, y) => walkable(m.map, x, y) && !m.noPisa?.(x, y); // afuera tampoco entran a la zona segura ni a la luz de un santuario
-    if (pisa(nx, ny)) { m.x = nx; m.y = ny; } else if (pisa(nx, m.y)) m.x = nx; else if (pisa(m.x, ny)) m.y = ny; else m.vago = now;
-  }
+  if (d > (obj ? SOMBRA_ALCANCE - 4 : 2) && !andar(m, m.tx, m.ty, v, now)) { if (obj) { m.sigue = null; m.ciego = now + 700; } else m.vago = Math.min(m.vago, now + 600); } // no hay cómo llegar: lo deja
   if (obj && d <= SOMBRA_ALCANCE && now >= m.atk) { m.atk = now + s.espera; return obj; }
   return null;
 }
@@ -131,20 +127,16 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
   }
   // la correa: si la persecución la aleja mucho de donde nació, suelta y vuelve a su sitio (no la tocan mientras vuelve; llega sana)
   // y si lleva mucho rato persiguiendo sin alcanzarte, se cansa y vuelve igual
-  if (!m.vuelve && m.hx !== undefined && (Math.hypot(m.x - m.hx, m.y - m.hy) > CORREA || (m.sigue && m.persigue && now - m.persigue > PERSIGUE_MS))) { m.vuelve = now; m.sigue = null; m.persigue = 0; out.vuelve = true; }
-  if (m.vuelve) {
-    const dx = m.hx - m.x, dy = m.hy - m.y, d = Math.hypot(dx, dy), v = s.vel * 1.3 * dt / 1000;
-    m.inv = now + 400;
-    if (d < 16 || now - m.vuelve > 9000) { if (d >= 16) { m.x = m.hx; m.y = m.hy; } m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; m.calma = now + 4000; out.casa = true; return out; }
-    // al volver tampoco pisa la zona segura ni la luz de un santuario: si lo de enfrente está tapado, prueba en diagonal y
-    // de lado, siempre primero hacia el mismo lado, y así rodea lo que tapa (si se traba, a los 9 s aparece en su sitio)
-    const k = Math.min(1, v / d), ux = dx * k, uy = dy * k;
-    for (const [c, s2] of GIROS) { const nx = m.x + ux * c - uy * s2, ny = m.y + ux * s2 + uy * c; if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; break; } }
+  if (!m.vuelve && m.hx !== undefined && now >= (m.terco || 0) && (Math.hypot(m.x - m.hx, m.y - m.hy) > CORREA || (m.sigue && m.persigue && now - m.persigue > PERSIGUE_MS))) { m.vuelve = now; m.sigue = null; m.persigue = 0; out.vuelve = true; }
+  if (m.vuelve) { // vuelve caminando y se le puede pegar (golpearla la hace pelear otra vez); recién en su sitio se cura
+    const d = Math.hypot(m.hx - m.x, m.hy - m.y), casa = () => { m.vuelve = 0; m.hp = m.max; m.vago = now + 1500; m.veAt = now + 1500; m.calma = now + 4000; m.ruta = null; out.casa = true; };
+    if (d < 16) { casa(); return out; }
+    if (!andar(m, m.hx, m.hy, s.vel * 1.3 * dt / 1000, now)) { m.trabada ||= now; if (now - m.trabada > 4000) { m.trabada = 0; m.hx = Math.round(m.x); m.hy = Math.round(m.y); casa(); } } else m.trabada = 0; // sin camino: se queda a vivir aquí (nunca salta por el mapa)
     return out;
   }
   let obj = m.sigue ? jugadores.find((p) => p.id === m.sigue) : null;
   if (obj && (tranquilo(obj) || Math.hypot(obj.x - m.x, obj.y - m.y) > SOMBRA_SIGUE * 1.3)) obj = null;
-  if (!obj && now >= (m.calma || 0)) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p)) { mejor = d; obj = p; } } }
+  if (!obj && now >= (m.calma || 0)) { let mejor = SOMBRA_VE * 1.2 * (m.ve || 1); for (const p of jugadores) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < mejor && !tranquilo(p) && loVe(m, p, now)) { mejor = d; obj = p; } } }
   if (obj && !m.sigue && now >= (m.veAt || 0)) { out.ve = obj.id; m.veAt = now + 4000; } // te acaba de ver (no repite el aviso enseguida)
   if (obj && !m.sigue) m.persigue = now; else if (!obj) m.persigue = 0;
   m.sigue = obj ? obj.id : null;
@@ -152,14 +144,20 @@ export function pasoBestia(m, jugadores, now, dt, rnd = Math.random, tranquilo =
     m.tx = m.hx + Math.round((rnd() * 2 - 1) * 70); m.ty = m.hy + Math.round((rnd() * 2 - 1) * 50); m.vago = now + 2500 + rnd() * 3000;
   }
   const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), lejos = s.tiro ? s.tiro * 0.8 : s.magia ? s.magia.lejos * 0.8 : s.invoca ? 90 : s.embiste ? s.embiste * 0.8 : s.alcance - 4;
-  if (obj && d <= lejos + 2 && now >= m.atk) { m.prep = now + s.prep; m.pa = Math.atan2(dy, dx); out.prepara = s.prep; out.a = m.pa; if (s.magia) out.pt = m.pt = [Math.round(obj.x), Math.round(obj.y)]; return out; }
+  const claro = obj && d <= lejos + 40 && recta((x, y) => walkable(m.map, x, y), m.x, m.y, obj.x, obj.y); // no pega ni dispara a través de un muro
+  const cuerpo = !s.tiro && !s.magia && !s.invoca, espera = obj && cuerpo && m.turno === false; // ya hay dos pegándole: rodea y espera su turno
+  if (obj && claro && !espera && d <= lejos + 2 && now >= m.atk) { m.prep = now + s.prep; m.pa = Math.atan2(dy, dx); out.prepara = s.prep; out.a = m.pa; if (s.magia) out.pt = m.pt = [Math.round(obj.x), Math.round(obj.y)]; return out; }
   const v = s.vel * (obj ? 1 : 0.5) * (m.prisa || 1) * dt / 1000;
   if (obj && (s.tiro || s.magia || s.invoca) && d < 46) { // el arquero (y el mago y el invocador) no deja que te le acerques: retrocede
     const k = -Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
     if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; }
-  } else if (d > (obj ? lejos : 2)) {
-    const k = Math.min(1, v / d), nx = m.x + dx * k, ny = m.y + dy * k;
-    if (walkable(m.map, nx, ny) && !m.noPisa?.(nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(m.map, nx, m.y) && !m.noPisa?.(nx, m.y)) m.x = nx; else if (walkable(m.map, m.x, ny) && !m.noPisa?.(m.x, ny)) m.y = ny; else m.vago = now;
+  } else if (espera && claro && d < lejos + 34) { // da vueltas alrededor, siempre para su lado
+    m.lado ||= rnd() < 0.5 ? -1 : 1; const a = Math.atan2(-dy, -dx) + m.lado * 0.5, r = lejos + 24;
+    if (!andar(m, obj.x + Math.cos(a) * r, obj.y + Math.sin(a) * r, v * 0.7, now)) m.lado = -m.lado;
+  } else if (d > (obj ? (claro || m.noPisa?.(m.tx, m.ty) ? lejos : 2) : 2)) {
+    if (andar(m, m.tx, m.ty, v, now)) m.trabada = 0;
+    else if (!obj) m.vago = Math.min(m.vago, now + 600);
+    else if (now - (m.trabada ||= now) > 2500) { m.trabada = 0; m.sigue = null; m.persigue = 0; m.calma = now + 3000; } // no hay cómo llegar: se aburre
   }
   return out;
 }

@@ -116,7 +116,7 @@ const COLOR_TIER = ['', '#cfeec0', '#ffe07a', '#ff9a5a', '#ff5a6a'];
 // y de los avisos del servidor (prepAt, prepMs, pa).
 // Dónde estás tú (lo fija plaza.js cada cuadro): en el Bosque de Bruma las bestias lejanas se pierden en la niebla.
 export const yo = {me: null, sombras: null};
-const enBruma = (m) => { if (!yo.me || zonaDe(m.x, m.y).k !== 'bruma') return 1; const d = Math.hypot(m.x - yo.me.x, m.y - yo.me.y); return d < 70 ? 1 : Math.max(0.2, 1 - (d - 70) / 90); };
+const enBruma = (m) => { if (!yo.me || zonaDe(m.x, m.y).k !== 'bruma') return 1; const d = Math.hypot(m.x - yo.me.x, m.y - yo.me.y); return d < 100 ? 1 : Math.max(0.75, 1 - (d - 100) / 160); }; // apenas velada: más transparente parecía un fantasma
 // Siesta: unas zetas pequeñas que suben y se desvanecen sobre la cabeza de la bestia dormida.
 export function dibujarSueno(ctx, m, t) {
   const fase = (m.fase ??= Math.random() * 1000), esc = (SOMBRAS[m.k]?.escala || 1) * (m.el ? 1.3 : 1);
@@ -133,7 +133,7 @@ export function dibujarSueno(ctx, m, t) {
 }
 export function dibujarBestia(ctx, m, t, muerta = 0) {
   const s = SOMBRAS[m.k]; if (!s) return false;
-  const vis = muerta ? 1 : enBruma(m) * (m.vu ? 0.5 : 1); // si vuelve a su sitio (la soltó la correa) se ve desvaída
+  const vis = muerta ? 1 : enBruma(m);
   const nace = Math.min(1, (t - m.nace) / 450), avisa = m.prepAt && t < m.prepAt + m.prepMs, ataca = t - m.atkAt < 380;
   if (m.lx === undefined) { m.lx = m.x; m.ly = m.y; }
   const vx = m.x - m.lx, vy = m.y - m.ly; if (Math.abs(vx) + Math.abs(vy) > 0.3) m.face = cara(vx, vy); m.lx = m.x; m.ly = m.y;
@@ -164,7 +164,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   ctx.save();
   if (m.el) { ctx.translate(m.x, m.y); ctx.scale(1.3, 1.3); ctx.translate(-m.x, -m.y); } // la élite se ve más grande
   ctx.globalAlpha = muerta ? Math.max(0, 1 - (t - muerta) / 700) : nace * vis;
-  if (s.alma) ctx.globalAlpha *= 0.55 + 0.2 * Math.sin(t / 300 + fase);
+  if (s.alma) ctx.globalAlpha *= 0.82 + 0.1 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
   const herido = t < m.hurtUntil;
   if (s.cri) CRI.pintar(ctx, m, t, muerta, fase, herido);

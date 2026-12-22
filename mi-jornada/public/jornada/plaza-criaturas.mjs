@@ -66,7 +66,7 @@ export function pasoCriatura(m, jugadores, now, dt, rnd = Math.random, tranquilo
   const C = CARNERO, encara = (o, ms) => { m.sigue = o.id; m.pa = Math.atan2(o.y - m.y, o.x - m.x); m.prep = now + ms; out.a = m.pa; pon('avisa', ms); };
   if (m.est === 'pasta') {
     const casa = Math.hypot(m.x - m.hx, m.y - m.hy);
-    if (casa <= LEJOS) m.fuera = 0; else { m.fuera ||= now; if (now - m.fuera > 9000) { m.x = m.hx; m.y = m.hy; m.fuera = 0; } // si se traba, aparece en su sitio, como las demás m.sigue = null; m.calma = now + 6000; m.tx = m.hx; m.ty = m.hy; m.vago = now + 20000;
+    if (casa <= LEJOS) m.fuera = 0; else { m.fuera ||= now; if (now - m.fuera > 9000) { m.hx = Math.round(m.x); m.hy = Math.round(m.y); m.fuera = 0; } // si se traba, se queda a vivir donde está: nunca salta por el mapa m.sigue = null; m.calma = now + 6000; m.tx = m.hx; m.ty = m.hy; m.vago = now + 20000;
     }
     const o = busca(m, jugadores, now, C.ve, C.pierde, tranquilo);
     if (o) { if (dist(m, o) < C.encara || m.enojo) { out.ve = o.id; m.enojo = 0; encara(o, C.avisa); } else pon('arbusto', C.espera); return out; }
