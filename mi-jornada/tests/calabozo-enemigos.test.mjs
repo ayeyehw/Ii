@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NUEVOS, FILAS, MS, pensar, devuelve, cuadro} from '../lib/calabozo-enemigos.mjs';
+import {readFileSync} from 'node:fs';
+import {NUEVOS, CLASICOS, FILAS, MS, pensar, devuelve, cuadro} from '../lib/calabozo-enemigos.mjs';
 import {generarPiso} from '../lib/plaza-descenso.mjs';
 import {TOPE, sumar} from '../lib/plaza-salas.mjs';
 import {aplicarCamino} from '../lib/plaza-roguelike.mjs';
@@ -45,4 +46,19 @@ test('los enemigos nuevos salen donde toca y sin amontonarse', () => {
   }
   assert.deepEqual(Object.keys(van).sort(), ['Hcri', 'Mcat', 'Scri', 'Vcat']);
   assert.deepEqual(sumar(['M'], ['M', 'V'], 'P'), ['M', 'P', 'V']);
+});
+
+test('la hoja de dibujos trae una fila por animación, sin saltos ni repetidas, y mide lo justo', () => {
+  const filas = Object.values(FILAS).flatMap((f) => Object.values(f)).map(([n]) => n).sort((a, b) => a - b);
+  assert.deepEqual(filas, filas.map((_, i) => i));
+  const png = readFileSync(new URL('../public/jornada/calabozo/enemigos.png', import.meta.url));
+  assert.equal(png.readUInt32BE(16), 336); assert.equal(png.readUInt32BE(20), filas.length * 44);
+});
+test('los de siempre: avisan, sueltan el golpe y vuelven a caminar', () => {
+  for (const k of Object.keys(CLASICOS)) {
+    const m = {k, x: 0, y: 0, st: 'anda', t: 0, fase: 0, mueve: true};
+    for (const t of [0, 900, 5000]) { const [an, f] = cuadro(m, t); assert.ok(FILAS[k][an] && f >= 0 && f < FILAS[k][an][1], `${k} ${an} ${f}`); }
+    if (FILAS[k].prepara) { m.st = 'prepara'; m.t = 5000; assert.equal(cuadro(m, 5010)[0], 'prepara'); m.st = 'anda'; if (FILAS[k].golpe) assert.equal(cuadro(m, 5400)[0], 'golpe'); assert.notEqual(cuadro(m, 5900)[0], 'golpe'); }
+    m.muerto = 6000; assert.deepEqual(cuadro(m, 9000), ['muere', 5]);
+  }
 });

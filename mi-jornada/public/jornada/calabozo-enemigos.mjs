@@ -13,7 +13,24 @@ export const FILAS = {
   V: {quieto: [5, 6], anda: [6, 6], refleja: [7, 5], golpe: [8, 6], muere: [9, 6]},
   S: {quieto: [10, 6], anda: [11, 6], cava: [12, 6], monton: [13, 6], avisa: [14, 4], salta: [15, 6], muere: [16, 6]},
   H: {oculto: [17, 6], sale: [18, 5], espera: [19, 6], agarra: [20, 6], muere: [21, 6]},
+  // los de siempre, con dibujo nuevo (piensan igual que antes, en calabozo.js)
+  z: {quieto: [22, 6], anda: [23, 6], prepara: [24, 4], golpe: [25, 4], muere: [26, 6]},
+  r: {quieto: [27, 6], anda: [28, 6], prepara: [29, 4], golpe: [30, 4], muere: [31, 6]},
+  G: {quieto: [32, 6], anda: [33, 6], prepara: [34, 4], golpe: [35, 4], muere: [36, 6]},
+  k: {quieto: [37, 6], anda: [38, 6], prepara: [39, 4], muere: [40, 6]},
+  c: {quieto: [41, 6], prepara: [42, 4], muere: [43, 6]},
+  m: {anda: [44, 6], golpe: [45, 4], muere: [46, 6]},
+  g: {quieto: [47, 6], prepara: [48, 4], muere: [49, 6]},
+  T: {anda: [50, 6], muere: [51, 6]},
+  a: {quieto: [52, 6], anda: [53, 6], prepara: [54, 4], golpe: [55, 4], muere: [56, 6]},
+  e: {quieto: [57, 6], anda: [58, 6], prepara: [59, 4], golpe: [60, 4], muere: [61, 6]},
+  f: {quieto: [62, 6], anda: [63, 6], prepara: [64, 4], golpe: [65, 4], muere: [66, 6]},
+  i: {quieto: [67, 6], anda: [68, 6], prepara: [69, 4], golpe: [70, 4], muere: [71, 6]},
+  v: {quieto: [72, 6], anda: [73, 6], prepara: [74, 4], golpe: [75, 4], muere: [76, 6]},
 };
+// cuánto dura el aviso de cada uno (el mismo tiempo que usa calabozo.js para pegar o disparar)
+const AVISO = {z: 380, r: 380, G: 700, k: 560, c: 620, g: 520, a: 700, e: 420, f: 1150, i: 700, v: 820}, PASO = {z: 110, r: 75, G: 150, k: 70, m: 160, T: 70, c: 120, g: 95};
+export const CLASICOS = Object.fromEntries('zrGkcmgTaefiv'.split('').map((k) => [k, 1]));
 export const MS = {toca: 950, susto: 1400, golpe: 900, lanza: 430, cava: 650, avisa: 680, salta: 700, palada: 640, sale: 320, agarra: 1000, espera: 1700, prisa: 4000, muere: 600};
 export const PRISA = 1.45; // cuánto más rápido caminan los que oyeron la campana
 
@@ -92,6 +109,14 @@ const de = (e, ms, n) => Math.max(0, Math.min(n - 1, Math.floor(e / ms * n)));
 export function cuadro(m, t) { // [animación, cuadro]
   const e = t - m.t, F = FILAS[m.k], g = (ms, n) => Math.floor((t + (m.fase || 0)) / ms) % n;
   if (m.muerto) return ['muere', de(t - m.muerto, MS.muere, 6)];
+  if (CLASICOS[m.k]) {
+    const av = m.st2 ? t - m.st2 : m.st === 'prepara' ? e : -1; // avisando: con st2 (disparan) o en 'prepara' (pegan)
+    if (av >= 0 && F.prepara) { m._av = 1; return ['prepara', de(av, AVISO[m.k], 4)]; }
+    if (m._av) { m._av = 0; m._gv = t; } // recién soltó el golpe
+    const go = m.k === 'm' ? (m.mueve && !m.naciendo ? e : 1e9) : t - (m._gv ?? -1e9);
+    if (F.golpe && go >= 0 && go < 280) return ['golpe', de(go, 280, 4)];
+    return F.anda && (m.mueve || !F.quieto) && !m.naciendo ? ['anda', g(PASO[m.k] || 115, 6)] : ['quieto' in F ? 'quieto' : 'anda', g(PASO[m.k] || 165, 6)];
+  }
   if (m.k === 'V' && m.refT && t - m.refT < 260) return ['refleja', de(t - m.refT, 260, 5)];
   switch (m.st) {
     case 'toca': return ['toca', de(e, MS.toca, 6)];
@@ -111,13 +136,14 @@ export function cuadro(m, t) { // [animación, cuadro]
   return m.mueve && F.anda ? ['anda', g(110, 6)] : ['quieto', g(170, 6)];
 }
 function pega(ctx, img, m, an, f) {
-  const [fila] = FILAS[m.k][an]; ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y)); if (m.izq) ctx.scale(-1, 1);
+  const [fila] = FILAS[m.k][an]; ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y)); const s = (m.esc || 1) / (m.k === 'G' ? 1.5 : 1); if (m.izq || s !== 1) ctx.scale(m.izq ? -s : s, s);
   ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
 }
 export function dibujarNuevo(ctx, img, m, t, blanco) {
-  if (!img) return; const [an, f] = cuadro(m, t); ctx.save();
+  if (!img) return; const [an, f] = cuadro(m, t); ctx.save(); if (m.k === 'T' && !m.muerto) m.izq = m.face === 3 || (m.face !== 1 && m.izq); // el duende mira hacia donde huye
   if (m.naciendo && m.k !== 'H') ctx.globalAlpha = Math.max(0, Math.min(1, (t - m.naciendo) / 450));
-  pega(ctx, img, m, an, f);
+  if (an === 'prepara' && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // parpadea para avisar
+  pega(ctx, img, m, an, f); ctx.filter = 'none';
   if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pega(ctx, blanco(img), m, an, f); }
   if (!m.muerto && m.campT && t - m.campT < 1000) { // aros dorados desde la campana
     const x = Math.round(m.x + (m.izq ? -11 : 11)), y = Math.round(m.y - 17); ctx.lineWidth = 1; ctx.strokeStyle = '#ffd660';
@@ -125,7 +151,7 @@ export function dibujarNuevo(ctx, img, m, t, blanco) {
   }
   ctx.restore();
 }
-export function dibujarQueda(ctx, img, q, t) { if (img && t >= q.t0) pega(ctx, img, q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
+export function dibujarQueda(ctx, img, q, t) { if (img && t >= q.t0) pega(ctx, img, q.e || q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
 export function dibujarPrisa(ctx, m, t) { // el que oyó la campana: dos rayitas doradas detrás y chispas a los pies
   const s = m.izq ? 1 : -1, k = Math.floor(t / 90) % 3; ctx.fillStyle = '#ffd660';
   for (let i = 0; i < 2; i++) ctx.fillRect(Math.round(m.x + s * (9 + k) - (s < 0 ? 4 : 0)), Math.round(m.y - 6 - i * 6), 4 - k, 1);

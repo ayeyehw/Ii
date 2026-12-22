@@ -16,7 +16,7 @@ import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './
 import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS, dibujarLava, dibujarPuente, dibujarGolem, avisoGolem, GOLEM_MS, dibujarColoso, dibujarMano, avisoMano, COLOSO_MS} from './calabozo-guarida.js?v=23';
 import {PODERES} from './plaza-legendarias.mjs';
 import * as SK from './plaza-sk.js?v=3'; // las armas de fuego: en la mano, balas, fogonazos e impactos
-import {NUEVOS, pensar, devuelve, dibujarNuevo, dibujarQueda, dibujarPrisa, PRISA} from './calabozo-enemigos.mjs?v=1';
+import {NUEVOS, CLASICOS, pensar, devuelve, dibujarNuevo, dibujarQueda, dibujarPrisa, PRISA} from './calabozo-enemigos.mjs?v=1';
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=1';
 import {dibujarLuna, dibujarEstocada, dibujarEstallido, dibujarNumero, dibujarAnillo, dibujarOnda, dibujarTajo, estiloGolpe, PESO, DANO_MAZ, dibujarGolpe} from './calabozo-golpe.mjs?v=4';
@@ -67,16 +67,16 @@ const ENEM = {
   G: {hp: 22, vel: 20, r: 10, dano: 1.5, esc: 1.5},
   g: {hp: 4, vel: 34, r: 6, dano: 0.5},
   o: {hp: 12, gru: 'ogru', grita: 'ogolpe', muere: 'omuere', vel: 26, r: 7, dano: 1, spr: 'orco', prep: 480, alcance: 22},              // bruto: hachazo
-  a: {hp: 5, gru: 'agru', muere: 'amuere', vel: 32, r: 6, dano: 1, spr: 'soldado', tirador: true},                      // guarda distancia y dispara flechas
+  a: {hp: 5, gru: 'agru', muere: 'amuere', vel: 32, r: 6, dano: 1, tirador: true},                      // guarda distancia y dispara flechas
   b: {hp: 6, gru: 'bgru', grita: 'bchillido', muere: 'bmuere', vel: 40, r: 6, dano: 0.5, spr: 'sangre', prep: 520, embiste: true},           // se lanza en línea recta
   d: {hp: 20, gru: 'dgru', grita: 'dcarga', muere: 'dmuere', vel: 24, r: 8, dano: 1.5, spr: 'demonio', prep: 650, alcance: 26, area: 30}, // élite: corte en círculo
   P: {hp: 8, vel: 26, r: 7, dano: 0.5},  // pilar vivo: duerme como columna, sale y avanza a saltos
   O: {hp: 14, vel: 30, r: 9, dano: 1}, // ojo alado: aros, puntas y picada
-  i: {hp: 7, gru: 'agru', muere: 'amuere', vel: 30, r: 6, dano: 1, spr: 'brujo', tirador: true, abanico: 3},                 // brujo: tres bolas de fuego en abanico
+  i: {hp: 7, gru: 'agru', muere: 'amuere', vel: 30, r: 6, dano: 1, tirador: true, abanico: 3},                 // brujo: tres bolas de fuego en abanico
   k: {hp: 2, vel: 64, r: 6, dano: 1, prep: 560, explota: 34},                                                             // kamikaze: corre, parpadea y explota
-  e: {hp: 11, gru: 'agru', muere: 'amuere', vel: 24, r: 7, dano: 0.5, spr: 'escudo', prep: 420, alcance: 22, escudo: true},       // escudero: bloquea de frente, hay que rodearlo
-  v: {hp: 9, gru: 'agru', muere: 'amuere', vel: 28, r: 6, dano: 0.5, spr: 'invoca', invoca: true},                          // invocador: llama zombis cada tanto
-  f: {hp: 5, gru: 'agru', muere: 'amuere', vel: 26, r: 6, dano: 1, spr: 'tirad', tirador: true, franco: true},                // francotirador: línea larga y flecha muy rápida
+  e: {hp: 11, gru: 'agru', muere: 'amuere', vel: 24, r: 7, dano: 0.5, prep: 420, alcance: 22, escudo: true},       // escudero: bloquea de frente, hay que rodearlo
+  v: {hp: 9, gru: 'agru', muere: 'amuere', vel: 28, r: 6, dano: 0.5, invoca: true},                          // invocador: llama zombis cada tanto
+  f: {hp: 5, gru: 'agru', muere: 'amuere', vel: 26, r: 6, dano: 1, tirador: true, franco: true},                // francotirador: línea larga y flecha muy rápida
   c: {hp: 6, vel: 22, r: 6, dano: 0.5},  // cráneo: guarda distancia y suelta almas en anillo, espiral o ráfaga
   T: {hp: 6, vel: 66, r: 6, dano: 0},    // duende del tesoro: huye soltando monedas; si lo atrapas deja un cofre
   m: {hp: 9, vel: 20, r: 7, dano: 0.5},  // limo: lento, deja charcos de veneno y al morir revienta en gotas
@@ -96,15 +96,12 @@ const ENEM = {
 // hojas de los enemigos (Tiny RPG Character Asset Pack): cuadros de 72×46; fila y cantidad de cuadros por animación; cx/fy = centro y pies dentro del cuadro
 const SPR = {
   orco: {cx: 35, fy: 35, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], hurt: [4, 4], death: [5, 4]},
-  soldado: {cx: 30, fy: 38, idle: [0, 6], walk: [1, 8], attack01: [2, 6], attack02: [3, 6], attack03: [4, 9], hurt: [5, 4], death: [6, 4]},
   sangre: {cx: 32, fy: 36, idle: [0, 6], walk: [1, 8], attack01: [2, 8], attack02: [3, 8], hurt: [4, 4], death: [5, 4]},
   demonio: {cx: 33, fy: 37, idle: [0, 6], walk: [1, 8], attack01: [2, 7], attack02: [3, 7], hurt: [4, 4], death: [5, 4]},
   tortuga: {w: 48, h: 48, cx: 24, fy: 44, idle: [0, 3], walk: [1, 3], attack01: [2, 7], attack02: [3, 6], hurt: [4, 2], death: [5, 4]},
   trigenbu: {w: 88, h: 92, cx: 44, fy: 88, idle: [0, 7], walk: [1, 8], attack01: [2, 5], attack02: [3, 5], hurt: [4, 2], death: [5, 4]},
   arbusto: {w: 80, h: 64, cx: 40, fy: 62, idle: [0, 4], walk: [0, 4], attack01: [1, 4], attack02: [2, 4], attack03: [3, 4], hurt: [4, 1], death: [5, 4]},
 };
-SPR.brujo = SPR.soldado; // el soldado, teñido de brasa
-SPR.escudo = SPR.invoca = SPR.tirad = SPR.soldado; // más soldados teñidos: acero, morado y verde oscuro
 const JEFE_HP = 190;
 // Prueba de identidad: el calabozo está debajo de la oficina. Solo con ?cocina en la dirección.
 const COCINA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cocina');
@@ -120,14 +117,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angDif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-// Recolorea un sprite: los verdes del zombi pasan a otro tono (zombi rápido = rojizo).
-function teñir(img, fn) {
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) if (a[i + 3] && a[i + 1] > a[i] + 12 && a[i + 1] > a[i + 2]) { const [r, gg, b] = fn(a[i], a[i + 1], a[i + 2]); a[i] = r; a[i + 1] = gg; a[i + 2] = b; }
-  g.putImageData(d, 0, 0); return c;
-}
 // Silueta blanca del sprite (destello al recibir un golpe); se pinta una vez por imagen.
 const BLANCOS = new WeakMap();
 function blanco(img) {
@@ -205,14 +194,6 @@ const BEND_ICO = {
 };
 const HORDA = {o: 0.85, d: 1, G: 1, O: 0.9}, hordaHp = (k) => HORDA[k] ?? 0.7; // vida de los monstruos de sala (vienen en hordas)
 const RACHA_TXT = [[25, '¡DIVINO!'], [20, '¡INHUMANO!'], [16, '¡DESATADO!'], [12, '¡LEYENDA!'], [8, '¡IMPARABLE!'], [5, '¡MASACRE!'], [3, '¡COMBO!']];
-// Brasa: lleva todo el sprite hacia rojos y negros (el brujo del infierno).
-function brasa(img) {
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) if (a[i + 3]) { const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = Math.min(255, l * 1.35 + 30); a[i + 1] = l * 0.55; a[i + 2] = l * 0.4; }
-  g.putImageData(d, 0, 0); return c;
-}
 // Pixel art desde filas de letras (paleta PAL) con contorno automático.
 function pintarIco(filas, pal) { // ya trae su contorno
   const c = document.createElement('canvas'); c.width = filas[0].length; c.height = filas.length; const g = c.getContext('2d');
@@ -227,10 +208,6 @@ function pintar(filas, pal = PAL) {
   }
   return c;
 }
-const GARGOLA = [
-  ['.l.......l.', 'lsl.sss.lsl', 'ssslsssls ss'.replace(' ', 's'), '.sssseesss.', '..sssssss..', '..sdsssds..', '...ss.ss...', '...dd.dd...'],
-  ['...........', '.l..sss..l.', 'lsllsssllsl', 'ssssseessss', '.sssssssss.', '..sdsssds..', '...ss.ss...', '...dd.dd...'],
-];
 const GUARDIAN = [
   '.........llll.........',
   '.......lsssssssl......',
@@ -348,13 +325,11 @@ export function iniciarCalabozo(dep) {
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
     cv.style.cursor = `url(${c.toDataURL()}) 0 0, default`;
   }
-  Promise.all(['set', 'antorcha', 'jarron', 'agua', 'z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`))).then(([set, antorcha, jarron, agua, zq, zc, zg, zm]) => {
+  Promise.all(['set', 'antorcha', 'jarron', 'agua'].map((n) => cargar(`./calabozo/${n}.png?v=1`))).then(([set, antorcha, jarron, agua]) => {
     Object.assign(A, {set, antorcha, jarron, agua});
-    const rojo = (r, g, b) => [Math.min(255, g * 1.05 + 30), r * 0.55, b * 0.45], piedra = (r, g, b) => [g * 0.62, g * 0.68, g * 0.82];
-    A.z = {q: zq, c: zc, g: zg, m: zm}; A.r = {q: teñir(zq, rojo), c: teñir(zc, rojo), g: zg, m: zm}; A.G = {q: teñir(zq, piedra), c: teñir(zc, piedra), g: zg, m: zm}; const mecha = (r, g, b) => [Math.min(255, g * 1.1 + 60), Math.min(255, g * 0.9 + 30), b * 0.3]; A.k = {q: teñir(zq, mecha), c: teñir(zc, mecha), g: zg, m: zm}; const hueso = (r, g, b) => [Math.min(255, g * 0.9 + 70), Math.min(255, g * 0.85 + 62), Math.min(255, g * 0.7 + 60)], pantano = (r, g, b) => [g * 0.55 + 20, g * 0.45 + 10, g * 0.75 + 30]; A.c = {q: teñir(zq, hueso), c: teñir(zc, hueso), g: zg, m: zm}; A.m = {q: teñir(zq, pantano), c: teñir(zc, pantano), g: zg, m: zm}; const dorado = (r, g, b) => [Math.min(255, g * 1.05 + 95), Math.min(255, g * 0.8 + 70), g * 0.18 + 12]; A.T = {q: teñir(zq, dorado), c: teñir(zc, dorado), g: zg, m: zm};
-    A.garg = GARGOLA.map((f) => pintar(f)); A.jefes = Object.fromEntries(Object.keys(MAZMORRAS).map((k) => [k, pintar(GUARDIAN, PAL_JEFE[k] || PAL)])); A.jefe = A.jefes[maz || 'fortaleza'];
-    A.spr = {}; for (const n of Object.keys(SPR)) if (!['brujo', 'escudo', 'invoca', 'tirad'].includes(n)) cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; if (n === 'soldado' && i) { A.spr.brujo = brasa(i); A.spr.escudo = teñir(i, (r, g, b) => [r * 0.7 + 10, g * 0.8 + 18, b * 0.9 + 40]); A.spr.invoca = teñir(i, (r, g, b) => [r * 0.8 + 30, g * 0.45, b * 0.9 + 45]); A.spr.tirad = teñir(i, (r, g, b) => [r * 0.5, g * 0.75 + 10, b * 0.45]); } });
-    cargar('./calabozo/enemigos.png?v=1').then((i) => { A.nuevos = i; });
+    A.jefes = Object.fromEntries(Object.keys(MAZMORRAS).map((k) => [k, pintar(GUARDIAN, PAL_JEFE[k] || PAL)])); A.jefe = A.jefes[maz || 'fortaleza'];
+    A.spr = {}; for (const n of Object.keys(SPR)) cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; });
+    cargar('./calabozo/enemigos.png?v=2').then((i) => { A.nuevos = i; });
     cargar('./calabozo/e-flecha.png?v=1').then((i) => { A.flecha = i; });
     A.th = {}; for (const n of Object.keys(TH)) if (!TINTES[n]) cargar(`./calabozo/temporal/touhou/${n}.png?v=1`).then((i) => { A.th[n] = i; for (const [t, [b, pal]] of Object.entries(TINTES)) if (b === n && i) A.th[t] = teñirBrillo(i, pal); }); // arte temporal, ver su LEEME
     cargar('./calabozo/infierno.png?v=1').then((i) => { A.inf = i; });
@@ -1328,9 +1303,10 @@ export function iniciarCalabozo(dep) {
     if (EL === 'luz' && e.jefe) d *= 1.25;
     return d;
   }
+  const conArteNuevo = (e) => !(ARTE(maz) && e.k === 'k') && !(COCINA && PIEL_COCINA[e.k] && maz !== 'catedral');
   function morir(e) {
     if (e.pack != null) abatidos.add(`p${salaId}:${e.pack}:${e.mi}`); else if (e.oi != null) abatidos.add(`o${salaId}:${e.oi}`);
-    if (!e.jefe) { soltarAlma(e); if (NUEVOS[e.k]) stopHasta = Math.max(stopHasta, performance.now() + 50); else salirVolando(e); }
+    if (!e.jefe) { soltarAlma(e); if (NUEVOS[e.k]) stopHasta = Math.max(stopHasta, performance.now() + 50); else salirVolando(e); if (CLASICOS[e.k] && conArteNuevo(e)) { quedan.push({k: e.k, e, t0: clock + 690}); if (quedan.length > 30) quedan.shift(); } }
     if (e.k === 'T') duendeAtrapado(e);
     if (e.k === 'm' && soyHost) { babas.push({x: e.x, y: e.y + 1, r: 16, t0: clock, hasta: clock + 4200}); for (let i = 0; i < 6; i++) orbe(e.x, e.y - 6, i / 6 * Math.PI * 2 + 0.3, 90, {orbe: 'veneno', vida: 1600}); son('gescupe', 0.6); }
     if (bend.sed && !e.jefe && 'GdoO'.includes(e.k) && yo.hp > 0 && yo.hp < yo.max) { yo.hp = Math.min(yo.max, yo.hp + bv('sed')); flotar(bv('sed') === 0.5 ? '+½' : bv('sed') === 0.75 ? '+¾' : '+1', yo.x, yo.y - 24, '#ff8a9a'); vfx('magia', yo.x, yo.y - 12, 0.4); }
@@ -2979,20 +2955,6 @@ export function iniciarCalabozo(dep) {
     ctx.globalAlpha = 1;
   }
   function sombra(x, y, r) { ctx.fillStyle = 'rgba(10,6,20,.32)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill(); }
-  function dibujarZombi(m) {
-    const S2 = A[m.k] || A.z, esc = m.esc, row = [0, 1, 2, 3][m.face] ?? 0;
-    let img = S2.c, col = Math.floor((clock + m.fase) / 90) % 8;
-    if (m.muerto) { img = S2.m; col = Math.min(7, Math.floor((clock - m.muerto) / 85)); }
-    else if (m.hurt && clock - m.hurt < 120) { img = S2.g; col = 0; }
-    else if (m.st === 'prepara' || m.naciendo) { img = S2.q; col = Math.floor(clock / 70) % 8; }
-    const s = 32 * esc;
-    ctx.save();
-    if (m.naciendo) ctx.globalAlpha = (clock - m.naciendo) / 450;
-    if (m.st === 'prepara' && Math.floor(clock / 60) % 2) ctx.filter = 'brightness(1.8)';
-    ctx.drawImage(img, col * 32, row * 32, 32, 32, Math.round(m.x - s / 2), Math.round(m.y - s * 0.87), s, s);
-    if (!m.muerto && m.hurt && clock - m.hurt < 70) { ctx.globalAlpha = 0.9; ctx.drawImage(blanco(img), col * 32, row * 32, 32, 32, Math.round(m.x - s / 2), Math.round(m.y - s * 0.87), s, s); }
-    ctx.restore();
-  }
   function mesonCocina(x, y, w) { // isla de cocina que sube con las rejas
     const hh = Math.round(16 * Math.min(1, rejas * 1.2)); if (hh <= 0) { ctx.fillStyle = 'rgba(80,60,40,.25)'; ctx.fillRect(x, y + 12, w, 4); return; }
     const top = y + 16 - hh; ctx.fillStyle = '#1d1724'; ctx.fillRect(x - 1, top - 1, w + 2, hh + 2);
@@ -3019,11 +2981,13 @@ export function iniciarCalabozo(dep) {
     if (!m.muerto && m.hurt && clock - m.hurt < 70) { ctx.globalAlpha = 0.9; ctx.drawImage(blanco(img), f * 32, 0, 32, 32, -16, -31, 32, 32); }
     ctx.restore();
   }
-  function bolsa(m) { // saco de monedas que rebota en la espalda del duende
-    const lado = m.face === 1 ? -1 : m.face === 3 ? 1 : 0, b = Math.floor((clock + m.fase) / 90) % 2, x = Math.round(m.x + lado * 5), y = Math.round(m.y - 15 - b);
-    ctx.fillStyle = '#231f30'; ctx.fillRect(x - 4, y - 3, 8, 7); ctx.fillRect(x - 3, y - 4, 6, 9);
-    ctx.fillStyle = '#9c6a3a'; ctx.fillRect(x - 3, y - 2, 6, 5); ctx.fillRect(x - 2, y - 3, 4, 7); ctx.fillStyle = '#c98f52'; ctx.fillRect(x - 2, y - 2, 2, 2);
-    ctx.fillStyle = '#f7c548'; ctx.fillRect(x - 1, y - 5, 2, 2); if (Math.floor(clock / 200) % 3 === 0) { ctx.fillStyle = '#fffbe8'; ctx.fillRect(x, y - 5, 1, 1); }
+  function lineaAviso(m, D) { // línea roja del disparo y de la embestida
+    if (!D.invoca && (D.tirador && m.st2 || (m.st === 'prepara' && D.embiste))) {
+      const L = D.franco ? 300 : m.st2 ? 90 : 75, al = 0.35 + 0.3 * Math.sin(clock / 50);
+      ctx.strokeStyle = `rgba(255,80,90,${al})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(m.apuntaA) * L, m.y - 8 + Math.sin(m.apuntaA) * L);
+      if (m.st2 && D.abanico) for (const da of [-0.3, 0.3]) { ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(m.apuntaA + da) * L, m.y - 8 + Math.sin(m.apuntaA + da) * L); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
   }
   function dibujarSpr(m) { // orco, soldado, monstruo de sangre y demonio
     const D = ENEM[m.k], M = SPR[D.spr], img = A.spr?.[D.spr]; if (!img) return;
@@ -3037,13 +3001,7 @@ export function iniciarCalabozo(dep) {
     else if (m.naciendo || !m.mueve) { an = 'idle'; col = Math.floor((clock + m.fase) / 140) % M.idle[1]; }
     if (D.bola && !m.muerto && !(m.hurt && clock - m.hurt < 180)) { if (m.dormido) { an = 'idle'; col = 0; } else if (m.mareo > clock) { an = 'hurt'; col = 1; } else { an = 'attack02'; col = Math.floor((clock + m.fase) / 70) % 5; } } // la bola de concha rueda
     const [row] = M[an], fw = M.w || 72, fh = M.h || 46;
-    // avisos: línea roja del arco y de la embestida
-    if (!m.muerto && !D.invoca && (m.st2 || (m.st === 'prepara' && D.embiste))) {
-      const L = D.franco ? 300 : m.st2 ? 90 : 75, al = 0.35 + 0.3 * Math.sin(clock / 50);
-      ctx.strokeStyle = `rgba(255,80,90,${al})`; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(m.apuntaA) * L, m.y - 8 + Math.sin(m.apuntaA) * L);
-      if (m.st2 && D.abanico) for (const da of [-0.3, 0.3]) { ctx.moveTo(m.x, m.y - 8); ctx.lineTo(m.x + Math.cos(m.apuntaA + da) * L, m.y - 8 + Math.sin(m.apuntaA + da) * L); }
-      ctx.stroke(); ctx.setLineDash([]);
-    }
+    if (!m.muerto) lineaAviso(m, D);
     ctx.save();
     if (m.naciendo) ctx.globalAlpha = (clock - m.naciendo) / 450;
     if (m.st === 'prepara' && Math.floor(clock / 60) % 2) ctx.filter = 'brightness(1.8)';
@@ -3052,13 +3010,6 @@ export function iniciarCalabozo(dep) {
     ctx.drawImage(img, col * fw, row * fh, fw, fh, -M.cx, 0, fw, fh);
     if (!m.muerto && m.hurt && clock - m.hurt < 70) { ctx.globalAlpha = 0.9; ctx.drawImage(blanco(img), col * fw, row * fh, fw, fh, -M.cx, 0, fw, fh); }
     ctx.restore();
-  }
-  function dibujarGargola(m) {
-    const fr = A.garg[Math.floor(clock / 160 + m.fase) % 2], flota = Math.sin(clock / 260 + m.fase) * 2;
-    sombra(m.x, m.y, 6);
-    ctx.save(); if (m.muerto) ctx.globalAlpha = 1 - (clock - m.muerto) / 700; if (m.naciendo) ctx.globalAlpha = (clock - m.naciendo) / 450;
-    if ((m.hurt && clock - m.hurt < 110) || (m.st2 && Math.floor(clock / 70) % 2)) ctx.filter = 'brightness(2)';
-    ctx.drawImage(fr, Math.round(m.x - fr.width / 2), Math.round(m.y - 18 + flota)); ctx.restore();
   }
   // Rey Esqueleto de la cripta: [ancho del cuadro, cuadros, fila de arriba]; cada animación trae 4 filas (derecha, izquierda, arriba, abajo)
   const REY = {quieto: [48, 6, 0], camina: [48, 10, 192], hacha: [64, 10, 384], giro: [128, 4, 640], magia: [64, 12, 1152], muere: [48, 13, 1600]}, REY_K = 1.6;
@@ -3712,7 +3663,7 @@ export function iniciarCalabozo(dep) {
     { const it = salaAct()?.interruptor; if (it && A.teles) cosas.push({y: it[1], d: () => dibujarInterruptor(ctx, A.teles, it[0], it[1], llaves.has(salaId), llaves.get(salaId), clock)}); }
     if (mundoSala() === 'taller' && A.puzzle) for (const [x, y, g] of salaAct()?.pinchos || []) { const n = nivelPua(pincho(g)); if (n) cosas.push({y: y + 14, d: () => dibujarPua(ctx, A.puzzle, x, y, n)}); }
     for (const h of hielos) cosas.push({y: h.y, d: () => dibujarHielo(h)});
-    for (const m of ene) cosas.push({y: (m.k === 'E' && m.st === 'aviso') || (m.k === 'H' && m.st === 'oculto') ? -1e9 : m.k === 'H' ? m.y + 8 : m.y, d: () => { if (m.escapo) return; const vz = m.vuela?.z > 0 ? Math.round(m.vuela.z) : 0; if (vz) { ctx.save(); ctx.translate(0, -vz); } if (NUEVOS[m.k]) { if (!m.muerto && !m.bajo && m.k !== 'H') sombra(m.x, m.y, 7); dibujarNuevo(ctx, A.nuevos, m, clock, blanco); } else if (m.k === 'P' || m.k === 'O') dibujarCatedral(m); else if (m.k === 'h' || m.k === 'L') dibujarGuarida(m); else if (m.k === 'E') { if (!m.muerto && !m.bajo) sombra(m.x, m.y, m.esc > 1.5 ? 10 : 8); dibujarEscarabajo(ctx, A.esca, m, clock); } else if (m.k === 'K') { if (!m.muerto) sombra(m.x, m.y, 8); dibujarTurista(ctx, A.turista, m, clock); } else if (m.k === 'F' || m.k === 'C') { if (!m.muerto) sombra(m.x, m.y, 7); dibujarEspiritu(ctx, A.espiritu, m, clock); } else if (m.k === 'g') dibujarGargola(m); else if (ARTE(maz) && m.k === 'k' && A.gef) { if (!m.muerto) sombra(m.x, m.y, 5); dibujarBomba(m); } else if (COCINA && PIEL_COCINA[m.k] && A.coc?.[PIEL_COCINA[m.k]] && maz !== 'catedral') dibujarCocina(m); else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); if (ENEM[m.k].spr) dibujarSpr(m); else dibujarZombi(m); if (m.k === 'T' && !m.muerto) bolsa(m); } if (!m.muerto && !m.bajo) estadoEne(m); if (!m.muerto && !m.bajo && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } if (vz) ctx.restore(); }});
+    for (const m of ene) cosas.push({y: (m.k === 'E' && m.st === 'aviso') || (m.k === 'H' && m.st === 'oculto') ? -1e9 : m.k === 'H' ? m.y + 8 : m.y, d: () => { if (m.escapo) return; const vz = m.vuela?.z > 0 ? Math.round(m.vuela.z) : 0; if (vz) { ctx.save(); ctx.translate(0, -vz); } if (NUEVOS[m.k]) { if (!m.muerto && !m.bajo && m.k !== 'H') sombra(m.x, m.y, 7); dibujarNuevo(ctx, A.nuevos, m, clock, blanco); } else if (m.k === 'P' || m.k === 'O') dibujarCatedral(m); else if (m.k === 'h' || m.k === 'L') dibujarGuarida(m); else if (m.k === 'E') { if (!m.muerto && !m.bajo) sombra(m.x, m.y, m.esc > 1.5 ? 10 : 8); dibujarEscarabajo(ctx, A.esca, m, clock); } else if (m.k === 'K') { if (!m.muerto) sombra(m.x, m.y, 8); dibujarTurista(ctx, A.turista, m, clock); } else if (m.k === 'F' || m.k === 'C') { if (!m.muerto) sombra(m.x, m.y, 7); dibujarEspiritu(ctx, A.espiritu, m, clock); } else if (ARTE(maz) && m.k === 'k' && A.gef) { if (!m.muerto) sombra(m.x, m.y, 5); dibujarBomba(m); } else if (COCINA && PIEL_COCINA[m.k] && A.coc?.[PIEL_COCINA[m.k]] && maz !== 'catedral') dibujarCocina(m); else if (CLASICOS[m.k]) { if (!m.muerto) { sombra(m.x, m.y, m.k === 'G' ? 10 : m.k === 'm' ? 9 : 6 * m.esc); lineaAviso(m, ENEM[m.k]); } dibujarNuevo(ctx, A.nuevos, m, clock, blanco); } else { if (!m.muerto) sombra(m.x, m.y, 6 * m.esc); dibujarSpr(m); } if (!m.muerto && !m.bajo) estadoEne(m); if (!m.muerto && !m.bajo && m.hp < m.max) { ctx.fillStyle = '#231f30'; ctx.fillRect(m.x - 7, m.y - 26 * m.esc, 14, 3); ctx.fillStyle = '#e0384e'; ctx.fillRect(m.x - 6, m.y - 25 * m.esc, 12 * m.hp / m.max, 1); } if (vz) ctx.restore(); }});
     if (jefe?.semi) { const j = jefe; if (j.semi === 'golem') { cosas.push({y: -1e9, d: () => avisoGolem(ctx, j, clock)}); cosas.push({y: j.y, d: () => dibujarGolem(ctx, A.golem, j, clock)}); } else cosas.push({y: j.y, d: () => dibujarFlor(ctx, A.flor, j, clock)}); for (const p of j.punos) { cosas.push({y: -1e9, d: () => avisoPuno(ctx, p, clock)}); cosas.push({y: p.y, d: () => dibujarPuno(ctx, A.flor, p, clock)}); } }
     else if (jefe?.coloso) { const j = jefe; cosas.push({y: -1e8, d: () => dibujarColoso(ctx, A.coloso, j, clock)}); if (!j.muerto) for (const m of j.manos) { cosas.push({y: -1e9 + 1, d: () => avisoMano(ctx, m, clock, j.fase, X0, X1)}); cosas.push({y: m.sy ?? m.y, d: () => dibujarMano(ctx, A.coloso, m, clock)}); } }
     else if (jefe) cosas.push({y: jefe.y, d: cat ? dibujarKiki : maz === 'grieta' ? dibujarFuente : dibujarJefe});
