@@ -52,7 +52,7 @@ function rombo(ctx, x, y, P, r, col, luz) { // rombo pixel de radio r (en píxel
 
 // o: {t, W, H, P, nombre, maz, foco: [x, y], font}
 export function capaIntro(ctx, o) {
-  const {t, W, H, nombre, maz} = o, C = TINTA[maz] || TINTA.fortaleza, P = Math.max(3, Math.round(H / 130)); // píxel grande y parejo en cualquier pantalla
+  const {t, W, H, nombre, maz, dice} = o, C = TINTA[maz] || TINTA.fortaleza, P = Math.max(3, Math.round(H / 130)); // píxel grande y parejo en cualquier pantalla
   if (t < 0 || t > INTRO.fin) return;
   ctx.save(); ctx.imageSmoothingEnabled = false;
   const ida = pasos(sale(t / INTRO.barras), 6), vuelta = t > INTRO.sale ? pasos((t - INTRO.sale) / (INTRO.fin - INTRO.sale), 6) : 0;
@@ -104,7 +104,7 @@ export function capaIntro(ctx, o) {
     }
   }
   // 5. el apodo se escribe solo, bajo la línea
-  const ta = tl + INTRO.apodo, apodo = APODO[maz] || '';
+  const ta = tl + INTRO.apodo, apodo = dice || APODO[maz] || '';
   if (t > ta && fuera < 1 && apodo) {
     const nn = Math.min(apodo.length, Math.floor((t - ta) / INTRO.tecla) + 1);
     ctx.font = font(s2); ctx.textAlign = 'center'; ctx.globalAlpha = 1 - fuera;

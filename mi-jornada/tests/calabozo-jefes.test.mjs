@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe} from '../lib/calabozo-jefes.mjs';
+import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe, memoriaRey, aturdirRey, SITIOS_BARRIL} from '../lib/calabozo-jefes.mjs';
 
 const X0 = 24, X1 = 360, Y0 = 60, Y1 = 240, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const azarDe = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -49,4 +49,18 @@ test('el portón del Cabo chupa menos de lo que caminas y solo mientras aspira',
   const j = {st: 'aspira', t: 0, x: 100, y: 100}, yo = {x: 160, y: 100};
   for (let c = 400; c < 1900; c += 50) { const [x, y] = tiron(j, yo, c); assert.ok(x < 0 && Math.hypot(x, y) < 72 * 0.8); }
   assert.equal(tiron(j, yo, 100), null); assert.equal(tiron(j, yo, 2100), null); assert.equal(tiron({...j, st: 'piensa'}, yo, 900), null);
+});
+test('el Rey se acuerda: los barriles vuelven en dos tandas y cada cuenta tiene su frase', () => {
+  const dichos = new Set();
+  for (let b = 0; b <= 6; b++) { const m = memoriaRey({visto: 1, b, veces: 0}); assert.equal(m.total, b); assert.ok(m.antes <= b && m.antes >= b - m.antes); assert.ok(m.intro.length <= 48 && m.apodo); dichos.add(m.intro); }
+  assert.equal(dichos.size, 7); assert.ok(SITIOS_BARRIL.length >= 6);
+  assert.equal(memoriaRey({visto: 0, b: 6, veces: 0}).total, 0, 'sin pasar por la bodega no hay barriles');
+  assert.notEqual(memoriaRey({visto: 0, veces: 3}).intro, memoriaRey({visto: 0, veces: 0}).intro);
+});
+test('un barril tumba al Rey, y si anda sin cabeza primero la recupera', () => {
+  const P = pelea('cripta', {f2: 1}); P.j.st = 'huesos'; P.j.entrando = false; P.j.t = P.J.clock = 1000;
+  assert.ok(aturdirRey(P.j, 1000)); assert.equal(P.j.st, 'duerme'); assert.ok(P.j.abierto); assert.equal(aturdirRey(P.j, 1010), false, 'no se encadena');
+  Object.assign(P.j, {st: 'cabeza', abierto: 0, t: 1000, hecho: 0}); for (let i = 0; i < 60; i++) P.paso(); assert.ok(P.j.cuerpo);
+  assert.ok(aturdirRey(P.j, P.J.clock)); for (let i = 0; i < 200 && P.j.cuerpo; i++) P.paso(); assert.equal(P.j.cuerpo, null); assert.equal(P.j.st, 'duerme'); assert.equal(P.j.dura, 2200);
+  assert.equal(aturdirRey({st: 'cambia'}, 0), false);
 });

@@ -13,6 +13,22 @@ export const JEFES = {
     intro: '¡Por fin! El ingrediente que faltaba.', f2: '¡Le falta picante! ¡Mucho más picante!', col: {fondo: '#2a0e0c', borde: '#ff9a3a'}, col2: {fondo: '#3a1206', borde: '#ffd45c'}},
 };
 export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2}; // lo que tiran: cuadros de cada hoja
+// El Rey se acuerda de su bodega: los barriles que dejaste sin reventar vuelven en su pelea, la mitad al empezar y el resto en la
+// segunda fase, y uno que le reviente cerca lo deja abierto. m = {visto, b: barriles vivos, veces: cuántas peleas con él llevas}
+export const SITIOS_BARRIL = [[74, 118], [310, 118], [192, 206], [310, 200], [74, 200], [192, 118]];
+export function memoriaRey(m) {
+  const b = m?.visto ? Math.max(0, Math.min(6, m.b | 0)) : 0, antes = Math.ceil(b / 2), Q = JEFES.cripta;
+  if (!m?.visto) return {antes: 0, total: 0, intro: m?.veces ? 'Volviste. Traje una silla.' : Q.intro, f2: Q.f2, apodo: null};
+  return {antes, total: b, f2: b > antes ? '¡Voy a perder la cabeza! ¡Y mis barriles!' : Q.f2,
+    intro: b === 0 ? '¡Reventaste TODOS los barriles de mi bodega!' : b === 6 ? 'No tocaste ni un barril. Te los traje.' : b === 1 ? 'Te quedó un barril en mi bodega. Lo traje.' : `Te quedaron ${b} barriles en mi bodega. Los traje.`,
+    apodo: b === 0 ? 'Dueño de una bodega vacía' : b === 6 ? 'Dueño de una bodega impecable' : 'Dueño de lo que quedó en la bodega'};
+}
+// Un barril le reventó al lado: queda tirado y recibe el doble. Si andaba sin cabeza, primero la recupera.
+export function aturdirRey(j, clock) {
+  if (j.muerto || j.entrando || j.abierto || j.st === 'cambia' || j.st === 'entra') return false;
+  if (j.st === 'cabeza' && j.cuerpo) { if (clock - j.t < 4700) j.t = clock - 4700; j.golpeado = 1; return true; }
+  Object.assign(j, {st: 'duerme', t: clock, hecho: 0, z: 0, abierto: 1, dura: 2200}); return true;
+}
 const W = 80, H = 72, PX = 40, PY = 58, TAU = Math.PI * 2;
 
 // Baraja: salen todos los ataques antes de repetir la vuelta, en otro orden cada vez y nunca dos iguales seguidos.
@@ -32,6 +48,7 @@ export function focos(X0, X1, Y0, Y1, paso) {
   return out;
 }
 
+const AVISO = {corona: 850, huesos: 850}; // ms que el Rey prepara el golpe antes de soltarlo
 const aire = (e, dur, alto) => (e <= 0 || e >= dur ? 0 : Math.sin(e / dur * Math.PI) * alto);
 // Un paso del jefe (solo lo corre el anfitrión). J.yo es a quien persigue.
 export function pensar(J, maz, dt) {
@@ -55,24 +72,24 @@ export function pensar(J, maz, dt) {
   if (j.abierto) { if (e > j.dura) pasa('piensa'); return; }
   // ---------- el Rey Huesardo ----------
   if (j.st === 'corona') { // va, vuelve, y mientras tanto se tapa la pelada
-    if (!j.hecho && e >= 460) {
+    if (!j.hecho && e >= AVISO.corona) {
       j.hecho = 1; J.son('c-aros', 0.8); const l = Math.min(210, d + 60), ida = l / 175 * 1000;
       for (const g of p2 ? [-0.32, 0.32] : [0]) { const x = J.limX(j.x + Math.cos(a + g) * l), y = J.limY(j.y + Math.sin(a + g) * l); J.tiro(j.x, j.y - 16, x, y - 8, ida, 'corona', {r: 7, libre: true});
         J.despues(ida, () => J.tiro(x, y - 8, j.x, j.y - 20, ida, 'corona', {r: 7, libre: true})); }
-      j.vuelve = 460 + ida * 2;
+      j.vuelve = AVISO.corona + ida * 2;
     }
     if (j.hecho && e > j.vuelve) { J.son('corte1', 0.6); pasa('piensa'); }
     return;
   }
   if (j.st === 'huesos') { // abanicos de huesos que se cruzan
     const n = p2 ? 4 : 3, cada = p2 ? 330 : 430;
-    if (j.hecho < n && e >= 480 + j.hecho * cada) { const im = j.hecho++ % 2, k = 5 + im; J.son('aflecha', 0.7); for (let i = 0; i < k; i++) J.bala(j.x, j.y - 14, a + (i - (k - 1) / 2) * 0.27, 128, 'hueso', {gira: 9}); }
-    if (e > 480 + n * cada + 350) pasa('piensa'); return;
+    if (j.hecho < n && e >= AVISO.huesos + j.hecho * cada) { const im = j.hecho++ % 2, k = 5 + im; J.son('aflecha', 0.7); for (let i = 0; i < k; i++) J.bala(j.x, j.y - 14, a + (i - (k - 1) / 2) * 0.27, 128, 'hueso', {gira: 9}); }
+    if (e > AVISO.huesos + n * cada + 350) pasa('piensa'); return;
   }
   if (j.st === 'salto') { // el panzazo real: cae donde estabas y salta la tierra
     if (!j.hecho) { j.hecho = 1; apunta(170, 1000); }
     if (e >= 420) vuela(420, 580, 46);
-    if (e >= 1000 && j.hecho === 1) { j.hecho = 2; cae(30, p2 ? 2 : 1); if (p2) for (let i = 0; i < 8; i++) J.bala(j.x, j.y - 6, i / 8 * TAU + 0.2, 105, 'hueso', {gira: 9}); }
+    if (e >= 1000 && j.hecho === 1) { j.hecho = 2; cae(30, p2 ? 2 : 1); J.roza?.(j.x, j.y, 30); if (p2) for (let i = 0; i < 8; i++) J.bala(j.x, j.y - 6, i / 8 * TAU + 0.2, 105, 'hueso', {gira: 9}); }
     if (e > 1750) pasa('piensa'); return;
   }
   if (j.st === 'llama') { // llama a sus súbditos y se queda dormido
@@ -83,11 +100,11 @@ export function pensar(J, maz, dt) {
     if (!j.hecho) { if (e < 500) return; j.hecho = 1; j.cuerpo = {x: j.x, y: j.y}; const g = Math.floor(J.azar() * 4) * Math.PI / 2 + 0.6 + J.azar() * 0.35; j.vx = Math.cos(g) * 150; j.vy = Math.sin(g) * 150; j.golpes = 0; J.son('jcarga'); }
     const C = j.cuerpo; if (!C) { pasa('piensa'); return; }
     if (e < 4700) {
-      const x = j.x += j.vx * dt, y = j.y += j.vy * dt; J.chocar(j, 9); j.z = 4 + Math.abs(Math.sin(clock / 130)) * 9;
+      const x = j.x += j.vx * dt, y = j.y += j.vy * dt; J.chocar(j, 9); j.z = 4 + Math.abs(Math.sin(clock / 130)) * 9; J.roza?.(j.x, j.y, 11);
       const bx = Math.abs(j.x - x) > 0.05, by = Math.abs(j.y - y) > 0.05;
       if (bx || by) { if (bx) j.vx = Math.sign(j.x - x) * Math.abs(j.vx); if (by) j.vy = Math.sign(j.y - y) * Math.abs(j.vy); if (clock > (j.botaT || 0)) { j.botaT = clock + 160; J.son('jpisa', 0.4, 1.6); J.temblor(2); const g = J.azar() * TAU; for (let i = 0; i < 4; i++) J.bala(j.x, j.y - 8, g + i / 4 * TAU, 92, 'hueso', {gira: 9, vida: 2600}); } }
       const g = clock / 700; C.x += Math.cos(g) * 34 * dt; C.y += Math.sin(g * 1.7) * 26 * dt; J.chocar(C, 10);
-    } else { const g = Math.atan2(j.y - C.y, j.x - C.x), l = Math.hypot(j.x - C.x, j.y - C.y); j.z = 0; C.x += Math.cos(g) * 150 * dt; C.y += Math.sin(g) * 150 * dt; J.chocar(C, 8); if (l < 14 || e > 7000) { j.x = C.x; j.y = C.y; j.cuerpo = null; J.vfx('aterriza', j.x, j.y, 0.5); J.son('jchoque', 0.5); cansado('duerme', 900); } }
+    } else { const g = Math.atan2(j.y - C.y, j.x - C.x), l = Math.hypot(j.x - C.x, j.y - C.y); j.z = 0; C.x += Math.cos(g) * 150 * dt; C.y += Math.sin(g) * 150 * dt; J.chocar(C, 8); if (l < 14 || e > 7000) { j.x = C.x; j.y = C.y; j.cuerpo = null; J.vfx('aterriza', j.x, j.y, 0.5); J.son('jchoque', 0.5); cansado('duerme', j.golpeado ? 2200 : 900); j.golpeado = 0; } }
     return;
   }
   // ---------- el Cabo Torreón ----------
@@ -168,14 +185,14 @@ export function tiron(j, yo, clock) {
   const v = 34 + 16 * Math.min(1, (e - 350) / 900); return [dx / d * v, dy / d * v]; // siempre más lento que caminar (72)
 }
 
-const largo = {corona: 460, salto: 420};
+const largo = {salto: 420};
 export function cuadroDe(j, clock) { // [animación, cuadro]
   const e = clock - j.t, v = (ms, n = 6) => Math.floor(clock / ms) % n;
   if (j.muerto) return ['muere', Math.min(5, Math.floor((clock - j.muerto) / 170))];
   switch (j.st) {
     case 'cambia': return j.hoja === 'chef' ? ['come', Math.min(5, Math.floor(e / 170))] : j.hoja === 'torre' ? ['mareo', v(80)] : ['llama', Math.min(3, Math.floor(e / 130))];
-    case 'corona': return ['corona', e < 200 ? 0 : e < largo.corona ? 1 : e < 640 ? 2 : 3 + v(110, 3)];
-    case 'huesos': { const c = j.f2 ? 330 : 430, q = e - 480 + c; return ['huesos', (Math.floor(q / c) % 2 ? 0 : 3) + (q % c < 170 && e > 480 ? 2 : q % c < 280 ? 0 : 1)]; }
+    case 'corona': return ['corona', e < 250 ? 0 : e < AVISO.corona ? 1 : e < AVISO.corona + 180 ? 2 : 3 + v(110, 3)];
+    case 'huesos': { const c = j.f2 ? 330 : 430, q = e - AVISO.huesos + c; return ['huesos', (Math.floor(q / c) % 2 ? 0 : 3) + (q % c < 170 && e > AVISO.huesos ? 2 : q % c < 280 ? 0 : 1)]; }
     case 'salto': return ['salto', e < largo.salto ? 0 : e < 560 ? 1 : e < 1000 ? 2 + v(110, 2) : e < 1350 ? 4 : 5];
     case 'llama': return ['llama', Math.min(5, Math.floor(e / 185))];
     case 'cabeza': return j.cuerpo ? ['cabeza', v(90)] : ['llama', Math.min(3, Math.floor(e / 130))];
