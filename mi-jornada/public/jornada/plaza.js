@@ -13,7 +13,7 @@ import {Audio} from './plaza-audio.js?v=15';
 import {cuerpoQuieto, soltarCuerpo, tintineo} from './plaza-cliente.mjs';
 import {ambienteZona} from './plaza-ambiente.js?v=2';
 import {FAM, esperaDe} from './plaza-armas.mjs';
-import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=5';
+import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './calabozo-golpe.mjs?v=6';
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
@@ -1106,7 +1106,7 @@ function onHit(m, t) {
   const vol = cerca(p.x, p.y);
   if (fam !== 'puño') sonar(m.q >= 5 ? 'corte_leyenda' : fuerte || m.q >= 4 ? (fam === 'hacha' ? 'giro' : 'corte_fuerte') : fam === 'lanza' ? 'estocada' : m.combo === 1 ? 'corte2' : 'corte', {vol});
   else if (!m.hits.length && m.id === S.me) sonar('lanzar', {vol: 0.6, rate: 1.4});
-  for (const h of m.hits) { addGolpeFx('impacto', h.x, h.y - 9, t, estilo, 260 + estilo.q * 20); addGolpeFx('estallido', h.x - Math.cos(a) * 3, h.y - 9, t, estilo, fuerte ? 220 : 170, {s: fuerte ? 1.2 : 0.85}); }
+  for (const h of m.hits) addGolpeFx('estallido', h.x - Math.cos(a) * 3, h.y - 9, t, estilo, fuerte ? 230 : 170, {s: fuerte ? 1.2 : 1, a});
   if (fam !== 'puño' && f.combo && (m.combo || 0) === f.combo - 1) { // golpe de gracia: cae pesado
     const es = estiloGolpe(TEMPLATES[tplOf(p.weapon?.k)]?.name), pesado = es === 'pesada' || fam === 'martillo' || fam === 'hacha';
     if (es === 'sable' || fam === 'hacha') p.giroT = t; // remolino: se da vuelta cuadro a cuadro
@@ -1890,10 +1890,10 @@ function drawCombate(t, SX, SY) {
     const e = t - g.t0;
     if (g.kind === 'corte') {
       const p = S.players.get(g.id), x = SX(p ? p.x : g.x), y = SY(p ? p.y - 9 : g.y), q = g.q;
-      if (g.fam && dibujarGolpe(ctx, {x, y, a: g.a, k: e / g.dur, es: g.es, fam: g.fam, FF: {...FAM[g.fam], alcance: (FAM[g.fam].alcance || 30) * 0.7}, combo: g.combo, borde: q >= 5 ? '#ffe58a' : q >= 4 ? '#e6c2ff' : q >= 3 ? '#c4e4ff' : '#ffd6e4', sc: z})) continue;
+      if (g.fam && dibujarGolpe(ctx, {x, y, a: g.a, k: e / g.dur, es: g.es, fam: g.fam, FF: {...FAM[g.fam], alcance: (FAM[g.fam].alcance || 30) * 0.85}, combo: g.combo, q, el: g.estilo?.elemento, sc: z})) continue;
       if (!dibujarCorteSprite(ctx, {x, y, a: g.a, t: e, dur: g.dur, img: CORTES.img.complete ? CORTES.img : null, cortes: CORTES.map, clave: g.clave, zoom: z}))
         dibujarCorte(ctx, {x, y, a: g.a, arco: g.arco, alcance: g.alcance, tipo: g.tipo, t: e, dur: g.dur, estilo: g.estilo, zoom: z, sem: g.sem});
-    } else if (g.kind === 'estallido') dibujarEstallido(ctx, {x: SX(g.x), y: SY(g.y), k: e / g.dur, s: g.s, sc: z, sem: g.sem});
+    } else if (g.kind === 'estallido') dibujarEstallido(ctx, {x: SX(g.x), y: SY(g.y), k: e / g.dur, s: g.s, sc: z, sem: g.sem, a: g.a, q: g.estilo?.q, el: g.estilo?.elemento, fuerte: g.s > 1.15});
     else dibujarImpacto(ctx, {x: SX(g.x), y: SY(g.y), estilo: g.estilo, t: e, dur: g.dur, zoom: z, radio: g.radio || 0, sem: g.sem});
   }
   for (const b of S.balas.values()) {
