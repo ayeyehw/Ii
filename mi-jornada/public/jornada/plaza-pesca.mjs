@@ -216,7 +216,7 @@ export function limpiarPesca(x) {
   }
   const sig = Math.max(Number.isInteger(p.sig) ? p.sig : 1, ...cesta.map((c) => c.id + 1), 1);
   return {album, canas, cesta, sig, mano: ids.has(p.mano) ? p.mano : null, cana: canas.includes(p.cana) ? p.cana : 'bambu', dia: p.dia && typeof p.dia.d === 'string' && Number.isInteger(p.dia.m) ? {d: p.dia.d, m: Math.max(0, p.dia.m)} : null,
-    total: Number.isInteger(p.total) && p.total > 0 ? Math.min(p.total, 1e7) : 0};
+    cebo: Number.isInteger(p.cebo) && p.cebo > 0 ? Math.min(p.cebo, 30) : 0, total: Number.isInteger(p.total) && p.total > 0 ? Math.min(p.total, 1e7) : 0};
 }
 export const valorDe = (c) => monedasDe(ESPIRITU[c.k], c.kg, c.v);
 const cestaPub = (pe) => (pe.cesta || []).map((c) => ({...c, tam: tamanoDe(ESPIRITU[c.k], c.kg), valor: valorDe(c)}));
@@ -234,8 +234,9 @@ export function lanzar(pe, fuerza, now, rnd = Math.random) {
   const c = ahora(now), e = elegir(c, fuerza, pe.cana, rnd), f = Math.max(0, Math.min(1, +fuerza || 0)), ca = CANA[pe.cana] || CANAS[0];
   // poco apretado = cae cerca y tarda mucho en picar; bien cargado = pica antes. Las cañas buenas atraen más rápido.
   const espera = Math.round((ESPERA[0] + (ESPERA[1] - ESPERA[0]) * Math.pow(1 - f, 1.3)) * (0.75 + rnd() * 0.5) * (1.3 - Math.min(0.8, ca.suerte || 0) * 0.6));
+  const cebo = pe.cebo > 0; if (cebo) pe.cebo--; // la carnada del Bosque: pica en la mitad del tiempo y salen más variantes
   const kg = pesoDe(e, rnd), garra = garraDe(e, kg), dif = dificultad(e, pe.cana); dif.llena *= [1, 0.85, 0.7][garra];
-  return {k: e.k, kg, v: variante(c, rnd, CANA[pe.cana]?.var || 1), at: now, espera, dif, garra};
+  return {k: e.k, kg, v: variante(c, rnd, (CANA[pe.cana]?.var || 1) * (cebo ? 1.5 : 1)), at: now, espera: cebo ? Math.max(1200, Math.round(espera / 2)) : espera, cebo, dif, garra};
 }
 // Al atrapar: suma al álbum y paga (con tope diario). Devuelve lo que se le cuenta a la persona.
 export function atrapar(pe, t, dia) {

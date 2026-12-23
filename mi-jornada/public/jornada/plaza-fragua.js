@@ -3,7 +3,7 @@
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=6';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS, largoDe} from './plaza-pesca.mjs?v=7';
+import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS, largoDe} from './plaza-pesca.mjs?v=8';
 
 let dep = null; // {S, send, Audio, sonar, toast, meP, aPantalla, dpr}
 const G = {fr: null, frM: null, pe: null, peM: null};
@@ -470,6 +470,7 @@ export function mensaje(m) {
   }
   if (!P.abierto) return;
   if (m.a === 'nada') { P.fase = 'listo'; BOYAS.delete(dep.S.me); avisar('Acércate a la punta del muelle.'); return; }
+  if (m.a === 'lanzado' && m.cebo) dep?.toast?.(m.cebo > 1 ? `Va con carnada. Quedan ${m.cebo - 1}.` : 'Va con la última carnada.');
   if (m.a === 'lanzado') { P.dif = m.dif; P.r = m.r || 0; P.garra = m.garra || 0; P.espera = m.espera; P.tEspera = performance.now(); if (P.fase === 'lanzando') P.listoEspera = true; else { P.fase = 'esperando'; P.t0 = performance.now(); } return; }
   if (m.a === 'captura') {
     P.fase = 'captura'; P.t0 = performance.now(); P.carta = m; BOYAS.delete(dep.S.me);

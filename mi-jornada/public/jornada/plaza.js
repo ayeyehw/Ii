@@ -4,7 +4,7 @@ import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PO
 import {ATAJOS} from './plaza-plano.mjs';
 import {BARCO, OLLA} from './plaza-mercadillo.mjs';
 import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
-import {Plaza as Escena, momento} from './plaza/nueva/escena.js?v=4';
+import {Plaza as Escena, momento} from './plaza/nueva/escena.js?v=5';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
@@ -21,10 +21,10 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=164';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=165';
 import {abrirAntesala} from './antesala.js?v=8';
 import {abrirColado} from './plaza-colado.js?v=8';
-import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as FR from './plaza-fragua.js?v=16'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
 import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=6';
@@ -35,6 +35,7 @@ import {ESPECIALES} from './plaza-especial.mjs';
 import {ESPANTA} from './plaza-parcela.mjs';
 import {abreNoche} from './plaza-feria.mjs';
 import {PATIO, FAMS_PATIO, MEDALLAS, medallaDe} from './plaza-patio.mjs';
+import {crearRastros, lugaresBosque, RASTROS_MUESTRA} from './bosque-rastros.mjs';
 import {crearFeria, lugaresFeria, PUESTOS_MUESTRA} from './feria-puestos.mjs';
 import {crearParcela, lugaresParcela, DE_MUESTRA} from './huerto-parcela.mjs';
 import {PERDIDOS, PUESTO_Y, CAMBIOS, perdido} from './plaza-vecinos.mjs';
@@ -50,7 +51,7 @@ import * as TZ from './plaza-tierras.js?v=53';
 import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
 import {MONTURAS} from './plaza-monturas.mjs';
-import * as MASC from './plaza-mascotas.js?v=9';
+import * as MASC from './plaza-mascotas.js?v=10';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -168,7 +169,7 @@ function onMsg(m) {
       if (m.zonas) S.tz.zonas = m.zonas;
       if (MAPS[m.map]?.mundo) TZ.cargarTierras();
       if (changed || MAPS[m.map]?.mundo) resize(); // el zoom depende del tamaño del mapa: al volver de las Tierras se recalcula (si no, la vista quedaba más ancha que la plaza)
-      if (m.huerto) PA.poner(m.huerto, t); if ('cult' in m) PA.cult(m.cult, t); if (m.feria) PF.poner(m.feria); if (m.caja && !S.cajaVista) { S.cajaVista = 1; setTimeout(() => PF.saludo(m.caja), 2600); } S.enT ||= t;
+      if (m.huerto) PA.poner(m.huerto, t); if ('cult' in m) PA.cult(m.cult, t); if (m.feria) PF.poner(m.feria); if (m.bos) BR.poner(m.bos, t); if (m.cinta) setTimeout(() => BR.cria({a: 'cinta', ...m.cinta}), 2200); if (m.caja && !S.cajaVista) { S.cajaVista = 1; setTimeout(() => PF.saludo(m.caja), 2600); } S.enT ||= t;
       S.mercAqui = !!m.merc; crearAnimales(m.map); setJefe(m.jefe, t); if (m.esp) setEsp(m.esp); if (m.pueblo) S.pueblo = m.pueblo;
       if ('jefeVivo' in m) { S.jefeVivo = m.jefeVivo; if (m.map === 'plaza' && m.jefeVivo && !S.jefeAvisado) { S.jefeAvisado = true; setTimeout(() => toast('El Pollo de Hule anda suelto en su nido, al fondo del bosque.'), 1200); } }
       Object.assign(S.sword, {pulls: m.sword.pulls, empty: m.sword.empty});
@@ -438,6 +439,10 @@ function onMsg(m) {
     case 'puestoOk': { sonar('moneda'); const v = perdido(m.v); if (v) { S.puestoT = t; floatText(v.id === 'chatarra' ? '¡Trato!' : v.nom, v.x, PUESTO_Y - 40, '#ffe08a', true); } break; }
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
     case 'feria': PF.poner(m); break;
+    case 'bos': BR.poner(m, t); break;
+    case 'ras': BR.desconfia(m, t); break;
+    case 'bosVe': BR.atrapo(m, t); break;
+    case 'cria': BR.cria(m); break;
     case 'vendido': PF.vendido(m); break;
     case 'comprado': PF.comprado(m); break;
     case 'cobrado': PF.cobrado(m); break;
@@ -1670,6 +1675,7 @@ function interactables(map) {
   if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60], patio: 1}, {kind: 'patio', x: 262, y: 530, label: 'Practicar', icon: 'item_espada', rect: [234, 482, 56, 46]}); }
   if (map === 'plaza') for (const v of PERDIDOS) if ((S.vec || []).includes(v.id)) list.push({kind: 'puesto', v, x: v.x, y: PUESTO_Y + 12, label: 'Hablar', icon: 'chat', rect: [v.x - 32, PUESTO_Y - 70, 64, 74]});
   if (map === EGG_SIGN.map) list.push({kind: 'eggs', x: EGG_SIGN.x, y: EGG_SIGN.y + 6, label: 'Jugar', icon: 'item_huevo', rect: [EGG_SIGN.x - 13, EGG_SIGN.y - 31, 26, 32]});
+  if (map === 'bosque') list.push(...lugaresBosque(S.bos));
   if (map === 'mercadillo') list.push(...lugaresFeria(S.fe, esDeNoche()));
   if (map === 'huerto') list.push(...lugaresParcela(S.hu, performance.now()));
   if (map === 'bosque') list.push({kind: 'records', x: RECORDS_BOSQUE.x, y: RECORDS_BOSQUE.y + 6, label: 'Récords', icon: 'letrero', rect: [RECORDS_BOSQUE.x - 24, RECORDS_BOSQUE.y - 52, 48, 52]});
@@ -1694,6 +1700,7 @@ const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante',
 const LUZ_PUESTO = {};
 const PF = crearFeria({S, $, T: TEMPLATES, color: (q) => QCOLOR[q], STNOM, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, pixelBox, drawIcon, dibujoDe, drawFrame, charCanvas, noche: () => esDeNoche(),
   rehacer: () => { INTER.mercadillo = interactables('mercadillo'); lastAct = ''; }, abrirHoja: () => openSheet('feria'), luz: (n, si) => { const e = ESC.mercadillo, k = 'puesto' + n; if (e) { if (si) e.json.luces[k] = LUZ_PUESTO[k]; else delete e.json.luces[k]; } }, iconoDe: (k) => { const o = G.objMap?.[TEMPLATES[k]?.icon]; return o && {img: G.obj, fr: o}; }});
+const BR = crearRastros({S, $, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, meP, pixelText, rehacer: () => { INTER.bosque = interactables('bosque'); lastAct = ''; }, abrirHoja: () => openSheet('rastros'), escena: () => ESC.bosque});
 const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m);
 // ---------- agarrar cosas del suelo ----------
 const AGARRE = 24; // hasta dónde alcanza la mano (el servidor acepta 26)
@@ -1817,7 +1824,7 @@ function render(t) {
   if (S.map === 'fragua') FR.objetos(list, t);
   // sentado: se dibuja delante de la banca (el asiento queda un poco más arriba que la base de la banca)
   for (const p of scenePlayers().values()) list.push({y: p.ko && t >= p.ko.start ? p.ko.y0 : p.y + (p.sit ? 12 : 0), p});
-  MASC.ponerMascotas(list, scenePlayers(), ctx, t);
+  MASC.ponerMascotas(list, scenePlayers(), () => ctx, t);
   for (const c of S.chicks.values()) list.push({y: c.y, c});
   for (const m of S.sombras.values()) if (!grande || enVista(m.x, m.y)) list.push({y: m.y, sm: m});
   for (const c of S.cosas.values()) if (!grande || enVista(c.x, c.y)) list.push({y: c.y, cs: c});
@@ -1892,7 +1899,7 @@ function render(t) {
     ctx = lz.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false;
     const eh = t - (S.hongoT || -1e9);
     esc.dibuja(ctx, {juego: 1, w: ew, h: eh2, vx, vy, t, hora: skyCache.h, lluvia: skyCache.w === 'lluvia', piso, encima, yo: yo && !yo.ko ? yo : null,
-      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.map === 'huerto' ? (S.eg ? [...DE_MUESTRA, 'huevo0', 'huevo1', 'huevo2'] : DE_MUESTRA) : S.map === BARRIO ? (S.pueblo.nivel < 3 ? ['barcoListo', ...PUESTOS_MUESTRA] : PUESTOS_MUESTRA) : S.map === JEFE.map && !S.jefe?.duerme ? ['polloDuerme', 'polloCabeza', 'alaAbraza'] : null, cuadro: {letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0, ...(S.map === 'plaza' ? cuadroPatio(t) : null)}, extra: S.map === 'huerto' ? PA.extra(t, nightLevel(skyCache.h) > 0.6) : S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO ? PF.extra().concat(S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : []) : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
+      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.map === 'huerto' ? (S.eg ? [...DE_MUESTRA, 'huevo0', 'huevo1', 'huevo2'] : DE_MUESTRA) : S.map === BARRIO ? (S.pueblo.nivel < 3 ? ['barcoListo', ...PUESTOS_MUESTRA] : PUESTOS_MUESTRA) : S.map === 'bosque' ? RASTROS_MUESTRA : S.map === JEFE.map && !S.jefe?.duerme ? ['polloDuerme', 'polloCabeza', 'alaAbraza'] : null, cuadro: {letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0, ...(S.map === 'plaza' ? cuadroPatio(t) : null)}, extra: S.map === 'bosque' ? BR.extra(t) : S.map === 'huerto' ? PA.extra(t, nightLevel(skyCache.h) > 0.6) : S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO ? PF.extra().concat(S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : []) : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
       gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, tapa: o.tapa, som: o.p ? sombraDe(o.p, t) : null})),
       brillos: (glow) => {
         for (const p of scenePlayers().values()) { glow(p.x, p.y - 8, 26, '120,105,80', 0.5); if (p.mano && !p.ko) FR.luzMano(glow, p, 1); if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.6); }
@@ -1921,6 +1928,7 @@ function render(t) {
   drawCombate(t, SX, SY);
   drawTags(t, SX, SY);
   drawNpcTags(t, SX, SY);
+  if (S.map === 'bosque') BR.encima(ctx, t, SX, SY, zoom, dpr);
   if (S.map === BARRIO) PF.encima(ctx, t, SX, SY, zoom, dpr);
   if (S.map === 'huerto') PA.encima(ctx, t, SX, SY, zoom, dpr);
   if (S.map === 'plaza') { ctx.setTransform(zoom, 0, 0, zoom, ox, oy); if (S.jefeVivo && S.mode === 'game') PO.aviso(ctx, t); ctx.setTransform(1, 0, 0, 1, 0, 0); } // encima de la luz de la noche, para que se lea
@@ -2858,7 +2866,7 @@ function step(dt, t) {
     if (walkable(S.map, me.x + vx, me.y)) me.x += vx; if (walkable(S.map, me.x, me.y + vy)) me.y += vy;
     me.moving = true; flushMove(t, false); updateActButton(me); return;
   }
-  let mag = 1;
+  let mag = S.keys.has('c') ? 0.5 : 1; // C: caminar despacio, como con el joystick a medias
   if (!kx && !ky && S.joy?.active) { const [jx, jy, m] = joyVec(); if (m > 0) { kx = jx; ky = jy; mag = m; } }
   if (FR.abierto()) { if (kx || ky) FR.cerrar(); else { me.moving = false; return; } } // pescando o en el puesto: caminar es irse
   let moved = false;
@@ -2996,6 +3004,7 @@ function interact(it) {
   else if (it.kind === 'hojaRm') RM.recoger(it.id);
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
+  else if (it.kind === 'rastro') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para anotar criaturas.'); else BR.tocar(it); }
   else if (it.kind === 'feria') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para usar los puestos.'); else PF.tocar(it); }
   else if (it.kind === 'parcela') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para tener tu parcela.'); else PA.tocar(it); }
   else if (it.kind === 'puesto') { S.puesto = it.v.id; openSheet('puesto'); }
@@ -3357,7 +3366,7 @@ addEventListener('keydown', (e) => {
   if (S.gacha) { if (S.gacha.done && (k === 'enter' || k === ' ' || k === 'escape')) { S.gacha = null; openSheet('fuente'); } return; }
   if (k === 'escape') { if (S.aim !== null) endAim(); else if (document.querySelector('.sheet:not([hidden])')) closeSheets(); else openMenu(); return; }
   if (tapadoMover() || (FR.abierto() && !MOVER.includes(k))) return; // con la mochila o una hoja abierta no se mueve ni pega; pescando, caminar es irse
-  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) { S.keys.add(k); e.preventDefault(); }
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', 'c'].includes(k)) { S.keys.add(k); e.preventDefault(); }
   if (e.repeat) return;
   if (k === ' ' || k === 'j' || k === 'e') { actionKey(); e.preventDefault(); }
   if (k === 'f') pressAttack();
@@ -3461,6 +3470,7 @@ function openSheet(id, op = {}) {
   if (id === 'carrera') renderRace();
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
   if (id === 'puesto') renderPuesto();
+  if (id === 'rastros') BR.pintar();
   if (id === 'feria') PF.pintar();
   if (id === 'siembra') PA.hoja($('siLista'));
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
@@ -3632,7 +3642,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=39').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=40').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

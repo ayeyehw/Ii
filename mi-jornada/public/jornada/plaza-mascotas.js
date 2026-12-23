@@ -1,7 +1,7 @@
 // Mascotas de regalo en el navegador: la hoja de cuadros y cómo se dibuja cada una detrás de su dueño. Para elegir
 // la tuya (una sola vez) se abre la adopción, el claro de noche de plaza-adopcion.js. Las reglas (lista, seguir,
 // qué cuadro toca) están en plaza-mascotas.mjs.
-import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana, siguienteMasc} from './plaza-mascotas.mjs?v=4';
+import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana, siguienteMasc} from './plaza-mascotas.mjs?v=5';
 import {MONTURAS, siguienteMont} from './plaza-monturas.mjs?v=1';
 
 const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota abajo al centro
@@ -10,19 +10,19 @@ const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota a
 // pantalla. Así no se pierde ningún pixel ni se deforma, aunque el zoom cambie.
 const TAM = 0.75;
 export const escalaMascota = (zoom) => Math.max(1, Math.round(TAM * zoom)) / zoom;
-const PIE = {zorro: 39, zorroOscuro: 38, lagartija: 39, lobo: 40, pinguino: 40, robotcito: 40, orbe: 36, paraguas: 39, pajaroRojo: 34, shiba: 39, parca: 37, huesito: 39};
+const PIE = {zorro: 39, zorroOscuro: 38, lagartija: 39, lobo: 40, pinguino: 40, robotcito: 40, orbe: 36, paraguas: 39, pajaroRojo: 34, shiba: 39, parca: 37, huesito: 39, b_conejo: 40, b_erizo: 40, b_rana: 40, b_honguito: 40, b_polilla: 46, b_mapache: 40};
 let hoja = null;
 export function cargar() {
   if (hoja !== null || typeof Image === 'undefined') return;
-  hoja = false; const i = new Image(); i.onload = () => { hoja = i; }; i.src = './plaza/mascotas.png?v=2';
+  hoja = false; const i = new Image(); i.onload = () => { hoja = i; }; i.src = './plaza/mascotas.png?v=3';
 }
 
 export function dibujar(ctx, m, t) {
   const c = hoja && cuadroMascota(m, t); if (!c) return;
-  const [fila, col, espejo] = c, x = Math.round(m.x), y = Math.round(m.y), k = escalaMascota(ctx.getTransform().a || 1);
+  const [fila, col, espejo] = c, x = Math.round(m.x), y = Math.round(m.y), k = m.id.startsWith('b_') ? 1 : escalaMascota(ctx.getTransform().a || 1); // las del Bosque son chicas de por sí
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 7 * k, 2.5 * k, 0, 0, 7); ctx.fill();
   // el robotcito no tiene pasos: salta
-  const salto = m.id === 'robotcito' && m.moving ? -Math.round(Math.abs(Math.sin(t / 90)) * 3) : m.escarba ? -(Math.floor(t / (150 - 60 * m.escarba)) % 2) : 0;
+  const salto = (m.id === 'robotcito' || m.id === 'b_conejo' || m.id === 'b_rana') && m.moving ? -Math.round(Math.abs(Math.sin(t / 90)) * 3) : m.escarba ? -(Math.floor(t / (150 - 60 * m.escarba)) % 2) : 0;
   if (m.escarba) tierra(ctx, m, x, y, t, k);
   ctx.save(); ctx.translate(x, y); ctx.scale(espejo ? -k : k, k);
   ctx.drawImage(hoja, col * C, fila * C, C, C, -C / 2, salto - (PIE[m.id] ?? C), C, C);
@@ -65,7 +65,7 @@ export function ponerMascotas(lista, jugadores, ctx, t) {
   for (const p of jugadores.values()) {
     const m = p.mascota; if (!m) continue;
     if (!hoja) { cargar(); continue; } // la hoja se pide la primera vez que alguien en la escena trae mascota
-    lista.push({y: m.y, fn: () => dibujar(ctx, m, t)});
+    lista.push({y: m.y, x: m.x, fn: () => dibujar(typeof ctx === 'function' ? ctx() : ctx, m, t)}); // las escenas nuevas cambian de lienzo: se pide al dibujar
   }
 }
 
@@ -95,7 +95,7 @@ export function botonMontura(btn, alTocar) {
 // Mientras no elijas, vuelve a salir la próxima vez que entres (plaza.js lo decide).
 export function abrirRegalo(elegir, opciones) {
   if (typeof document === 'undefined') return Promise.resolve();
-  return import('./plaza-adopcion.js?v=7').then((m) => m.abrirAdopcion(elegir, opciones));
+  return import('./plaza-adopcion.js?v=8').then((m) => m.abrirAdopcion(elegir, opciones));
 }
 
 // ---------- guardarla y sacarla ----------

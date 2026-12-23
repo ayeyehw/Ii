@@ -16,6 +16,7 @@ import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SO
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA, MIN_SALA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
+import {LIBRETA, CEBO_MAX, mascotaDe, nuevoBosque, pubBosque, acecho, espantar, pasoBosque, alAlcance, limpiarCria, anotar, cobrarDeuda, exportBosque, importBosque} from './plaza-rastros.mjs';
 import {PUESTOS, POR_FILA, EJ, CARTEL_FERIA, BARCAZA, PRECIO_MAX, abreNoche, nocheDe, cierraNoche, vendible, precioOk, nuevaFeria, miPuesto, tomarPuesto, limpiarFeria, anotarVenta, pasarNoches, rarezas, abrirPaquete, pubFeria, exportFeria, importFeria} from './plaza-feria.mjs';
 import {PUESTO_Y, CAMBIOS, perdido, presoDe, premiosCofre, limpiarVecinos, limpiarViandas} from './plaza-vecinos.mjs';
 import {anotarPatio, esFamPatio, limpiarPatio, medallaDe, pruebaVale, PREMIO_MEDALLA} from './plaza-patio.mjs';
@@ -126,6 +127,7 @@ export function cleanProfile(x, seedLook) {
     vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
     cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
     patio: limpiarPatio(p.patio), // tu mejor marca con cada arma en el patio de práctica
+    cria: limpiarCria(p.cria), // la libreta del guardabosques
     noct: Number.isInteger(p.noct?.n) && Array.isArray(p.noct.l) ? {n: p.noct.n, l: p.noct.l.filter((i) => i >= 0 && i < 3).slice(0, 3)} : {n: 0, l: []}, // qué compraste esta noche en la barcaza
     ayuH: Number.isInteger(p.ayuH) && p.ayuH > 0 ? Math.min(p.ayuH, AYUDA_MAX) : 0, // cosecha de más que ganaste regando parcelas ajenas
     remache: tratoOk(p.remache), // el trato de Remache: en qué va y qué hojas del plano encontró
@@ -136,13 +138,13 @@ export function createRoom() {
   return {golpes: [], poderes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
-    huerto: nuevaTierra(), feria: nuevaFeria(), sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
+    huerto: nuevaTierra(), feria: nuevaFeria(), bos: nuevoBosque(), sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
 export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae', 'pueblo']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria)};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria), bos: exportBosque(room.bos)};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -166,7 +168,7 @@ export function importWorld(room, w) {
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
   room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado); room.records = importRecords(w.records);
-  room.pueblo = importPueblo(w.pueblo); room.huerto = importTierra(w.huerto); room.feria = importFeria(w.feria);
+  room.pueblo = importPueblo(w.pueblo); room.huerto = importTierra(w.huerto); room.feria = importFeria(w.feria); room.bos = importBosque(w.bos);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
@@ -241,7 +243,26 @@ function feriaStep(room, now) { // la barcaza pasa una vez por noche
   const v = pasarNoches(room.feria, now); if (!v.length) return [];
   room.jefeSucio = true; return [...v.flatMap((x) => vendidoMsgs(room, x.o, {de: null, tpl: x.tpl, n: x.n, p: x.p})), ...feriaMsgs(room, {})];
 }
+// las criaturas del Bosque
+const bosqueMsg = (room, now) => ({to: 'map', map: 'bosque', msg: {t: 'bos', ...pubBosque(room.bos, now)}});
+function bosqueStep(room, now) {
+  if (!inMap(room, 'bosque').length) return [];
+  const {cambio, cae} = pasoBosque(room.bos, now, esNoche(now)), out = cambio ? [bosqueMsg(room, now)] : [];
+  for (const c of cae) { const p = [...room.players.values()].find((q) => q.id === c.por); if (p?.owner) out.push(...tomada(room, p, c, now)); }
+  return out;
+}
+function tomada(room, p, c, now) { // a la libreta: monedas, carnada y, con cinco, mascota
+  const f = prof(room, p), r = anotar(room.bos, f.cria, c, p, today(now), now); f.coins += r.paga; room.jefeSucio = true;
+  const pe = (f.pesca ||= limpiarPesca(null)); pe.cebo = Math.min(CEBO_MAX, (pe.cebo || 0) + r.cebo);
+  if (r.masc) { const id = mascotaDe(c.k); f.mascs ||= []; if (f.masc?.id !== id && !f.mascs.some((m) => m.id === id)) f.mascs.push(limpiarMasc({id})); }
+  const out = [{to: 'map', map: 'bosque', msg: {t: 'bosVe', id: p.id, k: c.k, v: c.v, x: c.x, y: c.y}}, {to: 'self', msg: {t: 'cria', a: 'toma', ...r}}].map((o) => (o.to === 'self' ? {to: 'conn', conn: [...room.players].find(([, q]) => q === p)?.[0], msg: o.msg} : o));
+  const me = meMsg(room, p); out.push({to: 'conn', conn: out[1].conn, msg: me.msg});
+  if (r.de) for (const [conn, q] of room.players) if (q.owner === c.cinta.o) { const d = cobrarDeuda(room.bos, q.owner); if (d) { prof(room, q).coins += d.n; out.push({to: 'conn', conn, msg: {t: 'cria', a: 'cinta', ...d}}, {to: 'conn', conn, msg: meMsg(room, q).msg}); } }
+  return out;
+}
+const asusta = (room, p, c, now) => { espantar(room.bos, c, p, now); return [bosqueMsg(room, now)]; };
 const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', msg: {
+  cinta: ((d) => { if (!d) return undefined; prof(room, p).coins += d.n; room.jefeSucio = true; return d; })(cobrarDeuda(room.bos, p.owner)), // va primero: las monedas de abajo ya la cuentan
   t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
   chicks: chicksIn(room, p.map).map((c) => pubChick(c, now)), sword: swordMsg(room, now), ev: evPub(room, now), race: racePub(room, now), eggs: eggPub(room, now),
   sombras: sombrasIn(room, p.map).map(pubSombra), cosas: cosasIn(room, p.map).map((c) => pubCosa(c, now)), merc: mercaderAqui(now, minutosMercader(nivelPueblo(room.pueblo.fondo))), pueblo: pubPueblo(room.pueblo),
@@ -252,6 +273,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   secT: p.map === 'tierras' ? [...((prof(room, p) || p).secT || [])] : undefined,
   jefeVivo: !jefeAhora(room, now).muerto, cult: miCultivo(room, p.owner, now),
   huerto: p.map === 'huerto' ? pubTierra(room.huerto, p.owner, now) : undefined,
+  bos: p.map === 'bosque' ? pubBosque(room.bos, now) : undefined,
   feria: p.map === 'mercadillo' ? feriaDe(room, p) : undefined, caja: room.feria.l[miPuesto(room.feria, p.owner)]?.caja || 0,
   esp: {n: p.esp || 0, max: espMax(p)},
 }});
@@ -807,7 +829,7 @@ export function tick(room, now) {
   }
   for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
   for (const it of [...room.items.values()]) if (it.vence && now > it.vence) { room.items.delete(it.id); out.push({to: 'map', map: it.map, msg: {t: 'gone', id: it.id, by: null}}); }
-  out.push(...mundoStep(room, now), ...feriaStep(room, now));
+  out.push(...mundoStep(room, now), ...feriaStep(room, now), ...bosqueStep(room, now));
   if (room.golpes.length) {
     const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
     for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...golpear(room, p, {...g, x: p.x, y: p.y}, now)); }
@@ -1482,8 +1504,9 @@ export function handle(room, connId, msg, now) {
       p.moves = p.moves.filter((t) => now - t < 1000);
       if (p.moves.length >= MOVES_PER_SEC) return done([]);
       p.moves.push(now);
+      const ac = p.map === 'bosque' && p.owner ? acecho(room.bos, p, x, y, now) : null;
       p.x = x; p.y = y; p.sit = false;
-      return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}]);
+      return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}, ...(ac?.huye ? asusta(room, p, ac.huye, now) : ac?.sospecha ? [{to: 'self', msg: {t: 'ras', ...ac.sospecha}}] : [])]);
     }
     case 'say': {
       const text = cleanText(msg.text);
@@ -1559,6 +1582,7 @@ export function handle(room, connId, msg, now) {
       // Ángulo libre (a, en radianes). Los clientes viejos mandan dir ±1.
       const a = msg.a !== undefined ? angulo(msg.a) : msg.dir === -1 ? Math.PI : msg.dir === 1 || msg.dir === undefined ? 0 : null;
       if (a === null) return done([]);
+      const oye = p.map === 'bosque' && room.bos.l.find((c) => c.est === 'oculta' && Math.hypot(p.x - c.x, p.y - c.y) < 60); if (oye) pre.push(...asusta(room, p, oye, now)); // el ruido las espanta
       if (msg.h === 'pico' || msg.h === 'hacha') {
         if (!p.owner || slow(p, 'pica', esperaHerr(herrDe(prof(room, p))[msg.h]) - 60, now)) return done([]);
         p.sit = false; p.swingA = a; p.swingAt = now; return done(picar(room, p, a, msg.h, now));
@@ -1804,7 +1828,7 @@ export function handle(room, connId, msg, now) {
       if (a === 'lanzar') { // el servidor elige quién pica (según la hora, el clima, la luna, la caña y qué tan lejos cayó)
         if (!aqui || slow(p, 'pesca', 500, now)) return done([yo({a: 'nada'})]);
         const t = p.pesca = lanzarPesca(pe, msg.fuerza, now);
-        return done([yo({a: 'lanzado', espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r, garra: t.garra}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza, msg.dir), c: pe.cana}}]); // los demás ven la caña (cuál es) y la boya
+        return done([yo({a: 'lanzado', cebo: t.cebo ? pe.cebo + 1 : undefined, espera: t.espera, dif: t.dif, r: ESPIRITU[t.k].r, garra: t.garra}), {to: 'mapOthers', map: p.map, msg: {t: 'pescaVe', id: p.id, b: boyaDe(msg.fuerza, msg.dir), c: pe.cana}}]); // los demás ven la caña (cuál es) y la boya
       }
       if (a === 'atrapar') { // se gana solo si pasó el tiempo de la espera y del juego (no se puede atrapar antes de que pique)
         const t = p.pesca; p.pesca = null;
@@ -2178,6 +2202,13 @@ export function handle(room, connId, msg, now) {
         return cambio({k, i, c: c.k, n, gig: r.gig}, ...out);
       }
       return done([]);
+    }
+    case 'rastro': { // atrapar a mano la criatura que tienes al lado, o leer la libreta
+      if (p.map !== 'bosque' || p.ko || slow(p, 'rastro', 250, now)) return done([]);
+      if (msg.a === 'libro') return done(Math.hypot(p.x - LIBRETA.x, p.y - LIBRETA.y) <= LIBRETA.r + 10 ? [{to: 'self', msg: {t: 'cria', a: 'libro', l: f.cria.l, cebo: f.pesca?.cebo || 0}}] : []);
+      const c = room.bos.l.find((q) => q.id === msg.id); if (msg.a !== 'toma' || !c || !alAlcance(c, p)) return done([{to: 'self', msg: {t: 'bos', ...pubBosque(room.bos, now)}}]);
+      const l = room.bos.l; l.splice(l.indexOf(c), 1); room.bos.repone = now + 25000;
+      return done([bosqueMsg(room, now), ...tomada(room, p, c, now)]);
     }
     case 'feria': { // tu puesto del Mercadillo: poner algo a la venta, quitarlo, comprarle a otra persona y sacar las monedas de la caja
       const m = room.feria, k = msg.k, i = msg.i, s = msg.s, no = (txt) => done([{to: 'self', msg: {t: 'aviso', k: 'feria', txt}}, {to: 'self', msg: feriaDe(room, p)}]);

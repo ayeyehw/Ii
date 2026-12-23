@@ -44,6 +44,13 @@ export const MASCOTAS = [
   {id: 'huesito', nombre: 'Huesito', frase: 'Entierra huesos. A veces los suyos.', n: 8, premio: true,
     caracter: 'Fiel. Suena a maraca cuando corre.',
     dato: 'Era del Rey Huesardo. Se fue contigo sin mirar atrás.'},
+  // del Bosque: con cinco de la misma especie en la libreta, una se queda (plaza-rastros.mjs)
+  {id: 'b_conejo', nombre: 'Conejo hoja', frase: 'Dejó de esconderse. Contigo no vale la pena.', n: 3, premio: true, caracter: 'Nervioso. Saltarín.', dato: 'Lo encontraste cinco veces. A la sexta te siguió él.'},
+  {id: 'b_erizo', nombre: 'Erizo de moras', frase: 'Comparte sus moras. Las aplastadas.', n: 3, premio: true, caracter: 'Goloso. Pincha sin querer.', dato: 'Siempre lleva el almuerzo encima.'},
+  {id: 'b_rana', nombre: 'Rana con corona', frase: 'Espera que le abras las puertas.', n: 3, premio: true, caracter: 'Majestuosa. Pegajosa.', dato: 'Te nombró algo. No dijo qué.'},
+  {id: 'b_honguito', nombre: 'Hongo caminante', frase: 'Si lo miras fijo, se hace el hongo.', n: 3, premio: true, caracter: 'Disimulado. Mal disimulado.', dato: 'Nadie le ha dicho que se le ven los pies.'},
+  {id: 'b_polilla', nombre: 'Polilla de luna', frase: 'Te confundió con una lámpara.', n: 3, premio: true, caracter: 'Brillante. Distraída.', dato: 'Todavía no se da cuenta del error.'},
+  {id: 'b_mapache', nombre: 'Mapache honesto', frase: 'Revisa tus bolsillos para ver si falta algo.', n: 3, premio: true, caracter: 'Honesto. Demasiado cerca de tu mochila.', dato: 'Falta algo. Fue otro, dice.'},
 ];
 export const MASCOTA = Object.fromEntries(MASCOTAS.map((m, i) => [m.id, {...m, i}]));
 export const DE_REGALO = MASCOTAS.filter((m) => !m.premio); // las de la ventana de adopción

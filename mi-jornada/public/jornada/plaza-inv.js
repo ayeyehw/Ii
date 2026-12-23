@@ -8,7 +8,7 @@ import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
 import {NOMBRE_HERR, TXT_HERR} from './plaza-herramientas.mjs';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
 import {MUESTRAS} from './casa/mochila.js?v=4';
-import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=7';
+import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=8';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida', 'vida'], ['arm', 'Armadura', 'agu'], ['fue', 'Fuerza', 'fue'], ['agi', 'Agilidad', 'agi'], ['int', 'Intelecto', 'int'], ['cri', 'Prob. crítico', 'cri'], ['dcr', 'Daño crítico', 'dcr'], ['vel', 'Velocidad', 'vel']];

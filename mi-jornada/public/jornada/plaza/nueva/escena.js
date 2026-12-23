@@ -140,7 +140,7 @@ export class Plaza {
   // qué tan transparente va lo alto que tapa a `o.yo`: se desvanece y vuelve de a poco
   vela(q, o) {
     if (!o.yo || q.s || q.y <= o.yo.y || q.k === 'suelo') return 1; const k = q.k + q.x + '|' + q.y, s = this.spr[q.k], v = this.velas ||= new Map(); let tapa = false;
-    if (s.h > 40 && Math.abs(q.x - o.yo.x) < s.w) { if (!this.bulto) { const [c, x] = lienzo(this.cosas.width, this.cosas.height); x.drawImage(this.cosas, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; this.bulto = new Uint8Array(c.width * c.height); for (let i = 0; i < this.bulto.length; i++) this.bulto[i] = d[i * 4 + 3] ? 1 : 0; }
+    if (s.h > 33 && Math.abs(q.x - o.yo.x) < s.w) { if (!this.bulto) { const [c, x] = lienzo(this.cosas.width, this.cosas.height); x.drawImage(this.cosas, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; this.bulto = new Uint8Array(c.width * c.height); for (let i = 0; i < this.bulto.length; i++) this.bulto[i] = d[i * 4 + 3] ? 1 : 0; }
       const f = s.f[q.f] || s.f[0]; let n = 0; for (const [dx, dy] of [[0, -4], [0, -10], [0, -16], [-5, -10], [5, -10]]) { const i = Math.round(o.yo.x + dx - q.x) * (q.m ? -1 : 1) + s.ox, j = Math.round(o.yo.y + dy - q.y) + s.oy; if (i >= 0 && j >= 0 && i < s.w && j < s.h && this.bulto[(f[1] + j) * this.cosas.width + f[0] + i]) n++; } tapa = n > 2; }
     let a = v.get(k) ?? 1; if (!tapa && a === 1) return 1; a += ((tapa ? .42 : 1) - a) * .16; if (a > .985) { v.delete(k); return 1; } v.set(k, a); return a;
   }

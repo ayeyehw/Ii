@@ -5,7 +5,7 @@ import {DE_REGALO, limpiarMascs, siguienteMasc, MASCOTAS, MASCOTA, esMascota, ma
 import {_p} from '../public/jornada/plaza-mascotas.js';
 
 test('las once mascotas de regalo, sin las de la plaza, y cada una con su nombre y su frase', () => {
-  assert.equal(DE_REGALO.length, 11); assert.equal(MASCOTAS.length, 12);
+  assert.equal(DE_REGALO.length, 11); assert.equal(MASCOTAS.length, 18);
   for (const k of ['gato', 'gatoGris', 'perro', 'pajaro']) assert.equal(esMascota(k), false, k);
   for (const m of MASCOTAS) { assert.ok(m.nombre && m.frase, m.id); assert.ok(_p.PIE[m.id], 'sin pie: ' + m.id); }
   assert.equal(mascotaValida('shiba'), 'shiba');
