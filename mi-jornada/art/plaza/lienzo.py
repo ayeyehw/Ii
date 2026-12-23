@@ -17,13 +17,18 @@ R = {  # rampas de oscuro a claro: todo parte del ciruela; el dorado, el coral y
  'blanco': '66648e 9c9cc6 d0d2ec f2f2fc ffffff', 'negro': '120a1e 1c122e 2a1e42 3e2e5a 5a487a', 'paja': '6c4040 a06c42 ce9a50 eec878 fdeeb4', 'papel': '7a6474 ac9498 d8c4b8 f2e6d0 fffaf0', 'carbon': '0f0a1a 1a1428 2a2240 40385c 625a80',
  'musgo': '102c40 1a4c56 2c6e64 4a947a 86c096', 'hojarasca': '2c1c40 4a3252 6e4e66 967284 c4a4aa', 'corteza': '20122e 382240 563854 7c5670 ac8494', 'albura': '2a1c48 4a3a6c 74629a a690c2 dccfe6',
  'lejos1': '5c74b0 7c94c8 a0b4dc c4d2ec e2e8f8', 'lejos2': '2c4a78 41679a 5f88b0 86abc6 b2cfdc', 'lejos3': '16284e 21426a 335f80 4c7d92 74a0a8', 'rio': '102c60 184e80 2a7ca0 5cb8c0 c0ecec', 'mar': '141e58 1e3c84 2c68ac 5aa4cc bce4f0',
- 'greda': '40203c 6a3440 9a5648 c88a62 f0c896', 'morado': '22104c 3c1e78 6238a8 9470d8 d0b8fa', 'magia': '1a3f9c 2a7ede 46c4f4 9af2f6 f4ffff', 'verdeA': '16364a 24584e 3e7e56 6cac66 b4d68c', 'surco': '2a1830 442a40 643e4a 8c5e58 b88c74',
+ 'greda': '40203c 6a3440 9a5648 c88a62 f0c896', 'morado': '22104c 3c1e78 6238a8 9470d8 d0b8fa', 'magia': '1a3f9c 2a7ede 46c4f4 9af2f6 f4ffff', 'verdeA': '16364a 24584e 3e7e56 6cac66 b4d68c', 'surco': '2a1830 442a40 643e4a 8c5e58 b88c74', 'trigo': '5a2a3c 8e4a34 c47c34 e8ac48 f8dc88',
 }
 N = list(R); I = {n: i for i, n in enumerate(N)}
 PAL = np.array([[[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in v.split()] for v in R.values()], np.uint8)
 def tinta(**k):  # cada lugar tiene su ánimo: cambia rampas enteras antes de pintar
     for n, v in k.items(): PAL[I[n]] = [[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in v.split()]; FILO[I[n]] = np.clip(PAL[I[n], 0] * .42 + np.array([24, 12, 36]) * .58, 0, 255).astype(np.uint8)
 FILO = np.clip(PAL[:, 0] * .42 + np.array([24, 12, 36]) * .58, 0, 255).astype(np.uint8)  # contorno: el tono más oscuro de cada material, hacia ciruela
+def _lab(c): c = np.asarray(c, float) / 255; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); return np.cbrt(c @ _A.T) @ _B.T
+def _rgb(v): c = (v @ np.linalg.inv(_B).T) ** 3 @ np.linalg.inv(_A).T; c = np.clip(c, 0, 1); return np.clip(np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055) * 255 + .5, 0, 255).astype(np.uint8)
+_A = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]]); _B = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]])
+def ambiente(luz, sombra, k=.5, salvo=(), solo=None):  # un solo tono por lugar: las partes claras de cada rampa se acercan a un color y las oscuras a otro, sin cambiar cuánta luz tienen
+    h = lambda c: _lab([int(c[i:i + 2], 16) for i in (1, 3, 5)])[1:]; q = [i for n, i in I.items() if (n in solo if solo else n not in salvo)]; v = _lab(PAL[q]); t = np.clip((v[..., 0] - .3) / .42, 0, 1); t = (t * t * (3 - 2 * t))[..., None]; v[..., 1:] = v[..., 1:] * (1 - k) + (h(sombra) * (1 - t) + h(luz) * t) * k; PAL[q] = _rgb(v); FILO[q] = np.clip(PAL[q][:, 0] * .42 + np.array([24, 12, 36]) * .58, 0, 255).astype(np.uint8)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
 def azar(*k):  # número fijo entre 0 y 1 para una clave (sirve con arreglos)
     s = 0.

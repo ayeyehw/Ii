@@ -64,14 +64,14 @@ export class Plaza {
     NUBES.forEach((_, i) => { for (let k = 0; k < 2; k++) { const v = 2.2 + i % 3 * 1.3, X = ((i * 97 + k * 402 + t / 1000 * v) % (W + 90)) - 84, Y = 5 + (i * 7 + k * 11) % 23, n = this.nub[i]; x.drawImage(n.c, Math.round(X) - vx, Y - vy); } });
     if (M.noche < .1) for (let i = 0; i < 3; i++) { const X = (t / 1000 * 13 + 60 - i * 9) % (W + 260) - 60, Y = 26 - i % 2 * 5 + Math.sin(t / 900) * 2, a = Math.sin(t / 130 + i) > 0; x.globalAlpha = .75; if (a) { pt(X - 2, Y - 1, 2, 1, '#5a4a86'); pt(X, Y, 1, 1, '#5a4a86'); pt(X + 1, Y - 1, 2, 1, '#5a4a86'); } else { pt(X - 2, Y + 1, 1, 1, '#5a4a86'); pt(X - 1, Y, 3, 1, '#5a4a86'); pt(X + 2, Y + 1, 1, 1, '#5a4a86'); } x.globalAlpha = 1; }
   }
-  mide(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; for (const k of ['A', 'S', 'D', 'G', 'T']) [this['c' + k], this['x' + k]] = lienzo(w, h); }
+  mide(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; for (const k of ['S', 'D', 'G', 'T', 'V']) [this['c' + k], this['x' + k]] = lienzo(w, h); }
   // lista de lo que hay que dibujar en este instante: [z, dibuja(contexto, lámina), sombra?]
   lista(o) {
     const l = [], {spr, json, e} = this, t = o.t / 1000, noche = momento(o.hora).noche, pon = (k, x, y, op = {}) => l.push({k, x, y, z: op.z ?? y, f: op.f || 0, m: op.m, s: op.s, dy: op.dy || 0, a: op.a});
     for (const [k, x, y, op = {}] of json.cosas) {
       if (op.n && noche < .4 || op.d && noche > .6) continue; // solo de noche, solo de día
       let f = op.f || 0; const an = e.anima[k];
-      if (an) f = an[1][Math.floor(t * an[0] + (an[2] ? x * .37 + y * .11 : 0)) % an[1].length];
+      if (an) f = an[1][Math.floor(t * an[0] + (an[2] > 1 ? 1e3 - x / an[2] - y / an[2] * .6 : an[2] ? x * .37 + y * .11 : 0)) % an[1].length];
       else if (spr[k].f.length > 1 && this.puestos.some((p) => p[0] === k)) f = this.abiertos.has(k) ? 0 : 1;
       if (o.cuadro && k in o.cuadro) f = o.cuadro[k];
       pon(k, x, y, {...op, f});
@@ -117,9 +117,9 @@ export class Plaza {
   luzEnAgua(x, l, M, vx, vy, t, w, h) { // cada luz cerca de la orilla baja en rayitas que tiemblan
     const {moja, json: {w: W, h: H, luces}} = this; for (const q of l) { const ls = !q.p && !q.c && luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co] of ls) { const X = Math.round(q.x + dx), Y0 = Math.round(q.y); if (X < vx - 20 || X > vx + w + 20) continue; for (let j = 2; j < 58; j += 2) { const Y = Y0 + j; if (Y < vy || Y >= vy + h || Y >= H) continue; const g = Math.max(0, Math.round((r * .13 + 1) * (1 - j / 70) + Math.sin(t / 260 + j * .9 + X) * 1.6)), s = Math.round(Math.sin(t / 380 + j * .55) * 1.6); x.globalAlpha = .62 * M.luces * (1 - j / 62); x.fillStyle = j % 6 ? co : '#fffbe0'; for (let k = -g; k <= g; k++) { const A = X + k + s; if (A >= 0 && A < W && moja[Y * W + A]) x.fillRect(A - vx, Y - vy, 1, 1); } } } } x.globalAlpha = 1;
   }
-  orilla(w, h) { // las esquinas de la vista se hunden en la sombra, en tres pasos tramados
+  orilla(w, h) { // las esquinas de la vista se hunden en la sombra, en cinco pasos
     const k = w + 'x' + h; if (this.kO === k) return this.cO; this.kO = k; const [c, x] = lienzo(w, h), d = x.createImageData(w, h); this.cO = c;
-    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = Math.hypot((i + .5 - w / 2) / (w * .5), (y + .5 - h / 2) / (h * .52)), b = Math.max(0, Math.min(3, Math.floor((q - .86) * 7 + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .7 + .5))), j = (y * w + i) * 4; d.data[j] = 14; d.data[j + 1] = 8; d.data[j + 2] = 44; d.data[j + 3] = [0, 96, 176, 255][b]; }
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = Math.hypot((i + .5 - w / 2) / (w * .5), (y + .5 - h / 2) / (h * .52)), b = Math.max(0, Math.min(5, Math.floor((q - .84) * 11 + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .5 + .5))), j = (y * w + i) * 4; d.data[j] = 14; d.data[j + 1] = 8; d.data[j + 2] = 44; d.data[j + 3] = [0, 50, 100, 150, 200, 240][b]; }
     x.putImageData(d, 0, 0); return c;
   }
   haces(x, M, vx, vy, t) { // luz del sol que se cuela entre las copas
@@ -127,13 +127,16 @@ export class Plaza {
     this.e.haces.forEach(([X, Y, an, al, inc], i) => { for (const [e, f] of [[0, .055], [an * .22, .055]]) { x.globalAlpha = f * a * (.78 + .22 * Math.sin(t / 2600 + i * 2.1)); x.beginPath(); x.moveTo(X + e * .6 - vx, Y - vy); x.lineTo(X + an * .6 - e * .6 - vx, Y - vy); x.lineTo(X + an + inc - e - vx, Y + al - vy); x.lineTo(X + inc + e - vx, Y + al - vy); x.fill(); } for (let k = 0; k < 5; k++) { const u = ((t / 9000 + azar(i * 5 + k)) % 1), px = X + inc * (1 - u) + azar(k + i * 9) * an + Math.sin(t / 900 + k) * 3, py = Y + al * (1 - u); x.globalAlpha = .5 * a * Math.sin(u * Math.PI); x.fillRect(Math.round(px - vx), Math.round(py - vy), 1, 1); } });
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
+  polen(x, M, vx, vy, t) { // polvo dorado que el viento lleva hacia la derecha
+    const {n, en: [x0, y0, x1, y1], col: [a, b]} = this.e.polen, W = x1 - x0, H = y1 - y0; for (let i = 0; i < n; i++) { const v = 7 + azar(i) * 11, u = (azar(i + 30) * W + t / 1000 * v) % W, X = Math.round(x0 + u + Math.sin(t / 1700 + i) * 6 - vx), Y = Math.round(y0 + azar(i + 60) * H + Math.sin(t / 1100 + i * 2.3) * 5 - vy), g = Math.sin(t / 820 + i * 1.7); if (g < -.3) continue; x.globalAlpha = (g > .5 ? .95 : .55) * (1 - M.noche * 2); x.fillStyle = g > .5 ? b : a; x.fillRect(X, Y, 1, 1); } x.globalAlpha = 1;
+  }
   rayos(x, M, vx, vy, t) { // luz de lado al amanecer (desde la derecha) y al atardecer (desde la izquierda)
     const l = Math.sign(M.kx) || 1, H = this.json.h, W = this.json.w, y0 = Math.max(0, this.e.cielo - 6); x.globalCompositeOperation = 'lighter'; x.fillStyle = l > 0 ? '#ff9c4a' : '#ffb0a0';
     for (let i = 0; i < 6; i++) { const a = 26 + azar(i + 3) * 44, p = -330 + i * 168 + azar(i) * 50 + Math.sin(t / 5200 + i) * 8, X = (v) => Math.round((l > 0 ? v : W - v) - vx); for (const [e, f] of [[0, .05], [7, .05]]) { x.globalAlpha = f * M.rayos * (.8 + .2 * Math.sin(t / 2300 + i * 1.7)); x.beginPath(); x.moveTo(X(p + e), y0 - vy); x.lineTo(X(p + a - e), y0 - vy); x.lineTo(X(p + a * 1.5 - e + 460), H - vy); x.lineTo(X(p + e + 460), H - vy); x.fill(); } }
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
   dibuja(x, o) {
-    const {w, h, vx, vy, t, hora} = o; this.mide(w, h); const M = momento(hora); { const [d, n] = this.e.bruma; M.niebla = Math.max(M.niebla, mez(d, n, M.noche)); } const {xS, xD, xG, xT, spr, json} = this, l = this.lista(o), ve = (q) => { if (q.c) return Math.max(q.c[0], q.c[2]) > vx && Math.min(q.c[0], q.c[2]) < vx + w; const s = q.p ? {w: 24, h: 24, ox: 12, oy: 23} : spr[q.k]; return q.x + s.w > vx && q.x - s.w < vx + w && q.y + 12 > vy && q.y - s.oy < vy + h; };
+    const {w, h, vx, vy, t, hora} = o; this.mide(w, h); const M = momento(hora); if (this.e.aire) { const [c, u, d, n] = this.e.aire, k = mez(d * (1 - .55 * M.rayos), n, M.noche); M.cielo = M.cielo.map((v, j) => rgb(c[j]).map((p, i) => mez(v[i], p, k))); M.nube = M.nube.map((v, j) => rgb(u[j]).map((p, i) => mez(v[i], p, k))); } { const [d, n] = this.e.bruma; M.niebla = Math.max(M.niebla * (this.e.alba ?? 1), mez(d, n, M.noche)); } if (this.e.sol) M.kx += this.e.sol * (1 - Math.abs(M.kx) / 1.9) * (1 - M.noche); M.sombra *= this.e.sombra || 1; const velo = this.e.velo && M.noche > .04 && this.e.velo, {xV} = this; const {xS, xD, xG, xT, spr, json} = this, l = this.lista(o), ve = (q) => { if (q.c) return Math.max(q.c[0], q.c[2]) > vx && Math.min(q.c[0], q.c[2]) < vx + w; const s = q.p ? {w: 24, h: 24, ox: 12, oy: 23} : spr[q.k]; return q.x + s.w > vx && q.x - s.w < vx + w && q.y + 12 > vy && q.y - s.oy < vy + h; };
     x.imageSmoothingEnabled = false; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); const alto = this.e.cielo, alCielo = vy < alto; if (alCielo) this.cielo(x, M, vx, vy, t); x.drawImage(this.suelo, -vx, -vy); this.rayosDe(x, vx, vy, 0); if (this.agua) this.pintaAgua(x, l, M, vx, vy, t, w, h);
     if (M.nubes > .05) { x.globalAlpha = .1 * M.nubes; const d = Math.floor(t / 90) % 512; for (let i = -1; i < 3; i++) for (let j = -1; j < 3; j++) { this.nubeO ||= this.silueta(this.nubes); x.drawImage(this.nubeO, i * 512 + d - vx, j * 512 + Math.floor(d / 2) - vy, 512, 512); } x.globalAlpha = 1; }
     // sombras: la silueta de cada cosa echada en el piso
@@ -156,11 +159,12 @@ export class Plaza {
       xD.fillStyle = '#fff'; xD.fillRect(0, 0, w, Math.max(0, alto - vy)); xT.globalCompositeOperation = 'source-over'; xT.clearRect(0, 0, w, h); xT.drawImage(this.suelo, 0, 0, json.w, alto, -vx, -vy, json.w, alto); for (const q of l) if (q.k && q.y - spr[q.k].oy < alto && ve(q)) this.uno(xT, this.cosas, q, vx, vy);
       xT.globalCompositeOperation = 'source-in'; xT.fillStyle = `rgb(${M.color.map(Math.round)})`; xT.fillRect(0, 0, w, h); xD.drawImage(xT.canvas, 0, 0);
     }
+    if (velo) { xV.globalCompositeOperation = 'source-over'; xV.globalAlpha = 1; xV.clearRect(0, 0, w, h); xV.fillStyle = velo[0]; xV.fillRect(0, Math.max(0, alto - vy), w, h); if (alCielo) { xV.drawImage(xT.canvas, 0, 0); xV.globalCompositeOperation = 'source-in'; xV.fillRect(0, 0, w, h); } xV.globalCompositeOperation = 'destination-out'; } // el velo tiñe la noche de un solo color y deja en paz lo que está iluminado
     const osc = Math.max(0, Math.min(1, (225 - M.color[1]) / 120));
-    if (noche) for (const q of l) { const ls = !q.p && !q.c && (this.abiertos.has(q.k) || !this.puestos.some((p) => p[0] === q.k)) && json.luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co, fu] of ls) { const X = q.x + dx - vx, Y = q.y + dy - vy; if (X + r < 0 || X - r > w || Y + r < -40 || Y - r > h + 40) continue; const p = this.pozo(r, co); xD.globalAlpha = fu * M.luces * osc * (.94 + .06 * Math.sin(t / 310 + q.x)); xD.drawImage(p, Math.round(X - r), Math.round(Y - p.height / 2 + r * .32)); } }
-    if (noche) for (const p of o.personas || []) if (p.luz) { const c = this.pozo(38, '#ffe2b0'); xD.globalAlpha = .55 * M.luces * osc; xD.drawImage(c, Math.round(p.x - vx - 38), Math.round(p.y - vy - 34)); }
+    if (noche) for (const q of l) { const ls = !q.p && !q.c && (this.abiertos.has(q.k) || !this.puestos.some((p) => p[0] === q.k)) && json.luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co, fu] of ls) { const X = q.x + dx - vx, Y = q.y + dy - vy; if (X + r < 0 || X - r > w || Y + r < -40 || Y - r > h + 40) continue; const p = this.pozo(r, co); xD.globalAlpha = fu * M.luces * osc * (.94 + .06 * Math.sin(t / 310 + q.x)); const a = [p, Math.round(X - r), Math.round(Y - p.height / 2 + r * .32)]; xD.drawImage(...a); if (velo) { xV.globalAlpha = xD.globalAlpha; xV.drawImage(...a); } } }
+    if (noche) for (const p of o.personas || []) if (p.luz) { const c = this.pozo(38, '#ffe2b0'); xD.globalAlpha = .55 * M.luces * osc; xD.drawImage(c, Math.round(p.x - vx - 38), Math.round(p.y - vy - 34)); if (velo) { xV.globalAlpha = xD.globalAlpha; xV.drawImage(c, Math.round(p.x - vx - 38), Math.round(p.y - vy - 34)); } }
     if (noche) for (const c of o.cuerdas || this.e.cuerdas) for (const u of [.2, .5, .8]) { const p = this.pozo(40, '#ffcf87'); xD.globalAlpha = .7 * M.luces * osc; xD.drawImage(p, Math.round(mez(c[0], c[2], u) - vx - 40), Math.round(mez(c[1], c[3], u) + c[4] + 16 - vy)); }
-    xD.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.drawImage(this.cD, 0, 0); x.globalCompositeOperation = 'source-over';
+    xD.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.drawImage(this.cD, 0, 0); x.globalCompositeOperation = 'source-over'; if (velo) { x.globalCompositeOperation = 'color'; x.globalAlpha = velo[1] * M.noche; x.drawImage(this.cV, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
     if (noche) {
       x.globalAlpha = M.luces; x.drawImage(this.cG, 0, 0); x.globalCompositeOperation = 'lighter';
       for (const q of l) { const ls = !q.p && !q.c && (this.abiertos.has(q.k) || !this.puestos.some((p) => p[0] === q.k)) && json.luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co] of ls) { const p = this.pozo(Math.round(r * .5), co); x.globalAlpha = .13 * M.luces * osc; x.drawImage(p, Math.round(q.x + dx - vx - p.width / 2), Math.round(q.y + dy - vy - p.height / 2)); } }
@@ -168,6 +172,7 @@ export class Plaza {
       const {n: nl, en: [lx0, ly0, lx1, ly1], col: [la, lb]} = this.e.luciernagas; if (osc > .7) for (let i = 0; i < nl; i++) { const a = lx0 + azar(i) * ((lx1 || json.w) - lx0), b = ly0 + azar(i + 70) * ((ly1 || json.h) - ly0), X = Math.round(a + Math.sin(t / 1900 + i) * 15 - vx), Y = Math.round(b + Math.cos(t / 1500 + i * 2) * 9 - vy), v = Math.sin(t / 640 + i * 1.9); if (v < -.1) continue; x.fillStyle = v > .5 ? lb : la; x.fillRect(X, Y, 1, 1); if (v > .5) { x.globalAlpha = .4; x.fillStyle = la; x.fillRect(X - 1, Y, 3, 1); x.fillRect(X, Y - 1, 1, 3); x.globalAlpha = 1; } }
     }
     if (M.niebla > .05) this.neblina(x, M, vx, vy, t + 9e4, .17, this.e.niebla[1]);
+    if (this.e.polen && M.noche < .5) this.polen(x, M, vx, vy, t);
     if (this.e.haces.length) this.haces(x, M, vx, vy, t);
     if (M.rayos > .05) this.rayos(x, M, vx, vy, t);
     if (this.e.vineta) { const [d, n] = this.e.vineta; x.globalAlpha = mez(d, n, M.noche); x.drawImage(this.orilla(w, h), 0, 0); x.globalAlpha = 1; }
