@@ -13,7 +13,8 @@ b = src[src.index('CHICO ='):src.index('FILAS =')].replace("('florB', 'florA', '
 ANIM = {'monaguillo': dict(quieto=6, anda=6, toca=6, susto=5, muere=6), 'vitral': dict(quieto=6, anda=6, refleja=5, golpe=6, muere=6), 'sepulturero': dict(quieto=6, anda=6, cava=6, monton=6, avisa=4, sale=6, muere=6), 'mano': dict(oculta=6, sale=5, espera=6, agarra=6, muere=6),
  'zombi': dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6), 'corredor': dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6), 'bruto': dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6), 'bomba': dict(quieto=6, anda=6, prepara=4, muere=6),
  'craneo': dict(quieto=6, carga=4, muere=6), 'limo': dict(anda=6, golpe=4, muere=6), 'gargola': dict(quieto=6, carga=4, muere=6), 'duende': dict(anda=6, muere=6),
- **{q: dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6) for q in ('arquero', 'escudero', 'francotirador', 'brujo', 'invocador')}, 'pilar': dict(oculto=6, sale=4, anda=6, prepara=4, golpe=4, muere=6), 'ojo': dict(quieto=6, prepara=4, pliega=4, golpe=4, muere=6)}
+ **{q: dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6) for q in ('arquero', 'escudero', 'francotirador', 'brujo', 'invocador')}, 'pilar': dict(oculto=6, sale=4, anda=6, prepara=4, golpe=4, muere=6), 'ojo': dict(quieto=6, prepara=4, pliega=4, golpe=4, muere=6),
+ 'guardia': dict(quieto=6, anda=6, cubre=6, golpe=6, muere=6), 'artillero': dict(quieto=6, anda=6, prepara=4, golpe=4, muere=6), 'corneta': dict(quieto=6, anda=6, toca=6, susto=5, muere=6)}
 if __name__ == '__main__':
     os.makedirs(D + '/px', exist_ok=True); filas = [(q, a, n) for q, l in ANIM.items() for a, n in l.items()]; hojas = []
     for q, l in [(q, l) for q, l in ANIM.items() if os.path.isdir(f'{D}/{q}')]:

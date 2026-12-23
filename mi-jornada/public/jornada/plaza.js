@@ -32,7 +32,7 @@ import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui}
 import {TABLON_JEFE} from './plaza-jefe.mjs';
 import * as PO from './plaza-pollo.mjs?v=1';
 import {CARTEL_RECORDS} from './plaza-records.mjs';
-import {etapaDe} from './plaza-descenso.mjs?v=c36';
+import {etapaDe} from './plaza-descenso.mjs?v=c37';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';

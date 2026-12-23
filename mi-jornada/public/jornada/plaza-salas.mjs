@@ -8,7 +8,7 @@ export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12, 
 const BANDO = {
   cripta: {pelea: 'zzzrrkcm', hondo: 'zzzzrrrkkccmmSSHH', elite: 'Gv'}, // hondo: desde el segundo piso se suman S sepulturero y H mano de tumba; c cráneo (dispara almas), m limo (deja veneno)
   catedral: {pelea: 'PPPPPOOcVVVM', elite: 'O'}, // pilar vivo, ojo alado, V vitral roto y M monaguillo con campana
-  fortaleza: {pelea: 'zzoabgkefcm', elite: 'dGv'},
+  fortaleza: {pelea: 'aazzobkefgDA', hondo: 'aaaozzbkefgDDAAN', elite: 'dGv'},
   infierno: {pelea: 'iibbgdkefcm', elite: 'ddv'},
   grieta: {pelea: 'nnnaek', elite: 'u'},
   guarida: {pelea: 'qqhhLLk', elite: 'u'},
@@ -36,7 +36,7 @@ const GUARIDA = [
 ];
 export const bandoDe = (maz, piso = 1) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...(piso > 1 && b.hondo || b.pelea)], elite: [...b.elite]}; };
 // Nunca más de estos por sala (el que sobra se cambia por el monstruo común de esa mazmorra).
-export const TOPE = {M: 1, V: 3, S: 2, H: 2};
+export const TOPE = {M: 1, V: 3, S: 2, H: 2, D: 2, A: 2, N: 1};
 export function sumar(ms, nuevos, comun) { for (const k of nuevos) ms.push(TOPE[k] && ms.filter((q) => q === k).length >= TOPE[k] ? comun : k); return ms; }
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.

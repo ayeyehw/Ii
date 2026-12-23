@@ -22,19 +22,20 @@ export const SALAS_CRIPTA = {
     hoyos: [[80, 80, 32, 32], [272, 80, 32, 32], [80, 160, 32, 32], [272, 160, 32, 32]], muros: [[144, 96, 96, 16], [144, 160, 96, 16]], deco: [bra(128, 80), bra(240, 80, 1), bra(128, 152, 2), bra(240, 152, 3)], jarrones: [[48, 74], [336, 74]],
     e: [['v', 192, 142, 1], ['z', 60, 120, 1], ['z', 324, 120, 1], ['z', 150, 200, 1], ['z', 234, 200, 1], ['G', 192, 86, 2], ['r', 60, 150, 2], ['r', 324, 150, 2]]},
 };
-const CAJA = {sarcofago: [3, 14, 42, 16], brasero: [3, 22, 10, 8]}, ANCHO = {sarcofago: 48, brasero: 16};
-const cajaDe = (q) => { const [dx, dy, w, h] = CAJA[q.tipo]; return [q.x + dx, q.y + dy, w, h]; };
+const MUEBLES = {sarcofago: {w: 48, h: 32, caja: [3, 14, 42, 16]}, brasero: {w: 16, h: 32, caja: [3, 22, 10, 8]}};
 
 // Convierte una sala del mapa en la sala k. flip: la misma, vista en un espejo.
-export function ponerSala(s, k, {flip = false, piso = 4} = {}) {
-  const P = SALAS_CRIPTA[k], fx = (x) => (flip ? 384 - x : x), rect = ([x, y, w, h]) => [flip ? 384 - x - w : x, y, w, h];
+export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, muebles = MUEBLES} = {}) {
+  const P = tabla[k], fx = (x) => (flip ? 384 - x : x), rect = ([x, y, w, h]) => [flip ? 384 - x - w : x, y, w, h];
   for (const c of ['hoyos', 'muros', 'grietas', 'pinchos', 'troneras']) delete s[c];
   s.hecha = k; s.pilares = (P.pilares || []).map(([x, y]) => [fx(x), y]);
   if (P.hoyos) s.hoyos = P.hoyos.map(rect);
   if (P.muros) s.muros = P.muros.map(rect);
+  for (const c of ['levadizos', 'rastrillos']) if (P[c]) s[c] = P[c].map((q) => [...rect(q), q[4]]); // propias de la Fortaleza: se abren con su oleada
+  if (P.troneras) s.troneras = P.troneras.map((x) => (flip ? 368 - x : x)).sort((a, b) => a - b);
   if (P.grietas) { s.grietas = P.grietas.map(([x, y]) => [flip ? 368 - x : x, y]); s.podrido = true; }
   s.jarrones = P.jarrones.map(([x, y, t = 'jarron']) => [fx(x), y, t]);
-  s.deco = (P.deco || []).map((q) => { const o = {...q, x: flip ? 384 - q.x - ANCHO[q.tipo] : q.x}; return {...o, caja: cajaDe(o)}; });
+  s.deco = (P.deco || []).map((q) => { const M = muebles[q.tipo], x = flip ? 384 - q.x - M.w : q.x, [dx, dy, w, h] = M.caja; return {...q, x, alto: M.h, caja: [x + dx, q.y + dy, w, h]}; });
   // en el primer piso todavía no hay brutos ni tanta gente; más abajo, los que sobran del grupo de siempre entran por las puertas
   const antes = s.monstruos, e = P.e.map(([m, x, y, o]) => [m === 'G' && piso === 1 && !P.elite ? 'm' : m, fx(x), y, o]);
   if (piso === 1) for (const q of e) if (q[0] === 'H' || q[0] === 'S') q[0] = 'z'; // el sepulturero y las manos esperan más abajo
@@ -43,14 +44,15 @@ export function ponerSala(s, k, {flip = false, piso = 4} = {}) {
   s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length).map((k) => (k === 'H' || k === 'S' ? 'z' : k))];
   return s;
 }
-// Dos por piso: en los cuatro pisos cada sala sale dos veces, la segunda en espejo y nunca en el mismo piso.
-export function salasCripta(m, base, n) {
-  const r = azar(((base >>> 0) * 83 + 2311) >>> 0), ks = Object.keys(SALAS_CRIPTA).filter((k) => !SALAS_CRIPTA[k].elite);
+// Dos por piso: en los cuatro pisos cada sala sale dos veces, la segunda en espejo (la Fortaleza reparte las suyas igual) y nunca en el mismo piso.
+export const salasCripta = (m, base, n) => repartirSalas(m, base, n, {tabla: SALAS_CRIPTA, muebles: MUEBLES, elite: 'ritual', sal: 2311});
+export function repartirSalas(m, base, n, {tabla, muebles, elite, sal}) {
+  const r = azar(((base >>> 0) * 83 + sal) >>> 0), ks = Object.keys(tabla).filter((k) => !tabla[k].elite);
   for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; }
   const peleas = m.salas.filter((s) => s.tipo === 'pelea').sort((a, b) => a.dist - b.dist || a.id - b.id), portal = m.salas.find((s) => s.tipo === 'portal');
   const van = [...peleas, ...(portal ? [portal] : [])].slice(0, 2), hoy = [[ks[n - 1], false], [ks[(n + 1) % 4], true]];
   if (van[1]?.tipo === 'portal' && hoy[1][0] === 'podrido') hoy.reverse(); // el portal se abre al centro: ahí no pueden faltar las tablas
-  van.forEach((s, i) => ponerSala(s, hoy[i][0], {flip: hoy[i][1], piso: n}));
-  const e = m.salas.find((s) => s.tipo === 'elite'); if (e) ponerSala(e, 'ritual', {flip: r() < 0.5, piso: n});
+  van.forEach((s, i) => ponerSala(s, hoy[i][0], {flip: hoy[i][1], piso: n, tabla, muebles}));
+  const e = m.salas.find((s) => s.tipo === 'elite'); if (e) ponerSala(e, elite, {flip: r() < 0.5, piso: n, tabla, muebles});
   return m;
 }

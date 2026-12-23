@@ -13,3 +13,9 @@ Los sonidos (`calabozo/x-e-*.mp3`) se hicieron con ElevenLabs; el de la mano que
 `zombi`, `corredor`, `bruto`, `bomba`, `craneo`, `limo`, `gargola`, `duende` (antes, un zombi teñido de colores) y `arquero`, `escudero`, `francotirador`, `brujo`, `invocador` (antes, un soldado teñido). Piensan igual que siempre en `calabozo.js`; el dibujo y las filas están en `lib/calabozo-enemigos.mjs` (`CLASICOS`). `hoja.py` imprime las filas al armar la hoja.
 
 `pilar` (P) y `ojo` (O) son los de la Catedral que antes venían de una hoja prestada; piensan en `calabozo.js` (`iaPilar`, `iaOjo`).
+
+## La tropa del Cabo Torreón
+
+`guardia` (D), `artillero` (A) y `corneta` (N): casaca roja, botones de oro y paños del castillo. Piensan en `lib/calabozo-enemigos.mjs`.
+
+`cuartel.py` arma `public/jornada/calabozo/fortaleza/cosas.png`: dianas, armeros, balas, pendones, el rastrillo y la tabla del puente de las salas de la Fortaleza (medidas en `lib/plaza-salas-fortaleza.mjs`).

@@ -38,7 +38,7 @@ test('salas de la cripta: dos por piso, distintas, y cada una dos veces en la et
     assert.ok(Object.values(van).every((n) => n <= 2));
   }
   assert.equal(Object.keys(total).length, 4); assert.ok(rituales > 20);
-  assert.ok(!generarPiso(5, 6).salas.some((s) => s.hecha)); // las otras etapas no cambian
+  assert.ok(!generarPiso(5, 6).salas.some((s) => s.hecha)); // la Catedral no trae salas hechas a mano
 });
 test('salas de la cripta: los caminos con más monstruos o más élites siguen funcionando', () => {
   for (const c of ['horda', 'caceria']) for (let s = 1; s < 30; s++) for (const x of aplicarCamino(generarPiso(s, 2), c, s).salas) if (x.hecha) assert.ok(x.monstruos.length >= x.lugares.length && x.monstruos.every(Boolean));

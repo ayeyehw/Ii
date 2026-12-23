@@ -41,9 +41,9 @@ test('más monstruos en el piso 4 que en el 1 de la misma etapa', () => {
   const tot = (p) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, s) => a + generarPiso(s, p).salas.reduce((b, x) => b + x.monstruos.length, 0) / generarPiso(s, p).salas.filter((x) => x.monstruos.length).length, 0);
   assert.ok(tot(4) > tot(1));
 });
-test('generarMazmorra sin opciones sigue igual (huella al 22-dic, con monaguillo y vitral en la catedral)', () => {
+test('generarMazmorra sin opciones sigue igual (huella al 23-dic, con la tropa nueva en la fortaleza)', () => {
   let s = ''; for (const m of ['cripta', 'catedral', 'fortaleza', 'infierno']) for (const x of [1, 123, 999]) s += JSON.stringify(generarMazmorra(x, m));
-  assert.equal(createHash('sha1').update(s).digest('hex'), '3e8c9f9db2b5449e7b9c98263fa9d13a41f0c55e');
+  assert.equal(createHash('sha1').update(s).digest('hex'), '20e0d333de668128c84a27f317a880227e61d6a8');
 });
 
 import {ARMA_INICIAL, MITICAS, armaDescenso, ofertaCofre, armaElite, armaSecreta, armaJefeEtapa, armasPosibles, armaValida} from '../lib/plaza-descenso.mjs';

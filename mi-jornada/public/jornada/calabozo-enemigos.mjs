@@ -1,10 +1,14 @@
 // Cuatro enemigos del calabozo: M monaguillo con campana, V vitral roto (Catedral), S sepulturero y H mano de tumba (Cripta).
+// La tropa del Cabo Torreón: D guardia del portón, A artillero con su mortero y N corneta.
 // Aquí van sus números, cómo piensan y cómo se dibujan. El calabozo presta lo demás (choques, sonidos, daño) en J.
 export const NUEVOS = {
   M: {hp: 5, vel: 30, r: 6, dano: 0},               // no ataca: su campana apura a los demás; si te acercas se asusta
   V: {hp: 10, vel: 27, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
   S: {hp: 11, vel: 26, r: 7, dano: 1},              // cava, viaja bajo tierra y sale donde estabas
   H: {hp: 5, vel: 0, r: 6, dano: 0.5, fijo: true},  // escondida en su montón: agarra las piernas un segundo
+  D: {hp: 12, vel: 34, r: 7, dano: 0.5, escudo: true}, // se planta entre tú y su compañero: lo que cubre casi no recibe daño
+  A: {hp: 8, vel: 36, r: 7, dano: 1},               // busca un puesto lejos, tira dos bombazos y se traslada
+  N: {hp: 6, vel: 34, r: 6, dano: 0},               // toca y entran refuerzos; un golpe a tiempo le corta el toque
 };
 // hoja calabozo/enemigos.png: cuadros de 56×44 con los pies en (28, 35), mirando a la derecha; [fila, cuadros]
 const W = 56, H = 44, PX = 28, PY = 35;
@@ -29,11 +33,14 @@ export const FILAS = {
   v: {quieto: [72, 6], anda: [73, 6], prepara: [74, 4], golpe: [75, 4], muere: [76, 6]},
   P: {oculto: [77, 6], sale: [78, 4], anda: [79, 6], prepara: [80, 4], golpe: [81, 4], muere: [82, 6]}, // pilar vivo
   O: {quieto: [83, 6], prepara: [84, 4], pliega: [85, 4], golpe: [86, 4], muere: [87, 6]}, // ojo alado
+  D: {quieto: [88, 6], anda: [89, 6], cubre: [90, 6], golpe: [91, 6], muere: [92, 6]},
+  A: {quieto: [93, 6], anda: [94, 6], prepara: [95, 4], golpe: [96, 4], muere: [97, 6]},
+  N: {quieto: [98, 6], anda: [99, 6], toca: [100, 6], susto: [101, 5], muere: [102, 6]},
 };
 // cuánto dura el aviso de cada uno (el mismo tiempo que usa calabozo.js para pegar o disparar)
 const AVISO = {z: 380, r: 380, G: 700, k: 560, c: 620, g: 520, a: 700, e: 420, f: 1150, i: 700, v: 820}, PASO = {z: 110, r: 75, G: 150, k: 70, m: 160, T: 70, c: 120, g: 95};
 export const CLASICOS = Object.fromEntries('zrGkcmgTaefivPO'.split('').map((k) => [k, 1]));
-export const MS = {toca: 950, susto: 1400, golpe: 900, lanza: 430, cava: 650, avisa: 680, salta: 700, palada: 640, sale: 320, agarra: 1000, espera: 1700, prisa: 4000, muere: 600};
+export const MS = {toca: 950, susto: 1400, golpe: 900, lanza: 430, cava: 650, avisa: 680, salta: 700, palada: 640, sale: 320, agarra: 1000, espera: 1700, prisa: 4000, muere: 600, porton: 420, portonFin: 1250, apunta: 900, tira: 480, carga: 1000, vuelo: 950, llama: 1150, corte: 1100};
 export const PRISA = 1.45; // cuánto más rápido caminan los que oyeron la campana
 
 const pasa = (m, st, t) => { m.st = st; m.t = t; m.pego = 0; m.sono = 0; };
@@ -103,7 +110,67 @@ function mano(J, m, dt, d) { // no se mueve de su montón
   if (m.st === 'sale') { pasa(m, 'espera', t); return; }
   if (!sola && e > MS.espera) { pasa(m, 'oculto', t); m.cd = Math.max(m.cd || 0, t + 900); }
 }
-const IA = {M: monaguillo, V: vitral, S: sepulturero, H: mano};
+// ---------- la tropa ----------
+const cuida = new WeakMap(), PRIMERO = 'ANvaif'; // a quién cubre cada guardia: primero a los que pelean de lejos
+function elegido(J, m, t) {
+  const ya = cuida.get(m); if (ya && t < ya.hasta && !ya.o.muerto && !ya.o.bajo && J.ene().includes(ya.o)) return ya.o;
+  const suyos = J.ene().filter((o) => o !== m && o.k === 'D' && !o.muerto).map((o) => cuida.get(o)?.o);
+  let mejor = null, bd = 1e9;
+  for (const o of J.ene()) { if (o === m || o.muerto || o.bajo || o.k === 'D' || o.k === 'H' || o.k === 'k') continue; const v = Math.hypot(o.x - m.x, o.y - m.y) - (PRIMERO.includes(o.k) ? 140 : 0) + (suyos.includes(o) ? 200 : 0); if (v < bd) { bd = v; mejor = o; } }
+  if (mejor) cuida.set(m, {o: mejor, hasta: t + 1600}); else cuida.delete(m); return mejor;
+}
+function guardia(J, m, dt, d, a) {
+  const t = J.clock(), e = t - m.t, yo = J.yo(), dx = yo.x - m.x, dy = yo.y - m.y; m.mueve = false; m.izq ??= dx < 0;
+  if (m.st === 'golpe') { // portazo: avisa, embiste y queda abierto un momento
+    if (e > MS.porton && e < MS.porton + 170) { m.x += (m.izq ? -1 : 1) * 150 * dt; if (!m.sono) { m.sono = 1; J.son('g-desvio', 0.5, 0.7); J.polvo(m.x, m.y, 0.6); } if (!m.pego && dx * (m.izq ? -1 : 1) > -5 && Math.abs(dx) < 24 && Math.abs(dy) < 14) { m.pego = 1; J.herirme(NUEVOS.D.dano, m); } }
+    if (e > MS.portonFin) { pasa(m, 'anda', t); m.golT = t + 1500; } J.chocar(m, m.r); return;
+  }
+  if ((dx < 0) !== !!m.izq) { m.gira ??= t; if (t - m.gira > 420) { m.izq = dx < 0; m.gira = null; } } else m.gira = null;
+  if (m.gira == null && Math.abs(dx) < 27 && Math.abs(dy) < 11 && t > (m.golT || 0)) { pasa(m, 'golpe', t); return; }
+  const o = elegido(J, m, t);
+  if (o) { // su lugar: a un paso de su compañero, del lado por donde vienes
+    const b = Math.atan2(yo.y - o.y, yo.x - o.x), p = {x: o.x + Math.cos(b) * 19, y: o.y + Math.sin(b) * 15}, dd = Math.hypot(p.x - m.x, p.y - m.y);
+    if (dd > 4) camina(J, m, p, NUEVOS.D.vel * (dd > 40 ? 1.5 : 1.1), dt);
+    const st = dd < 15 ? 'cubre' : 'anda'; if (m.st !== st) pasa(m, st, t);
+  } else { if (m.st !== 'anda') pasa(m, 'anda', t); if (d > 19) camina(J, m, yo, NUEVOS.D.vel, dt); }
+  J.chocar(m, m.r);
+}
+// el guardia que tapa a e de un golpe que viaja hacia a (o null si no hay ninguno en el camino)
+export function cubierto(e, ene, a, t = 0) {
+  if (e.k === 'D' || e.jefe) return null; const cx = Math.cos(a), cy = Math.sin(a);
+  return ene.find((g) => { if (g.k !== 'D' || g.muerto || g.st !== 'cubre' || g.aturde > t) return false; const x = e.x - g.x, y = e.y - g.y, l = x * cx + y * cy; return l > 4 && l < 44 && Math.abs(x * cy - y * cx) < 14; }) || null;
+}
+function artillero(J, m, dt, d) {
+  const t = J.clock(), e = t - m.t, yo = J.yo(); m.mueve = false;
+  if (m.st === 'prepara') {
+    m.izq = yo.x < m.x; if (e > MS.apunta) { pasa(m, 'golpe', t); m.n = (m.n || 0) + 1; J.obus(m, yo.x + (m.n % 2 ? 0 : (yo.x - (m.ux ?? yo.x)) * 0.6), yo.y + (m.n % 2 ? 0 : (yo.y - (m.uy ?? yo.y)) * 0.6), MS.vuelo); } m.ux = yo.x; m.uy = yo.y; J.chocar(m, m.r); return;
+  }
+  if (m.st === 'golpe') { if (e > MS.tira) { pasa(m, 'quieto', t); if (m.n >= 2) { m.n = 0; m.px = null; } } J.chocar(m, m.r); return; }
+  if (m.st === 'quieto' && m.px != null && d > 52) { m.izq = yo.x < m.x; if (e > MS.carga) { pasa(m, 'prepara', t); J.son('g-alarma', 0.35, 1.3); } J.chocar(m, m.r); return; }
+  if (m.px == null || (d < 52 && t > (m.huyeT || 0))) { const p = J.puesto(m); m.px = p.x; m.py = p.y; m.huyeT = t + 1500; m.saleT = t; pasa(m, 'anda', t); }
+  const o = {x: m.px, y: m.py};
+  if (Math.hypot(o.x - m.x, o.y - m.y) < 7 || t - m.saleT > 5000) { pasa(m, 'quieto', t - MS.carga + 350); return; }
+  const x0 = m.x; camina(J, m, o, NUEVOS.A.vel * (d < 70 ? 1.35 : 1), dt); J.chocar(m, m.r); if (Math.abs(m.x - x0) > 0.05) m.izq = m.x < x0;
+}
+export const REFUERZOS = [['a', 'a'], ['o'], ['b', 'a']]; // lo que llama cada toque; después ya no viene nadie
+function corneta(J, m, dt, d, a) {
+  const t = J.clock(), e = t - m.t, yo = J.yo(); m.mueve = false;
+  if (m.st === 'susto') { if (e > MS.corte) { pasa(m, 'anda', t); m.tiro = t + 2600; } J.chocar(m, m.r); return; }
+  if (m.st === 'toca') {
+    if (m.hurt > m.t) { pasa(m, 'susto', t); m.campT = 0; J.son('e-m-susto', 0.7); return; } // le pegaste: se le corta el toque
+    if (!m.sono && e > 180) { m.sono = 1; m.campT = t; J.son('ola', 0.7, 1.25); }
+    if (e > MS.llama) { const l = REFUERZOS[m.n || 0]; m.n = (m.n || 0) + 1; J.llama(l); pasa(m, 'anda', t); m.tiro = t + 6500; }
+    return;
+  }
+  if ((m.n || 0) < REFUERZOS.length && d > 46 && t > m.tiro && J.ene().filter((o) => !o.muerto).length < 9) { pasa(m, 'toca', t); m.izq = yo.x < m.x; return; }
+  if (d < 100) {
+    const x0 = m.x, y0 = m.y, v = NUEVOS.N.vel * dt; m.x -= Math.cos(a) * v; m.y -= Math.sin(a) * v; J.chocar(m, m.r); m.mueve = true;
+    if (Math.hypot(m.x - x0, m.y - y0) < v * 0.4) { const g = a + Math.PI / 2 * (m.fase % 2 < 1 ? 1 : -1); m.x += Math.cos(g) * v; m.y += Math.sin(g) * v; }
+    m.izq = Math.cos(a) > 0;
+  } else { if (d > 190) camina(J, m, yo, NUEVOS.N.vel, dt); m.izq = yo.x < m.x; }
+  J.chocar(m, m.r);
+}
+const IA = {M: monaguillo, V: vitral, S: sepulturero, H: mano, D: guardia, A: artillero, N: corneta};
 export const pensar = (J, m, dt, d, a) => IA[m.k](J, m, dt, d, a);
 
 // ---------- dibujo ----------
@@ -133,8 +200,12 @@ export function cuadro(m, t) { // [animación, cuadro]
     return F.anda && (m.mueve || !F.quieto) && !m.naciendo ? ['anda', g(PASO[m.k] || 115, 6)] : ['quieto' in F ? 'quieto' : 'anda', g(PASO[m.k] || 165, 6)];
   }
   if (m.k === 'V' && m.refT && t - m.refT < 260) return ['refleja', de(t - m.refT, 260, 5)];
+  if (m.k === 'D' && m.st === 'golpe') return ['golpe', e < MS.porton ? de(e, MS.porton, 2) : e < MS.porton + 420 ? 2 + de(e - MS.porton, 420, 2) : 4 + de(e - MS.porton - 420, MS.portonFin - MS.porton - 420, 2)];
+  if (m.k === 'A' && m.st === 'golpe') return ['golpe', de(e, MS.tira, 4)];
   switch (m.st) {
-    case 'toca': return ['toca', de(e, MS.toca, 6)];
+    case 'cubre': return ['cubre', g(130, 6)];
+    case 'prepara': return ['prepara', de(e, MS.apunta, 4)];
+    case 'toca': return ['toca', de(e, m.k === 'N' ? MS.llama : MS.toca, 6)];
     case 'susto': return ['susto', e < 400 ? de(e, 400, 4) : 3 + g(110, 2)];
     case 'golpe': return ['golpe', e < MS.lanza ? de(e, MS.lanza, 3) : 3 + de(e - MS.lanza, MS.golpe - MS.lanza, 3)];
     case 'cava': return ['cava', de(e, MS.cava, 6)];

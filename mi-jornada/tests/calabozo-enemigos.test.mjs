@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NUEVOS, CLASICOS, FILAS, MS, pensar, devuelve, cuadro} from '../lib/calabozo-enemigos.mjs';
+import {NUEVOS, CLASICOS, FILAS, MS, pensar, devuelve, cuadro, cubierto, REFUERZOS} from '../lib/calabozo-enemigos.mjs';
 import {generarPiso} from '../lib/plaza-descenso.mjs';
 import {TOPE, sumar} from '../lib/plaza-salas.mjs';
 import {aplicarCamino} from '../lib/plaza-roguelike.mjs';
@@ -67,4 +67,20 @@ test('pilar vivo y ojo alado: cada momento tiene su dibujo', () => {
   const p = {k: 'P', st: 'oculto', t: 0, fase: 0}; ver(p, 100, 'oculto'); p.st = 'sale'; ver(p, 430, 'sale'); p.st = 'anda'; for (const t of [0, 419, 420, 999, 1500]) ver(p, t, 'anda');
   p.carga = 1600; ver(p, 1700, 'prepara'); p.carga = 0; ver(p, 1990, 'golpe'); ver(p, 2400, 'anda'); p.muerto = 2500; ver(p, 9000, 'muere');
   const o = {k: 'O', st: 'anda', t: 0, fase: 0}; ver(o, 500, 'quieto'); o.st = 'carga'; o.ataque = 'aro'; ver(o, 300, 'prepara'); o.ataque = 'pica'; ver(o, 479, 'pliega'); o.st = 'pica'; ver(o, 400, 'golpe'); o.muerto = 500; ver(o, 700, 'muere');
+});
+test('guardia: se planta delante de su compañero, lo tapa de frente y queda abierto tras el portazo', () => {
+  const w = mundo('D', 200, 140, {x: 100, y: 100}), c = {k: 'A', x: 240, y: 100}; w.ene.push(c); w.pasar(4000);
+  assert.equal(w.m.st, 'cubre'); assert.ok(w.m.x < c.x && Math.abs(w.m.y - 100) < 5);
+  assert.equal(cubierto(c, w.ene, 0), w.m); assert.equal(cubierto(c, w.ene, Math.PI), null, 'por atrás no lo tapa'); assert.equal(cubierto(c, w.ene, Math.PI / 2), null);
+  w.m.aturde = 99; assert.equal(cubierto(c, w.ene, 0, 50), null); w.m.aturde = 0;
+  w.yo.x = w.m.x - 22; w.yo.y = w.m.y; w.pasar(300); assert.equal(w.m.st, 'golpe'); assert.equal(cubierto(c, w.ene, 0), null); w.pasar(400); assert.equal(w.golpes.length, 1);
+});
+test('artillero: tira dos bombazos por puesto, se traslada y huye si te acercas', () => {
+  const w = mundo('A', 260, 100), tiros = []; let puestos = 0; w.J.puesto = () => (puestos++ % 2 ? {x: 300, y: 160} : {x: 280, y: 90}); w.J.obus = (m, x, y, dur) => tiros.push({x, y, dur, puestos});
+  w.pasar(14000); assert.ok(tiros.length >= 4); assert.deepEqual(tiros.slice(0, 4).map((q) => q.puestos), [1, 1, 2, 2]); assert.ok(tiros.every((q) => q.dur >= 800)); assert.equal(w.golpes.length, 0);
+  const p = puestos; w.yo.x = w.m.x - 20; w.yo.y = w.m.y; w.pasar(1700); assert.ok(puestos > p);
+});
+test('corneta: llama refuerzos tres veces como mucho y un golpe le corta el toque', () => {
+  const w = mundo('N', 260, 100), van = []; w.J.llama = (l) => van.push(l); w.pasar(40000); assert.deepEqual(van, REFUERZOS);
+  const v = mundo('N', 260, 100), no = []; v.J.llama = (l) => no.push(l); v.pasar(300); assert.equal(v.m.st, 'toca'); v.m.hurt = v.t(); v.pasar(500); assert.equal(v.m.st, 'susto'); assert.equal(no.length, 0);
 });

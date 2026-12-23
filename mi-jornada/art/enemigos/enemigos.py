@@ -2,10 +2,10 @@
 # Usa las piezas, la cámara y la luz de criaturas.py. Uso: python enemigos.py <monaguillo|vitral|sepulturero|mano> lado <carpeta>
 import os, sys
 AQUI = os.environ.get('CRIATURAS') or os.path.dirname(os.path.abspath(__file__)) + '/../criaturas'; src = open(AQUI + '/criaturas.py').read()
-cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6, 'pilar': 13.2, 'ojo': 14}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
+cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6, 'pilar': 13.2, 'ojo': 14, 'guardia': 14, 'artillero': 13.4, 'corneta': 14, 'cuartel': 14}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
 MATS_ = ['', 'vino', 'roquete', 'negro', 'brillo', 'bronce', 'verdin', 'piel', 'plomo', 'vRojo', 'vAzul', 'vAmbar', 'vVerde', 'vClaro', 'acero', 'madera', 'abrigo', 'sombrero', 'tierra', 'hueso', 'bufanda', 'manga', 'fantasma', 'mortaja', 'carne', 'muerto', 'piedra', 'alma', 'limo', 'duende', 'losa', 'cutis', 'verde', 'brasa', 'morado', 'talla', 'pluma', 'iris']
 exec(cab[:i] + 'MATS = MATS_' + cab[j:].replace('k * 8 / 255', 'k * 4 / 255')); k = src.index('R = random.Random(4)'); exec(src[k:src.index('def ANIM_topo')])
-BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5, 'pilar': -1.05, 'ojo': -1.2}.get(QUIEN, -.95))
+BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5, 'pilar': -1.05, 'ojo': -1.2, 'guardia': -.8, 'artillero': -.55, 'corneta': -.8, 'cuartel': -1.57}.get(QUIEN, -.95))
 def plano(f, **a):
     me = malla(f, **a); [setattr(p, 'use_smooth', False) for p in me.polygons]; return me
 CUBO = plano(P.primitive_cube_add, size=1); HEX = plano(P.primitive_cylinder_add, vertices=6, radius=1, depth=1); PUNTA = plano(P.primitive_cone_add, vertices=6, radius1=1, radius2=.02, depth=1); ESQ = plano(P.primitive_ico_sphere_add, subdivisions=1, radius=1)
@@ -446,6 +446,89 @@ def ANIM_ojo():
         for i, (x, y, zz, a, r) in enumerate(PLUMAS):
             if f: esf(BASE @ T(x * (1 + .5 * t) + .05 * ol(f, 3, a), y * (1 + .35 * t), max(.04, zz + .4 * t - 1.35 * t)) @ G(a * (1 - t), .6 * (1 - t), a), (0, 0, 0), (.26 * r, .1 * r, .03), 'pluma', 20 + i)
         yield 'muere', f
+# ---------- la tropa del Cabo Torreón: guardia del portón, artillero y corneta (rojo, oro y acero, como los paños del castillo) ----------
+FALDA = torno([(.2, .3), (.34, 0), (.36, .02), (.3, .3), (.001, .32)])
+def tropa(C, g=5):  # casaca roja con botones y cinto dorado
+    esf(C, (0, 0, .62), (.25, .28, .25), 'vRojo', g); pon(FALDA, C @ T(0, 0, .3), 'vRojo', g); pon(CIL, C @ T(0, 0, .47) @ S(.265, .285, .07), 'negro', g + 1); esf(C, (.27, 0, .47), (.05, .07, .06), 'brillo', g + 2)
+def cara(H_, ojos=1, bigote=0, boca=0, g=10):
+    esf(H_, (0, 0, 0), (.27, .28, .25), 'cutis', g); esf(H_, (.27, 0, -.04), (.06, .06, .05), 'cutis', g + 1)
+    if ojos: [esf(H_, (.245, s * .12, .03), (.04, .045, .065 * ojos), 'negro', 14) for s in (-1, 1)]
+    if bigote: [palo(H_, (.27, s * .01, -.1), (.2, s * .26, -.04 + .05 * bigote), .06, 'madera', 15, CONO) for s in (-1, 1)]
+    if boca: esf(H_, (.25, 0, -.14), (.04, .07, .05 * boca), 'negro', 16)
+PAVES = placa([(-.42, -.62), (-.46, .42), (-.24, .56), (0, .64), (.24, .56), (.46, .42), (.42, -.62)], -.05, .05)
+def paves(M, luz=0):  # el portón que lleva de escudo: madera con herrajes, paño rojo y los galones
+    pon(PAVES, M, 'brillo' if luz else 'bronce', 40); pon(PAVES, M @ T(.03, 0, 0) @ S(1, .84, .88), 'vRojo' if luz < 2 else 'vClaro', 41)
+    for z in (-.2, .08): palo(M, (.1, -.27, z + .17), (.1, 0, z), .05, 'brillo', 42); palo(M, (.1, .27, z + .17), (.1, 0, z), .05, 'brillo', 42)
+    [esf(M, (.09, s * .34, z), .05, 'acero', 43) for s in (-1, 1) for z in (-.46, .36)]
+def guardia(M, esc=(.46, -.02, .6), ang=(0, 0), paso=0, inc=.04, ojos=1, conE=1, luz=0, alto=0):
+    piernas(M, paso, 'plomo', 'negro', .15); C = M @ T(0, 0, .4) @ G(0, inc, 0) @ T(0, 0, -.4); tropa(C); [esf(C, (0, s * .33, .8), (.17, .15, .13), 'brillo', 8) for s in (-1, 1)]
+    H_ = C @ T(.02, 0, 1.08 + alto) @ G(0, -inc, 0); cara(H_, ojos); pon(CIL, H_ @ T(-.01, 0, .17) @ S(.3, .31, .26), 'acero', 17); esf(H_, (-.01, 0, .3), (.3, .31, .13), 'acero', 17); pon(CIL, H_ @ T(0, 0, .08) @ S(.33, .34, .06), 'brillo', 18); cubo(H_, (.29, 0, .0), (.05, .07, .22), 'acero', 19)
+    for i in range(4): esf(H_, (.2 - .16 * i, 0, .5 - .03 * i * i), (.13, .08, .13), 'vAzul', 20)
+    brazo(C, 1, (esc[0] - .1, .24, esc[2]), 'vRojo', 'roquete'); brazo(C, -1, (esc[0] - .1, -.24, esc[2]), 'vRojo', 'roquete')
+    if conE: paves(C @ T(*esc) @ G(ang[0], ang[1] - inc, 0), luz)
+def ANIM_guardia():
+    for f in range(6): b = ol(f, 6); guardia(BASE @ S(1, 1, 1 + .012 * b), (.46, -.02, .6 + .01 * b), ojos=f != 4); yield 'quieto', f
+    for f in range(6): a = ol(f, 6); guardia(BASE @ T(0, 0, .04 * abs(a)) @ G(.06 * a, 0, 0), (.47, -.02, .62 + .02 * a), (.05 * a, 0), .16 * a, .08); yield 'anda', f
+    for f in range(6): q = [.5, 1, 1, 1, 1, 1][f]; guardia(BASE @ T(.02 * ol(f, 3), 0, -.05 * q), (.5, -.02, .6 + .05 * q), (0, -.06 * q), .1, .12 * q, 1, 1, 1 + (f in (2, 5)), -.05 * q); yield 'cubre', f
+    for f in range(6): q = [-.5, -1, 1, 1, .5, .1][f]; guardia(BASE @ T(.16 * q, 0, .04 * (f == 2)), (.46 + .2 * max(0, q), -.02, .62 + .1 * max(0, -q)), (0, .3 * q), .16 * q, .2 * q, 1, 1, f == 1); yield 'golpe', f
+    for f in range(6): q = [.2, .7, 1.15, 1.45, 1.5, 1.5][f]; guardia(BASE @ T(-.12 * f, 0, .12) @ G(0, -q, 0), (.3, 0, .6), ojos=0, conE=0, inc=0); paves(BASE @ T(.5, -.05, [.62, .58, .45, .3, .1, .1][f]) @ G(0, [.1, .4, .8, 1.2, 1.5, 1.52][f], .2)); yield 'muere', f
+def mortero(M, ang=0, luz=0, rueda=0, humo=0):
+    for s in (-1, 1):
+        R_ = M @ T(0, s * .3, .2) @ G(0, rueda, 0); pon(CIL, R_ @ G(math.pi / 2, 0, 0) @ S(.21, .21, .07), 'madera', 40); [palo(R_, (-.17 * math.cos(a), 0, -.17 * sen(a)), (.17 * math.cos(a), 0, .17 * sen(a)), .03, 'bronce', 41) for a in (0, 1.57)]; esf(R_, (0, s * .04, 0), .06, 'brillo', 41)
+    cubo(M, (-.05, 0, .22), (.42, .4, .12), 'madera', 42); K = M @ T(0, 0, .34) @ G(0, .75 - ang, 0); esf(K, (0, 0, -.02), (.25, .25, .23), 'bronce', 43); pon(CIL, K @ T(0, 0, .2) @ S(.21, .21, .36), 'bronce', 43); pon(CIL, K @ T(0, 0, .4) @ S(.27, .27, .1), 'brillo', 44); pon(CIL, K @ T(0, 0, .455) @ S(.17, .17, .02), 'brasa' if luz else 'negro', 45); pon(CIL, K @ T(0, 0, .1) @ S(.23, .23, .05), 'brillo', 44)
+    if humo: [esf(K, (.09 * sen(i * 2.1), .1 * math.cos(i * 1.7), .55 + .13 * i), .17 - .02 * i, ['vAmbar', 'roquete', 'fantasma', 'roquete'][i], 46) for i in range(1 + humo)]
+def artillero(M, paso=0, inc=.1, m1=(.36, .2, .52), m2=(.36, -.2, .52), ojos=1, cab=0, boca=0, bg=1):
+    piernas(M, paso, 'roquete', 'negro'); C = M @ T(0, 0, .4) @ G(0, inc, 0) @ T(0, 0, -.4); tropa(C); palo(C, (.2, .2, .82), (.16, -.24, .5), .05, 'roquete', 8); esf(C, (0, 0, .82), (.2, .23, .07), 'vAzul', 9)
+    H_ = C @ T(.04, 0, 1.06) @ G(0, cab - inc, 0); cara(H_, ojos, bg, boca)
+    pon(CIL, H_ @ T(-.01, 0, .17) @ S(.29, .3, .12), 'vAzul', 17); [esf(H_, (.02, s * .22, .24), (.17, .25, .16), 'vAzul', 18) for s in (-1, 1)]; [palo(H_, (.17, s * .08, .2), (.12, s * .42, .3), .035, 'brillo', 19) for s in (-1, 1)]; esf(H_, (.2, 0, .27), (.05, .07, .07), 'vRojo', 20)
+    brazo(C, 1, m1, 'vRojo'); brazo(C, -1, m2, 'vRojo')
+def ANIM_artillero():
+    N = lambda x=0, **k: mortero(BASE @ T(.42 + x, 0, 0), **k); A_ = lambda x=0, z=0, **k: artillero(BASE @ T(-.34 + x, 0, z), **k)
+    for f in range(6): b = ol(f, 6); N(); A_(0, .01 * b, ojos=f != 4, bg=1 + .5 * b, m2=(.12, -.34, .4)); yield 'quieto', f
+    for f in range(6): a = ol(f, 6); N(rueda=f * .52); A_(.05, .04 * abs(a), paso=.17 * a, inc=.26, bg=1 + a); yield 'anda', f
+    for f in range(4): q = [.3, .7, 1, 1][f]; N(ang=.5 * q, luz=f % 2); A_(-.04, 0, inc=.1 - .2 * q, m1=(.4, .16, .62 + .1 * q), m2=(.05, -.3, .5 + .85 * q), ojos=1.2, bg=1.5, cab=-.1 * q); yield 'prepara', f
+    for f in range(4): q = [1, .7, .3, 0][f]; N(-.12 * q, ang=.5 - .1 * f, luz=f < 2, humo=[1, 3, 2, 0][f]); A_(-.12 * q, 0, inc=-.12 * q, m1=(.1, .3, 1.06), m2=(.1, -.3, 1.06), ojos=.1 if f < 2 else 1, boca=f < 2, bg=2 * q); yield 'golpe', f
+    for f in range(6):
+        q = [.3, .8, 1.2, 1.45, 1.52, 1.52][f]; artillero(BASE @ T(-.34 - .06 * f, 0, .1) @ G(0, -q, 0), inc=0, m1=(.3, .4, .7), m2=(.3, -.4, .7), ojos=0, bg=0); t = min(1, f / 3); mortero(BASE @ T(.46 + .05 * f, 0, .22 * t) @ G(1.35 * t, 0, .2 * t), rueda=f); yield 'muere', f
+def clarin(M, luz=0):  # corneta de bronce con su banderín
+    palo(M, (-.02, 0, 0), (.5, 0, .04), .04, 'brillo', 40); palo(M, (.44, 0, .035), (.66, 0, .055), .09, 'brillo', 41); pon(CONO, M @ T(.58, 0, .05) @ G(0, -math.pi / 2, 0) @ S(.2, .2, .26), 'brillo', 41); esf(M, (.7, 0, .06), (.03, .13, .13), 'vClaro' if luz else 'bronce', 42)
+    cubo(M, (.26, 0, -.15), (.26, .03, .24), 'vAzul', 43); cubo(M, (.26, .0, -.04), (.28, .05, .04), 'brillo', 44)
+def corneta(M, paso=0, inc=.03, clar=(.3, .02, .98), ang=0, m2=(.1, -.34, .46), ojos=1, cab=0, sopla=0, luz=0, conC=1, susto=0):
+    piernas(M, paso, 'roquete', 'negro', .11); C = M @ T(0, 0, .4) @ G(0, inc, 0) @ T(0, 0, -.4) ; tropa(C); [palo(C, (.25, s * .14, .78), (.25, -s * .14, .52), .035, 'roquete', 8) for s in (-1, 1)]; [esf(C, (0, s * .3, .82), (.12, .11, .06), 'brillo', 9) for s in (-1, 1)]
+    H_ = C @ T(.02, 0, 1.06) @ G(0, cab - inc, 0); cara(H_, ojos, 0, susto); [esf(H_, (.2, s * .2, -.08), .07 + .06 * sopla, 'cutis' if not sopla else 'vRojo', 12) for s in (-1, 1)]
+    pon(CIL, H_ @ T(-.02, 0, .33) @ S(.25, .26, .38), 'vRojo', 17); pon(CIL, H_ @ T(-.02, 0, .52) @ S(.29, .3, .06), 'negro', 18); pon(CIL, H_ @ T(-.01, 0, .18) @ S(.28, .29, .07), 'brillo', 18); esf(H_, (.22, 0, .36), (.05, .09, .1), 'brillo', 19); [esf(H_, (.14 - .03 * i, 0, .62 + .1 * i), .08 - .01 * i, 'vAmbar', 20) for i in range(3)]
+    if conC: clarin(C @ T(*clar) @ G(0, -inc - ang, 0), luz); brazo(C, 1, (clar[0] + .12, .08, clar[2] - .05), 'vRojo', 'roquete')
+    else: brazo(C, 1, (.2, .34, .5), 'vRojo', 'roquete')
+    brazo(C, -1, m2, 'vRojo', 'roquete')
+def ANIM_corneta():
+    for f in range(6): b = ol(f, 6); corneta(BASE @ S(1, 1, 1 + .014 * b), clar=(.12, .3, .5), ang=-.2, ojos=f != 4); yield 'quieto', f
+    for f in range(6): a = ol(f, 6); corneta(BASE @ T(0, 0, .06 * abs(a)) @ G(.05 * a, 0, 0), .19 * a, .1, (.12, .3, .52 + .03 * a), -.2, (.1 - .14 * a, -.34, .48)); yield 'anda', f
+    for f in range(6): q = [.5, .9, 1, 1, 1, .6][f]; w = f in (2, 3, 4); corneta(BASE @ T(.03 * (-1) ** f * w, 0, .05 * w), 0, -.14 * q, (.28, .0, 1.0), .28 * q, (.05, -.4, .62 + .1 * q), .1 if w else 1.1, -.06 * q, q * w, f % 2 and w); yield 'toca', f
+    for f in range(5): q = [.5, 1, 1, 1, 1][f]; corneta(BASE @ T(-.05 * q + .02 * (-1) ** f, 0, -.03), .05 * (-1) ** f, -.08, (.2, .08, .56), .9, (.24, -.16, .62), 1.35, .1, susto=1.2); yield 'susto', f
+    for f in range(6):
+        q = [.3, .8, 1.2, 1.45, 1.52, 1.52][f]; corneta(BASE @ T(-.1 * f, 0, .1) @ G(0, -q, 0), .1, 0, ojos=0, conC=0, m2=(.35, -.4, .7), susto=f < 3); clarin(BASE @ T(.3 + .04 * f, .3, max(.13, 1.0 + .2 * f - .16 * f * f)) @ G(1.3 * min(1, f / 3), .8 * f if f < 3 else .1, .5)); yield 'muere', f
+# ---------- las cosas del cuartel, para las salas de la Fortaleza (de frente) ----------
+def ANIM_cuartel():
+    M = BASE
+    for s in (-1, 1): palo(M, (-.1, s * .5, 0), (0, s * .2, 1.0), .06, 'madera', 1)
+    palo(M, (-.4, 0, 0), (-.05, 0, 1.1), .06, 'madera', 2)
+    for r, m, g in ((.72, 'mortaja', 4), (.58, 'vRojo', 5), (.42, 'roquete', 6), (.26, 'vRojo', 7), (.1, 'brillo', 8)): pon(CIL, M @ T(.06 + .03 * g / 4, 0, .98) @ G(0, math.pi / 2 - .12, 0) @ S(r, r, .1), m, g)
+    for y, z, a in ((-.2, 1.2, .3), (.3, .78, -.2)): palo(M, (.12, y, z), (.62, y + a * .5, z + .12), .035, 'hueso', 9); [palo(M, (.52, y + a * .4, z + .1), (.7, y + a * .55 + q, z + .2), .04, 'vAzul', 10) for q in (-.06, .06)]
+    yield 'diana', 0
+    for s in (-1, 1): cubo(M, (0, s * .92, .5), (.14, .13, 1.0), 'madera', 1); esf(M, (0, s * .92, 1.05), .1, 'brillo', 2)
+    for z in (.28, .8): cubo(M, (0, 0, z), (.1, 1.8, .12), 'madera', 3)
+    for i, y in enumerate((-.6, -.2, .2, .6)):
+        palo(M, (.2, y, .04), (.1, y, 1.05), .05, 'acero' if i % 2 else 'sombrero', 5 + i)
+        if i % 2: palo(M, (.1, y, 1.0), (.08, y, 1.42), .1, 'acero', 10 + i, CONO); cubo(M, (.16, y, .42), (.08, .28, .07), 'brillo', 14)
+        else: palo(M, (.1, y, 1.05), (.08, y, 1.4), .11, 'acero', 10 + i, CONO); esf(M, (.12, y, 1.0), (.08, .13, .06), 'vRojo', 15)
+    yield 'armero', 0
+    for n, z, x in ((3, .2, .12), (2, .5, .02), (1, .8, -.08)): [esf(M, (x, (i - (n - 1) / 2) * .42, z), .215, 'plomo', 1 + n * 4 + i) for i in range(n)]
+    yield 'balas', 0
+    palo(M, (0, 0, 0), (0, 0, 2.0), .055, 'madera', 1); esf(M, (0, 0, 2.02), .1, 'brillo', 2); esf(M, (0, 0, .05), (.3, .3, .09), 'piedra', 3); palo(M, (.02, -.46, 1.78), (.02, .46, 1.78), .05, 'brillo', 4)
+    pon(placa([(-.4, 1.74), (.4, 1.74), (.4, .72), (.2, .52), (0, .72), (-.2, .52), (-.4, .72)], .04, .09), M, 'vRojo', 5)
+    for z in (1.02, 1.3): [palo(M, (.13, s * .24, z + .16), (.13, 0, z), .05, 'brillo', 6) for s in (-1, 1)]
+    yield 'pendon', 0
+    esf(M, (0, 0, .5), .34, 'plomo', 1); yield 'balin', 0
 for n, f in globals()['ANIM_' + QUIEN]():
     if os.environ.get('SOLO') and n not in os.environ['SOLO'].split(','):
         for o, *_ in obs: bpy.data.objects.remove(o)
