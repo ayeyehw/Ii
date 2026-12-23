@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MASCOTAS, MASCOTA, esMascota, mascotaValida, nuevaMascota, seguir, cuadroMascota, CERCA, LEJOS} from '../lib/plaza-mascotas.mjs';
+import {DE_REGALO, limpiarMascs, siguienteMasc, MASCOTAS, MASCOTA, esMascota, mascotaValida, nuevaMascota, seguir, cuadroMascota, CERCA, LEJOS} from '../lib/plaza-mascotas.mjs';
 import {_p} from '../public/jornada/plaza-mascotas.js';
 
 test('las once mascotas de regalo, sin las de la plaza, y cada una con su nombre y su frase', () => {
-  assert.equal(MASCOTAS.length, 11);
+  assert.equal(DE_REGALO.length, 11); assert.equal(MASCOTAS.length, 12);
   for (const k of ['gato', 'gatoGris', 'perro', 'pajaro']) assert.equal(esMascota(k), false, k);
   for (const m of MASCOTAS) { assert.ok(m.nombre && m.frase, m.id); assert.ok(_p.PIE[m.id], 'sin pie: ' + m.id); }
   assert.equal(mascotaValida('shiba'), 'shiba');
@@ -40,7 +40,7 @@ test('la adopción: cada mascota tiene su carácter y su dato', () => {
 test('el claro de adopción se carga sin DOM y cada mascota tiene su sitio dentro del dibujo', async () => {
   const {_p2} = await import('../public/jornada/plaza-adopcion.js');
   const {SITIO, W, H, FUEGO} = _p2;
-  assert.deepEqual(Object.keys(SITIO).sort(), MASCOTAS.map((m) => m.id).sort());
+  assert.deepEqual(Object.keys(SITIO).sort(), DE_REGALO.map((m) => m.id).sort());
   const pies = Object.entries(SITIO);
   for (const [id, s] of pies) {
     assert.ok(s.x >= 10 && s.x <= W - 10 && s.y >= 30 && s.y <= H, id);

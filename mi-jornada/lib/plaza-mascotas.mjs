@@ -40,8 +40,13 @@ export const MASCOTAS = [
   {id: 'parca', nombre: 'Parca', frase: 'Es chiquita. Por ahora.', n: 8,
     caracter: 'Chiquita. Puntual. Muy puntual.',
     dato: 'Te tiene anotado en una libreta. Dice que es para tu cumpleaños.'},
+  // premio: no sale en la adopción, la suelta un jefe (plaza-trofeos.mjs)
+  {id: 'huesito', nombre: 'Huesito', frase: 'Entierra huesos. A veces los suyos.', n: 8, premio: true,
+    caracter: 'Fiel. Suena a maraca cuando corre.',
+    dato: 'Era del Rey Huesardo. Se fue contigo sin mirar atrás.'},
 ];
 export const MASCOTA = Object.fromEntries(MASCOTAS.map((m, i) => [m.id, {...m, i}]));
+export const DE_REGALO = MASCOTAS.filter((m) => !m.premio); // las de la ventana de adopción
 export const esMascota = (id) => typeof id === 'string' && Object.hasOwn(MASCOTA, id);
 // Lo que guarda el perfil: el id si es válido, si no nada (null = todavía no eligió y le toca la ventana).
 export const mascotaValida = (id) => (esMascota(id) ? id : null);
@@ -52,6 +57,18 @@ export function limpiarMasc(x) {
   const id = mascotaValida(x && typeof x === 'object' ? x.id : null); if (!id) return null;
   const t = String(x.nombre ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, ' ').replace(/\s+/g, ' ').trim();
   return {id, nombre: [...t].slice(0, NOMBRE_MAX).join('').trim() || MASCOTA[id].nombre};
+}
+
+// Las que tienes además de la que te acompaña: una de cada especie, sin repetir la que va contigo.
+export function limpiarMascs(l, masc = null) {
+  const v = new Set(masc ? [masc.id] : []);
+  return (Array.isArray(l) ? l : []).map(limpiarMasc).filter((m) => m && !v.has(m.id) && v.add(m.id));
+}
+// El botón de la mascota da la vuelta por todas y termina en casa: la que sigue, o null = guardarla.
+export function siguienteMasc(masc, mascs, enCasa) {
+  const l = [masc, ...(mascs || [])].filter(Boolean).sort((a, b) => MASCOTA[a.id].i - MASCOTA[b.id].i);
+  if (enCasa) return l[0] || null;
+  return l[l.findIndex((m) => m.id === masc?.id) + 1] || null;
 }
 
 // Cómo sigue a su dueño. Se queda a unos pasos detrás; si se aleja, corre más; si queda muy lejos (un portal, otro

@@ -2,8 +2,8 @@
 // once mascotas. Eliges una (tocándola en el claro o en su botón), le pones nombre y la sellas.
 // El claro se dibuja en un lienzo chico (334×187) y se agranda sin suavizar; el panel es HTML (plaza-adopcion.css).
 // Arte de prototipo: el jardín y la fogata salen de las hojas de CrossCode que el grupo pasó.
-import {MASCOTAS, MASCOTA} from './plaza-mascotas.mjs?v=2';
-import {_p} from './plaza-mascotas.js?v=6';
+import {DE_REGALO as MASCOTAS, MASCOTA} from './plaza-mascotas.mjs?v=4';
+import {_p} from './plaza-mascotas.js?v=8';
 
 const W = 334, H = 187, CEL = _p.C, PIE = _p.PIE;
 // Dónde vive cada una (los pies) y qué hace mientras nadie la elige. Todas alrededor de la fogata o de algo del claro.
@@ -62,7 +62,7 @@ const HTML = `
 
 const cargar = (src) => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 let hojas = null;
-const traerHojas = () => (hojas ??= Promise.all([cargar('./plaza/adopcion-jardin.png?v=1'), cargar('./plaza/adopcion-fuego.png?v=1'), cargar('./plaza/mascotas.png?v=1')]));
+const traerHojas = () => (hojas ??= Promise.all([cargar('./plaza/adopcion-jardin.png?v=1'), cargar('./plaza/adopcion-fuego.png?v=1'), cargar('./plaza/mascotas.png?v=2')]));
 function ponerEstilo() {
   if (document.getElementById('adopcionCss')) return;
   const l = document.createElement('link'); l.id = 'adopcionCss'; l.rel = 'stylesheet'; l.href = './plaza-adopcion.css?v=1'; document.head.append(l);

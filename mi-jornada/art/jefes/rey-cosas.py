@@ -16,7 +16,7 @@ if sys.argv[1] == 'bajar':
     W, H = 80, 72; m = Image.open(O + '/plaza/mascotas.png').convert('RGBA'); F = 33; p = Image.new('RGBA', (320, 40 * (F + 3))); p.paste(m.crop((0, 0, 320, 40 * F)), (0, 0))
     for j, a in enumerate(('perro_espalda', 'perro_lado', 'perro_frente')): [p.paste(bajar(f'{D}/{a}{f}').crop((20, 19, 60, 59)), (f * 40, (F + j) * 40)) for f in range(8)]
     p.save(O + '/plaza/mascotas.png', optimize=True); sys.exit()
-if os.environ.get('SOLO') in ('mano', 'perro'): os.environ['CHICO'] = '1'  # las manos y el perrito van a la escala de quien juega; tumba y trono, a la del Rey
+if os.environ.get('SOLO') in ('mano', 'perro', 'icono'): os.environ['CHICO'] = '11.4' if os.environ['SOLO'] == 'icono' else '18.5'  # las manos y el perrito van a la escala de quien juega; tumba y trono, a la del Rey
 t = open(ME + '/jefes.py').read(); exec(t[:t.index('def todo():')].replace('os.path.abspath(__file__)', repr(ME + '/jefes.py')))
 FR = G(0, 0, -math.pi / 2)  # de frente a la cámara (el modelo mira a +x)
 R2 = random.Random(9)
@@ -119,6 +119,7 @@ def c_perro():
         for f in range(8): k = f % 4; (perro(G(0, 0, y), ol(k, 4), 0, .1 * ol(k, 4), ol(k, 2, .8), .5, .2 if k == 3 else 1) if f < 4 else perro(G(0, 0, y) @ T(0, 0, .05 * (k % 2)), ol(k, 4), ol(k, 4, .4), .05 * ol(k, 4), ol(k, 4), .8)); yield 'perro_' + n, f
 def cosas_rey():
     for c in (c_mano, c_tumba, c_trono, c_perro): yield from c()
+    trono(G(0, 0, -.95), con=0); yield 'icono', 0  # el mueble, para la mochila de la casa (29 px)
 for n, f in cosas_rey():
     l = os.environ.get('SOLO', '').split(',')
     if l != [''] and n not in l and n.split('_')[0] not in l: [bpy.data.objects.remove(o) for o, *_ in obs]; obs.clear(); continue

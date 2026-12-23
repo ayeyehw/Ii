@@ -1,0 +1,43 @@
+// Lo que sueltan los jefes: el primero seguro, después con suerte, sin repetir, y cada cosa queda en su lugar.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {TROFEOS, PROB_TROFEO, sueltaJefe, limpiarTrofeos} from '../lib/plaza-trofeos.mjs';
+import {createRoom, join, handle, cleanProfile} from '../lib/plaza-core.mjs';
+import {minPiso, ARMA_INICIAL, armasPosibles} from '../lib/plaza-descenso.mjs';
+import {limpiarMascs, siguienteMasc, esMascota} from '../lib/plaza-mascotas.mjs';
+import {TEMPLATES} from '../lib/plaza-catalog.mjs';
+import {readFileSync} from 'node:fs';
+
+test('la primera vez suelta sí o sí; después con suerte y nunca repite', () => {
+  for (let i = 0; i < 30; i++) assert.ok(sueltaJefe('cripta', [], () => true));
+  assert.equal(sueltaJefe('cripta', [], () => false, () => 0).tipo, 'mascota', 'con la mochila llena sale el perrito');
+  assert.equal(sueltaJefe('cripta', ['huesito'], () => true, () => PROB_TROFEO), null); assert.notEqual(sueltaJefe('cripta', ['huesito'], () => true, () => 0).id, 'huesito');
+  assert.equal(sueltaJefe('cripta', TROFEOS.cripta.map((t) => t.id), () => true, () => 0), null); assert.equal(sueltaJefe('nada', [], () => true), null);
+  assert.deepEqual(limpiarTrofeos(['huesito', 'huesito', 'x', 3]), ['huesito']); assert.deepEqual(limpiarTrofeos(null), []);
+});
+test('cada trofeo existe, tiene dibujo y no se consigue por otro lado', () => {
+  const obj = JSON.parse(readFileSync(new URL('../public/jornada/plaza/objetos.json', import.meta.url)));
+  for (const t of Object.values(TROFEOS).flat()) if (t.tipo === 'mascota') assert.ok(esMascota(t.id)); else { assert.ok(TEMPLATES[t.id], t.id); if (t.tipo === 'arma') assert.ok(obj[TEMPLATES[t.id].icon], t.id); else assert.equal(TEMPLATES[t.id].costo, 0); }
+  for (let s = 1; s < 60; s++) assert.ok(!armasPosibles(s, 16, true).has('corona_huesardo'));
+});
+function mata(r, owner, c, t0) { // baja la primera etapa y bota al Rey
+  let t = t0; const T = (ms) => (t += ms), f = () => r.profiles.get(owner), m = handle(r, c, {t: 'calabozo'}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg;
+  while (f().calRun.piso < 4) handle(r, c, {t: 'calabozoPiso', id: m.id, piso: f().calRun.piso}, T(minPiso(m.seed, f().calRun.piso) + 100));
+  const jefe = {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, a = handle(r, c, jefe, T(minPiso(m.seed, 4) + 100)).find((o) => o.msg?.t === 'calabozoPremio').msg, b = handle(r, c, jefe, T(100)).find((o) => o.msg?.t === 'calabozoPremio').msg;
+  return {a, b, f, T};
+}
+test('al botar al Rey queda guardado una sola vez, y sobrevive a guardar y cargar', () => {
+  const r = createRoom(), t0 = Date.UTC(2026, 11, 9, 15, 30); join(r, 'c1', {owner: 'ana', name: 'Ana', look: null, admin: false}, t0); if (r.jefe) { r.jefe.muerto = 1; r.jefe.hp = 0; }
+  const {a, b, f} = mata(r, 'ana', 'c1', t0); assert.ok(a.suelta); assert.equal(b.suelta, undefined, 'repetido no suelta de nuevo'); assert.deepEqual(f().trof, [a.suelta.id]);
+  if (a.suelta.tipo === 'mascota') assert.equal(f().mascs[0].id, 'huesito'); else assert.ok([...r.ledger.get('ana').values()].some((i) => i.tpl === a.suelta.id));
+  const q = cleanProfile(JSON.parse(JSON.stringify(f()))); assert.deepEqual(q.trof, f().trof); assert.deepEqual(q.mascs, f().mascs || []);
+});
+test('el perrito no se adopta por la ventana, y las mascotas se turnan', () => {
+  const r = createRoom(), t = Date.UTC(2026, 11, 9, 15, 30); join(r, 'c1', {owner: 'ana', name: 'Ana', look: null, admin: false}, t); const f = r.profiles.get('ana');
+  handle(r, 'c1', {t: 'mascota', id: 'huesito', nombre: 'X'}, t + 1000); assert.equal(f.masc, null);
+  handle(r, 'c1', {t: 'mascota', id: 'lobo', nombre: 'Sombra'}, t + 2000); handle(r, 'c1', {t: 'mascCambia', id: 'huesito'}, t + 3000); assert.equal(f.masc.id, 'lobo', 'no la tiene');
+  f.mascs = limpiarMascs([{id: 'huesito'}, {id: 'huesito'}, {id: 'lobo'}, {id: 'nada'}], f.masc); assert.equal(f.mascs.length, 1);
+  const da = () => siguienteMasc(f.masc, f.mascs, f.mascCasa); assert.equal(da().id, 'huesito');
+  handle(r, 'c1', {t: 'mascCambia', id: 'huesito'}, t + 5000); assert.equal(f.masc.id, 'huesito'); assert.deepEqual(f.mascs, [{id: 'lobo', nombre: 'Sombra'}]);
+  assert.equal(da(), null); handle(r, 'c1', {t: 'mascCasa', on: true}, t + 7000); assert.equal(da().id, 'lobo');
+  handle(r, 'c1', {t: 'mascCambia', id: 'lobo'}, t + 9000); assert.equal(f.masc.nombre, 'Sombra'); assert.equal(f.mascCasa, false);
+});

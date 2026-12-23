@@ -640,6 +640,25 @@ export function alfombraPaja() {
 
 // ---------------------------------------------------------------- comunes
 // Alfombra: plano en el piso con la textura recortada en pixeles (el borde sigue la grilla del mundo).
+// ---- Trono de huesos (1 x 1): el del Rey Huesardo, ya quieto. Patas de araña dobladas, respaldo de huesos largos y su calavera.
+export function tronoHuesos() {
+  const M = new Modelo(), hueso = mat({color: '#efe5c8', roughness: 0.8}), sombra = mat({color: '#cbbd9a', roughness: 0.85}), negro = mat({color: '#2a1c3a', roughness: 1}), tela = mat({color: '#c0304c', roughness: 0.9}), oro = mat({color: '#ffc53d', roughness: 0.45, metalness: 0.2});
+  const palo = (a, b, r, m = hueso, nudo = 1.5, r2 = r) => { // un hueso de a hasta b, con sus dos cabezas
+    const p = V(...a), q = V(...b), d = q.clone().sub(p), g = new THREE.CylinderGeometry(r2, r, d.length(), 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); const c = p.clone().add(q).multiplyScalar(0.5);
+    M.pon(g.translate(c.x, c.y, c.z), m); if (nudo) for (const e of [p, q]) for (const s of [-1, 1]) M.pon(esfera([r * nudo, r * nudo, r * nudo], [e.x + s * r * 0.8, e.y, e.z], 8, 6), m);
+  };
+  const calavera = (x, y, z, r) => { M.pon(esfera([r, r * 0.92, r], [x, y, z], 14, 10), hueso); M.pon(caja(r * 1.2, r * 0.6, r, r * 0.2, [x, y - r * 1.15, z + r * 0.25]), hueso); for (const s of [-1, 1]) M.pon(esfera([r * 0.28, r * 0.32, r * 0.16], [x + s * r * 0.42, y - r * 0.05, z + r * 0.9], 8, 6), negro); };
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { palo([sx * 0.13, 0.17, sz * 0.12], [sx * 0.255, 0.27, sz * 0.2], 0.022); palo([sx * 0.255, 0.27, sz * 0.2], [sx * 0.285, 0.004, sz * 0.245], 0.022, hueso, 0, 0.008); }
+  M.pon(caja(0.38, 0.05, 0.36, 0.02, [0, 0.15, 0.01]), negro); for (const z of [-0.14, 0.02, 0.18]) palo([-0.18, 0.18, z], [0.18, 0.18, z], 0.028, z ? hueso : sombra);
+  M.pon(caja(0.33, 0.055, 0.31, 0.026, [0, 0.2, 0.02]), tela);
+  M.pon(caja(0.34, 0.42, 0.02, 0.008, [0, 0.24, -0.185]), negro);
+  for (const [x, h, dx] of [[-0.17, 0.76, -0.05], [-0.09, 0.84, -0.02], [0, 0.88, 0], [0.09, 0.84, 0.02], [0.17, 0.76, 0.05]]) palo([x, 0.2, -0.17], [x + dx, h - 0.06, -0.2], 0.024);
+  palo([-0.2, 0.46, -0.155], [0.2, 0.46, -0.155], 0.02, sombra);
+  for (const s of [-1, 1]) { palo([s * 0.2, 0.36, -0.15], [s * 0.2, 0.36, 0.16], 0.024); palo([s * 0.19, 0.2, 0.14], [s * 0.2, 0.34, 0.15], 0.02, sombra); calavera(s * 0.2, 0.4, 0.17, 0.05); }
+  calavera(0, 0.72, -0.13, 0.085); for (const x of [-0.05, 0, 0.05]) M.pon(cono(0.02, x ? 0.06 : 0.08, 6).translate(x, 0.79, -0.13), oro); M.pon(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 14).translate(0, 0.79, -0.13), oro);
+  M.fin();
+  return {grupo: M.grupo, alto: 0.88, medidas: {asiento: 0.255, respaldo: 0.88}, asientos: [V(0, 0.255, 0.05)]};
+}
 function alfombra(px, k = 1.1) {
   const m = mat({map: tex(px, {repite: false}), normalMap: relieve(px, k, false), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4});
   // las de 2 x 2 casillas dejan 1 cm de aire por lado (35 pixeles pasaban 3 mm: se aprietan sin que se note)
@@ -685,6 +704,7 @@ export const CATALOGO = {
   lampara_gallina: {nombre: 'Lámpara gallina', fp: [1, 1], escala: 0.8, crear: lamparaGallina},
   mesa_granero: {nombre: 'Mesa de granero', fp: [2, 1], superficie: {lado: 0.46}, crear: mesaGranero},
   alfombra_paja: {nombre: 'Alfombra de paja', fp: [2, 2], crear: alfombraPaja},
+  trono_huesos: {nombre: 'Trono de huesos', fp: [1, 1], crear: tronoHuesos},
 };
 
 // ---------------------------------------------------------------- básicos modelados en Blender

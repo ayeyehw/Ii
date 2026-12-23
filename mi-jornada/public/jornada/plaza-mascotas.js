@@ -1,7 +1,7 @@
 // Mascotas de regalo en el navegador: la hoja de cuadros y cómo se dibuja cada una detrás de su dueño. Para elegir
 // la tuya (una sola vez) se abre la adopción, el claro de noche de plaza-adopcion.js. Las reglas (lista, seguir,
 // qué cuadro toca) están en plaza-mascotas.mjs.
-import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana} from './plaza-mascotas.mjs?v=3';
+import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana, siguienteMasc} from './plaza-mascotas.mjs?v=4';
 
 const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota abajo al centro
 // Afuera van un poco más chicas que en la adopción (unos 3/4), pero sin reducir el arte: el lienzo ya está ampliado
@@ -9,11 +9,11 @@ const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota a
 // pantalla. Así no se pierde ningún pixel ni se deforma, aunque el zoom cambie.
 const TAM = 0.75;
 export const escalaMascota = (zoom) => Math.max(1, Math.round(TAM * zoom)) / zoom;
-const PIE = {zorro: 39, zorroOscuro: 38, lagartija: 39, lobo: 40, pinguino: 40, robotcito: 40, orbe: 36, paraguas: 39, pajaroRojo: 34, shiba: 39, parca: 37};
+const PIE = {zorro: 39, zorroOscuro: 38, lagartija: 39, lobo: 40, pinguino: 40, robotcito: 40, orbe: 36, paraguas: 39, pajaroRojo: 34, shiba: 39, parca: 37, huesito: 39};
 let hoja = null;
 export function cargar() {
   if (hoja !== null || typeof Image === 'undefined') return;
-  hoja = false; const i = new Image(); i.onload = () => { hoja = i; }; i.src = './plaza/mascotas.png?v=1';
+  hoja = false; const i = new Image(); i.onload = () => { hoja = i; }; i.src = './plaza/mascotas.png?v=2';
 }
 
 export function dibujar(ctx, m, t) {
@@ -72,7 +72,7 @@ export function ponerMascotas(lista, jugadores, ctx, t) {
 // Mientras no elijas, vuelve a salir la próxima vez que entres (plaza.js lo decide).
 export function abrirRegalo(elegir, opciones) {
   if (typeof document === 'undefined') return Promise.resolve();
-  return import('./plaza-adopcion.js?v=5').then((m) => m.abrirAdopcion(elegir, opciones));
+  return import('./plaza-adopcion.js?v=6').then((m) => m.abrirAdopcion(elegir, opciones));
 }
 
 // ---------- guardarla y sacarla ----------
@@ -119,11 +119,11 @@ export const dichoCasa = (masc, enCasa) => { const l = DICHOS[enCasa ? 'casa' : 
 // btn: el botón del HUD. Devuelve poner(masc, enCasa) para mostrarlo con la mascota que toca (o esconderlo sin mascota).
 export function botonMascota(btn, alTocar) {
   const cv = document.createElement('canvas'); cv.width = cv.height = RET; btn.replaceChildren(cv);
-  let masc = null, enCasa = false, reloj = 0;
+  let masc = null, mascs = [], enCasa = false, reloj = 0;
   const pintar = () => pintarRetrato(cv, masc, enCasa, performance.now());
-  btn.onclick = () => { if (masc) alTocar(!enCasa); };
-  return function poner(m, casa) {
-    masc = m || null; enCasa = !!casa; btn.hidden = !masc; btn.classList.toggle('en-casa', enCasa);
+  btn.onclick = () => { if (masc) alTocar(siguienteMasc(masc, mascs, enCasa)); }; // da la vuelta por las tuyas y termina en casa
+  return function poner(m, casa, otras = []) {
+    masc = m || null; mascs = otras; enCasa = !!casa; btn.hidden = !masc; btn.classList.toggle('en-casa', enCasa);
     if (masc) { cargar(); btn.setAttribute('aria-label', (enCasa ? 'Sacar a ' : 'Guardar a ') + masc.nombre); }
     clearInterval(reloj); reloj = masc ? setInterval(pintar, 110) : 0; pintar();
   };

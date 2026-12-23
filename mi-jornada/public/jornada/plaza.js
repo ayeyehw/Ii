@@ -38,7 +38,7 @@ import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-pod
 import * as TZ from './plaza-tierras.js?v=53';
 import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
-import * as MASC from './plaza-mascotas.js?v=7';
+import * as MASC from './plaza-mascotas.js?v=8';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -179,7 +179,7 @@ function onMsg(m) {
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       { const antes = S.mascCasa; S.masc = m.masc || null; S.mascCasa = !!m.mascCasa; if (me) me.masc = S.mascCasa ? null : S.masc;
-        ponerMascBtn?.(S.masc, S.mascCasa); if (S.masc && antes !== undefined && antes !== S.mascCasa) toast(MASC.dichoCasa(S.masc, S.mascCasa), false, '', {icono: MASC.retrato(S.masc)}); }
+        ponerMascBtn?.(S.masc, S.mascCasa, m.mascs); if (S.masc && antes !== undefined && antes !== S.mascCasa) toast(MASC.dichoCasa(S.masc, S.mascCasa), false, '', {icono: MASC.retrato(S.masc)}); }
       quizaAdopcion();
       invMod?.redraw();
       if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
@@ -3527,7 +3527,7 @@ $('espBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); especia
 $('cambiarBtn').onclick = cambiarArma;
 function openChat() { $('chat').hidden = false; $('chatText').focus(); }
 // La mascota: el botoncito con su cara la guarda en casa o la vuelve a sacar (plaza-mascotas.js).
-const ponerMascBtn = MASC.botonMascota($('mascBtn'), (casa) => send({t: 'mascCasa', on: casa}));
+const ponerMascBtn = MASC.botonMascota($('mascBtn'), (m) => send(m ? {t: 'mascCambia', id: m.id} : {t: 'mascCasa', on: true}));
 $('chatBtn').onclick = () => { if ($('chat').hidden) openChat(); else $('chat').hidden = true; };
 $('chat').onsubmit = (e) => { e.preventDefault(); const i = $('chatText'), t = i.value.trim(); if (t) send({t: 'say', text: t}); i.value = ''; i.blur(); $('chat').hidden = true; };
 for (const g of ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse']) { // gestos con íconos pixel
@@ -3553,7 +3553,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=35').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=36').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

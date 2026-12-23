@@ -24,7 +24,8 @@ import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
-import {limpiarMasc} from './plaza-mascotas.mjs';
+import {limpiarMasc, limpiarMascs, MASCOTA} from './plaza-mascotas.mjs';
+import {limpiarTrofeos, sueltaJefe} from './plaza-trofeos.mjs';
 import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, hojaCerca, cercaDeRemache} from './plaza-remache.mjs';
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
@@ -109,6 +110,8 @@ export function cleanProfile(x, seedLook) {
     obel: Array.isArray(p.obel) ? [...new Set(p.obel.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))] : [], // obeliscos de viaje descubiertos
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
+    mascs: limpiarMascs(p.mascs, limpiarMasc(p.masc)), // las otras mascotas que ganaste
+    trof: limpiarTrofeos(p.trof), // lo que ya te soltaron los jefes
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
     picos: herrDe(p).pico, hachas: herrDe(p).hacha, // el nivel del pico y del hacha que forjó Bruni
@@ -174,7 +177,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -258,7 +261,7 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar', 'mascota', 'mascCasa']);
+const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar', 'mascota', 'mascCasa', 'mascCambia']);
 const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -1346,6 +1349,13 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
   if (!esFinal(etapa)) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
   return recordRun(room, p, run, 'hondo', piso, now);
 }
+// Lo que suelta el jefe: el arma y el mueble van a la mochila, la mascota se suma a las tuyas.
+function soltarTrofeo(room, p, f, maz, now) {
+  const s = sueltaJefe(maz, f.trof ||= [], (id) => canAdd(room, p.owner, id)); if (!s) return null;
+  if (s.tipo === 'mascota') { f.mascs ||= []; if (f.masc?.id !== s.id && !f.mascs.some((m) => m.id === s.id)) f.mascs.push(limpiarMasc({id: s.id})); }
+  else { const it = rollItem(s.id, {now, por: p.name, serials: room.serials}); if (!it || !addItem(room, p.owner, it)) return null; }
+  f.trof.push(s.id); return s;
+}
 // Se vuelve a la plaza (o ganó): el arma elegida si la partida pudo dársela; la partida termina.
 function cerrarRun(room, p, f, run, armaPedida, now, slot = 'calRun') {
   const {etapa, piso, pago} = run.cobrado, gano = esFinal(etapa);
@@ -1593,15 +1603,15 @@ export function handle(room, connId, msg, now) {
     case 'calabozoEtapa': { // jefe: sin seguir/arma cobra y guarda; con seguir actualiza lo guardado; con arma vuelve a la plaza
       const slot = lugarRun(msg), run = f[slot];
       if (!run || msg.id !== run.id) return done([]);
-      let rec = [];
-      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); }
+      let rec = [], suelta = null;
+      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); suelta = soltarTrofeo(room, p, f, etapaDe(run.cobrado.piso).maz, now); }
       else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && !esFinal(etapa)) {
         if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
         return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
-      if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
+      if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true, ...(suelta ? {suelta} : {})}}, meMsg(room, p), ...rec]);
       return done([...cerrarRun(room, p, f, run, msg.arma, now, slot), ...rec, ...(msg.g ? dejaGrupo(room, p) : [])]);
     }
     case 'calabozoFin': { // murió: se pagan los pisos limpiados de la etapa en curso y la partida se pierde
@@ -1943,8 +1953,15 @@ export function handle(room, connId, msg, now) {
     }
     case 'mascota': { // la adopción: una sola vez por cuenta
       const m = limpiarMasc(msg);
-      if (f.masc || !m) return done([]);
+      if (f.masc || !m || MASCOTA[m.id].premio) return done([]);
       f.masc = m; p.masc = m;
+      return done([{to: 'map', map: p.map, msg: {t: 'masc', id: p.id, masc: m}}, meMsg(room, p)]);
+    }
+    case 'mascCambia': { // sale otra de tus mascotas y la que iba contigo queda guardada
+      const m = (f.mascs || []).find((q) => q.id === msg.id) || (f.mascCasa && f.masc?.id === msg.id ? f.masc : null);
+      if (!f.masc || !m || slow(p, 'mascCasa', 300, now)) return done([]);
+      if (m !== f.masc) { f.mascs = [...f.mascs.filter((q) => q !== m), f.masc]; f.masc = m; }
+      f.mascCasa = false; p.masc = m;
       return done([{to: 'map', map: p.map, msg: {t: 'masc', id: p.id, masc: m}}, meMsg(room, p)]);
     }
     case 'mascCasa': { // guardar la mascota en casa o volver a sacarla (los demás dejan de verla o la ven volver)

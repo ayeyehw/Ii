@@ -5,7 +5,7 @@ export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, ite
 const SUELO_V = {fragua: 7}; // suelos que cambiaron después (para que no se quede el viejo guardado)
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
-  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=11'), fetch('./plaza/objetos.json?v=11').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
+  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=12'), fetch('./plaza/objetos.json?v=12').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=${SUELO_V[m] || 6}`); }));
 }
 export const frame = (key) => G.A?.frames[key];

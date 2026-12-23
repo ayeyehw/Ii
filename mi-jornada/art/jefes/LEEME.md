@@ -3,3 +3,8 @@ El Rey Huesardo (Cripta), el Cabo Torreón (Fortaleza) y el Chef Tizón (Infiern
 - `jefes.py`: cuerpos, dos fases, retratos y lo que tiran. `python3 jefes.py <rey|torre|chef><1|2|r> lado <carpeta>`; con `SOLO=salto,muere` dibuja solo esas animaciones.
 - `pixelar.py <carpeta> public/jornada/calabozo/jefes`: baja todo a pixel. Cuadros de 80×72, pies en (40, 58), mirando a la derecha.
 - Cómo piensan, qué dicen y cómo se dibujan: `lib/calabozo-jefes.mjs`. Kiki tiene lo suyo en `../catedral/`.
+
+## Rey Huesardo rehecho
+- El Rey usa cuadros más grandes que los demás: 128×116, pies en (64, 92).
+- `rey-cosas.py`: las manos, la tumba, el trono, el perrito (filas 33 a 35 de `plaza/mascotas.png`) y el ícono del trono para la casa. Una pasada por cosa con `SOLO=mano|tumba|trono|perro|icono`; `bajar <carpeta> <salida>` las pasa a pixel.
+- La pelea vive en `lib/calabozo-rey.mjs`; lo que suelta cada jefe, en `lib/plaza-trofeos.mjs`.
