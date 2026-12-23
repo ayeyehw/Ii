@@ -25,6 +25,11 @@ export const BENDICIONES = {
   chispa: {nom: 'Chispa', fam: 'rayo', v: [0.2, 0.3, 0.4], txt: (v) => `${pc(v)} % de que tu golpe salte en chispa a otro enemigo.`},
   halo: {nom: 'Halo', fam: 'fuego', v: [0.6, 0.9, 1.2], txt: (v) => `Un aura te rodea y quema ${coma(v)} por segundo a quien se acerca.`},
   astillas: {nom: 'Esquirlas', fam: 'hueso', v: [2, 3, 4], txt: (v) => `A veces tu golpe suelta ${v} esquirlas de hueso que buscan enemigos.`},
+  // ---- solo espada (cualquiera de su familia) ----
+  tajo: {nom: 'Tajo volador', fam: 'acero', v: [0.5, 0.65, 0.8], txt: (v) => `Espada: el tercer golpe lanza un tajo que cruza la sala (${pc(v)} % de tu golpe).`},
+  estela: {nom: 'Estela ardiente', fam: 'fuego', v: [1, 1.5, 2], txt: (v) => `Espada: tu filo deja fuego en el suelo (${coma(v)} de daño por segundo).`},
+  reflejo: {nom: 'Contraataque', fam: 'rayo', v: [1.5, 2, 2.5], txt: (v) => `Espada: la bala que devuelves busca a un enemigo, pega ×${coma(v)} y salta a otro.`},
+  danza: {nom: 'Danza de sombras', fam: 'sombra', v: [1, 2, 3], txt: (v) => `Espada: al rodar ${v === 1 ? 'sale una espada de sombra que persigue' : `salen ${v} espadas de sombra que persiguen`} enemigos.`},
   // ---- estados ----
   escarcha: {nom: 'Escarcha', fam: 'escarcha', v: [0.12, 0.18, 0.25], txt: (v, n) => `${pc(v)} % de congelar al enemigo${n >= 3 ? '; si muere congelado, estalla y congela a los de al lado' : ''}.`},
   veneno: {nom: 'Ponzoña', fam: 'sombra', v: [0.25, 0.35, 0.45], txt: (v) => `${pc(v)} % de envenenar: pierde vida durante 2 segundos.`},
@@ -59,7 +64,8 @@ export const COMBOS = {
   tempestad: {nom: 'Tempestad de fuego', par: ['brasas', 'tormenta'], txt: 'El rayo deja fuego en el suelo.'},
   lluvia: {nom: 'Lluvia de filos', par: ['rebote', 'eco'], txt: 'El eco también salta a otro enemigo.'},
   sangre: {nom: 'Sangre fría', par: ['sed', 'espinas'], txt: 'Las espinas te curan ¼ de corazón.'},
-  estallido: {nom: 'Nube ardiente', par: ['veneno', ['polvora', 'brasas', 'halo', 'orbita']], txt: 'Tu fuego hace estallar a los envenenados.'},
+  estallido: {nom: 'Nube ardiente', par: ['veneno', ['polvora', 'brasas', 'halo', 'orbita', 'estela']], txt: 'Tu fuego hace estallar a los envenenados.'},
+  medialuna: {nom: 'Media luna de fuego', par: ['tajo', 'estela'], txt: 'El tajo volador enciende a los que cruza y deja fuego al pasar.'},
   anicos: {nom: 'Añicos', par: ['escarcha', 'mazazo'], txt: 'Cada golpe tuyo revienta en trozos a los congelados.'},
   conductor: {nom: 'Hielo vivo', par: ['escarcha', 'chispa'], txt: 'La chispa salta doble y pega más desde un congelado.'},
 };
@@ -82,7 +88,7 @@ const tienePieza = (tengo, x) => (Array.isArray(x) ? x.some((k) => tengo[k]) : !
 export const parDe = (c, tengo) => c.par.map((x) => (Array.isArray(x) ? x.find((k) => tengo[k]) || x[0] : x));
 // ¿Le sirve esta bendición a alguna de las armas que llevas? Rebote no hace nada con espada, ni Desvío con arco.
 const A_TIROS = new Set(['arco', 'tirador', 'baston', 'pistola', 'escopeta', 'fusil', 'trabuco']);
-const SIRVE = {rebote: (f) => A_TIROS.has(f) && f !== 'trabuco', atraviesa: (f) => !['baston', 'trabuco', 'fusil'].includes(f), caraacara: (f) => !A_TIROS.has(f) || f === 'escopeta', desvio: (f) => !A_TIROS.has(f)};
+const espada = (f) => f === 'espada', SIRVE = {tajo: espada, estela: espada, reflejo: espada, danza: espada, rebote: (f) => A_TIROS.has(f) && f !== 'trabuco', atraviesa: (f) => !['baston', 'trabuco', 'fusil'].includes(f), caraacara: (f) => !A_TIROS.has(f) || f === 'escopeta', desvio: (f) => !A_TIROS.has(f)};
 export const sirveBend = (k, fams) => !SIRVE[k] || !fams?.length || fams.some(SIRVE[k]);
 const coma = (v) => String(v).replace('.', ',');
 const pc = (v) => Math.round(v * 100);
@@ -143,7 +149,7 @@ export function fuerzaBend(tengo, lejos = false, critDano = 1.5) {
   if (tengo.brasas) f *= 1 + v('brasas') * 0.08;
   if (tengo.mazazo) f *= (1 + v('mazazo')) / 1.35;
   if (tengo.frenesi) f *= 0.85 / (1 - v('frenesi'));
-  if (!lejos) f *= 1 + v('caraacara') * 0.5;
+  if (!lejos) f *= (1 + v('caraacara') * 0.5) * (1 + v('tajo') * 0.25) * (1 + v('estela') * 0.08) * (1 + v('reflejo') * 0.02) * (1 + v('danza') * 0.05) * (c.includes('medialuna') ? 1.05 : 1);
   f *= lejos ? 1 + v('atraviesa') * 0.1 : 1 + v('atraviesa') * 0.04;
   f *= (1 + v('orbita') * 0.06) * (1 + v('polvora') * 0.12) * (1 + v('chispa') * 0.3) * (1 + v('halo') * 0.05) * (1 + v('astillas') * 0.05);
   f *= (1 + v('verdugo') * 0.6) * (1 + v('veneno') * 0.3) * (1 + v('embestida') * 0.04) * (1 + v('pisoton') * 0.04);

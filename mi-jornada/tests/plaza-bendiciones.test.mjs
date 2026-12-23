@@ -3,9 +3,9 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend, sirveBend, parDe, FAMILIAS, familiasDe, pactosDe, TRANS_N} from '../lib/plaza-bendiciones.mjs';
 const rng = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
-test('bendiciones: hay 44 y tres combinaciones de a pares', () => {
-  assert.equal(Object.keys(BENDICIONES).length, 44);
-  assert.equal(Object.keys(COMBOS).length, 6);
+test('bendiciones: hay 48 y siete combinaciones', () => {
+  assert.equal(Object.keys(BENDICIONES).length, 48);
+  assert.equal(Object.keys(COMBOS).length, 7);
   for (const c of Object.values(COMBOS)) assert.ok(c.par.flat().every((k) => BENDICIONES[k]));
   for (const [k, b] of Object.entries(BENDICIONES)) { assert.equal(b.v.length, BEND_MAX, k); for (let n = 1; n <= 3; n++) assert.ok(b.txt(b.v[n - 1], n).length > 5); }
 });
@@ -87,7 +87,7 @@ test('ofrecer: las raras y los pactos salen menos que las comunes', () => {
   for (let i = 0; i < 4000; i++) for (const k of ofrecerBend(r, {})) n[k] = (n[k] || 0) + 1;
   assert.ok(n.segunda < n.filo * 0.6, `segunda ${n.segunda} filo ${n.filo}`);
   assert.ok(n.alborde < n.filo * 0.8);
-  assert.equal(Object.keys(n).length, 44);
+  assert.equal(Object.keys(n).length, 48);
 });
 
 test('ofrecer: no salen cartas que a tus armas no les hacen nada', () => {
@@ -115,4 +115,14 @@ test('combinaciones: una pieza puede ser cualquiera de una lista', () => {
   const t = {halo: 1};
   assert.equal(cartaBend(t, 'veneno').combo, 'estallido'); assert.equal(tomarBend(t, 'veneno').combo, 'estallido');
   assert.deepEqual(parDe(COMBOS.estallido, t), ['veneno', 'halo']); assert.equal(tomarBend(t, 'brasas').combo, null);
+});
+
+test('las de espada solo salen si llevas una espada, y tajo con estela se combinan', () => {
+  const r = rng(3), E = ['tajo', 'estela', 'reflejo', 'danza'], vistas = new Set();
+  for (let i = 0; i < 800; i++) {
+    for (const k of ofrecerBend(r, {}, {fams: ['martillo', 'arco']})) assert.ok(!E.includes(k), k);
+    for (const k of ofrecerBend(r, {}, {fams: ['arco', 'espada']})) vistas.add(k);
+  }
+  for (const k of E) assert.ok(vistas.has(k), k);
+  assert.equal(cartaBend({tajo: 1}, 'estela').combo, 'medialuna'); assert.equal(cartaBend({veneno: 1}, 'estela').combo, 'estallido');
 });
