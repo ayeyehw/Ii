@@ -42,7 +42,7 @@ def pintaAgua(L, f, mat='rio', orilla='hojarasca', tipo=1, hondo=(5, 13, 26), ta
     e, cid, _, cx, cy = bordes(x, y, red, seed); dh = d + (ruido(x, y, 17, seed + 2) - .5) * 5; t = 3 - sum((dh > h).astype(int) for h in hondo); L.pon(q, mat, alt, tono=np.clip(t, 0, 4))
     L.pon(q & (e < .95) & (d > 3) & (cid > .42) & (t < 3), tono=np.clip(t + 1, 0, 3)); b = f(x, y - talud) <= 0; b2 = f(x, y - talud - 3.2) <= 0
     L.pon(q & b2 & ~b, tono=0 if hondo[0] < 20 else 1)
-    if espuma: L.pon(q & (d < 1.5 + .9 * ruido(x, y, 6, seed + 9)) & ~b2, tono=4)
+    if espuma: r_ = ruido(x, y, 9, seed + 9); L.pon(q & (d < .5 + 1.9 * r_) & (r_ > .3) & ~b2, tono=4)  # la orilla de abajo brilla a tramos
     L.ag[q] = tipo
     if talud: p = q & b; v = np.clip(f(x, y - talud) / talud + 1, 0, 1); L.pon(p, orilla, -1, tono=np.where(f(x, y - 1.7) <= 0, 3 if pasto else 2, np.where((ruido(x * 1.4, y * .5, 4, seed + 4) > .6), 2, 1)))
     return q

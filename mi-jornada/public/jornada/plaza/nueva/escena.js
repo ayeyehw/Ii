@@ -75,7 +75,7 @@ export class Plaza {
       else if (spr[k].f.length > 1 && this.puestos.some((p) => p[0] === k)) f = this.abiertos.has(k) ? 0 : 1;
       if (o.cuadro && k in o.cuadro) f = o.cuadro[k];
       pon(k, x, y, {...op, f});
-if (k === 'reloj') l.at(-1).hora = o.hora;
+      if (k === 'reloj') l.at(-1).hora = o.hora;
     }
     for (const [k, dx, dy, ti] of o.humos || e.humos) for (const c of json.cosas) { if (c[0] !== k) continue; for (let i = 0; i < 3; i++) { const u = (t * .42 + i / 3 + dx * .013) % 1; pon(ti, Math.round(c[1] + dx + u * 9 + Math.sin(u * 6 + i) * 2), Math.round(c[2] + dy - u * 26), {f: Math.min(5, Math.floor(u * 6)), z: c[2] + 1, s: 1, a: .9}); } }
     for (const [k, x, y, op] of o.extra || []) pon(k, x, y, op);
@@ -103,7 +103,10 @@ if (k === 'reloj') l.at(-1).hora = o.hora;
   petalos(x, vx, vy, t) { // pétalos, hojas o plumitas: caen, planean y descansan un rato en el piso
     const {en, n: cu, col: [ca, cb]} = this.e.caen; for (let i = 0; i < (en.length && cu); i++) { const [tx, ty, an, al] = en[i % en.length], T = 9000 + azar(i) * 6000, u = ((t + azar(i + 40) * T) % T) / T, n = Math.floor((t + azar(i + 40) * T) / T), c = Math.min(1, u / .72), Y = ty - al * (1 - c) + 8 * azar(i + n * 7), X = tx + (azar(i * 3 + n) - .5) * an + c * 44 + Math.sin(c * 11 + i) * 7 * (1 - c), g = Math.sin(c * 26 + i) > 0 && u < .72; if (u > .95 && i % 2) continue; x.fillStyle = i % 3 ? ca : cb; x.fillRect(Math.round(X) - vx, Math.round(Y) - vy, g ? 1 : 2, 1); if (g) x.fillRect(Math.round(X) - vx, Math.round(Y) + 1 - vy, 1, 1); }
   }
-  neblina(x, M, vx, vy, t, a, y0) { const d = Math.floor(t / 120) % 512; x.save(); x.beginPath(); x.rect(0, y0 - vy, this.w, 9999); x.clip(); x.globalAlpha = a * M.niebla; for (let i = -2; i < 3; i++) for (let j = 0; j < 4; j++) x.drawImage(this.bruma, i * 512 + d - vx, j * 150 + 96 - vy, 512, 150); x.restore(); }
+  neblina(x, M, vx, vy, t, a, y0) { // manchas que pasan; arriba se deshacen de a poco
+    const d = Math.floor(t / 120) % 512, {xT, cT, w, h} = this, Y = y0 - vy; if (Y > h) return; xT.globalAlpha = 1; xT.globalCompositeOperation = 'source-over'; xT.clearRect(0, 0, w, h); for (let i = -2; i < 3; i++) for (let j = 0; j < 4; j++) xT.drawImage(this.bruma, i * 512 + d - vx, j * 150 + 96 - vy, 512, 150);
+    xT.globalCompositeOperation = 'destination-in'; const g = xT.createLinearGradient(0, Y, 0, Y + 42); for (let i = 0; i < 7; i++) { g.addColorStop(i / 7, `rgba(0,0,0,${i / 7})`); g.addColorStop((i + 1) / 7, `rgba(0,0,0,${i / 7})`); } g.addColorStop(1, '#000'); xT.fillStyle = g; xT.fillRect(0, 0, w, h); xT.globalCompositeOperation = 'source-over'; x.globalAlpha = a * M.niebla; x.drawImage(cT, 0, 0); x.globalAlpha = 1;
+  }
   // el agua: devuelve lo que tiene arriba, tiembla, chispea y de noche alarga las luces
   pintaAgua(x, l, M, vx, vy, t, w, h) {
     const {xT, cT, moja, json: {w: W, h: H, luces}} = this, hay = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && moja[(Y | 0) * W + (X | 0)]; xT.globalCompositeOperation = 'source-over'; xT.globalAlpha = 1; xT.clearRect(0, 0, w, h); let algo = 0;
@@ -114,8 +117,13 @@ if (k === 'reloj') l.at(-1).hora = o.hora;
   luzEnAgua(x, l, M, vx, vy, t, w, h) { // cada luz cerca de la orilla baja en rayitas que tiemblan
     const {moja, json: {w: W, h: H, luces}} = this; for (const q of l) { const ls = !q.p && !q.c && luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co] of ls) { const X = Math.round(q.x + dx), Y0 = Math.round(q.y); if (X < vx - 20 || X > vx + w + 20) continue; for (let j = 2; j < 58; j += 2) { const Y = Y0 + j; if (Y < vy || Y >= vy + h || Y >= H) continue; const g = Math.max(0, Math.round((r * .13 + 1) * (1 - j / 70) + Math.sin(t / 260 + j * .9 + X) * 1.6)), s = Math.round(Math.sin(t / 380 + j * .55) * 1.6); x.globalAlpha = .62 * M.luces * (1 - j / 62); x.fillStyle = j % 6 ? co : '#fffbe0'; for (let k = -g; k <= g; k++) { const A = X + k + s; if (A >= 0 && A < W && moja[Y * W + A]) x.fillRect(A - vx, Y - vy, 1, 1); } } } } x.globalAlpha = 1;
   }
+  orilla(w, h) { // las esquinas de la vista se hunden en la sombra, en tres pasos tramados
+    const k = w + 'x' + h; if (this.kO === k) return this.cO; this.kO = k; const [c, x] = lienzo(w, h), d = x.createImageData(w, h); this.cO = c;
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = Math.hypot((i + .5 - w / 2) / (w * .5), (y + .5 - h / 2) / (h * .52)), b = Math.max(0, Math.min(3, Math.floor((q - .86) * 7 + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .7 + .5))), j = (y * w + i) * 4; d.data[j] = 14; d.data[j + 1] = 8; d.data[j + 2] = 44; d.data[j + 3] = [0, 96, 176, 255][b]; }
+    x.putImageData(d, 0, 0); return c;
+  }
   haces(x, M, vx, vy, t) { // luz del sol que se cuela entre las copas
-    const a = Math.max(0, 1 - M.noche * 1.6); if (a <= 0) return; x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ffe9a0';
+    const a = Math.max(0, 1 - M.noche * 1.6); if (a <= 0) return; x.globalCompositeOperation = 'lighter'; x.fillStyle = this.e.hazCol || '#ffe9a0';
     this.e.haces.forEach(([X, Y, an, al, inc], i) => { for (const [e, f] of [[0, .055], [an * .22, .055]]) { x.globalAlpha = f * a * (.78 + .22 * Math.sin(t / 2600 + i * 2.1)); x.beginPath(); x.moveTo(X + e * .6 - vx, Y - vy); x.lineTo(X + an * .6 - e * .6 - vx, Y - vy); x.lineTo(X + an + inc - e - vx, Y + al - vy); x.lineTo(X + inc + e - vx, Y + al - vy); x.fill(); } for (let k = 0; k < 5; k++) { const u = ((t / 9000 + azar(i * 5 + k)) % 1), px = X + inc * (1 - u) + azar(k + i * 9) * an + Math.sin(t / 900 + k) * 3, py = Y + al * (1 - u); x.globalAlpha = .5 * a * Math.sin(u * Math.PI); x.fillRect(Math.round(px - vx), Math.round(py - vy), 1, 1); } });
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
@@ -125,7 +133,7 @@ if (k === 'reloj') l.at(-1).hora = o.hora;
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
   dibuja(x, o) {
-    const {w, h, vx, vy, t, hora} = o; this.mide(w, h); const M = momento(hora), {xS, xD, xG, xT, spr, json} = this, l = this.lista(o), ve = (q) => { if (q.c) return Math.max(q.c[0], q.c[2]) > vx && Math.min(q.c[0], q.c[2]) < vx + w; const s = q.p ? {w: 24, h: 24, ox: 12, oy: 23} : spr[q.k]; return q.x + s.w > vx && q.x - s.w < vx + w && q.y + 12 > vy && q.y - s.oy < vy + h; };
+    const {w, h, vx, vy, t, hora} = o; this.mide(w, h); const M = momento(hora); { const [d, n] = this.e.bruma; M.niebla = Math.max(M.niebla, mez(d, n, M.noche)); } const {xS, xD, xG, xT, spr, json} = this, l = this.lista(o), ve = (q) => { if (q.c) return Math.max(q.c[0], q.c[2]) > vx && Math.min(q.c[0], q.c[2]) < vx + w; const s = q.p ? {w: 24, h: 24, ox: 12, oy: 23} : spr[q.k]; return q.x + s.w > vx && q.x - s.w < vx + w && q.y + 12 > vy && q.y - s.oy < vy + h; };
     x.imageSmoothingEnabled = false; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); const alto = this.e.cielo, alCielo = vy < alto; if (alCielo) this.cielo(x, M, vx, vy, t); x.drawImage(this.suelo, -vx, -vy); this.rayosDe(x, vx, vy, 0); if (this.agua) this.pintaAgua(x, l, M, vx, vy, t, w, h);
     if (M.nubes > .05) { x.globalAlpha = .1 * M.nubes; const d = Math.floor(t / 90) % 512; for (let i = -1; i < 3; i++) for (let j = -1; j < 3; j++) { this.nubeO ||= this.silueta(this.nubes); x.drawImage(this.nubeO, i * 512 + d - vx, j * 512 + Math.floor(d / 2) - vy, 512, 512); } x.globalAlpha = 1; }
     // sombras: la silueta de cada cosa echada en el piso
@@ -162,6 +170,7 @@ if (k === 'reloj') l.at(-1).hora = o.hora;
     if (M.niebla > .05) this.neblina(x, M, vx, vy, t + 9e4, .17, this.e.niebla[1]);
     if (this.e.haces.length) this.haces(x, M, vx, vy, t);
     if (M.rayos > .05) this.rayos(x, M, vx, vy, t);
+    if (this.e.vineta) { const [d, n] = this.e.vineta; x.globalAlpha = mez(d, n, M.noche); x.drawImage(this.orilla(w, h), 0, 0); x.globalAlpha = 1; }
   }
 }
 const NUBES = [[[14, 17, 8], [27, 13, 11], [43, 14, 10], [56, 18, 7]], [[12, 18, 7], [25, 15, 9], [37, 17, 8]], [[16, 18, 8], [31, 12, 12], [47, 16, 9], [61, 19, 6], [38, 18, 9]], [[10, 19, 5], [19, 16, 7], [29, 18, 6]]];
@@ -169,5 +178,5 @@ const MARIPOSAS = [[262, 330], [462, 326], [258, 446], [466, 440], [64, 214], [1
 export const HUMOS = [['fragua', 0, -136, 'humo'], ['casitas', 26, -108, 'humo'], ['cafe', 10, -128, 'vapor'], ['sopa', -2, -68, 'vapor']];
 export const CUERDAS = [[238, 431, 314, 431, 9, 0, 490], [314, 431, 406, 431, 10, 0, 490], [406, 431, 482, 431, 9, 0, 490], [459, 510, 622, 484, 9, 0, 509]]; // focos entre los faroles: x, y de cada punta, cuánto cuelga y en qué línea se ordena
 const cada = (n) => Array.from({length: n}, (_, i) => i);
-const DE_LA_PLAZA = {cielo: 66, luna: [268, 19], niebla: [142, 210], humos: HUMOS, cuerdas: CUERDAS, mariposas: MARIPOSAS, caen: {en: CEREZOS, n: 40, col: ['#ffc0dc', '#ff94c4']}, luciernagas: {n: 46, en: [0, 230], col: ['#b8f26a', '#fdffc0']}, haces: [], anima: {fuente: [9, cada(8)], reloj: [5, cada(8)], antorcha: [8, cada(4), 1], meta: [5, cada(3)]}};
+const DE_LA_PLAZA = {cielo: 66, bruma: [0, 0], luna: [268, 19], niebla: [142, 210], humos: HUMOS, cuerdas: CUERDAS, mariposas: MARIPOSAS, caen: {en: CEREZOS, n: 40, col: ['#ffc0dc', '#ff94c4']}, luciernagas: {n: 46, en: [0, 230], col: ['#b8f26a', '#fdffc0']}, haces: [], anima: {fuente: [9, cada(8)], reloj: [5, cada(8)], antorcha: [8, cada(4), 1], meta: [5, cada(3)]}};
 const DE_UN_ESPACIO = {humos: [], cuerdas: [], mariposas: [], caen: {en: [], n: 0, col: ['', '']}, anima: {}};

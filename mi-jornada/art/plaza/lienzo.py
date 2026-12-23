@@ -15,7 +15,7 @@ R = {  # rampas de oscuro a claro: todo parte del ciruela; el dorado, el coral y
  'vidrio': '223a78 3a62a2 62a0d0 a2d4ee ecfaff', 'luzv': 'c4561f f28c2d ffc046 ffe47c fffcd4', 'fuego': 'a82436 ec4f26 ff8c2a ffc63f fff6ac', 'noche': '100820 1a1030 281a44 3c2a5c 58477a',
  'hoja': '122e44 1a4a58 286c68 489280 86c09a', 'hojaO': '0e2238 153a4c 205658 357668 5e9c80', 'hojaR': '4c1c5a 82307c b8509a e084b2 f8bccb', 'hojaN': '5c2244 983c3c d0703a f0a84c fce092', 'tronco': '261632 402640 603c4e 86584e b48a68',
  'blanco': '66648e 9c9cc6 d0d2ec f2f2fc ffffff', 'negro': '120a1e 1c122e 2a1e42 3e2e5a 5a487a', 'paja': '6c4040 a06c42 ce9a50 eec878 fdeeb4', 'papel': '7a6474 ac9498 d8c4b8 f2e6d0 fffaf0', 'carbon': '0f0a1a 1a1428 2a2240 40385c 625a80',
- 'musgo': '102c40 1a4c56 2c6e64 4a947a 86c096', 'hojarasca': '2c1c40 4a3252 6e4e66 967284 c4a4aa', 'corteza': '20122e 382240 563854 7c5670 ac8494', 'raizv': '142c42 224c56 386e64 5c9278 98bc94',
+ 'musgo': '102c40 1a4c56 2c6e64 4a947a 86c096', 'hojarasca': '2c1c40 4a3252 6e4e66 967284 c4a4aa', 'corteza': '20122e 382240 563854 7c5670 ac8494', 'albura': '2a1c48 4a3a6c 74629a a690c2 dccfe6',
  'lejos1': '5c74b0 7c94c8 a0b4dc c4d2ec e2e8f8', 'lejos2': '2c4a78 41679a 5f88b0 86abc6 b2cfdc', 'lejos3': '16284e 21426a 335f80 4c7d92 74a0a8', 'rio': '102c60 184e80 2a7ca0 5cb8c0 c0ecec', 'mar': '141e58 1e3c84 2c68ac 5aa4cc bce4f0',
  'greda': '40203c 6a3440 9a5648 c88a62 f0c896', 'morado': '22104c 3c1e78 6238a8 9470d8 d0b8fa', 'magia': '1a3f9c 2a7ede 46c4f4 9af2f6 f4ffff', 'verdeA': '16364a 24584e 3e7e56 6cac66 b4d68c', 'surco': '2a1830 442a40 643e4a 8c5e58 b88c74',
 }
