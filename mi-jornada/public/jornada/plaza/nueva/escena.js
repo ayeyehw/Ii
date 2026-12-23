@@ -1,0 +1,149 @@
+// La Plaza nueva por capas: suelo, sombras que giran con la hora, cosas ordenadas por altura, luz de cada momento y lo que brilla.
+// Todo se dibuja a tamaño real en un lienzo chico; quien la use lo agranda por un número entero.
+const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
+const imagen = (u) => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = u; });
+const mez = (a, b, k) => a + (b - a) * k, azar = (n) => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 + 1 / 32);
+// hora: color que multiplica, luces prendidas, sombra (hacia el lado, hacia arriba, fuerza), niebla, nubes en el piso, rayos de sol, cielo de arriba a abajo y nubes del cielo (luz, cuerpo, sombra)
+const N = ['#191247', '#2a1d66', '#46318f', '#7450ae'], NN = ['#6654ac', '#4a3a90', '#382b76'], D = ['#6db3f2', '#93cdf9', '#bfe5fb', '#e9f7f4'], DN = ['#ffffff', '#eef8fd', '#bcd9f3'];
+const MOMENTOS = [
+  [0, '#5852b0', 1, .5, .26, .16, 0, 0, 0, N, NN], [5.2, '#5c54b2', 1, -.9, .26, .12, .3, 0, 0, N, NN], [6.6, '#f6c0d2', .7, -1.7, .3, .32, 1, 0, .8, ['#8678cf', '#d393cf', '#ffb0b0', '#ffe2ae'], ['#fff1d6', '#ffc6c2', '#d493c6']],
+  [8.4, '#fff0de', 0, -1.1, .34, .34, .3, .4, .4, ['#86c0f3', '#b1d9f8', '#dcecf2', '#fff2d6'], ['#ffffff', '#fdf0e6', '#cdd3ee']], [11, '#fffffc', 0, -.35, .3, .34, 0, 1, 0, D, DN], [14, '#fffffc', 0, .4, .3, .34, 0, 1, 0, D, DN],
+  [17.2, '#fff1d8', 0, 1, .34, .34, 0, .7, .3, ['#74afea', '#a6cdf2', '#dbe3ea', '#ffe8bd'], ['#ffffff', '#fdecd8', '#d2c9e4']], [19.2, '#ffc5a9', 1, 1.7, .32, .42, 0, .2, 1, ['#5b4bae', '#bd579f', '#ff7f6c', '#ffc860'], ['#ffd790', '#ff947c', '#ac4f98']],
+  [20.4, '#b078b8', 1, 1.9, .26, .26, 0, 0, 0, ['#2b2170', '#5b3696', '#a94c9a', '#f58a70'], ['#de769f', '#8b4b9c', '#54358a']], [21.4, '#5852b0', 1, .5, .26, .16, 0, 0, 0, N, NN], [24, '#5852b0', 1, .5, .26, .16, 0, 0, 0, N, NN],
+].map((m) => m.map((v) => (typeof v === 'string' ? rgb(v) : Array.isArray(v) ? v.map(rgb) : v)));
+export function momento(h) {
+  h = ((h % 24) + 24) % 24; let i = 0; while (MOMENTOS[i + 1][0] <= h && i < MOMENTOS.length - 2) i++;
+  const a = MOMENTOS[i], b = MOMENTOS[i + 1], k = (h - a[0]) / (b[0] - a[0]);
+  const m = (p, q) => (Array.isArray(p) ? p.map((v, j) => m(v, q[j])) : mez(p, q, k)), [, color, luces, kx, ky, sombra, niebla, nubes, rayos, cielo, nube] = a.map((v, j) => m(v, b[j]));
+  return {color, luces, kx, ky, sombra, niebla, nubes, rayos, cielo, nube, noche: Math.max(0, Math.min(1, (190 - color[0]) / 90))};
+}
+const BANDERAS = ['#ef5c60', '#ffd24c', '#27a49b', '#84bdfa', '#b690ee', '#ffaec6'];
+export class Plaza {
+  static async carga(base, atlas) {
+    const [json, cosas, luz, suelo, sueloLuz, rayo, rayoJ, per, perJ] = await Promise.all([fetch(base + 'cosas.json').then((r) => r.json()), imagen(base + 'cosas.png'), imagen(base + 'cosas-luz.png'), imagen(base + 'suelo.png'), imagen(base + 'suelo-luz.png'), imagen(base + 'rayos.png'), fetch(base + 'rayos.json').then((r) => r.json()), atlas && imagen(atlas + '.png'), atlas && fetch(atlas + '.json').then((r) => r.json())]);
+    return new Plaza({json, cosas, luz, suelo, sueloLuz, rayo, rayoJ, per, perJ});
+  }
+  constructor(r) {
+    Object.assign(this, r); this.spr = r.json.spr; this.sil = this.silueta(r.cosas); this.silPer = r.per && this.silueta(r.per); this.pozos = {}; this.w = this.h = 0; this.abiertos = new Set(r.json.puestos.map((p) => p[0]));
+    [this.nubes] = this.hazNubes(256, .56, 5); [this.bruma] = this.hazNubes(256, .5, 9);
+  }
+  silueta(im) { const [c, x] = lienzo(im.width, im.height); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#34164f'; x.fillRect(0, 0, c.width, c.height); return c; }
+  hazNubes(n, corte, sem) { // mancha que se repite sin costura, con borde escalonado
+    const [c, x] = lienzo(n, n), d = x.createImageData(n, n), g = (i, j, m, s) => azar(((i % m) + m) % m * 31 + ((j % m) + m) % m * 57 + s), v = (px, py, m, s) => { const a = px / n * m, b = py / n * m, i = Math.floor(a), j = Math.floor(b); let u = a - i, w = b - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); return mez(mez(g(i, j, m, s), g(i + 1, j, m, s), u), mez(g(i, j + 1, m, s), g(i + 1, j + 1, m, s), u), w); };
+    for (let y = 0; y < n; y++) for (let k = 0; k < n; k++) { const q = v(k, y * 1.0, 4, sem) * .6 + v(k, y, 9, sem + 7) * .28 + v(k, y, 20, sem + 13) * .12, i = (y * n + k) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = q > corte + .07 ? 255 : q > corte ? 150 : 0; }
+    x.putImageData(d, 0, 0); return [c];
+  }
+  pozo(r, color) { // óvalo de luz en bandas planas, con la orilla de cada banda tramada
+    const k = r + color; if (this.pozos[k]) return this.pozos[k];
+    const w = r * 2, h = Math.round(r * 1.44), [c, x] = lienzo(w, h), d = x.createImageData(w, h), n = parseInt(color.slice(1), 16), rgb = [n >> 16, n >> 8 & 255, n & 255].map((v) => mez(v, 255, .3)), ban = [0, .2, .42, .64, .84, .97];
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = 1 - Math.hypot((i + .5 - r) / r, (y + .5 - h / 2) / (h / 2)); if (q <= 0) continue; const f = Math.min(1, q * 1.35) * 5, b = Math.min(5, Math.floor(f + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .5 + .5)), j = (y * w + i) * 4; d.data[j] = rgb[0]; d.data[j + 1] = rgb[1]; d.data[j + 2] = rgb[2]; d.data[j + 3] = 255 * ban[b]; }
+    x.putImageData(d, 0, 0); return this.pozos[k] = c;
+  }
+  // cielo en cuatro franjas onduladas con la orilla tramada, y nubes con luz arriba a la izquierda
+  pintaCielo(M) {
+    const W = this.json.w, H = 66, k = M.cielo.concat(M.nube).map((c) => c.map((v) => v >> 1)).join(); if (k === this.claveCielo) return; this.claveCielo = k; const lado = Math.sign(M.kx) * M.rayos;
+    if (!this.cC) { [this.cC, this.xC] = lienzo(W, H); this.nub = NUBES.map((bol) => { const w = 76, h = 26, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let z = -1, l = 0; for (const [bx, by, r] of bol) { const dx = (x + .5 - bx) / r, dy = (y + .5 - by) / r, q = 1 - dx * dx - dy * dy; if (q > 0 && Math.sqrt(q) * r > z) { z = Math.sqrt(q) * r; l = -dx * .5 - dy * .8 + Math.sqrt(q) * .25; } } if (z >= 0 && y < 23) m[y * w + x] = y > 20 ? 3 : l > .42 ? 1 : l > -.06 ? 2 : 3; } const [c, cx] = lienzo(w, h); return {m, c, cx, w, h}; }); }
+    const d = this.xC.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = (y + Math.sin(x / 31) * 1.6 + Math.sin(x / 73 + 2) * 2.4 + lado * (.5 - x / W) * 16) / 14.5, b = Math.max(0, Math.min(3, Math.floor(v + (BAYER[(y & 3) * 4 + (x & 3)] - .5) * .26))), i = (y * W + x) * 4, c = M.cielo[b]; d.data[i] = c[0]; d.data[i + 1] = c[1]; d.data[i + 2] = c[2]; d.data[i + 3] = 255; } this.xC.putImageData(d, 0, 0);
+    for (const n of this.nub) { const e = n.cx.createImageData(n.w, n.h); for (let i = 0; i < n.m.length; i++) if (n.m[i]) { const c = M.nube[n.m[i] - 1]; e.data[i * 4] = c[0]; e.data[i * 4 + 1] = c[1]; e.data[i * 4 + 2] = c[2]; e.data[i * 4 + 3] = 255; } n.cx.putImageData(e, 0, 0); }
+  }
+  cielo(x, M, vx, vy, t) {
+    this.pintaCielo(M); x.drawImage(this.cC, -vx, -vy); const W = this.json.w, pt = (X, Y, w, h, c) => { x.fillStyle = c; x.fillRect(Math.round(X) - vx, Math.round(Y) - vy, w, h); };
+    if (M.noche > .3) {
+      x.globalAlpha = (M.noche - .3) / .7; for (let i = 0; i < 96; i++) { const X = azar(i + 9) * W, Y = azar(i + 311) ** 1.3 * 50, v = Math.sin(t / 700 + i * 2.7), g = i % 9 === 0; if (v < -.72) continue; pt(X, Y, 1, 1, v > .4 || g ? '#fff8d8' : '#b9a6ee'); if (g && v > .2) { pt(X - 1, Y, 3, 1, '#fff8d8'); pt(X, Y - 1, 1, 3, '#fff8d8'); } }
+      const L = [268, 19]; for (const [r, a] of [[15, .1], [11, .14]]) { x.globalAlpha = a * M.noche; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); pt(L[0] - w, L[1] + j, w * 2 + 1, 1, '#ffe9b8'); } } x.globalAlpha = M.noche;
+      for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (i * i + j * j < 68 && (i - 4.5) ** 2 + (j + 3) ** 2 > 52) pt(L[0] + i, L[1] + j, 1, 1, (i - 4.5) ** 2 + (j + 3) ** 2 < 74 ? '#f2cf8e' : i + j < -6 ? '#fffdf0' : '#ffefbe');
+      const f = t % 13000; if (f < 620) { const u = f / 620, X = 640 - Math.floor(t / 13000) % 4 * 130 - u * 92, Y = 4 + u * 30; for (let i = 0; i < 16; i++) { x.globalAlpha = (1 - i / 16) * (1 - u * .5) * M.noche; pt(X + i, Y - i * .33, 1, 1, i < 3 ? '#ffffff' : '#cfe2ff'); } }
+      x.globalAlpha = 1;
+    }
+    NUBES.forEach((_, i) => { for (let k = 0; k < 2; k++) { const v = 2.2 + i % 3 * 1.3, X = ((i * 97 + k * 402 + t / 1000 * v) % (W + 90)) - 84, Y = 5 + (i * 7 + k * 11) % 23, n = this.nub[i]; x.drawImage(n.c, Math.round(X) - vx, Y - vy); } });
+    if (M.noche < .1) for (let i = 0; i < 3; i++) { const X = (t / 1000 * 13 + 60 - i * 9) % (W + 260) - 60, Y = 26 - i % 2 * 5 + Math.sin(t / 900) * 2, a = Math.sin(t / 130 + i) > 0; x.globalAlpha = .75; if (a) { pt(X - 2, Y - 1, 2, 1, '#5a4a86'); pt(X, Y, 1, 1, '#5a4a86'); pt(X + 1, Y - 1, 2, 1, '#5a4a86'); } else { pt(X - 2, Y + 1, 1, 1, '#5a4a86'); pt(X - 1, Y, 3, 1, '#5a4a86'); pt(X + 2, Y + 1, 1, 1, '#5a4a86'); } x.globalAlpha = 1; }
+  }
+  mide(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; for (const k of ['A', 'S', 'D', 'G', 'T']) [this['c' + k], this['x' + k]] = lienzo(w, h); }
+  // lista de lo que hay que dibujar en este instante: [z, dibuja(contexto, lámina), sombra?]
+  lista(o) {
+    const l = [], {spr, json} = this, t = o.t / 1000, pon = (k, x, y, op = {}) => l.push({k, x, y, z: op.z ?? y, f: op.f || 0, m: op.m, s: op.s, dy: op.dy || 0, a: op.a});
+    for (const [k, x, y, op = {}] of json.cosas) {
+      let f = op.f || 0;
+      if (k === 'fuente') f = Math.floor(t * 9) % 8; else if (k === 'carruselTecho') f = Math.floor(t * 6) % 16; else if (k === 'antorcha') f = Math.floor(t * 8 + x) % 4; else if (k === 'meta') f = Math.floor(t * 5) % 3;
+      else if (spr[k].f.length > 1 && json.puestos.some((p) => p[0] === k)) f = this.abiertos.has(k) ? 0 : 1;
+      if (o.cuadro && k in o.cuadro) f = o.cuadro[k];
+      pon(k, x, y, {...op, f});
+      if (k === 'carruselPiso') { pon('carruselEje', x, y, {z: y - 32, f: Math.floor(t * 6) % 8}); for (let i = 0; i < 7; i++) { const a = t * .55 + i / 7 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); pon('montas', Math.round(x + c * 38), Math.round(y - 31 + s * 14), {f: i % 5, m: s < 0, dy: Math.round(Math.sin(t * 2.6 + i * 2.1) * 3) - 2, z: y - 32 + s * 14, s: 1}); } }
+    }
+    for (const [k, dx, dy, ti] of o.humos || HUMOS) { const c = json.cosas.find((q) => q[0] === k); if (!c) continue; for (let i = 0; i < 3; i++) { const u = (t * .42 + i / 3 + dx * .013) % 1; pon(ti, Math.round(c[1] + dx + u * 9 + Math.sin(u * 6 + i) * 2), Math.round(c[2] + dy - u * 26), {f: Math.min(5, Math.floor(u * 6)), z: c[2] + 1, s: 1, a: .9}); } }
+    for (const [k, x, y, op] of o.extra || []) pon(k, x, y, op);
+    if (momento(o.hora).noche < .3) MARIPOSAS.forEach(([x, y], i) => pon('mariposas', Math.round(x + Math.sin(t * .6 + i * 1.7) * 17 + Math.sin(t * 1.7 + i) * 5), Math.round(y + Math.cos(t * .5 + i * 2.1) * 9), {f: i % 4 * 2 + (Math.sin(t * .9 + i * 2) > -.7 ? Math.floor(t * 8 + i) % 2 : 0), dy: Math.round(-9 - Math.sin(t * 3 + i) * 2), z: y + 40, s: 1}));
+    for (const p of o.personas || []) l.push({p, x: p.x, y: p.y, z: p.z ?? p.y, dy: p.dy || 0});
+    for (const c of o.cuerdas || CUERDAS) l.push({c, z: c[6]});
+    for (const b of o.palomas || []) pon('palomas', b[0], b[1], {f: b[2], m: b[3], dy: b[4] || 0, z: b[5]});
+    return l.sort((a, b) => a.z - b.z);
+  }
+  uno(x, im, q, vx, vy) { // una cosa o una persona en su sitio
+    let sx, sy, w, h, ox, oy;
+    if (q.p) { const J = this.perJ.chars, c = q.p.c; sx = c % 6 * J.w + (q.p.col || 0) * 24; sy = Math.floor(c / 6) * J.h + (q.p.fila || 0) * 24; w = h = 24; ox = 12; oy = 23; h -= q.p.corte || 0; } else { const s = this.spr[q.k]; [sx, sy] = s.f[q.f] || s.f[0]; ({w, h, ox, oy} = s); }
+    const m = q.m || q.p?.m; if (m) { x.save(); x.translate(Math.round(q.x) - vx, 0); x.scale(-1, 1); x.drawImage(im, sx, sy, w, h, -ox - (q.p ? 0 : 1), Math.round(q.y) + q.dy - oy - vy, w, h); x.restore(); } else x.drawImage(im, sx, sy, w, h, Math.round(q.x) - ox - vx, Math.round(q.y) + q.dy - oy - vy, w, h);
+  }
+  cuerda(x, c, vx, vy, t, noche) { // banderines que se mecen, o focos en fila
+    const [x0, y0, x1, y1, pan, tipo] = c, n = Math.max(6, Math.round(Math.hypot(x1 - x0, y1 - y0) / (tipo === 'focos' ? 11 : 8))), en = (u) => [x0 + (x1 - x0) * u - vx, y0 + (y1 - y0) * u + pan * 4 * u * (1 - u) + Math.sin(t / 700 + u * 5 + x0) * .6 - vy];
+    x.fillStyle = '#4a2a3c'; const lar = Math.ceil(Math.abs(x1 - x0) * 1.2); for (let i = 0; i <= lar; i++) { const [a, b] = en(i / lar); x.fillRect(Math.round(a), Math.round(b), 1, 1); }
+    for (let i = 0; i < n; i++) {
+      const [a, b] = en((i + .5) / n), X = Math.round(a), Y = Math.round(b) + 1;
+      if (tipo === 'focos') { x.fillStyle = '#4a2a3c'; x.fillRect(X - 1, Y, 3, 1); x.fillStyle = noche ? ['#ffe47c', '#ffb5de', '#90e5e8'][i % 3] : '#ffd24c'; x.fillRect(X - 1, Y + 1, 3, 2); x.fillStyle = '#fffcd4'; x.fillRect(X - 1, Y + 1, 1, 1); x.fillStyle = noche ? '#ffc046' : '#cb722b'; x.fillRect(X, Y + 3, 1, 1); continue; }
+      const v = Math.sin(t / 420 + i * .9 + x0) > .35 ? 1 : 0; x.fillStyle = BANDERAS[i % 6]; for (let j = 0; j < 6; j++) { const an = [5, 5, 3, 3, 1, 1][j]; x.fillRect(X - (an >> 1) + (j > 2 ? v : 0), Y + j, an, 1); } x.fillStyle = 'rgba(52,22,79,.28)'; x.fillRect(X + 1, Y, 2, 2); x.fillRect(X + 1, Y + 2, 1, 2);
+    }
+  }
+  rayosDe(x, vx, vy, luz) { const {w, h, en} = this.rayoJ; this.json.puestos.forEach(([k], i) => { if (this.abiertos.has(k)) x.drawImage(this.rayo, i * w, luz * h, w, h, en[i][0] - vx, en[i][1] - vy, w, h); }); } // el rayo del mosaico de cada vecino que ya volvió
+  petalos(x, vx, vy, t) { // caen de los cerezos, planean y descansan un rato en el piso
+    for (let i = 0; i < 40; i++) { const [tx, ty, an, al] = CEREZOS[i % CEREZOS.length], T = 9000 + azar(i) * 6000, u = ((t + azar(i + 40) * T) % T) / T, n = Math.floor((t + azar(i + 40) * T) / T), c = Math.min(1, u / .72), Y = ty - al * (1 - c) + 8 * azar(i + n * 7), X = tx + (azar(i * 3 + n) - .5) * an + c * 44 + Math.sin(c * 11 + i) * 7 * (1 - c), g = Math.sin(c * 26 + i) > 0 && u < .72; if (u > .95 && i % 2) continue; x.fillStyle = i % 3 ? '#ffc0dc' : '#ff94c4'; x.fillRect(Math.round(X) - vx, Math.round(Y) - vy, g ? 1 : 2, 1); if (g) x.fillRect(Math.round(X) - vx, Math.round(Y) + 1 - vy, 1, 1); }
+  }
+  neblina(x, M, vx, vy, t, a, y0) { const d = Math.floor(t / 120) % 512; x.save(); x.beginPath(); x.rect(0, y0 - vy, this.w, 9999); x.clip(); x.globalAlpha = a * M.niebla; for (let i = -2; i < 3; i++) for (let j = 0; j < 4; j++) x.drawImage(this.bruma, i * 512 + d - vx, j * 150 + 96 - vy, 512, 150); x.restore(); }
+  rayos(x, M, vx, vy, t) { // luz de lado al amanecer (desde la derecha) y al atardecer (desde la izquierda)
+    const l = Math.sign(M.kx) || 1, H = this.json.h, W = this.json.w; x.globalCompositeOperation = 'lighter'; x.fillStyle = l > 0 ? '#ff9c4a' : '#ffb0a0';
+    for (let i = 0; i < 6; i++) { const a = 26 + azar(i + 3) * 44, p = -330 + i * 168 + azar(i) * 50 + Math.sin(t / 5200 + i) * 8, X = (v) => Math.round((l > 0 ? v : W - v) - vx); for (const [e, f] of [[0, .05], [7, .05]]) { x.globalAlpha = f * M.rayos * (.8 + .2 * Math.sin(t / 2300 + i * 1.7)); x.beginPath(); x.moveTo(X(p + e), 60 - vy); x.lineTo(X(p + a - e), 60 - vy); x.lineTo(X(p + a * 1.5 - e + 460), H - vy); x.lineTo(X(p + e + 460), H - vy); x.fill(); } }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  }
+  dibuja(x, o) {
+    const {w, h, vx, vy, t, hora} = o; this.mide(w, h); const M = momento(hora), {xS, xD, xG, xT, spr, json} = this, l = this.lista(o), ve = (q) => { if (q.c) return Math.max(q.c[0], q.c[2]) > vx && Math.min(q.c[0], q.c[2]) < vx + w; const s = q.p ? {w: 24, h: 24, ox: 12, oy: 23} : spr[q.k]; return q.x + s.w > vx && q.x - s.w < vx + w && q.y + 12 > vy && q.y - s.oy < vy + h; };
+    x.imageSmoothingEnabled = false; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); const alCielo = vy < 66; if (alCielo) this.cielo(x, M, vx, vy, t); x.drawImage(this.suelo, -vx, -vy); this.rayosDe(x, vx, vy, 0);
+    if (M.nubes > .05) { x.globalAlpha = .1 * M.nubes; const d = Math.floor(t / 90) % 512; for (let i = -1; i < 3; i++) for (let j = -1; j < 3; j++) { this.nubeO ||= this.silueta(this.nubes); x.drawImage(this.nubeO, i * 512 + d - vx, j * 512 + Math.floor(d / 2) - vy, 512, 512); } x.globalAlpha = 1; }
+    // sombras: la silueta de cada cosa echada en el piso
+    xS.setTransform(1, 0, 0, 1, 0, 0); xS.clearRect(0, 0, w, h);
+    for (const q of l) { if (q.s || q.c || q.y - 200 > vy + h || q.y + 60 < vy) continue; const s = q.p ? null : spr[q.k]; let sx, sy, W = 24, H = 24, ox = 12, oy = 23; if (s) { [sx, sy] = s.f[q.f] || s.f[0]; W = s.w; H = s.h; ox = s.ox; oy = s.oy; } else { const J = this.perJ.chars; sx = q.p.c % 6 * J.w + (q.p.col || 0) * 24; sy = Math.floor(q.p.c / 6) * J.h + (q.p.fila || 0) * 24; } xS.setTransform(q.m || q.p?.m ? -1 : 1, 0, -M.kx, M.ky, Math.round(q.x) - vx, Math.round(q.y) - vy - (q.p ? 1 : 2)); xS.drawImage(s ? this.sil : this.silPer, sx, sy, W, H, -ox, -oy, W, H); }
+    x.globalAlpha = M.sombra; x.drawImage(this.cS, 0, 0); x.globalAlpha = 1;
+    if (M.niebla > .05) this.neblina(x, M, vx, vy, t, .62, 142);
+    // cosas y personas; a la vez, lo que brilla se recorta con lo que tiene delante
+    const noche = M.luces > .02; if (noche) { xG.globalCompositeOperation = 'source-over'; xG.clearRect(0, 0, w, h); xG.drawImage(this.sueloLuz, -vx, -vy); this.rayosDe(xG, vx, vy, 1); }
+    for (const q of l) {
+      if (!ve(q)) continue;
+      if (q.c) { this.cuerda(x, q.c, vx, vy, t, noche); if (noche) { if (q.c[5] === 'focos') this.cuerda(xG, q.c, vx, vy, t, true); } continue; }
+      if (q.a) x.globalAlpha = q.a; this.uno(x, q.p ? this.per : this.cosas, q, vx, vy); x.globalAlpha = 1;
+      if (noche) { xG.globalCompositeOperation = 'destination-out'; if (q.a) xG.globalAlpha = q.a * .6; this.uno(xG, q.p ? this.per : this.cosas, q, vx, vy); xG.globalAlpha = 1; xG.globalCompositeOperation = 'source-over'; if (!q.p && spr[q.k].luz) this.uno(xG, this.luz, q, vx, vy); }
+    }
+    this.petalos(x, vx, vy, t);
+    // luz del momento con un óvalo tibio bajo cada farol
+    xD.globalCompositeOperation = 'source-over'; xD.globalAlpha = 1; xD.fillStyle = `rgb(${M.color.map(Math.round)})`; xD.fillRect(0, 0, w, h);
+    if (alCielo) { // el cielo ya trae el color de la hora: ahí la luz es blanca, salvo donde lo tapa un techo
+      xD.fillStyle = '#fff'; xD.fillRect(0, 0, w, Math.max(0, 66 - vy)); xT.globalCompositeOperation = 'source-over'; xT.clearRect(0, 0, w, h); xT.drawImage(this.suelo, 0, 0, json.w, 66, -vx, -vy, json.w, 66); for (const q of l) if (q.k && q.y - spr[q.k].oy < 66 && ve(q)) this.uno(xT, this.cosas, q, vx, vy);
+      xT.globalCompositeOperation = 'source-in'; xT.fillStyle = `rgb(${M.color.map(Math.round)})`; xT.fillRect(0, 0, w, h); xD.drawImage(xT.canvas, 0, 0);
+    }
+    const osc = Math.max(0, Math.min(1, (225 - M.color[1]) / 120));
+    if (noche) for (const q of l) { const ls = !q.p && !q.c && (this.abiertos.has(q.k) || !json.puestos.some((p) => p[0] === q.k)) && json.luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co, fu] of ls) { const X = q.x + dx - vx, Y = q.y + dy - vy; if (X + r < 0 || X - r > w || Y + r < -40 || Y - r > h + 40) continue; const p = this.pozo(r, co); xD.globalAlpha = fu * M.luces * osc * (.94 + .06 * Math.sin(t / 310 + q.x)); xD.drawImage(p, Math.round(X - r), Math.round(Y - p.height / 2 + r * .32)); } }
+    if (noche) for (const p of o.personas || []) if (p.luz) { const c = this.pozo(38, '#ffe2b0'); xD.globalAlpha = .55 * M.luces * osc; xD.drawImage(c, Math.round(p.x - vx - 38), Math.round(p.y - vy - 34)); }
+    if (noche) for (const c of o.cuerdas || CUERDAS) if (c[5] === 'focos') for (const u of [.2, .5, .8]) { const p = this.pozo(40, '#ffcf87'); xD.globalAlpha = .7 * M.luces * osc; xD.drawImage(p, Math.round(mez(c[0], c[2], u) - vx - 40), Math.round(mez(c[1], c[3], u) + c[4] + 16 - vy)); }
+    xD.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.drawImage(this.cD, 0, 0); x.globalCompositeOperation = 'source-over';
+    if (noche) {
+      x.globalAlpha = M.luces; x.drawImage(this.cG, 0, 0); x.globalCompositeOperation = 'lighter';
+      for (const q of l) { const ls = !q.p && !q.c && (this.abiertos.has(q.k) || !json.puestos.some((p) => p[0] === q.k)) && json.luces[q.k]; if (!ls) continue; for (const [dx, dy, r, co] of ls) { const p = this.pozo(Math.round(r * .5), co); x.globalAlpha = .13 * M.luces * osc; x.drawImage(p, Math.round(q.x + dx - vx - p.width / 2), Math.round(q.y + dy - vy - p.height / 2)); } }
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      if (osc > .7) for (let i = 0; i < 46; i++) { const a = azar(i) * json.w, b = 230 + azar(i + 70) * (json.h - 230), X = Math.round(a + Math.sin(t / 1900 + i) * 15 - vx), Y = Math.round(b + Math.cos(t / 1500 + i * 2) * 9 - vy), v = Math.sin(t / 640 + i * 1.9); if (v < -.1) continue; x.fillStyle = v > .5 ? '#fdffc0' : '#b8f26a'; x.fillRect(X, Y, 1, 1); if (v > .5) { x.globalAlpha = .4; x.fillStyle = '#b8f26a'; x.fillRect(X - 1, Y, 3, 1); x.fillRect(X, Y - 1, 1, 3); x.globalAlpha = 1; } }
+    }
+    if (M.niebla > .05) this.neblina(x, M, vx, vy, t + 9e4, .17, 210);
+    if (M.rayos > .05) this.rayos(x, M, vx, vy, t);
+  }
+}
+const NUBES = [[[14, 17, 8], [27, 13, 11], [43, 14, 10], [56, 18, 7]], [[12, 18, 7], [25, 15, 9], [37, 17, 8]], [[16, 18, 8], [31, 12, 12], [47, 16, 9], [61, 19, 6], [38, 18, 9]], [[10, 19, 5], [19, 16, 7], [29, 18, 6]]];
+const MARIPOSAS = [[262, 330], [462, 326], [258, 446], [466, 440], [64, 214], [118, 208], [612, 214], [196, 480], [488, 496]], CEREZOS = [[20, 330, 70, 62], [34, 444, 60, 56], [690, 394, 60, 56], [106, 460, 26, 30], [210, 460, 26, 30]];
+export const HUMOS = [['fragua', 0, -136, 'humo'], ['casitas', 26, -108, 'humo'], ['cafe', 10, -128, 'vapor'], ['sopa', -2, -68, 'vapor']];
+export const CUERDAS = [[250, 96, 296, 92, 7, 'banderines', 151], [424, 92, 480, 96, 7, 'banderines', 151], [238, 431, 314, 431, 9, 'banderines', 490], [314, 431, 406, 431, 10, 'focos', 490], [406, 431, 482, 431, 9, 'banderines', 490], [459, 510, 622, 484, 9, 'focos', 509]];
