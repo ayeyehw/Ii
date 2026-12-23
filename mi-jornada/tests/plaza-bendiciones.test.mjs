@@ -1,12 +1,12 @@
 // Bendiciones del calabozo: 1 de 3 cartas, niveles hasta 3 y combinaciones.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend, FAMILIAS, familiasDe, pactosDe, TRANS_N} from '../lib/plaza-bendiciones.mjs';
+import {BENDICIONES, COMBOS, BEND_MAX, ofrecerBend, tomarBend, valorBend, cartaBend, combosDe, fuerzaBend, vidaBend, sirveBend, parDe, FAMILIAS, familiasDe, pactosDe, TRANS_N} from '../lib/plaza-bendiciones.mjs';
 const rng = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 test('bendiciones: hay 44 y tres combinaciones de a pares', () => {
   assert.equal(Object.keys(BENDICIONES).length, 44);
-  assert.equal(Object.keys(COMBOS).length, 3);
-  for (const c of Object.values(COMBOS)) assert.ok(c.par.every((k) => BENDICIONES[k]));
+  assert.equal(Object.keys(COMBOS).length, 6);
+  for (const c of Object.values(COMBOS)) assert.ok(c.par.flat().every((k) => BENDICIONES[k]));
   for (const [k, b] of Object.entries(BENDICIONES)) { assert.equal(b.v.length, BEND_MAX, k); for (let n = 1; n <= 3; n++) assert.ok(b.txt(b.v[n - 1], n).length > 5); }
 });
 test('bendiciones: tres cartas distintas y nunca una que ya está al máximo', () => {
@@ -88,4 +88,31 @@ test('ofrecer: las raras y los pactos salen menos que las comunes', () => {
   assert.ok(n.segunda < n.filo * 0.6, `segunda ${n.segunda} filo ${n.filo}`);
   assert.ok(n.alborde < n.filo * 0.8);
   assert.equal(Object.keys(n).length, 44);
+});
+
+test('ofrecer: no salen cartas que a tus armas no les hacen nada', () => {
+  const r = rng(5);
+  for (let i = 0; i < 600; i++) { const c = ofrecerBend(r, {}, {fams: ['espada', 'martillo']}); assert.equal(c.length, 3); assert.ok(!c.includes('rebote')); }
+  for (let i = 0; i < 600; i++) for (const k of ofrecerBend(r, {}, {fams: ['arco']})) assert.ok(!['desvio', 'caraacara'].includes(k), k);
+  assert.ok(sirveBend('rebote', ['espada', 'arco'])); assert.ok(sirveBend('rebote', []));
+});
+test('ofrecer: con algo ya tomado siempre hay una carta que conecta, y la primera vez una que se ve puesta', () => {
+  const r = rng(9), t = {brasas: 1};
+  for (let i = 0; i < 400; i++) {
+    const c = ofrecerBend(r, t, {fams: ['espada']}); assert.equal(new Set(c).size, 3);
+    assert.ok(c.some((k) => BENDICIONES[k].fam === 'fuego' || cartaBend(t, k).combo), c.join());
+    assert.ok(ofrecerBend(r, {}, {fams: ['espada'], ver: ['halo', 'veneno']}).some((k) => k === 'halo' || k === 'veneno'));
+  }
+});
+test('toda bendición es de una familia y el elemento del arma cuenta como una pieza', () => {
+  for (const [k, b] of Object.entries(BENDICIONES)) assert.ok(FAMILIAS[b.fam], k);
+  const t = {brasas: 1, halo: 1};
+  assert.deepEqual(familiasDe(t), []); assert.deepEqual(familiasDe(t, 'fuego'), ['fuego']); assert.deepEqual(familiasDe(t, 'hielo'), []);
+  assert.equal(cartaBend({brasas: 1}, 'halo', 1, 'fuego').trans, 'fuego');
+  assert.equal(tomarBend({brasas: 1}, 'halo', 1, 'fuego').trans, 'fuego');
+});
+test('combinaciones: una pieza puede ser cualquiera de una lista', () => {
+  const t = {halo: 1};
+  assert.equal(cartaBend(t, 'veneno').combo, 'estallido'); assert.equal(tomarBend(t, 'veneno').combo, 'estallido');
+  assert.deepEqual(parDe(COMBOS.estallido, t), ['veneno', 'halo']); assert.equal(tomarBend(t, 'brasas').combo, null);
 });

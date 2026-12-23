@@ -42,12 +42,12 @@ export function tocaGolpe(g, x, y, a, tx, ty, r) {
 // ---------- balance ----------
 // Cuánto pega cada familia aquí, sobre el daño que comparte con la plaza. Meta, a igual calidad: de cerca ~7 por segundo a
 // uno solo; de lejos ~4,5 a 5 (estar a salvo se paga); la escopeta solo empata a quemarropa.
-export const DANO_MAZ = {espada: 1.1, lanza: 1.65, martillo: 1.15, hacha: 1.05, arco: 1.95, tirador: 1.95, baston: 1.3, pistola: 1.3, escopeta: 0.95, fusil: 2.1, trabuco: 1.45};
-export const DANO_ES = {hoja: 0.85, sable: 0.92, estoque: 1.08, filo: 1.05};
+export const DANO_MAZ = {espada: 1.1, lanza: 1.85, martillo: 1.15, hacha: 1.05, arco: 1.95, tirador: 1.95, baston: 1.9, pistola: 1.3, escopeta: 0.95, fusil: 2.1, trabuco: 1.45};
+export const DANO_ES = {hoja: 0.85, sable: 0.92, estoque: 1.25, filo: 1.05};
 export const LEJOS = new Set(['arco', 'tirador', 'baston', 'pistola', 'escopeta', 'fusil', 'trabuco']);
 export const danoMaz = (fam, es) => (DANO_MAZ[fam] || 1) * (DANO_ES[es] || 1);
 // las especiales de lejos ya pegaban lo suyo: no suben con el ajuste de arriba
-export const danoEspecial = (fam) => (LEJOS.has(fam) ? 1.15 / (DANO_MAZ[fam] || 1) : 1);
+export const danoEspecial = (fam) => (LEJOS.has(fam) ? 1.15 / (DANO_MAZ[fam] || 1) : Math.min(1, 1.65 / (DANO_MAZ[fam] || 1)));
 export const ARCO_LLENO = 1.35; // premio por tensar hasta el final (además atraviesa a uno)
 
 // ---------- memoria de botones ----------

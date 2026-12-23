@@ -52,7 +52,7 @@ export function vestir(px, L, t = 0) {
 // Qué bendición te pone qué. Las que no están aquí todavía no se ven en el personaje.
 export const PUESTA_DE = {brasas: 'ascua', halo: 'ascua', escarcha: 'escarcha', tormenta: 'chispa', chispa: 'chispa', veneno: 'ponzona', sed: 'sangre', alborde: 'sangre',
   verdugo: 'umbra', fantasma: 'umbra', segunda: 'luz', filo: 'filos', eco: 'filos'};
-const DE_FAM = {fuego: 'ascua', rayo: 'chispa', escarcha: 'escarcha', sangre: 'sangre', sombra: 'umbra'}; // la transformación también viste
+const DE_FAM = {fuego: 'ascua', rayo: 'chispa', escarcha: 'escarcha', sangre: 'sangre', sombra: 'umbra', acero: 'filos'}; // la transformación también viste
 // Lista de lo que llevas puesto, en el orden en que lo tomaste y sin repetir.
 export function puestasDe(tengo, fams = []) {
   const out = new Set(); for (const k in tengo) if (tengo[k] && PUESTA_DE[k]) out.add(PUESTA_DE[k]);

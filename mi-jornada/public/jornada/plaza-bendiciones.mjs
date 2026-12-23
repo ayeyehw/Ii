@@ -8,20 +8,20 @@ export const BENDICIONES = {
   sed: {fam: 'sangre', nom: 'Sed', v: [0.5, 0.75, 1], txt: (v) => `Cada monstruo grande que cae te cura ${cora(v)}.`},
   rebote: {fam: 'rayo', nom: 'Rebote', v: [1, 2, 3], txt: (v) => `Tus balas y flechas saltan a otro enemigo ${v === 1 ? 'una vez' : `${v} veces`} (cada salto pega menos).`},
   cristal: {fam: 'escarcha', nom: 'Cristal', v: [1, 1, 1], txt: (v, n) => (n >= 3 ? '+1 corazón de cristal y cada sala limpia te devuelve uno.' : '+1 corazón de cristal (máximo 2).')},
-  filo: {nom: 'Filo', v: [0.1, 0.18, 0.25], txt: (v) => `+${Math.round(v * 100)} % de daño.`},
-  pies: {nom: 'Pies ligeros', v: [0.2, 0.35, 0.5], txt: (v) => `Rodar recarga un ${Math.round(v * 100)} % más rápido.`},
+  filo: {fam: 'acero', nom: 'Filo', v: [0.1, 0.18, 0.25], txt: (v) => `+${Math.round(v * 100)} % de daño.`},
+  pies: {fam: 'rayo', nom: 'Pies ligeros', v: [0.2, 0.35, 0.5], txt: (v) => `Rodar recarga un ${Math.round(v * 100)} % más rápido.`},
   espinas: {fam: 'sangre', nom: 'Espinas', v: [1, 2, 3], txt: (v) => `Quien te pega recibe ${v} de daño.`},
   iman: {fam: 'oro', nom: 'Imán', v: [60, 110, 400], txt: (v, n) => (n >= 3 ? 'Corazones y monedas de toda la sala vienen a ti.' : 'Los corazones y las monedas del suelo vienen solos hacia ti.')},
   suerte: {fam: 'oro', nom: 'Golpe de suerte', v: [0.06, 0.1, 0.14], txt: (v) => `+${Math.round(v * 100)} % de crítico.`},
   hueso: {fam: 'hueso', nom: 'Escudo de hueso', v: [1, 2, 2], txt: (v, n) => `Cada sala empieza con ${v === 1 ? 'un bloqueo' : `${v} bloqueos`}${n >= 3 ? '; al romperse aturde a los de al lado' : ''}.`},
-  eco: {nom: 'Eco', v: [0.35, 0.5, 0.65], txt: (v) => `Cada 3.er golpe se repite al ${Math.round(v * 100)} % del daño.`},
+  eco: {fam: 'acero', nom: 'Eco', v: [0.35, 0.5, 0.65], txt: (v) => `Cada 3.er golpe se repite al ${Math.round(v * 100)} % del daño.`},
   // ---- golpe ----
-  mazazo: {nom: 'Mazazo', v: [0.5, 0.65, 0.8], txt: (v) => `Golpeas un 35 % más lento, pero cada golpe pega un ${pc(v)} % más.`},
-  frenesi: {nom: 'Frenesí', v: [0.2, 0.3, 0.4], txt: (v) => `Atacas un ${pc(v)} % más rápido; cada golpe pega un 15 % menos.`},
-  caraacara: {nom: 'Cara a cara', v: [0.25, 0.4, 0.55], txt: (v) => `+${pc(v)} % de daño a los que tienes pegados.`},
-  atraviesa: {nom: 'Atraviesa', v: [1, 2, 3], txt: (v) => `Tus flechas y balas atraviesan ${v === 1 ? 'a un enemigo' : `a ${v} enemigos`}; tus golpes llegan un ${v * 10} % más lejos.`},
-  orbita: {nom: 'Luciérnagas', v: [1, 2, 3], txt: (v) => `${v === 1 ? 'Una luciérnaga gira' : `${v} luciérnagas giran`} a tu alrededor y queman a quien tocan.`},
-  polvora: {nom: 'Pólvora', fam: 'fuego', v: [0.6, 0.8, 1], txt: (v) => `El tercer golpe seguido revienta alrededor del blanco (${pc(v)} % del daño).`},
+  mazazo: {fam: 'acero', nom: 'Mazazo', v: [0.5, 0.65, 0.8], txt: (v) => `Golpeas un 35 % más lento, pero cada golpe pega un ${pc(v)} % más.`},
+  frenesi: {fam: 'acero', nom: 'Frenesí', v: [0.2, 0.3, 0.4], txt: (v) => `Atacas un ${pc(v)} % más rápido; cada golpe pega un 15 % menos.`},
+  caraacara: {fam: 'acero', nom: 'Cara a cara', v: [0.25, 0.4, 0.55], txt: (v) => `+${pc(v)} % de daño a los que tienes pegados.`},
+  atraviesa: {fam: 'acero', nom: 'Atraviesa', v: [1, 2, 3], txt: (v) => `Tus flechas y balas atraviesan ${v === 1 ? 'a un enemigo' : `a ${v} enemigos`}; tus golpes llegan un ${v * 10} % más lejos.`},
+  orbita: {fam: 'fuego', nom: 'Luciérnagas', v: [1, 2, 3], txt: (v) => `${v === 1 ? 'Una luciérnaga gira' : `${v} luciérnagas giran`} a tu alrededor y queman a quien tocan.`},
+  polvora: {nom: 'Pólvora', fam: 'fuego', v: [0.45, 0.6, 0.75], txt: (v) => `El tercer golpe seguido revienta alrededor del blanco (${pc(v)} % del daño).`},
   chispa: {nom: 'Chispa', fam: 'rayo', v: [0.2, 0.3, 0.4], txt: (v) => `${pc(v)} % de que tu golpe salte en chispa a otro enemigo.`},
   halo: {nom: 'Halo', fam: 'fuego', v: [0.6, 0.9, 1.2], txt: (v) => `Un aura te rodea y quema ${coma(v)} por segundo a quien se acerca.`},
   astillas: {nom: 'Esquirlas', fam: 'hueso', v: [2, 3, 4], txt: (v) => `A veces tu golpe suelta ${v} esquirlas de hueso que buscan enemigos.`},
@@ -41,8 +41,8 @@ export const BENDICIONES = {
   estatua: {nom: 'Estatua', fam: 'hueso', v: [1.2, 0.9, 0.6], txt: (v) => `Si te quedas quieto ${coma(v)} s, te vuelves de piedra y el siguiente golpe no entra.`},
   // ---- movimiento ----
   embestida: {nom: 'Embestida', fam: 'rayo', v: [0.8, 1.2, 1.6], txt: (v) => `Rodar daña a quien atraviesas (${pc(v)} % de tu golpe).`},
-  carrerilla: {nom: 'Carrerilla', v: [0.1, 0.2, 0.3], txt: (v) => `Peleando te vas acelerando, hasta un ${pc(v)} % más rápido.`},
-  pisoton: {nom: 'Pisotón', v: [0.6, 0.9, 1.2], txt: (v) => `Al terminar de rodar caes con una onda que empuja (${pc(v)} % de tu golpe).`},
+  carrerilla: {fam: 'rayo', nom: 'Carrerilla', v: [0.1, 0.2, 0.3], txt: (v) => `Peleando te vas acelerando, hasta un ${pc(v)} % más rápido.`},
+  pisoton: {fam: 'hueso', nom: 'Pisotón', v: [0.6, 0.9, 1.2], txt: (v) => `Al terminar de rodar caes con una onda que empuja (${pc(v)} % de tu golpe).`},
   fantasma: {nom: 'Fantasma', fam: 'sombra', v: [400, 520, 650], txt: (v) => `Al rodar atraviesas balas y golpes durante ${coma(v / 1000)} s.`},
   // ---- botín ----
   doble: {nom: 'Codicia', fam: 'oro', v: [0.1, 0.15, 0.2], txt: (v) => `Cada 10 monedas que juntas en la partida: +1 % de daño (hasta ${pc(v)} %).`},
@@ -54,10 +54,14 @@ export const BENDICIONES = {
   alborde: {nom: 'Al borde', fam: 'sangre', pacto: true, peso: 0.6, v: [0.5, 0.7, 1], txt: (v) => `Con 1 corazón o menos pegas un ${pc(v)} % más.`},
   sangria: {nom: 'Sangría', fam: 'sombra', pacto: true, peso: 0.6, v: [0.03, 0.04, 0.05], txt: (v) => `Cada sala limpia te da ${pc(v)} % de daño para toda la partida (hasta 30 %).`},
 };
+// Una pieza del par puede ser una lista: sirve cualquiera de ellas.
 export const COMBOS = {
   tempestad: {nom: 'Tempestad de fuego', par: ['brasas', 'tormenta'], txt: 'El rayo deja fuego en el suelo.'},
   lluvia: {nom: 'Lluvia de filos', par: ['rebote', 'eco'], txt: 'El eco también salta a otro enemigo.'},
   sangre: {nom: 'Sangre fría', par: ['sed', 'espinas'], txt: 'Las espinas te curan ¼ de corazón.'},
+  estallido: {nom: 'Nube ardiente', par: ['veneno', ['polvora', 'brasas', 'halo', 'orbita']], txt: 'Tu fuego hace estallar a los envenenados.'},
+  anicos: {nom: 'Añicos', par: ['escarcha', 'mazazo'], txt: 'Cada golpe tuyo revienta en trozos a los congelados.'},
+  conductor: {nom: 'Hielo vivo', par: ['escarcha', 'chispa'], txt: 'La chispa salta doble y pega más desde un congelado.'},
 };
 // Familias: juntar 3 bendiciones distintas de una familia te transforma (aura de su color y un poder extra).
 export const FAMILIAS = {
@@ -67,9 +71,19 @@ export const FAMILIAS = {
   sangre: {nom: 'Vampiro', col: '#ff4a5a', txt: 'Cada baja tiene 12 % de curarte ¼ de corazón.'},
   hueso: {nom: 'Osario', col: '#f2ead8', txt: '+1 bloqueo de hueso en cada sala.'},
   sombra: {nom: 'Umbra', col: '#b07ef0', txt: '+8 % de crítico.'},
+  acero: {nom: 'Maestro de armas', col: '#a9c0dc', txt: 'Cada tercer golpe seguido pega un 30 % más.'},
   oro: {nom: 'Midas', col: '#f7c548', txt: 'Las bajas sueltan más monedas (25 % de una extra).'},
 };
 export const TRANS_N = 3;
+// El elemento del arma que llevas cuenta como una pieza de su familia.
+export const FAM_EL = {fuego: 'fuego', hielo: 'escarcha', agua: 'escarcha', sombra: 'sombra', veneno: 'sombra', arcano: 'rayo', luz: 'rayo', rosa: 'sangre'};
+const tienePieza = (tengo, x) => (Array.isArray(x) ? x.some((k) => tengo[k]) : !!tengo[x]);
+// las dos bendiciones que muestran una combinación (de una lista, la que tengas)
+export const parDe = (c, tengo) => c.par.map((x) => (Array.isArray(x) ? x.find((k) => tengo[k]) || x[0] : x));
+// ¿Le sirve esta bendición a alguna de las armas que llevas? Rebote no hace nada con espada, ni Desvío con arco.
+const A_TIROS = new Set(['arco', 'tirador', 'baston', 'pistola', 'escopeta', 'fusil', 'trabuco']);
+const SIRVE = {rebote: (f) => A_TIROS.has(f) && f !== 'trabuco', atraviesa: (f) => !['baston', 'trabuco', 'fusil'].includes(f), caraacara: (f) => !A_TIROS.has(f) || f === 'escopeta', desvio: (f) => !A_TIROS.has(f)};
+export const sirveBend = (k, fams) => !SIRVE[k] || !fams?.length || fams.some(SIRVE[k]);
 const coma = (v) => String(v).replace('.', ',');
 const pc = (v) => Math.round(v * 100);
 const cora4 = (v) => (v === 0.25 ? '¼ de corazón' : v === 0.5 ? '½ corazón' : '¾ de corazón');
@@ -79,35 +93,40 @@ const cora = (v) => (v === 0.5 ? '½ corazón' : v === 0.75 ? '¾ de corazón' :
 export const valorBend = (tengo, k) => (tengo[k] ? BENDICIONES[k].v[Math.min(BEND_MAX, tengo[k]) - 1] : 0);
 // Texto de la carta: lo que te daría tomarla (el nivel siguiente).
 // salto: cuántos niveles sube de una vez (la del jefe sube 2).
-export function cartaBend(tengo, k, salto = 1) {
+export function cartaBend(tengo, k, salto = 1, el = null) {
   const n = Math.min(BEND_MAX, (tengo[k] || 0) + salto), b = BENDICIONES[k];
-  return {k, nom: b.nom, nivel: n, salto, txt: b.txt(b.v[n - 1], n), combo: comboQueAbre(tengo, k), fam: b.fam || null, pacto: !!(b.pacto && !tengo[k]), trans: transQueAbre(tengo, k)};
+  return {k, nom: b.nom, nivel: n, salto, txt: b.txt(b.v[n - 1], n), combo: comboQueAbre(tengo, k), fam: b.fam || null, pacto: !!(b.pacto && !tengo[k]), trans: transQueAbre(tengo, k, el)};
 }
 // familias con 3 o más bendiciones distintas: la transformación está activa
-export const familiasDe = (tengo) => Object.keys(FAMILIAS).filter((f) => Object.keys(tengo).filter((k) => tengo[k] && BENDICIONES[k]?.fam === f).length >= TRANS_N);
-const transQueAbre = (tengo, k) => { const f = BENDICIONES[k]?.fam; if (!f || tengo[k] || familiasDe(tengo).includes(f)) return null; return familiasDe({...tengo, [k]: 1}).includes(f) ? f : null; };
+export const familiasDe = (tengo, el = null) => Object.keys(FAMILIAS).filter((f) => Object.keys(tengo).filter((k) => tengo[k] && BENDICIONES[k]?.fam === f).length + (FAM_EL[el] === f ? 1 : 0) >= TRANS_N);
+const transQueAbre = (tengo, k, el) => { const f = BENDICIONES[k]?.fam; if (!f || tengo[k] || familiasDe(tengo, el).includes(f)) return null; return familiasDe({...tengo, [k]: 1}, el).includes(f) ? f : null; };
 // pactos tomados: cada uno se llevó un corazón de los máximos
 export const pactosDe = (tengo) => Object.keys(tengo).filter((k) => tengo[k] && BENDICIONES[k]?.pacto).length;
 // la carta abre una combinación si todavía no la tienes y ya tienes su pareja
-const comboQueAbre = (tengo, k) => (tengo[k] ? null : Object.entries(COMBOS).find(([, c]) => c.par.includes(k) && tengo[c.par.find((x) => x !== k)])?.[0] || null);
+const comboQueAbre = (tengo, k) => (tengo[k] ? null : combosDe({...tengo, [k]: 1}).find((c) => !combosDe(tengo).includes(c)) || null);
 
 // Tres cartas distintas al azar (rng() en [0,1)), sin las que ya están en nivel 3. Si quedan menos, menos cartas.
-export function ofrecerBend(rng, tengo) {
-  const libres = Object.keys(BENDICIONES).filter((k) => (tengo[k] || 0) < BEND_MAX), out = [];
+// fams: las armas que llevas (no salen las que no les hacen nada). el: elemento del arma. ver: lista de las que deben asomar
+// (en la primera elección de la partida, al menos una que se te vea puesta). Con algo ya tomado, al menos una carta conecta.
+export function ofrecerBend(rng, tengo, {fams = null, el = null, ver = null} = {}) {
+  const libres = Object.keys(BENDICIONES).filter((k) => (tengo[k] || 0) < BEND_MAX && sirveBend(k, fams)), todas = [...libres], out = [];
   const peso = (k) => (tengo[k] ? 1.3 : BENDICIONES[k].peso ?? 1); // las que ya tienes salen un poco más, para poder subirlas
   while (out.length < 3 && libres.length) {
     let r = rng() * libres.reduce((t, k) => t + peso(k), 0), i = 0;
     while (i < libres.length - 1 && (r -= peso(libres[i])) >= 0) i++;
     out.push(libres.splice(i, 1)[0]);
   }
+  const mias = new Set([FAM_EL[el], ...Object.keys(tengo).filter((k) => tengo[k]).map((k) => BENDICIONES[k]?.fam)].filter(Boolean));
+  const pide = (cumple) => { if (out.some(cumple)) return; const op = todas.filter((k) => !out.includes(k) && cumple(k)); if (op.length && out.length) out[out.length - 1] = op[Math.floor(rng() * op.length)]; };
+  if (ver) pide((k) => ver.includes(k)); else if (fams && mias.size) pide((k) => mias.has(BENDICIONES[k].fam) || !!comboQueAbre(tengo, k));
   return out;
 }
 // Toma una: sube el nivel y dice si se abrió una combinación nueva.
-export function tomarBend(tengo, k, salto = 1) {
+export function tomarBend(tengo, k, salto = 1, el = null) {
   if (!BENDICIONES[k] || (tengo[k] || 0) >= BEND_MAX) return null;
-  const antes = combosDe(tengo), famAntes = familiasDe(tengo), nuevaB = !tengo[k]; tengo[k] = Math.min(BEND_MAX, (tengo[k] || 0) + Math.max(1, salto | 0));
+  const antes = combosDe(tengo), famAntes = familiasDe(tengo, el), nuevaB = !tengo[k]; tengo[k] = Math.min(BEND_MAX, (tengo[k] || 0) + Math.max(1, salto | 0));
   const nuevo = combosDe(tengo).find((c) => !antes.includes(c)) || null;
-  return {k, nivel: tengo[k], combo: nuevo, trans: familiasDe(tengo).find((f) => !famAntes.includes(f)) || null, pacto: nuevaB && !!BENDICIONES[k].pacto};
+  return {k, nivel: tengo[k], combo: nuevo, trans: familiasDe(tengo, el).find((f) => !famAntes.includes(f)) || null, pacto: nuevaB && !!BENDICIONES[k].pacto};
 }
 // Daño de cada salto de Rebote (el primero 40 %, el segundo 16 %…) y del rayo de Tormenta.
 export const REBOTE_K = 0.4, RAYO_K = 2.5;
@@ -129,8 +148,9 @@ export function fuerzaBend(tengo, lejos = false, critDano = 1.5) {
   f *= (1 + v('orbita') * 0.06) * (1 + v('polvora') * 0.12) * (1 + v('chispa') * 0.3) * (1 + v('halo') * 0.05) * (1 + v('astillas') * 0.05);
   f *= (1 + v('verdugo') * 0.6) * (1 + v('veneno') * 0.3) * (1 + v('embestida') * 0.04) * (1 + v('pisoton') * 0.04);
   f *= (1 + v('doble') * 0.6) * (1 + v('alborde') * 0.15) * (1 + v('rencor') * 0.5) * (1 + v('sangria') * 4);
-  const fa = familiasDe(tengo); if (fa.includes('fuego')) f *= 1.05; if (fa.includes('sombra')) f *= 1 + 0.08 * (critDano - 1); if (fa.includes('rayo')) f *= 1.03;
+  const fa = familiasDe(tengo); if (fa.includes('fuego')) f *= 1.05; if (fa.includes('sombra')) f *= 1 + 0.08 * (critDano - 1); if (fa.includes('rayo')) f *= 1.03; if (fa.includes('acero')) f *= 1.1;
+  if (c.includes('estallido')) f *= 1.06; if (c.includes('anicos')) f *= 1.06; if (c.includes('conductor')) f *= 1.03;
   if (lejos && tengo.rebote) { let extra = 0, k = 1; for (let i = 0; i < v('rebote'); i++) { k *= REBOTE_K; extra += k; } f *= 1 + extra * 0.7 * (c.includes('lluvia') ? 1.1 : 1); }
   return f;
 }
-export const combosDe = (tengo) => Object.entries(COMBOS).filter(([, c]) => c.par.every((x) => tengo[x])).map(([k]) => k);
+export const combosDe = (tengo) => Object.entries(COMBOS).filter(([, c]) => c.par.every((x) => tienePieza(tengo, x))).map(([k]) => k);
