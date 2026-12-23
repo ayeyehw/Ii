@@ -1,14 +1,16 @@
 // Los tres jefes con cuerpo y mañas propias del descenso: el Rey Huesardo (Cripta), el Cabo Torreón (Fortaleza) y el Chef Tizón
 // (Infierno). Aquí van sus números, lo que dicen, cómo piensan y cómo se dibujan; el calabozo presta lo demás en J. Arte: art/jefes/.
-// La pelea del Rey está en calabozo-rey.mjs. Todo lo que se ve en grupo vive en el objeto del jefe (viaja en la foto del anfitrión) o en balas, marcas, ondas y charcos.
+// La pelea del Rey está en calabozo-rey.mjs y la del Torreón en calabozo-torre.mjs. Todo lo que se ve en grupo vive en el objeto del jefe (viaja en la foto del anfitrión) o en balas, marcas, ondas y charcos.
 import {CELDA, pensarRey, esDelRey, limpiarRey, repuesto, pasarTumbas, cuadroRey, dibujarTrono, asoma, recorte, memoriaRey as memoria_} from './calabozo-rey.mjs';
+import {TORRE, pensarTorre, esDeTorre, urge, bajar, pasarDesfiles, tapa} from './calabozo-torre.mjs';
+export {TORRE, celdasDe, lugar, salidaDe, enPie, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-torre.mjs';
 export {SITIOS_BARRIL, aturdirRey, dejarHueso, dibujarTumba, dibujarPalma, REY} from './calabozo-rey.mjs';
 export const JEFES = {
   cripta: {hoja: 'rey', nombre: 'El Rey Huesardo', r: 17, esc: 1.6, celda: CELDA, filas: ['quieta', 'corona', 'huesos', 'salto', 'llama', 'duerme', 'cuerpo', 'cabeza', 'muere'],
     ataques: ['manos', 'corona', 'tumbas', 'huesos'], ataques2: ['junta', 'manos', 'tumbas', 'corona', 'cabeza'],
     intro: '¡Quién osa! Estaba durmiendo la siesta real.', f2: '¡Me cansé de estar parado! ¡Mi trono!', col: {fondo: '#16261c', borde: '#9fdc6a'}, col2: {fondo: '#1d1430', borde: '#b58cf0'}},
-  fortaleza: {hoja: 'torre', nombre: 'Cabo Torreón', r: 14, filas: ['quieta', 'canon', 'aspira', 'marcha', 'flechas', 'giro', 'mareo', 'muere'],
-    ataques: ['canon', 'aspira', 'marcha', 'flechas'], ataques2: ['canon', 'aspira', 'marcha', 'flechas', 'giro', 'giro'],
+  fortaleza: {hoja: 'torre', nombre: 'Cabo Torreón', r: 16, esc: 1.5, celda: CELDA, filas: ['quieta', 'canon', 'aspira', 'marcha', 'flechas', 'giro', 'mareo', 'muralla', 'muere'],
+    ataques: ['canon', 'aspira', 'marcha', 'flechas'], ataques2: ['canon', 'aspira', 'desfile', 'flechas', 'giro', 'marcha', 'desfile'],
     intro: '¡Alto ahí! Sin permiso firmado no se pasa.', f2: '¡Ay! ¡Me descubrieron! ¡Todas las palancas a la vez!', col: {fondo: '#171a2c', borde: '#a9b8e8'}, col2: {fondo: '#2a1418', borde: '#ff9a7a'}},
   infierno: {hoja: 'chef', nombre: 'Chef Tizón', r: 13, filas: ['quieta', 'salpica', 'albondiga', 'estornuda', 'sarten', 'chile', 'come', 'mareo', 'muere'],
     ataques: ['salpica', 'albondiga', 'estornuda', 'sarten'], ataques2: ['salpica', 'albondiga', 'estornuda', 'sarten', 'chile', 'chile'],
@@ -49,12 +51,12 @@ export function pensar(J, maz, dt) {
   const apunta = (largo, dur) => { const l = Math.min(largo, d), p = {x: j.x + Math.cos(a) * l, y: j.y + Math.sin(a) * l}; J.chocar(p, j.r); j.ox = j.x; j.oy = j.y; j.dx = p.x; j.dy = p.y; J.marca({tipo: 'circulo', x: p.x, y: p.y, r: 26, dur, dano: 1, sinDano: true}); };
   if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { j.entrando = false; pasa('piensa'); } return; }
   if (J.intro) { j.t = clock; return; }
-  if (maz === 'cripta') pasarTumbas(j, clock);
-  if (j.st === 'cambia') { if (maz === 'cripta' && !j.hecho) { j.hecho = 1; limpiarRey(j, clock); } if (e > (J.grupo ? 2900 : 1000)) pasa(maz === 'cripta' ? 'junta' : 'piensa'); return; } // en grupo el mundo no se congela mientras habla
+  if (maz === 'cripta') pasarTumbas(j, clock); if (maz === 'fortaleza') { pasarDesfiles(j, clock); if (!j.abierto && !(j.z > 6) && j.st !== 'muralla') J.tumba?.(j.x, j.y, j.r + 3); } // por donde camina, sus murallas se vienen abajo
+  if (j.st === 'cambia') { if (maz === 'cripta' && !j.hecho) { j.hecho = 1; limpiarRey(j, clock); } if (maz === 'fortaleza' && !j.hecho) { j.hecho = 1; bajar(j, clock); } if (e > (J.grupo ? 2900 : 1000)) pasa(maz === 'cripta' ? 'junta' : 'piensa'); return; } // en grupo el mundo no se congela mientras habla
   if (fu && !j.furia) { j.furia = 1; J.temblor(6); J.son('jrugido'); }
   if (j.st === 'piensa') {
-    const lejos = maz === 'infierno' ? 70 : 90; anda((fu ? 40 : 28) * (d < lejos - 20 ? -0.7 : d > lejos ? 1 : 0)); anda(16 * Math.sin(clock / 900), a + Math.PI / 2);
-    if (e > (fu ? 380 : p2 ? 520 : 800)) { const st = barajar(j, p2 ? Q.ataques2 : Q.ataques, J.azar); pasa(st); j.dir = a; j.n++; }
+    const lejos = maz === 'infierno' ? 70 : 90; anda((fu ? 40 : 28) * (maz === 'fortaleza' ? (d > 58 ? 1 : 0) : d < lejos - 20 ? -0.7 : d > lejos ? 1 : 0)); anda(16 * Math.sin(clock / 900), a + Math.PI / 2);
+    if (e > (fu ? 380 : p2 ? 520 : 800)) { const st = (maz === 'fortaleza' && urge(j)) || barajar(j, p2 ? Q.ataques2 : Q.ataques, J.azar); pasa(st); j.dir = a; j.n++; }
     return;
   }
   if (j.abierto) { if (e > j.dura) { if (maz === 'cripta') repuesto(J); pasa('piensa'); } return; }
@@ -93,20 +95,22 @@ export function pensar(J, maz, dt) {
     return;
   }
   // ---------- el Cabo Torreón ----------
-  if (j.st === 'canon') { // balas de cañón al suelo: revientan en ladrillos
+  if (esDeTorre(j.st)) { pensarTorre(J, {pasa, e, p2, fu}); return; }
+  if (j.st === 'canon') { // balas de cañón al suelo: revientan en ladrillos y botan la muralla que pillen
     const n = p2 ? 4 : 3;
     if (j.hecho < n && e >= 380 + j.hecho * 420) {
       const i = j.hecho++, x = J.limX(yo.x + (i ? (J.azar() - 0.5) * 50 : 0)), y = J.limY(yo.y + (i ? (J.azar() - 0.5) * 50 : 0)); J.son('g-explosion', 0.5, 1.4); J.temblor(3);
-      J.marca({tipo: 'canon', x, y, r: 22, dur: 880, dano: 1, ox: j.x + (yo.x < j.x ? -14 : 14), oy: j.y - 18});
-      J.despues(880, () => { J.son('c-bomba', 0.7); J.temblor(4); const g = J.azar() * TAU, k = p2 ? 6 : 5; for (let q = 0; q < k; q++) J.bala(x, y - 6, g + q / k * TAU, 88, 'ladrillo', {gira: 6, vida: 1500}); });
+      J.marca({tipo: 'canon', x, y, r: 22, dur: 880, dano: 1, ox: j.x + (yo.x < j.x ? -18 : 18), oy: j.y - 26});
+      J.despues(880, () => { J.son('c-bomba', 0.7); J.temblor(4); J.tumba?.(x, y, 27); const g = J.azar() * TAU, k = p2 ? 6 : 5; for (let q = 0; q < k; q++) J.bala(x, y - 6, g + q / k * TAU, 88, 'ladrillo', {gira: 6, vida: 1500}); });
     }
     if (e > 380 + n * 420 + 700) pasa('piensa'); return;
   }
   if (j.st === 'aspira') { // abre el portón, te traga (ver tiron) y escupe
     if (!j.hecho) { j.hecho = 1; J.son('jrugido', 0.6); }
-    const n = p2 ? 4 : 3;
+    if (e > 500 && e < 1900 && clock >= (j.sigT || 0)) { j.sigT = clock + 230; if (J.traga?.(j.x, j.y, 120)) j.come = Math.min(6, (j.come || 0) + 1); } // se come las murallas, y las devuelve
+    const n = (p2 ? 4 : 3) + Math.floor((j.come || 0) / 3);
     if (e >= 2000 && j.hecho <= n && e >= 2000 + (j.hecho - 1) * 260) { const k = 6 + (j.hecho % 2); j.hecho++; J.son('gescupe', 0.9); J.temblor(3); for (let i = 0; i < k; i++) J.bala(j.x, j.y - 8, a + (i - (k - 1) / 2) * 0.24, 140, 'ladrillo', {gira: 7}); }
-    if (e > 2000 + n * 260 + 600) pasa('piensa'); return;
+    if (e > 2000 + n * 260 + 600) { j.come = 0; pasa('piensa'); } return;
   }
   if (j.st === 'marcha') { // tres saltos en fila hacia ti
     const c = p2 ? 640 : 760, i = Math.floor(e / c), q = e % c;
@@ -163,10 +167,10 @@ export function pensar(J, maz, dt) {
   pasa('piensa');
 }
 // Fuerza con que el portón te chupa: cada jugador la siente en su pantalla. Rodar la corta.
-export function tiron(j, yo, clock) {
+export function tiron(j, yo, clock, muros = []) { // detrás de una muralla no te alcanza
   if (j?.st !== 'aspira' || j.muerto) return null;
   const e = clock - j.t; if (e < 350 || e > 1950) return null;
-  const dx = j.x - yo.x, dy = j.y - yo.y, d = Math.hypot(dx, dy); if (d < 8) return null;
+  const dx = j.x - yo.x, dy = j.y - yo.y, d = Math.hypot(dx, dy); if (d < 8 || tapa(muros, yo.x, yo.y, j.x, j.y)) return null;
   const v = 34 + 16 * Math.min(1, (e - 350) / 900); return [dx / d * v, dy / d * v]; // siempre más lento que caminar (72)
 }
 
@@ -185,6 +189,8 @@ export function cuadroDe(j, clock) { // [animación, cuadro]
     case 'aspira': return ['aspira', e < 250 ? 0 : e < 2000 ? 1 + v(100, 3) : (e - 2000) % 260 < 170 ? 4 : 5];
     case 'marcha': { const c = j.f2 ? 640 : 760, q = e % c; return ['marcha', e > 3 * c ? 5 : q < 140 ? 0 : q < 220 ? 1 : q < c - 40 ? 2 + v(90, 2) : 4]; }
     case 'flechas': return ['flechas', e < 480 ? Math.min(2, Math.floor(e / 160)) : 2 + v(120, 2)];
+    case 'muralla': return ['muralla', e < 160 ? 0 : e < 320 ? 1 : e < 480 ? 2 : e < 640 ? 3 : e < 480 + TORRE.aviso ? 4 : 5];
+    case 'desfile': return ['muralla', e < 160 ? 0 : e < 620 ? 1 + v(110, 2) : e < 900 ? 3 : e < 1200 ? 4 : 5];
     case 'giro': return e < 480 ? ['marcha', v(90, 2)] : ['giro', v(55)];
     case 'salpica': { const q = (e - 420 + 480) % 480; return ['salpica', e < 200 ? 0 : q < 170 && e > 420 ? 2 : 1]; }
     case 'albondiga': { const q = (e - 460 + 430) % 430; return ['albondiga', e < 200 ? 0 : q < 170 && e > 460 ? 2 : 1]; }

@@ -3,7 +3,7 @@
 import os, sys
 ME = os.path.dirname(os.path.abspath(__file__)); QUE, FASE = sys.argv[1][:-1], sys.argv[1][-1]; t = open(ME + '/../enemigos/enemigos.py').read(); t = t[:t.index('# ---------- vitral roto')]
 RET = FASE == 'r'; F2 = FASE == '2'
-l = t.split('\n'); l[4] = "cab = src[:src.index('# ---------- el topo')].replace('56, 44, (28, 35), 15.5', '%s'); i = cab.index('MATS = ['); j = cab.index('\\n', i)" % ('75, 80, (38, %d), %s' % {'rey': (88, 37), 'torre': (86, 35), 'chef': (80, 34)}[QUE] if RET else '128, 116, (64, 92), 29' if QUE == 'rey' and not os.environ.get('CHICO') else '80, 72, (40, 58), %s' % {'rey': os.environ.get('CHICO') or 18.5, 'torre': 19, 'chef': 18.5}[QUE]); t = '\n'.join(l)
+l = t.split('\n'); l[4] = "cab = src[:src.index('# ---------- el topo')].replace('56, 44, (28, 35), 15.5', '%s'); i = cab.index('MATS = ['); j = cab.index('\\n', i)" % ('75, 80, (38, %d), %s' % {'rey': (88, 37), 'torre': (86, 35), 'chef': (80, 34)}[QUE] if RET else '128, 116, (64, 92), 29' if QUE in ('rey', 'torre') and not os.environ.get('CHICO') else '80, 72, (40, 58), %s' % {'rey': os.environ.get('CHICO') or 18.5, 'torre': 19, 'chef': 18.5}[QUE]); t = '\n'.join(l)
 os.environ['CRIATURAS'] = ME + '/../criaturas'; exec(t)
 BASE = G(0, 0, -1.15 if RET else -1.18)
 def brazo(M, h, y, z, mat, mano, r=.07, g=20, rm=.1, x=.02): a = Vector((x, y, z)); palo(M, a, Vector(h), r, mat, g); esf(M, tuple(a), r * 1.25, mat, g); esf(M, tuple(h), rm, mano, g + 1)
@@ -85,20 +85,28 @@ def torre(M, boca=0, ojos=1, ceja=0, pie=(0, 0), alto=1, m1=(.3, .66, .44), m2=(
     for i in range(9):
         if f2 and i in (1, 2): continue
         a = i * TAU / 9; pon(CUBO, K @ G(0, 0, a) @ T(.54, 0, 1.22) @ S(.14, .22, .2), 'piedra', 16 + i % 2)
+    pon(CIL, K @ T(0, 0, 1.0) @ S(.545, .545, .06), 'brillo', 40)
+    for s in (-1, 1):
+        if f2 and s > 0: continue
+        t = K @ T(-.06, s * .5, .92); pon(CONO, t @ T(0, 0, -.02) @ G(math.pi, 0, 0) @ S(.19, .19, .22), 'losa', 41 + s); pon(CIL, t @ T(0, 0, .24) @ S(.19, .19, .34), 'piedra', 41 + s); esf(t, (.17, 0, .26), (.05, .05, .08), 'brillo', 43)
+        pon(CONO, t @ T(0, 0, .64) @ S(.27, .27, .5), 'vAzul', 44 + s); esf(t, (0, 0, .91), .055, 'brillo', 46)
+    for s in (-1, 1):  # paños con los galones de cabo
+        P = K @ G(0, 0, s * 1.12); pon(CUBO, P @ T(.535, 0, .52) @ S(.05, .34, .6), 'vRojo', 47 + s)
+        for z in (.4, .58): palo(P, (.57, -.13, z + .1), (.57, 0, z), .034, 'brillo', 49); palo(P, (.57, .13, z + .1), (.57, 0, z), .034, 'brillo', 49)
     F_ = K @ T(.5, 0, .02) @ G(0, -.02, 0); pon(MARCO, F_, 'madera', 18); pon(ARCO, F_ @ T(.03, 0, 0), 'negro', 19)  # portón: la boca
     h = .4 * (1 - boca); [palo(F_, (.14, y, .42 - .08 * abs(y) * 5 * .5), (.14, y, .4 - h), .026, 'acero', 20) for y in (-.16, -.055, .055, .16)]; [palo(F_, (.14, y, .4 - h), (.14, y, .34 - h), .035, 'acero', 20, CONO) for y in (-.16, -.055, .055, .16)]
     if boca < .5: palo(F_, (.15, -.2, .2), (.15, .2, .2), .024, 'acero', 21)
     if boca > .5: esf(F_, (.12, 0, .05), (.1, .17, .05), 'vRojo', 21)
     for s in (-1, 1):
-        o = ojos if not isinstance(ojos, tuple) else ojos[s > 0]; E = K @ G(0, 0, s * .42) @ T(.5, 0, .72)
-        esf(E, (.03, 0, 0), (.06, .13, .15), 'negro', 22)
+        o = ojos if not isinstance(ojos, tuple) else ojos[s > 0]; E = K @ G(0, 0, s * .46) @ T(.5, 0, .79)
+        esf(E, (.03, 0, 0), (.06, .17, .18), 'negro', 22)
         if o == 'x': palo(E, (.12, -.08, .08), (.12, .08, -.08), .025, 'brillo', 23); palo(E, (.12, -.08, -.08), (.12, .08, .08), .025, 'brillo', 23)
         elif o < .25: palo(E, (.1, -.1, 0), (.1, .1, 0), .03, 'brillo', 23)
-        else: esf(E, (.075, 0, 0), (.035, .095, .11 * o), 'brillo' if not f2 else 'iris', 23); esf(E, (.105, -.02 + mira, .0), (.02, .03, .05 * o), 'negro', 24)
-        palo(E, (.12, -s * .16, .14 - ceja), (.1, s * .16, .2 + ceja), .055, 'madera', 25)
-    N = K @ T(.5, 0, .56); palo(N, (0, 0, 0), (.34 + canon, 0, .05), .115, 'plomo', 26); palo(N, (.28 + canon, 0, .04), (.38 + canon, 0, .055), .15, 'plomo', 27); palo(N, (.375 + canon, 0, .055), (.39 + canon, 0, .056), .09, 'negro', 28)
+        else: esf(E, (.075, 0, 0), (.05, .14, .155 * o), 'vClaro' if not f2 else 'brillo', 23); esf(E, (.125, -s * .03 + mira, -.02), (.03, .05, .08 * o), 'negro', 24)
+        palo(E, (.14, -s * .18, .12 - ceja), (.12, s * .18, .2 + ceja), .055, 'madera', 25)
+    N = K @ T(.5, 0, .53) @ S(1, .86, .86); palo(N, (0, 0, 0), (.36 + canon, 0, .05), .13, 'bronce', 26); palo(N, (.02, 0, 0), (.08, 0, .01), .17, 'brillo', 26); palo(N, (.28 + canon, 0, .04), (.4 + canon, 0, .055), .17, 'brillo', 27); palo(N, (.39 + canon, 0, .055), (.41 + canon, 0, .056), .11, 'negro', 28)
     if humo: [esf(N, (.55 + .1 * i, .1 * sen(i * 2), .1 + .08 * i), .12 + .03 * i * humo, ['vAmbar', 'roquete', 'fantasma'][i], 29) for i in range(3)]
-    for h, s, g in ((m1, 1, 30), (m2, -1, 33)): a = Vector((0, s * .5, .8 * alto + .1)); palo(M, a, Vector(h), .075, 'plomo', g); esf(M, tuple(h), (.17, .15, .15), 'acero', g + 1); esf(M, tuple(a), .14, 'acero', g + 2)
+    for h, s, g in ((m1, 1, 30), (m2, -1, 33)): a = Vector((0, s * .5, .74 * alto + .1)); palo(M, a, Vector(h), .08, 'plomo', g); esf(M, tuple(h), (.2, .18, .18), 'vRojo', g + 1); q = a + (Vector(h) - a) * .74; esf(M, tuple(q), (.15, .15, .13), 'brillo', g + 2)
     if not f2 and not sold: P_ = K @ T(-.1, 0, 1.1); palo(P_, (0, 0, 0), (0, 0, .62), .035, 'madera', 36); pon(TELA, P_ @ T(0, 0, .3) @ G(0, 0, .25 * ban + 2.6), 'vRojo', 37)
     else: soldadito(K @ T(.12, -.16, 1.02), sold, .6 + .4 * (f % 2), f); palo(K, (.4, .3, .95), (.5, .1, .5), .02, 'negro', 38); palo(K, (.5, .1, .5), (.46, .24, .3), .018, 'negro', 38)
 def c_torre():
@@ -113,6 +121,7 @@ def c_torre():
     for f in range(6): u = [.2, .8, 1, 1, .7, .2][f]; torre(B @ G(0, -.06 * u, 0), boca=.6 * u, m2=(.3, -.66, .5 + .75 * u), m1=(.2, .66, .5), ojos=1, ceja=.03, alto=1 + .04 * u, f=f, sold=F2 * u, ban=u); yield 'flechas', f
     for f in range(6): torre(B @ G(.06 * ol(f, 6), .06 * ol(f, 6, 1.6), f * TAU / 6), canon=.06 * (f % 2), humo=0, ojos=1.2, ceja=.05, m1=(0, .84, .84), m2=(0, -.84, .84), f=f, sold=F2 * 1, boca=.3); yield 'giro', f
     for f in range(6): a = ol(f, 6); torre(B @ G(.12 * a, .06 * ol(f, 6, 1.5), 0), alto=.9, ojos='x', boca=.5, m1=(.34, .6, .3), m2=(.34, -.6, .3), f=f, sold=F2 * .1, ban=a, ceja=-.05); yield 'mareo', f
+    for f in range(6): u = [.3, 1, 1.05, -.1, 0, .3][f]; torre(B @ T(0, 0, .1 * max(0, u - .5)) @ G(0, -.14 * u + (.2 if f in (3, 4) else 0), 0), alto=[1, 1.1, 1.12, .8, .84, .96][f], boca=[.2, .6, 1, 1, .7, .3][f], ceja=.05, m1=[(.3, .7, .7), (.05, .6, 1.5), (0, .5, 1.62), (.62, .5, .16), (.62, .5, .16), (.4, .62, .36)][f], m2=[(.3, -.7, .7), (.05, -.6, 1.5), (0, -.5, 1.62), (.62, -.5, .16), (.62, -.5, .16), (.4, -.62, .36)][f], ojos=[1, 1.2, 1.3, .1, .8, 1][f], f=f, sold=F2 * 1, ban=u); yield 'muralla', f
     for f in range(6):
         if f < 2: torre(B @ G(.1 * (-1) ** f, -.1, 0), ojos='x', boca=1, m1=(.1, .8, 1), m2=(.1, -.8, 1), alto=1.05, f=f, sold=1 if F2 else 0)
         else:

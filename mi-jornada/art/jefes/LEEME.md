@@ -13,3 +13,8 @@ El Rey Huesardo (Cripta), el Cabo Torreón (Fortaleza) y el Chef Tizón (Infiern
 - `pollo.py <pollo1|pollo2|cosas> lado <carpeta>`: normal, furia, y los polluelos calavera con lo que deja al saltar. Cinco direcciones por animación; las de la izquierda se espejan.
 - `pollo-pixelar.py <carpeta> public/jornada/plaza/pollo`: cuadros de 92×120, pies en (46, 102).
 - Las reglas viven en `lib/plaza-jefe.mjs` y cómo se dibuja en `public/jornada/plaza-pollo.mjs`. Reemplaza el arte prestado que había en `plaza/temporal/`.
+
+## Cabo Torreón rehecho
+- Cuadros de 128×116 como el Rey, con la fila nueva `muralla` (pega con los puños y suben las murallas).
+- `muralla.py <salida>`: los bloques del laberinto, uno por combinación de vecinos y cuatro estados.
+- La pelea vive en `lib/calabozo-torre.mjs`: planos del laberinto, desfiles y cómo se dibujan.

@@ -230,7 +230,7 @@ export function generarMazmorra(seed, maz = 'cripta', opts = {}) {
     }
     temas(r, m);
     for (const s of salas) {
-      s.pilares = s.tipo === 'jefe' ? DIBUJOS[maz === 'infierno' ? 5 : 1] : s.tipo === 'entrada' ? [] : pilaresAzar(r);
+      s.pilares = s.tipo === 'jefe' ? (maz === 'fortaleza' ? [] : DIBUJOS[maz === 'infierno' ? 5 : 1]) : s.tipo === 'entrada' ? [] : pilaresAzar(r);
       if (s.tema === 'abismo') { s.hoyo = true; s.pilares = s.pilares.filter((p) => fueraHoyo(p, 16)); }
       s.jarrones = s.tipo === 'jefe' ? [] : jarronesAzar(r, s.pilares).filter((p) => !s.hoyo || fueraHoyo(p, 16));
       if (maz === 'catedral' || maz === 'grieta' || maz === 'guarida') s.jarrones = []; // los jarrones son de la hoja de las mazmorras de siempre
