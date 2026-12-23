@@ -1,4 +1,4 @@
-// Cómo se dibuja el Pollo de Hule (jefe semanal del Nido), sus polluelos calavera, lo que deja al saltar y su nido.
+// Cómo se dibuja el Pollo de Hule (jefe semanal del Nido), sus polluelos calavera, y lo que deja al saltar.
 // Las reglas (vida, daño, tiempos) viven en plaza-jefe.mjs. Las hojas salen de art/jefes/pollo.py.
 import {JEFE} from './plaza-jefe.mjs';
 
@@ -95,21 +95,6 @@ export function caca(ctx, c, t) {
   if (oro) for (let i = 0; i < 3; i++) { const u = (t / 900 + i / 3) % 1, r = u < 0.25 || u > 0.6 ? 0 : 1; if (u > 0.8) continue; const px = Math.round(c.x + [-8, 7, 0][i]), py = Math.round(c.y - [6, 9, 17][i]); ctx.fillStyle = '#fff8c8'; ctx.fillRect(px - r, py, r * 2 + 1, 1); ctx.fillRect(px, py - r, 1, r * 2 + 1); }
   else for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; ctx.fillStyle = u < 0.6 ? '#a8c25a' : 'rgba(168,194,90,.5)'; ctx.fillRect(Math.round(c.x - 4 + i * 7 + Math.sin(u * 9) * 1.6), Math.round(c.y - 14 - u * 10), 1, 2); } // olorcito
 }
-// ---------- el nido ----------
-let NIDO = null;
-function hazNido() { // se arma una vez: hueco oscuro, tres vueltas de ramas con luz arriba a la izquierda, plumas y cáscaras
-  const c = document.createElement('canvas'), W = c.width = 124, H = c.height = 64, g = c.getContext('2d'), cx = W / 2, cy = 33; let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = 'rgba(24,17,36,.28)'; ovalo(g, cx, cy + 3, 57, 27); g.fillStyle = '#3b2430'; ovalo(g, cx, cy, 52, 23); g.fillStyle = '#5a3834'; ovalo(g, cx, cy + 2, 43, 17); g.fillStyle = '#74493a'; ovalo(g, cx, cy + 4, 36, 12);
-  for (let i = 0; i < 60; i++) { const a = R() * 6.28, d = R() * 0.72; g.fillStyle = R() < 0.5 ? '#93613f' : '#5a3834'; g.fillRect(Math.round(cx + Math.cos(a) * 42 * d), Math.round(cy + 3 + Math.sin(a) * 15 * d), 3 + Math.floor(R() * 4), 1); }
-  for (let v = 0; v < 3; v++) for (let i = 0; i < 46; i++) { // cada rama es un trazo corto que sigue la curva y se cruza con la vecina
-    const a0 = i / 46 * Math.PI * 2 + v * 0.05, largo = 0.16 + R() * 0.12, r0 = 44 + v * 3.6 + (R() - 0.5) * 3, r1 = r0 + (R() - 0.5) * 7, luz = -Math.cos(a0) * 0.5 - Math.sin(a0) * 0.8, tono = luz > 0.45 ? ['#c98f57', '#eabf83'] : luz > -0.3 ? ['#93613f', '#c98f57'] : ['#74493a', '#93613f'];
-    for (let q = 0; q <= 9; q++) { const a = a0 + largo * q / 9, r = r0 + (r1 - r0) * q / 9, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r * 0.46 - v); g.fillStyle = '#3b2430'; g.fillRect(x, y + 1, 2, 2); g.fillStyle = tono[0]; g.fillRect(x, y, 2, 1); if (q > 2 && q < 7) { g.fillStyle = tono[1]; g.fillRect(x, y, 1, 1); } }
-  }
-  for (const [x, y, k] of [[28, 38, 1], [88, 41, 1], [74, 22, 0]]) { g.fillStyle = '#181124'; ovalo(g, x, y, 6, 4.4); g.fillStyle = '#cbb79c'; ovalo(g, x, y, 5, 3.4); g.fillStyle = '#fff3dc'; ovalo(g, x - 1, y - 1, 3.6, 2); g.fillStyle = '#3b2430'; for (let i = -4; i < 5; i++) g.fillRect(x + i, y - 3 + (Math.abs(i) % 2) - (k ? 0 : 1), 1, 1); }
-  for (const [x, y, m] of [[18, 25, 1], [104, 30, -1], [58, 52, 1], [40, 14, -1], [92, 50, 1]]) { g.fillStyle = '#a8501c'; for (let i = 0; i < 7; i++) g.fillRect(x + i * m, y - (i >> 1) + 1, 1, 2); g.fillStyle = '#fcc02e'; for (let i = 0; i < 7; i++) g.fillRect(x + i * m, y - (i >> 1), 1, i > 1 && i < 6 ? 2 : 1); g.fillStyle = '#fff6b8'; for (let i = 2; i < 6; i++) g.fillRect(x + i * m, y - (i >> 1), 1, 1); } // plumas
-  return c;
-}
-export function nido(ctx) { NIDO ||= hazNido(); ctx.drawImage(NIDO, JEFE.x - 62, JEFE.y - 32); }
 // ---------- el globito de la plaza ----------
 export function aviso(ctx, t) {
   if (!listo(POLLO)) return;

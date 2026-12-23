@@ -2,9 +2,10 @@
 // no se recupera. Cuando cae, cada quien cobra según lo que aportó y los tres que más le pegaron se llevan un objeto.
 // Vuelve a nacer el lunes (a las 4 a. m. UTC, como el día de la plaza). Reglas puras; plaza-core lo conecta.
 import {walkable} from './plaza-maps.mjs';
+import {CASA_POLLO, PODIO} from './plaza-nido.mjs';
 
 export const JEFE = {
-  map: 'nido', x: 262, y: 184, nombre: 'El Pollo de Hule',
+  map: 'nido', ...CASA_POLLO, nombre: 'El Pollo de Hule',
   hp: 4000, vel: 16, radio: 16,       // radio: el cuerpo (golpes y balas lo tocan en el borde)
   ve: 170,                            // se despierta si alguien se acerca a esta distancia
   cada: 2600, cadaFuria: 1800,        // tiempo entre ataques; en furia (menos de la mitad de vida) ataca más seguido
@@ -13,8 +14,8 @@ export const JEFE = {
   calaveras: 2, calaverasMax: 4, cacasMax: 5,
   minimo: 10,                         // daño mínimo para cobrar premio
 };
-// Tablón a la entrada del nido con los tres que más le pegaron la semana pasada.
-export const TABLON_JEFE = {map: 'nido', x: 92, y: 134};
+// El podio del nido, con los tres que más le pegaron la semana pasada.
+export const TABLON_JEFE = {map: 'nido', ...PODIO};
 const SEMANA = 7 * 86400000, CORRE = 4 * 86400000 + 4 * 3600000; // el 5 de enero de 1970 fue lunes; el día cambia a las 4 a. m.
 export const semanaDe = (now) => Math.floor((now - CORRE) / SEMANA);
 export const vuelveEn = (now) => (semanaDe(now) + 1) * SEMANA + CORRE - now;
@@ -52,7 +53,7 @@ export function puntoJefe(j, fx, fy) {
 // Un golpe al jefe: cuenta el aporte de quien pega. Devuelve el daño hecho (0 si ya estaba caído).
 export function pegarJefe(j, owner, name, dmg, look) {
   if (j.muerto || j.hp <= 0 || !(dmg > 0)) return 0;
-  const d = Math.min(j.hp, dmg); j.hp -= d;
+  const d = Math.min(j.hp, dmg); j.hp -= d; j.despierto = true; // un golpe de lejos también lo despierta
   if (owner) { j.dano[owner] = (j.dano[owner] || 0) + d; if (name) j.nombres[owner] = name; if (lookOk(look)) (j.looks ||= {})[owner] = lookOk(look); }
   return d;
 }

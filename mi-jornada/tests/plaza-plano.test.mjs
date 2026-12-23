@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, EGG_SIGN, EGG_AREA, SWORD, PORTAL, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
 import {ATAJOS} from '../lib/plaza-plano.mjs';
+import {PODIO, CASA_POLLO} from '../lib/plaza-nido.mjs';
 import {OBRA_MUELLE, OLLA, BARCO, SITIOS} from '../lib/plaza-mercadillo.mjs';
 import {TUNEL_HUERTO} from '../lib/plaza-huerto.mjs';
 import {HONGOS_BOSQUE, RECORDS_BOSQUE} from '../lib/plaza-bosque.mjs';
@@ -103,4 +104,16 @@ test('mercadillo: mide lo mismo que su dibujo y se llega a todo', () => {
   const p = findPath('mercadillo', ...K.spawn, ...centro(K.exits[0])); assert.ok(p?.length && exitAt('mercadillo', ...p.at(-1), 8));
   for (const [x, y] of [[OBRA_MUELLE.x, OBRA_MUELLE.y + 8], [477, 346], [520, 348], [200, 479], ...K.itemSpots, ...Object.values(SITIOS).map((s) => [s.x, s.y + 8]), ...SECRETS.filter((s) => s.map === 'mercadillo').map((s) => [s.x, s.y])]) assert.ok(alcanzable('mercadillo', x, y), [x, y] + '');
   for (const [x, y] of [[300, 440], [452, 296], [640, 480], [590, 240], [98, 200], [214, 230]]) assert.ok(!walkable('mercadillo', x, y), 'no ' + [x, y]);
+});
+
+const N = MAPS.nido;
+test('nido: mide lo mismo que su dibujo, el pollo tiene lugar para pelear y se llega a todo', () => {
+  const j = JSON.parse(readFileSync(new URL('../public/jornada/plaza/nueva/nido/cosas.json', import.meta.url)));
+  assert.deepEqual([N.w, N.h], [j.w, j.h]);
+  assert.ok(j.cosas.some((c) => c[0] === 'podio' && c[1] === PODIO.x && c[2] === PODIO.y));
+  for (const k of ['polloDuerme', 'polloCabeza', 'alaAbraza']) assert.ok(j.cosas.some((c) => c[0] === k), k); // el juego los esconde cuando el pollo despierta
+  const p = findPath('nido', ...N.spawn, ...centro(N.exits[0])); assert.ok(p?.length && exitAt('nido', ...p.at(-1), 8));
+  for (const [x, y] of [[PODIO.x, PODIO.y + 8], [CASA_POLLO.x, CASA_POLLO.y], ...N.itemSpots, ...SECRETS.filter((s) => s.map === 'nido').map((s) => [s.x, s.y])]) assert.ok(alcanzable('nido', x, y), [x, y] + '');
+  for (let x = 280; x <= 480; x += 8) for (let y = 260; y <= 380; y += 8) assert.ok(walkable('nido', x, y), 'arena ' + [x, y]);
+  for (const [x, y] of [[352, 196], [588, 316], [43, 330], [366, 460], [660, 300]]) assert.ok(!walkable('nido', x, y), 'no ' + [x, y]);
 });

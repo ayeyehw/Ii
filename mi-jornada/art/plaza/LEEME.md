@@ -70,4 +70,4 @@ La Plaza lo tiene en `DE_LA_PLAZA` (`escena.js`); cada espacio, en `EX` de su `z
 - El Bosque también está conectado: su plano es `lib/plaza-bosque.mjs` (río, puentes, piedras, isla de la espada, hongos que lanzan). En `plaza.js`, `NUEVAS` dice qué mapas usan el dibujo nuevo.
 - El Huerto también: `lib/plaza-huerto.mjs` (acequia, huertas, patio donde caen los huevos, túnel del maizal que sale por la bodega).
 - El Mercadillo también: `lib/plaza-mercadillo.mjs` (tablas del muelle, vecinos, olla de Panchito). El barco y su letrero cambian con lo que donan entre todos (`S.pueblo.nivel`, 0 a 3), y los cinco puestos parten cerrados.
-- El Nido sigue con su dibujo anterior dentro del juego.
+- El Nido también: `lib/plaza-nido.mjs` (piso, puente, podio, casa del Pollo). `polloDuerme`, `polloCabeza` y `alaAbraza` solo se ven de noche y sin nadie cerca; al despertar, el juego los esconde y pone al jefe.

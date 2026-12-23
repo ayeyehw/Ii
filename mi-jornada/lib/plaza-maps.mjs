@@ -5,6 +5,7 @@ import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 import {SPRITES_TALLER} from './plaza-remache.mjs';
 import {MAPA_PLAZA, FUENTE_PLAZA, QUIOSCO, PUERTA_CASAS, ESCONDITE, SPRITES_PLAZA} from './plaza-plano.mjs';
+import {MAPA_NIDO, ESCONDITE_NIDO} from './plaza-nido.mjs';
 import {MAPA_MERCADILLO, ESCONDITE_MERCADILLO, SPRITES_MERCADILLO} from './plaza-mercadillo.mjs';
 import {MAPA_HUERTO, CARTEL_HUEVOS, PATIO, ESCONDITE_HUERTO} from './plaza-huerto.mjs';
 import {MAPA_BOSQUE, ESPADA_BOSQUE, ARBOL_DORMIDO, ESCONDITE_BOSQUE, SPRITES_BOSQUE} from './plaza-bosque.mjs';
@@ -49,24 +50,7 @@ const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 export const MAPS = {
   plaza: MAPA_PLAZA,
   bosque: MAPA_BOSQUE,
-  nido: {
-    // Al fondo del bosque: el claro donde anida el Pollo de Hule, jefe de la semana. Solo para pelear con él.
-    name: 'Nido del Pollo', grass: 'oscuro',
-    sand: [[0, 140, 120, 36], [112, 84, 300, 196], [140, 70, 244, 224]],
-    spawn: [30, 158],
-    exits: [{x: 0, y: 140, w: 10, h: 36, to: 'bosque', tx: 668, ty: 240, label: 'Bosque'}],
-    objects: [
-      ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande2'], 66, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
-      ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
-      ...column(['arbolAlto', 'arbolAlto'], 12, [100, 124, 214, 246, 280]),
-      ...column(['arbolGrande', 'arbolGrande2', 'arbolGrande'], 468, [130, 196, 262]),
-      ['arbolAncho', 70, 236], ['arbolAncho', 66, 112], ['arbolAlto', 440, 110],
-      ['letrero', 92, 134], // tablón del nido: el podio de la semana pasada
-      ['roca', 118, 96], ['rocaChica', 410, 96], ['roca', 420, 270], ['rocaChica', 114, 262],
-      ['hongoRojo', 150, 300], ['hongo', 360, 300], ['hongo', 96, 200], ['pasto', 440, 200], ['pasto', 60, 290], ['hongoRojo', 430, 160],
-    ],
-    itemSpots: [[60, 200], [80, 280], [440, 230], [430, 140]],
-  },
+  nido: MAPA_NIDO,
   huerto: MAPA_HUERTO,
   mercadillo: MAPA_MERCADILLO,
   fragua: MAPA_FRAGUA,
@@ -86,7 +70,7 @@ export const CASAS_DOOR = {map: 'plaza', ...PUERTA_CASAS};       // la puerta ro
 export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
 export const EGG_SIGN = {map: 'huerto', ...CARTEL_HUEVOS};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = PATIO;                      // x0, y0, x1, y1 donde caen los huevos
-export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}, {id: 'zapallar', map: 'huerto', ...ESCONDITE_HUERTO}, {id: 'olla', map: 'mercadillo', ...ESCONDITE_MERCADILLO}]; // detrás del árbol rosado, del escondite del claro, entre los zapallos y detrás de la olla
+export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}, {id: 'zapallar', map: 'huerto', ...ESCONDITE_HUERTO}, {id: 'olla', map: 'mercadillo', ...ESCONDITE_MERCADILLO}, {id: 'fardo', map: 'nido', ...ESCONDITE_NIDO}]; // tras el fardo del nido, detrás del árbol rosado, del escondite del claro, entre los zapallos y detrás de la olla
 export const READABLE = {letrero: 1, tablon: 1};
 // Asientos: dos lugares por banca, uno por silla.
 export const ASIENTOS = {banca: 1, silla: 1, columpio: 1, tocon: 1, taburete: 1};

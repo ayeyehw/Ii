@@ -122,7 +122,6 @@ test('jefe: al empezar la semana queda el podio de la pasada (con personaje) y s
   const r2 = createRoom(); importWorld(r2, JSON.parse(JSON.stringify(exportWorld(r))));
   assert.equal(r2.jefePasado.top[1].name, 'Beto');
   // el tablón está a la entrada del nido y se llega a él
-  assert.ok(MAPS.nido.objects.some(([k, x, y]) => k === 'letrero' && x === TABLON_JEFE.x && y === TABLON_JEFE.y));
   assert.ok(walkable('nido', TABLON_JEFE.x, TABLON_JEFE.y + 10) && findPath('nido', ...MAPS.nido.spawn, TABLON_JEFE.x, TABLON_JEFE.y + 10)?.length);
 });
 test('jefe: el saludo dice en cualquier mapa si el pollo anda suelto', () => {
@@ -138,4 +137,13 @@ test('nido: zona propia del jefe, se entra desde el bosque y se llega caminando 
   assert.ok(walkable('nido', ida.tx, ida.ty) && walkable('bosque', vuelta.tx, vuelta.ty));
   assert.ok(findPath('nido', ida.tx, ida.ty, JEFE.x - 30, JEFE.y)?.length, 'del portón al pollo');
   assert.ok(findPath('bosque', ...MAPS.bosque.spawn, ida.x - 6, ida.y + ida.h / 2)?.length, 'del bosque al portón');
+});
+
+test('jefe: un golpe de lejos lo despierta y va por quien le pegó', () => {
+  const j = nuevoJefe(1), p = {x: JEFE.x + JEFE.ve + 20, y: JEFE.y + 60}; let now = 1e6;
+  for (let i = 0; i < 20; i++) pasoJefe(j, [p], now += 100, 100);
+  assert.deepEqual([j.x, j.y, j.despierto], [JEFE.x, JEFE.y, false], 'sigue durmiendo');
+  pegarJefe(j, 'ana', 'Ana', 5);
+  for (let i = 0; i < 20; i++) pasoJefe(j, [p], now += 100, 100, () => 0.9);
+  assert.ok(j.despierto && j.x > JEFE.x, 'despertó');
 });

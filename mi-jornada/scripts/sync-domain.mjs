@@ -6,6 +6,7 @@ for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);
 copyFileSync('lib/plaza-core.mjs','public/jornada/plaza-core.mjs');
 copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
 copyFileSync('lib/plaza-plano.mjs','public/jornada/plaza-plano.mjs');
+copyFileSync('lib/plaza-nido.mjs','public/jornada/plaza-nido.mjs');
 copyFileSync('lib/plaza-mercadillo.mjs','public/jornada/plaza-mercadillo.mjs');
 copyFileSync('lib/plaza-huerto.mjs','public/jornada/plaza-huerto.mjs');
 copyFileSync('lib/plaza-bosque.mjs','public/jornada/plaza-bosque.mjs');
