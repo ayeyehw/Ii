@@ -278,6 +278,7 @@ body:has(#novedades:not([hidden])) .avisos{z-index:24}
 .esp-tip::after{content:'';position:absolute;right:-8px;top:50%;margin-top:-4px;border:4px solid transparent;border-left:6px solid #2a1c28}
 @keyframes espTip{50%{transform:translateX(-3px)}}
 .rec-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}.rec-tabs .px-btn{font-size:12px;padding:4px 2px}.rec-tabs .px-btn.sel{background:var(--gold)}
+.rec-fams{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 0 6px}.rec-fams .px-btn{padding:2px;min-height:36px;display:grid;place-items:center}.rec-fams .px-btn canvas,.rec-fams .px-btn img{background:#8a6468;width:30px;height:30px;object-fit:contain;image-rendering:pixelated}.rec-fams .px-btn.sel{background:var(--gold)}
 .rec-lista{list-style:none;margin:0 0 4px;padding:0}
 .rec-fila{display:grid;grid-template-columns:22px 32px 1fr auto;align-items:center;gap:6px;padding:2px 6px}
 .rec-fila:nth-child(odd){background:#fff8e6}

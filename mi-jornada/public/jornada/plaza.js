@@ -21,7 +21,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=163';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=164';
 import {abrirAntesala} from './antesala.js?v=6';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -32,6 +32,7 @@ import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
 import {ESPECIALES} from './plaza-especial.mjs';
+import {PATIO, FAMS_PATIO, MEDALLAS, medallaDe} from './plaza-patio.mjs';
 import {PERDIDOS, PUESTO_Y, CAMBIOS, perdido} from './plaza-vecinos.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {TABLON_JEFE} from './plaza-jefe.mjs';
@@ -253,6 +254,7 @@ function onMsg(m) {
     case 'jefeCae': S.jefeVivo = false; onJefeCae(m, t); break;
     case 'jefeSemana': S.semana = m; if (!$('semana').hidden) renderSemana(); break;
     case 'records': S.records = m; if (!$('records').hidden) renderRecords(); break;
+    case 'patioRecord': if (m.name !== S.players.get(S.me)?.name) toast(`${m.name} le quitó a ${m.quien} el primer lugar con ${PATIO[m.fam]?.nom.toLowerCase()} en el patio: ${m.d}`, true); break;
     case 'recordCal': { const v = m.tipo === 'hondo' ? pisoTxt(m.piso) : reloj(m.ms);
       if (m.nuevo) { if (m.name !== S.players.get(S.me)?.name) toast(m.tipo === 'hondo' ? `${m.name} llegó más hondo que nadie: ${v}` : `${m.name} hizo el récord de la mazmorra: ${v}`, true); }
       else toast(m.puesto === 1 ? `¡Récord de la semana! ${v}` : `Quedaste ${m.puesto}.º en los récords: ${v}`, true); break; }
@@ -663,21 +665,26 @@ function onJefeCae(m, t) {
 }
 // tiempo de una partida: 4:07
 const reloj = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-let recTab = 'hondo';
+let recTab = 'hondo', recFam = 'espada';
 const pisoTxt = (p) => { const E = etapaDe(p); return `${E.etapa + 1}-${E.n}`; }; // piso 6 → 2-2
 function renderRecords() {
   const m = S.records, tabs = $('recTabs'), list = $('recLista'); tabs.replaceChildren(); list.replaceChildren();
-  for (const [k, nom] of [['hondo', 'Más hondo'], ['tiempo', 'Más rápido']]) {
+  for (const [k, nom] of [['hondo', 'Más hondo'], ['tiempo', 'Más rápido'], ['patio', 'Patio']]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recTab ? ' sel' : ''); b.textContent = nom;
     b.onclick = () => { recTab = k; sonar('click'); renderRecords(); }; tabs.append(b);
   }
-  const l = m?.[recTab] || [];
+  const pat = recTab === 'patio', l = (pat ? m?.patio?.[recFam] : m?.[recTab]) || [], fams = $('recFams'); fams.hidden = !pat; fams.replaceChildren(); $('recSem').hidden = pat;
+  if (pat) for (const k of FAMS_PATIO) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recFam ? ' sel' : ''); b.title = PATIO[k].nom; b.setAttribute('aria-label', PATIO[k].nom); b.append(dibujoDe(PATIO[k].arma));
+    b.onclick = () => { recFam = k; sonar('click'); renderRecords(); }; fams.append(b);
+  }
   l.forEach((d, i) => {
     const li = document.createElement('li'), n = document.createElement('b'), c = document.createElement('span'), pu = document.createElement('span');
-    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = recTab === 'hondo' ? pisoTxt(d.piso) : reloj(d.ms);
+    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = pat ? d.d : recTab === 'hondo' ? pisoTxt(d.piso) : reloj(d.ms);
     li.append(pu, charCanvas(d.look?.c ?? 0, {size: 32}), n, c); list.append(li);
   });
-  $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? (recTab === 'hondo' ? 'Nadie ha bajado esta semana.' : 'Nadie ha ganado esta semana.') : '…';
+  $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? (pat ? `Nadie ha firmado con ${PATIO[recFam].nom.toLowerCase()} todavía.` : recTab === 'hondo' ? 'Nadie ha bajado esta semana.' : 'Nadie ha ganado esta semana.') : '…';
+  if (pat) { const d = m?.mio?.[recFam] || 0, md = medallaDe(recFam, d); $('recFin').textContent = !m ? '' : d ? `Tu marca con ${PATIO[recFam].nom.toLowerCase()}: ${d}${md ? `, medalla de ${MEDALLAS[md - 1].toLowerCase()}` : ''}. Estos nombres no se borran.` : 'Estos nombres no se borran.'; return; }
   const dias = m ? Math.max(1, Math.ceil(m.fin / 86400000)) : 0;
   $('recFin').textContent = m ? `Se borra el lunes (${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}).` : '';
 }
@@ -1042,6 +1049,13 @@ function golpePv(x, y, a, estilo, fuerte, tipo = 'golpe') {
 }
 function addGolpeFx(kind, x, y, t, estilo, dur, extra = {}) { S.golpesFx.push({kind, x, y, t0: t, dur, estilo, sem: Math.random() * 100, ...extra}); }
 // Golpe cuerpo a cuerpo: corte en el ángulo que llegó, impactos y pausa breve al acertar.
+// los muñecos del patio de la Plaza se mecen y sueltan paja cuando alguien les pega
+const MUNECOS = {muneco: [128, 547], pollo: [196, 547], diana: [262, 560]}, mecidos = {};
+const cuadroPatio = (t) => Object.fromEntries(Object.keys(mecidos).filter((k) => t - mecidos[k] < 450).map((k) => [k, [1, 2, 1, 2, k === 'diana' ? 1 : 3, 0][Math.floor((t - mecidos[k]) / 75)] || 0]));
+function golpePatio(p, a, t) {
+  for (const [k, [x, y]] of Object.entries(MUNECOS)) { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d > 36 || d > 12 && Math.cos(Math.atan2(dy, dx) - a) < 0.3) continue;
+    mecidos[k] = t; trozos(x, y - 24, ['#fdeeb4', '#eec878', '#a06c42'], 6); sonar('golpe', {vol: cerca(x, y) * 0.6}); }
+}
 function onHit(m, t) {
   const p = S.players.get(m.id); if (!p) return;
   const a = typeof m.a === 'number' ? m.a : m.dir < 0 ? Math.PI : 0, fam = FAM[m.fam] ? m.fam : 'puño', f = FAM[fam];
@@ -1052,6 +1066,7 @@ function onHit(m, t) {
     if (m.id === S.me && m.hits.some((h) => !h.mal && !h.dura)) { S.stopUntil = Math.max(S.stopUntil, t + 40); S.stopT = t; shake(m.hits.some((h) => h.justo) ? 4 : 2, 130); }
     applyHits(m.hits, t, '', m.id); return;
   }
+  if (S.map === 'plaza') golpePatio(p, a, t);
   const estilo = estiloEfecto(m.q ?? (fam === 'puño' ? 0 : 1), m.set, p.weapon || {}), fuerte = fam === 'hacha' || (f.combo && m.combo === f.combo - 1);
   if (fam === 'puño') addFx('puño', p.x, p.y - 10, 280, {a});
   else addGolpeFx('corte', p.x, p.y - 9, t, estilo, fam === 'hacha' ? 300 : fam === 'lanza' ? 180 : 230,
@@ -1637,7 +1652,7 @@ function interactables(map) {
   if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 18, PORTAL.y - 46, 36, 48]});
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y - 16, d.w, d.h + 22]}); }
-  if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60]}); }
+  if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60], patio: 1}, {kind: 'patio', x: 262, y: 530, label: 'Practicar', icon: 'item_espada', rect: [234, 482, 56, 46]}); }
   if (map === 'plaza') for (const v of PERDIDOS) if ((S.vec || []).includes(v.id)) list.push({kind: 'puesto', v, x: v.x, y: PUESTO_Y + 12, label: 'Hablar', icon: 'chat', rect: [v.x - 32, PUESTO_Y - 70, 64, 74]});
   if (map === EGG_SIGN.map) list.push({kind: 'eggs', x: EGG_SIGN.x, y: EGG_SIGN.y + 6, label: 'Jugar', icon: 'item_huevo', rect: [EGG_SIGN.x - 13, EGG_SIGN.y - 31, 26, 32]});
   if (map === 'bosque') list.push({kind: 'records', x: RECORDS_BOSQUE.x, y: RECORDS_BOSQUE.y + 6, label: 'Récords', icon: 'letrero', rect: [RECORDS_BOSQUE.x - 24, RECORDS_BOSQUE.y - 52, 48, 52]});
@@ -1849,7 +1864,7 @@ function render(t) {
     ctx = lz.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false;
     const eh = t - (S.hongoT || -1e9);
     esc.dibuja(ctx, {juego: 1, w: ew, h: eh2, vx, vy, t, hora: skyCache.h, lluvia: skyCache.w === 'lluvia', piso, encima, yo: yo && !yo.ko ? yo : null,
-      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : S.map === BARRIO && S.pueblo.nivel < 3 ? ['barcoListo'] : S.map === JEFE.map && !S.jefe?.duerme ? ['polloDuerme', 'polloCabeza', 'alaAbraza'] : null, cuadro: {puesto0: 0, puesto1: 0, puesto2: 0, puesto3: 0, puesto4: 0, letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO && S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
+      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : S.map === BARRIO && S.pueblo.nivel < 3 ? ['barcoListo'] : S.map === JEFE.map && !S.jefe?.duerme ? ['polloDuerme', 'polloCabeza', 'alaAbraza'] : null, cuadro: {puesto0: 0, puesto1: 0, puesto2: 0, puesto3: 0, puesto4: 0, letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0, ...(S.map === 'plaza' ? cuadroPatio(t) : null)}, extra: S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO && S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
       gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, tapa: o.tapa, som: o.p ? sombraDe(o.p, t) : null})),
       brillos: (glow) => {
         for (const p of scenePlayers().values()) { glow(p.x, p.y - 8, 26, '120,105,80', 0.5); if (p.mano && !p.ko) FR.luzMano(glow, p, 1); if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.6); }
@@ -2647,14 +2662,14 @@ function abrirPortal() {
   closeSheets(); soltarCuerpo(S); sonar('abrir');
   S.antesala = abrirAntesala({S, send, Audio, portal: PORTAL_IMG, alBajarSolo: () => abrirCalabozo(), alCerrar: () => { S.antesala = null; }});
 }
-function abrirCalabozo(maz, grupo = null) {
+function abrirCalabozo(maz, grupo = null, practica = false) {
   if (S.cal) return;
   const go = () => {
     if (!S.joined) { setTimeout(go, 200); return; }
     flushMove(now0(), true); soltarCuerpo(S); send({t: 'abajo', on: 1}); // el cuerpo queda en la entrada sin que lo toquen (y sin seguir un camino que llevaba)
     S.cal = iniciarCalabozo({S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, cortes: {get img() { return CORTES.img.complete ? CORTES.img : null; }, get json() { return CORTES.map; }},
       fx: {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano},
-      maz, grupo, alSalir: () => { S.cal = null; send({t: 'abajo', on: 0}); }, otraVez: (k) => setTimeout(() => abrirCalabozo(k ?? maz), 50)}); // «otra vez» desde un arco de las Tierras vuelve a empezar en la etapa de ese arco
+      maz, grupo, practica, hora: () => (skyCache.at ? skyCache.h : chileHour()), alSalir: () => { S.cal = null; send({t: 'abajo', on: 0}); }, otraVez: (k) => setTimeout(() => abrirCalabozo(k ?? maz), 50)}); // «otra vez» desde un arco de las Tierras vuelve a empezar en la etapa de ese arco
   };
   go();
 }
@@ -2956,7 +2971,8 @@ function interact(it) {
   else if (it.kind === 'merc') openSheet('mercader');
   else if (it.kind === 'obra') openSheet('pueblo');
   else if (it.kind === 'semana') openSheet('semana');
-  else if (it.kind === 'records') openSheet('records');
+  else if (it.kind === 'records') { recTab = it.patio ? 'patio' : recTab === 'patio' ? 'hondo' : recTab; openSheet('records'); }
+  else if (it.kind === 'patio') { closeSheets(); sonar('abrir'); abrirCalabozo(undefined, null, true); }
   else if (it.kind === 'mascota') acariciar(it.a);
   else if (it.kind === 'eggs') openSheet('huevos');
   else if (it.kind === 'casas') irACasas();

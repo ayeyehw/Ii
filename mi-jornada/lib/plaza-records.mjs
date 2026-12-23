@@ -3,14 +3,15 @@
 // jefe). Reglas puras; plaza-core lo conecta.
 import {semanaDe} from './plaza-jefe.mjs';
 import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
+import {importTabla, pubTabla} from './plaza-patio.mjs';
 
 export const RECORDS_TOP = 5;
 // Cartel de récords junto a la entrada del calabozo (la boca del árbol dormido, en el Bosque).
 export const CARTEL_RECORDS = {map: 'bosque', ...RECORDS_BOSQUE};
 
-export const nuevosRecords = (sem) => ({sem, hondo: [], tiempo: [], guarida: []});
+export const nuevosRecords = (sem, patio = {}) => ({sem, hondo: [], tiempo: [], guarida: [], patio}); // patio: los del patio de práctica, que no se borran
 // Los de esta semana (si cambió la semana, la tabla parte en blanco).
-export const recordsDeSemana = (r, now) => (r && r.sem === semanaDe(now) && r.hondo ? r : nuevosRecords(semanaDe(now)));
+export const recordsDeSemana = (r, now) => (r && r.sem === semanaDe(now) && r.hondo ? r : nuevosRecords(semanaDe(now), r?.patio || {}));
 
 // Cada persona aparece una vez por tabla, con su mejor marca. Devuelve el puesto (1..5) o 0.
 function anotar(lista, owner, name, look, campo, v, mejor) {
@@ -31,7 +32,7 @@ export const anotarGuarida = (r, owner, name, look, nota, ms) => anotar(r.guarid
 const pubGu = (l) => (l || []).map((e) => ({name: e.name, nota: NOTAS_R[Math.floor(e.pt / 1e8)] || 'C', ms: e.pt % 1e8, ...(e.look ? {look: e.look} : {})}));
 // Lo que ve el cliente (sin el owner).
 const pub = (l, campo) => l.map((e) => ({name: e.name, [campo]: e[campo], ...(e.look ? {look: e.look} : {})}));
-export const pubRecords = (r) => ({hondo: pub(r.hondo, 'piso'), tiempo: pub(r.tiempo, 'ms'), guarida: pubGu(r.guarida)});
+export const pubRecords = (r) => ({hondo: pub(r.hondo, 'piso'), tiempo: pub(r.tiempo, 'ms'), guarida: pubGu(r.guarida), patio: pubTabla(r.patio)});
 
 const lookOk = (l) => (l && typeof l === 'object' && Number.isInteger(l.c) ? {c: l.c, ...(Number.isInteger(l.h) ? {h: l.h} : {})} : null);
 const lista = (l, campo) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e.owner === 'string' && Number.isFinite(e[campo]) && e[campo] > 0)
@@ -39,5 +40,5 @@ const lista = (l, campo) => (Array.isArray(l) ? l : []).filter((e) => e && typeo
 // Del guardado. El formato viejo (récords por mazmorra) se descarta.
 export function importRecords(w) {
   if (!w || typeof w !== 'object' || !Number.isInteger(w.sem) || !Array.isArray(w.hondo)) return null;
-  return {sem: w.sem, hondo: lista(w.hondo, 'piso'), tiempo: lista(w.tiempo, 'ms'), guarida: lista(w.guarida, 'pt')};
+  return {sem: w.sem, hondo: lista(w.hondo, 'piso'), tiempo: lista(w.tiempo, 'ms'), guarida: lista(w.guarida, 'pt'), patio: importTabla(w.patio)};
 }

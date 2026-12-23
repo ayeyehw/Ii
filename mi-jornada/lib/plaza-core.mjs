@@ -17,6 +17,7 @@ import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA, MIN_SALA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
 import {PUESTO_Y, CAMBIOS, perdido, presoDe, premiosCofre, limpiarVecinos, limpiarViandas} from './plaza-vecinos.mjs';
+import {anotarPatio, esFamPatio, limpiarPatio, medallaDe, pruebaVale, PREMIO_MEDALLA} from './plaza-patio.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
@@ -122,6 +123,7 @@ export function cleanProfile(x, seedLook) {
     vec: limpiarVecinos(p.vec), // los vecinos que sacaste del calabozo: su puesto está abierto
     vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
     cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
+    patio: limpiarPatio(p.patio), // tu mejor marca con cada arma en el patio de práctica
     remache: tratoOk(p.remache), // el trato de Remache: en qué va y qué hojas del plano encontró
   };
 }
@@ -2115,10 +2117,24 @@ export function handle(room, connId, msg, now) {
       return done(n === null ? [] : [{to: 'map', map: p.map, msg: {t: 'corazones', n, de: p.id}}]);
     }
     case 'encargos': return done([encargosMsg(room, p, now)]);
+    case 'patio': { // el patio de práctica: empieza una prueba de 20 segundos o cuenta cómo te fue
+      if (!esFamPatio(msg.fam)) return done([]);
+      if (msg.k === 'va') { p.patio = {fam: msg.fam, at: now}; return done([]); }
+      const pr = p.patio; p.patio = null; if (!pruebaVale(pr, msg.fam, msg.d, now)) return done([]);
+      const {fam, d} = msg, antes = f.patio[fam] || 0, eco = {t: 'patio', fam, d, antes, mejor: Math.max(antes, d), puesto: 0, med: medallaDe(fam, d), coins: 0};
+      if (d <= antes) return done([{to: 'self', msg: eco}]);
+      f.patio[fam] = d; for (let i = medallaDe(fam, antes); i < eco.med; i++) eco.coins += PREMIO_MEDALLA[i];
+      f.coins += eco.coins;
+      room.records = recordsDeSemana(room.records, now); const tabla = room.records.patio ||= {}, lider = tabla[fam]?.[0];
+      eco.puesto = anotarPatio(tabla, fam, p.owner, p.name || '', p.look || null, d); if (eco.puesto) room.jefeSucio = true;
+      const out = [{to: 'self', msg: eco}, meMsg(room, p)]; // el 'me' hace que se guarde el perfil
+      if (eco.puesto === 1 && lider && lider.owner !== p.owner) out.push({to: 'all', msg: {t: 'patioRecord', fam, d, name: p.name || '', quien: lider.name}});
+      return done(out);
+    }
     case 'records': { // el cartel junto al portal y la pantalla de elegir mazmorra
       if (slow(p, 'records', 500, now)) return done([]);
       room.records = recordsDeSemana(room.records, now);
-      return done([{to: 'self', msg: {t: 'records', ...pubRecords(room.records), fin: vuelveEn(now)}}]);
+      return done([{to: 'self', msg: {t: 'records', ...pubRecords(room.records), mio: {...f.patio}, fin: vuelveEn(now)}}]);
     }
     case 'jefeSemana': { // el tablón del nido: los tres de la semana pasada y cómo va esta
       const j = jefeAhora(room, now);
