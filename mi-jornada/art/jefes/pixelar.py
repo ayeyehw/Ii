@@ -1,5 +1,5 @@
 # Baja los cuadros de jefes.py a pixel. Uso: python3 pixelar.py <carpeta con rey1/, rey2/, reyr/…> <salida>
-# <jefe>.png: cuadros de 80×72 con los pies en (40, 58), una fila por animación y abajo las mismas de la fase 2. <jefe>-caras.png: 6 de 150×160. x-*.png: lo que tiran.
+# <jefe>.png: cuadros de 80×72 con los pies en (40, 58) (el Rey: 128×116 y (64, 92)), una fila por animación y abajo las mismas de la fase 2. <jefe>-caras.png: 6 de 150×160. x-*.png: lo que tiran.
 import os, sys, glob
 from PIL import Image
 D, O = sys.argv[1:3]; ME = os.path.dirname(os.path.abspath(__file__)); s = open(ME + '/../enemigos/pixelar.py').read(); s = s[:s.index('ANIM = ')]
@@ -7,7 +7,7 @@ exec(s.replace("os.path.dirname(os.path.abspath(__file__))", repr(ME + '/../enem
 FILAS = {'rey': 'quieta corona huesos salto llama duerme cuerpo cabeza muere', 'torre': 'quieta canon aspira marcha flechas giro mareo muere', 'chef': 'quieta salpica albondiga estornuda sarten chile come mareo muere'}
 os.makedirs(O, exist_ok=True)
 for q, l in FILAS.items():
-    l = l.split(); W, H = 80, 72; o = Image.new('RGBA', (W * 6, H * len(l) * 2)); hay = 0
+    l = l.split(); W, H = (128, 116) if q == 'rey' else (80, 72); o = Image.new('RGBA', (W * 6, H * len(l) * 2)); hay = 0
     for k in (1, 2):
         for j, a in enumerate(l):
             for f in range(6):

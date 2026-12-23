@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe, memoriaRey, aturdirRey, SITIOS_BARRIL} from '../lib/calabozo-jefes.mjs';
+import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe, memoriaRey, aturdirRey, SITIOS_BARRIL, dejarHueso, REY} from '../lib/calabozo-jefes.mjs';
 
 const X0 = 24, X1 = 360, Y0 = 60, Y1 = 240, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const azarDe = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -22,16 +22,16 @@ for (const maz of Object.keys(JEFES)) for (const f2 of [0, 1]) test(`${JEFES[maz
   for (let i = 0; i < NOTA; i++) {
     P.yo.x = 192 + Math.cos(i / 150) * 110; P.yo.y = 150 + Math.sin(i / 90) * 60; P.paso();
     if (P.j.st !== ant) { ant = P.j.st; desde = P.J.clock; vio[ant] = 1; }
-    assert.ok(P.J.clock - desde < 8000, `trabado en ${ant}`);
+    assert.ok(P.J.clock - desde < 12000, `trabado en ${ant}`);
     assert.ok(P.j.x >= X0 && P.j.x <= X1 && P.j.y >= Y0 && P.j.y <= Y1 && Number.isFinite(P.j.x), `${ant} en ${P.j.x},${P.j.y}`);
-    const [n, f] = cuadroDe(P.j, P.J.clock); assert.ok(Q.filas.includes(n) && f >= 0 && f < 6 && Number.isInteger(f), `${ant}: ${n} ${f}`);
+    const [n, f] = cuadroDe(P.j, P.J.clock); assert.ok((Q.filas.includes(n) || n.startsWith('trono_')) && f >= 0 && f < 6 && Number.isInteger(f), `${ant}: ${n} ${f}`);
     assert.ok(!(P.j.z < 0));
   }
   for (const a of f2 ? Q.ataques2 : Q.ataques) assert.ok(vio[a], `no usó ${a}`);
   for (const [k, , , , , spr] of P.sale) if (k === 'bala' && spr) assert.ok(CUADROS[spr], spr);
 });
 test('la hoja y los retratos de cada jefe calzan con sus filas', () => {
-  for (const Q of Object.values(JEFES)) { assert.deepEqual(dataW(Q.hoja + '.png'), [480, 72 * Q.filas.length * 2]); assert.deepEqual(dataW(Q.hoja + '-caras.png'), [900, 160]); }
+  for (const Q of Object.values(JEFES)) { assert.deepEqual(dataW(Q.hoja + '.png'), [(Q.celda?.[0] || 80) * 6, (Q.celda?.[1] || 72) * Q.filas.length * 2]); assert.deepEqual(dataW(Q.hoja + '-caras.png'), [900, 160]); }
   for (const [k, n] of Object.entries(CUADROS)) assert.equal(dataW(k + '.png')[0] % n, 0, k);
 });
 test('baraja: salen todos antes de repetir la vuelta y nunca dos iguales seguidos', () => {
@@ -63,4 +63,26 @@ test('un barril tumba al Rey, y si anda sin cabeza primero la recupera', () => {
   Object.assign(P.j, {st: 'cabeza', abierto: 0, t: 1000, hecho: 0}); for (let i = 0; i < 60; i++) P.paso(); assert.ok(P.j.cuerpo);
   assert.ok(aturdirRey(P.j, P.J.clock)); for (let i = 0; i < 200 && P.j.cuerpo; i++) P.paso(); assert.equal(P.j.cuerpo, null); assert.equal(P.j.st, 'duerme'); assert.equal(P.j.dura, 2200);
   assert.equal(aturdirRey({st: 'cambia'}, 0), false);
+});
+
+// ---------- la pelea del Rey ----------
+const corre = (P, ms, cada) => { for (let i = 0; i < ms * 0.06; i++) { P.paso(); if (cada?.()) return true; } return false; };
+function reyEn(st, o) { const P = pelea('cripta', o); Object.assign(P.j, {entrando: false, st, t: 0, hecho: 0}); return P; }
+test('las manos del Rey avisan antes de salir, la primera va bajo tus pies y agarran', () => {
+  const P = reyEn('manos'); assert.ok(corre(P, 900, () => P.j.palmas?.length));
+  const m = P.j.palmas[0], mk = P.sale.find(([k]) => k === 'marca')?.[1]; assert.ok(Math.hypot(m.x - P.yo.x, m.y - P.yo.y) < 2); corre(P, 60);
+  const aviso = P.sale.find(([k]) => k === 'marca')[1]; assert.equal(aviso.est, 'agarra'); assert.ok(aviso.dur >= 600 && m.t0 - P.J.clock > 400, String(mk));
+  corre(P, 9000); assert.ok((P.j.palmas || []).length < 12, 'las manos viejas se van');
+});
+test('escondido en la tumba no se le puede pegar; asomado sí, y si le pegan harto se atora abierto', () => {
+  const P = reyEn('tumbas'); assert.ok(corre(P, 4000, () => P.j.hoyo?.fase === 'aviso')); assert.equal(P.j.bajo, 1);
+  assert.ok(corre(P, 2000, () => P.j.hoyo?.fase === 'arriba')); assert.equal(P.j.bajo, 0); P.j.hp -= 10; P.paso(); P.paso();
+  assert.equal(P.j.st, 'atora'); assert.equal(P.j.abierto, 1); corre(P, 3000); assert.ok(!P.j.hoyo && !P.j.bajo && !P.j.abierto);
+});
+test('mientras más huesos dejas en el piso, más aguanta el trono; al romperse queda abierto', () => {
+  const vida = (n) => { const P = reyEn('junta', {f2: 1}); P.j.huesos = Array.from({length: n}, (_, i) => [i + 1, 100, 100]); P.j.huesoN = n; assert.ok(corre(P, 2000, () => P.j.st === 'trono')); assert.deepEqual(P.j.huesos, []); return P; };
+  const poco = vida(0), harto = vida(14); assert.ok(harto.j.trono > poco.j.trono * 2);
+  harto.j.trono = 0; harto.paso(); assert.equal(harto.j.st, 'quiebra'); assert.equal(harto.j.abierto, 1); assert.ok(harto.j.huesos.length >= 5);
+  const b = vida(3); assert.ok(aturdirRey(b.j, b.J.clock)); b.paso(); assert.equal(b.j.st, 'quiebra', 'un barril desarma el trono');
+  const l = {}; for (let i = 0; i < 40; i++) dejarHueso(l, i, i); assert.equal(l.huesos.length, REY.huesos);
 });

@@ -3,7 +3,7 @@
 import os, sys
 ME = os.path.dirname(os.path.abspath(__file__)); QUE, FASE = sys.argv[1][:-1], sys.argv[1][-1]; t = open(ME + '/../enemigos/enemigos.py').read(); t = t[:t.index('# ---------- vitral roto')]
 RET = FASE == 'r'; F2 = FASE == '2'
-l = t.split('\n'); l[4] = "cab = src[:src.index('# ---------- el topo')].replace('56, 44, (28, 35), 15.5', '%s'); i = cab.index('MATS = ['); j = cab.index('\\n', i)" % ('75, 80, (38, %d), %s' % {'rey': (88, 37), 'torre': (86, 35), 'chef': (80, 34)}[QUE] if RET else '80, 72, (40, 58), %s' % {'rey': 18.5, 'torre': 19, 'chef': 18.5}[QUE]); t = '\n'.join(l)
+l = t.split('\n'); l[4] = "cab = src[:src.index('# ---------- el topo')].replace('56, 44, (28, 35), 15.5', '%s'); i = cab.index('MATS = ['); j = cab.index('\\n', i)" % ('75, 80, (38, %d), %s' % {'rey': (88, 37), 'torre': (86, 35), 'chef': (80, 34)}[QUE] if RET else '128, 116, (64, 92), 29' if QUE == 'rey' and not os.environ.get('CHICO') else '80, 72, (40, 58), %s' % {'rey': 18.5, 'torre': 19, 'chef': 18.5}[QUE]); t = '\n'.join(l)
 os.environ['CRIATURAS'] = ME + '/../criaturas'; exec(t)
 BASE = G(0, 0, -1.15 if RET else -1.18)
 def brazo(M, h, y, z, mat, mano, r=.07, g=20, rm=.1, x=.02): a = Vector((x, y, z)); palo(M, a, Vector(h), r, mat, g); esf(M, tuple(a), r * 1.25, mat, g); esf(M, tuple(h), rm, mano, g + 1)
