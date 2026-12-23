@@ -13,7 +13,7 @@ def g_sopa(L, M, n):
     for a, b, c in ((-7, -17, 'coral'), (1, -15.8, 'hoja'), (6, -17.6, 'coral'), (-2, -18, 'hoja')): L.pon(M.caja(a, b, a + 2, b + 1.2), c, 16, tono=3)
     L.pon(M.linea([(5, -17), (15, -30)], 2.4), 'miel', 19); L.pon(M.r(16, -31, 2.4) < 1, 'miel', 20)
 def g_bota(L, M, n):
-    x, y = M.x, M.y; q = M.poli((-9, -26), (3, -26), (3.6, -13), (14, -10.5), (17, -6), (17, -3), (-9.4, -3)) | (M.r(11, -7.4, 6.2, 4.8) < 1) & (y < -3); L.pon(q, 'coral', 6 + np.sqrt(np.clip(80 - (x + 3) ** 2 * (y < -13), 0, 99)) * .5 + (y + 26) * .05); L.pon(q & (x > 9.6) & (y > -8.5), 'coral', 12, dt=.05)
+    x, y = M.x, M.y; q = M.poli((-9, -26), (3, -26), (3.6, -13), (14, -10.5), (17, -6), (17, -3), (-9.4, -3)) | (M.r(11, -7.4, 6.2, 4.8) < 1) & (y < -3); L.pon(q, 'brasa', 6 + np.sqrt(np.clip(80 - (x + 3) ** 2 * (y < -13), 0, 99)) * .5 + (y + 26) * .05); L.pon(q & (x > 9.6) & (y > -8.5), 'brasa', 12, dt=.05)
     L.pon(M.caja(-10.4, -29, 4.4, -24, 1.4), 'crema', 12); L.pon(M.caja(-10.4, -3.6, 18, 0, 1), 'nogal', 9); L.pon(M.caja(-10.4, -1, -3, 2), 'nogal', 9)
     for i in range(4): L.pon(M.linea([(-1.6 + i * 2.2, -21 + i * 3.1), (4.4 + i * 1.6, -21.6 + i * 3.4)], 1.2) & q, 'sol', 14, tono=3)
 def g_frasco(L, M, n):
@@ -24,14 +24,14 @@ def g_musica(L, M, n):
     x, y = M.x, M.y; L.pon(M.caja(-13, -9, 9, 0, 1), 'madera', 6); L.pon(M.caja(-14, -10.6, 10, -8, 1), 'miel', 9); L.pon(M.r(-2, -4.6, 3.4) < 1, 'oro', 9, tono=3); L.pon(M.linea([(-6, -10), (-7, -15), (-2, -19)], 3), 'oro', 9); m = M.en(6, -23, -16, 0, 1, .86); an = np.arctan2(m.y, m.x); d = np.hypot(m.x, m.y); c = np.hypot(m.x + 2.6, m.y - 2); L.pon(d < 14 + .5 * np.cos(an * 9), 'oro', 13, tono=np.where(d > 12.2, np.where(m.x + m.y < 0, 4, 3), np.where(c < 3.4, 0, np.where(c < 6.4, 1, np.where((an > -.6) & (an < 1.9), 3, 2))))); L.pon((d < 12.2) & (c > 6.4) & (np.abs((an / math.tau * 9) % 1 - .5) < .07), 'oro', 13, tono=1); L.pon(c < 2.2, 'noche', 12, tono=1); L.pon(M.linea([(10, -6), (15, -8)], 1.5) | (M.r(15.6, -8.4, 1.7) < 1), 'hierro', 8)
 def g_cometa(L, M, n):
     m = M.en(1, -21, 24); x, y = m.x, m.y; q = np.abs(x) / 12.5 + np.where(y < 0, -y / 12, y / 19) < 1
-    for a, b, c in ((0, 0, 'coral'), (1, 0, 'azul'), (0, 1, 'azul'), (1, 1, 'coral')): L.pon(q & ((x > 0) == a) & ((y > 0) == b), c, 8 - np.abs(x) * .12, tono=np.where(x < 0, 3, 2))
+    for a, b, c in ((0, 0, 'azul'), (1, 0, 'celeste'), (0, 1, 'celeste'), (1, 1, 'azul')): L.pon(q & ((x > 0) == a) & ((y > 0) == b), c, 8 - np.abs(x) * .12, tono=np.where(x < 0, 3, 2))
     L.pon(q & ((np.abs(x) < .6) | (np.abs(y) < .6)), 'nogal', 9, tono=2); L.pon(q & filo(q, 1.1), 'crema', 9, tono=3); L.pon(M.linea([(-8, -4), (-12, -7), (-15, -3), (-19, -6), (-23, -2)], 1), 'crema', 7, tono=3)
-    for a, b, c in ((-12, -7, 'coral'), (-18, -5, 'azul'), (-23, -2, 'coral')): L.pon(M.poli((a - 3, b - 2), (a - 3, b + 2), (a, b), (a + 3, b + 2), (a + 3, b - 2), (a, b)), c, 9, tono=3)
+    for a, b, c in ((-12, -7, 'coral'), (-18, -5, 'crema'), (-23, -2, 'coral')): L.pon(M.poli((a - 3, b - 2), (a - 3, b + 2), (a, b), (a + 3, b + 2), (a + 3, b - 2), (a, b)), c, 9, tono=3)
 def g_llave(L, M, n):
     m = M.en(0, -13, -24); x, y = m.x, m.y; d = np.hypot(x + 12, y); L.pon((d < 9.4), 'oro', 9 + 3 - np.abs(d - 6) * .9); L.pon(d < 3.2, 'nogal', 5, tono=1); L.borra(d < 3.2); q = m.caja(-4, -2.4, 20, 2.4); L.pon(q, 'oro', 10 - np.abs(y) * .8); [L.pon(m.caja(a, 1.6, a + 3.6, b), 'oro', 9) for a, b in ((9, 9), (14.8, 11))]; [L.pon(m.caja(a, -3.6, a + 2, 3.6), 'oro', 12) for a in (-4, 0)]; L.pon(M.caja(-2, -9, 2, 0), 'nogal', 1)
 def g_iman(L, M, n):
     x, y = M.x, M.y; d = M.r(9, -13, 1); an = np.arctan2(y + 13, x - 9); r = 9.4 + 2.6 * (np.cos(an * 9) > .15); L.pon(d < r, 'hierro', 4 + (d < 7) * .8); L.pon(d < 3.4, 'cobre', 7); L.pon(d < 1.6, 'noche', 6, tono=1)
-    m = M.en(-5, -15, 0); d = np.hypot(m.x, m.y - 0); q = ((d < 12) & (d > 5) & (m.y < 0)) | ((np.abs(np.abs(m.x) - 8.5) < 3.5) & (m.y >= 0) & (m.y < 13)); L.pon(q, 'coral', 10 + 3.5 - np.abs(np.where(m.y < 0, d, np.abs(m.x)) - 8.5) * .8); L.pon(q & (m.y > 7.5), 'blanco', 13, tono=np.where(m.x % 17 < 8, 3, 2)); L.pon(q & (np.abs(m.y - 7.5) < .5), 'coral', 12, tono=0)
+    m = M.en(-5, -15, 0); d = np.hypot(m.x, m.y - 0); q = ((d < 12) & (d > 5) & (m.y < 0)) | ((np.abs(np.abs(m.x) - 8.5) < 3.5) & (m.y >= 0) & (m.y < 13)); L.pon(q, 'brasa', 10 + 3.5 - np.abs(np.where(m.y < 0, d, np.abs(m.x)) - 8.5) * .8); L.pon(q & (m.y > 7.5), 'blanco', 13, tono=np.where(m.x % 17 < 8, 3, 2)); L.pon(q & (np.abs(m.y - 7.5) < .5), 'brasa', 12, tono=0)
 P = {  # vecino: color, cosa gigante, mercadería a la izquierda y a la derecha (el vecino se para al centro)
  'pan': ('coral', g_pan, ("..a..a...\n.ab.ab.a.\n.ab.ab.ab\n.ab.abcab\n.bcbbcbbc\nwWwWwWwWw\nWwWwWwWwW\n.wwwwwww.", {'a': ('miel', 4), 'b': ('miel', 2), 'c': ('miel', 1), 'w': ('nogal', 3), 'W': ('nogal', 2)}), ("..abbb...\n.adbdbc..\n.bbbbcc..\nabbbaabbc\nbdbdbdbdc\nbbbbbbbcc", {'a': ('miel', 4), 'b': ('miel', 3), 'c': ('miel', 1), 'd': ('miel', 4)})),
  'sopa': ('sol', g_sopa, (".aaaaaaa.\n..AAAAA..\n.bbbbbbb.\n..BBBBB..\n.ccccccc.\n..CCCCC..\n...CCC...", {'a': ('coral', 3), 'A': ('coral', 2), 'b': ('blanco', 3), 'B': ('blanco', 2), 'c': ('teal', 3), 'C': ('teal', 2)}), ("......ss.\n.....ss..\n.oooosooo\n.wwwwwwww\n.WwwwwwwW\n..WwwwwW.\n...WWWW..", {'s': ('hierro', 4), 'o': ('sol', 2), 'w': ('blanco', 3), 'W': ('azul', 2)})),
@@ -64,11 +64,11 @@ def puesto(que, abierto=True, noche=False):
     if abierto:
         L.pon(L.r(0, -5.6, 6.6, 5.6) < 1, 'oro', 9.6, tono=2); L.pon(L.r(0, -5.6, 5.4, 4.6) < 1, col, 10, tono=1); m = L.en(0, -3.2, 0, 0, .24, .24); A = Lienzo(72, ALTO + 6, 36, ALTO); gig(A, Marco(A, m.x, m.y), False); q = A.v & (L.r(0, -5.6, 5, 4.4) < 1); L.m[q] = A.m[q]; L.t[q] = 2; L.v[q] = True; L.t[q & (A.a > 11)] = 3
         for (g, p), X in ((izq, -21), (der, 12)): h = len(g.strip('\n').split('\n')); L.sella(g, X, -15 - h + (0 if que != 'llaves' or X > 0 else -9), p)
-        toldo(L, L, -28, 28, -47, -36, 'morado', 7, 14, 3, 3)
+        toldo(L, L, -28, 28, -47, -36, 'pano', 7, 14, 3, 3)
         X = 31; L.pon(L.caja(25, -31, 33, -29.6), 'hierro', 9); L.pon(L.caja(X - .5, -30, X + .5, -27), 'hierro', 9); q = L.caja(X - 2.6, -26, X + 2.6, -20, .8); L.pon(q, 'luzv' if noche else 'vidrio', 10, tono=(np.where(L.r(X, -23, 2, 2.6) < 1, 4, 3) if noche else np.where(x < X, 4, 3)), luz=noche); L.pon(L.poli((X - 3.8, -25.6), (X, -28.6), (X + 3.8, -25.6)) | L.caja(X - 3.2, -20.4, X + 3.2, -19), 'cobre', 12)
     else:
         q = L.caja(-22, -38, 22, -15); tablas(L.en(0, -38), q, 5.8, 'nogal', 5, 7, 'y', .12); [L.pon(L.linea(p, 4.2), 'madera', 9) for p in ([(-20, -35), (19, -18)], [(-19, -17), (20, -34)])]; [L.pon(L.r(a, b, 1) < 1, 'hierro', 12, tono=3) for a, b in ((-18, -34), (17, -19), (-17, -18), (18, -33))]
-        q = L.caja(-28, -47, 28, -38, 2); L.pon(q, 'morado', 13 + 4.5 - np.abs(y + 42.5) * .9, dt=-.1); [L.pon(L.caja(a, -48, a + 2.4, -36.6), 'miel', 19) for a in (-19, 16)]
+        q = L.caja(-28, -47, 28, -38, 2); L.pon(q, 'pano', 13 + 4.5 - np.abs(y + 42.5) * .9, dt=-.1); [L.pon(L.caja(a, -48, a + 2.4, -36.6), 'miel', 19) for a in (-19, 16)]
         L.sella("ww....w\nw.w.w..\nww.w...\n.w..w..\nw.w....\n...w...", -22, -37, {'w': ('blanco', 1)}); L.sella("..g...\ng.gg.g\ngggGgg", -30, -2, {'g': ('hoja', 2), 'G': ('hoja', 3)}); L.sella(".g..\ngg.g\ngGgg", 24, -2, {'g': ('hoja', 2), 'G': ('hoja', 3)})
     return L
 if __name__ == '__main__':

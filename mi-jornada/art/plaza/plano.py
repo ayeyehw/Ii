@@ -15,3 +15,5 @@ PUESTOS = [('pan', 80), ('sopa', 144), ('botas', 208), ('frascos', 272), ('music
 YP = 262                              # la línea donde pisan los puestos
 EDIFICIOS = {'fragua': (172, 150), 'casitas': (360, 157), 'cafe': (546, 150)}
 MUNECOS = [(128, 545), (196, 545)]
+from lienzo import tinta  # el ánimo de la Plaza: piso malva, plantas verdeazules y tierra apagada, para que manden el oro y las ventanas
+tinta(hoja='122e44 1a485a 296a70 48908e 8cc2b2', hojaO='0e2238 15384c 1f535c 33726e 5c988a', pasto='163c4c 1f555e 2c6c6c 468880 78b09e', pasto2='123040 163c4c 1f555e 2c6c6c 468880', tierra='30203e 4c3450 6a4a5e 866672 ae9094')

@@ -38,6 +38,8 @@ def manchas():  # todo lo dibujado a mano, una sola vez
         if all((X - a) ** 2 + ((Y - b) * 1.25) ** 2 > (d + e) ** 2 for a, b, e, *_ in pu): pu.append((X, Y, d, tipo, CAMAS[k][t] if tipo != 'botón' else ('blanco', 'sol')[int(rng.integers(2))]))
     for X, Y, d, tipo, co in sorted(pu, key=lambda p: p[1]):
         g = TIPOS[tipo]; g = g[int(azar(X, Y, 3) * len(g))]; w = len(g.split('\n')[0]); o.append((g, int(X - w / 2 + .5), int(Y - g.count('\n')), {'a': (co, 3), 'b': (co, 4), 'd': (co, 2), 'c': ('sol' if co != 'sol' else 'cobre', 3), 'h': ('hoja', 1), 's': ('hoja', 0)}))
+    for i in range(8):  # estrellitas en el cielo del mosaico, entre rayo y rayo
+        for r, g, e in ((80, 14 - 3 * azar(i, 91), i % 2), (79, -12 - 4 * azar(i, 92), 0), (64, 8 + 2 * azar(i, 93), 0), (66 + 3 * azar(i, 94), -9, i % 2 == 0)): t = math.radians(i * 45 + g); X, Y = MOS[0] + r * math.cos(t), MOS[1] + r * math.sin(t) * K; o.append(('.a.\naba\n.a.', int(X) - 1, int(Y) - 1, {'a': ('lila', 3, 1), 'b': ('marmol', 4, 1)}) if e else ('a', int(X), int(Y), {'a': ('marmol', 3, 1)}))
     for i in range(30):  # flores del muro
         X = i * 25 + 12 * azar(i, 61)
         if not ESCALA[0] - 22 < X < ESCALA[1] + 22: o += [('.a.\naca\n.a.', int(X - 7 + 6 * k), int(MURO[0] - 1 + 7 * azar(i, k, 65)), flor(('rosa', 'lila', 'blanco')[i % 3])) for k in range(3)]
@@ -57,18 +59,20 @@ def pueblo(L, x, y, noche):  # lo que se ve detrás de los edificios: cerros, te
                     if azar(i, a, c) > .34: u = int(X + w * (.2 + .4 * a)); v = int(b - h + 5 + c * 9); L.pon(L.caja(u, v, u + 3, v + 4), 'luzv' if noche else 'lavanda', 3, tono=2 if noche else 3, luz=noche)
         X += w + 1
     L.pon(q & (y > 86), 'hojaO', 4, tono=0)
-    follaje(L, cerca([(-10 + i * 21 + 9 * azar(i, 31), 88 + 9 * azar(i, 33), 15 + 6 * azar(i, 35), azar(i, 37) * 4) for i in range(36)]), 'verdeP', 41, 4, 6, -.16)
+    follaje(L, cerca([(-10 + i * 21 + 9 * azar(i, 31), 88 + 9 * azar(i, 33), 15 + 6 * azar(i, 35), azar(i, 37) * 4) for i in range(36)]), 'fronda', 41, 4, 6, -.16)
     follaje(L, cerca([(-8 + i * 17 + 6 * azar(i, 43), 112 + 7 * azar(i, 45), 14 + 4 * azar(i, 47), 10 + azar(i, 49) * 4) for i in range(44)]), 'hojaO', 51, 3.6, 12)
     follaje(L, cerca([(-6 + i * 11 + 3 * azar(i, 53), 132 + 3 * azar(i, 55), 9.5 + 2.4 * azar(i, 57), 24) for i in range(68)]), 'pasto2', 61, 3.1, 18, -.12); L.pon((y > 143) & q, 'pasto', 0, tono=1)
 def mosaico(L, x, y, rayos, noche):
     ro, an = polar(x, y); R1 = 110; m = ro < R1; L.pon(m, 'bordillo', .8, dt=.03); L.pon(m & (ro > R1 - 1.6), 'bordillo', .8, tono=1)
-    a = m & (ro < R1 - 5) & (ro > R1 - 17); g = an / 7.5; c = np.floor(g); L.pon(a, 'morado', .6, tono=np.where(c % 2 == 0, 1, 0)); L.pon(a & (c % 2 == 0) & (np.abs(ro - R1 + 11) / 4.6 + np.abs(g - c - .5) / .36 < 1), 'oro', .6, tono=2); L.pon(a & (np.abs(g - np.round(g)) * 7.5 * math.pi / 180 * ro < .55), 'junta', 0, tono=0)
-    L.pon(m & (np.abs(ro - R1 + 5) < .8) | m & (np.abs(ro - R1 + 17) < .8), 'junta', 0, tono=1); a = m & (ro < R1 - 17.8) & (ro > R1 - 22); L.pon(a, 'oro', .8, tono=np.where((an % 6 < 3), 2, 3)); L.pon(m & (np.abs(ro - R1 + 22.5) < .7), 'junta', 0, tono=0)
-    a = m & (ro < R1 - 23); tz = np.floor(ro / 4.4); ta = np.floor(an / 360 * np.maximum(8, np.round(math.tau * (tz + .5) * 4.4 / 5.2))); r_ = azar(tz, ta, 8); L.pon(a, 'azul', .4, tono=np.where(r_ > .86, 1, 0)); L.pon(a & (r_ > .975), 'oro', .4, tono=3, luz=noche)
+    a = m & (ro < R1 - 5) & (ro > R1 - 17); L.pon(a, 'pizarra', .6, tono=1); L.pon(a & (np.abs(an / 15 - np.round(an / 15)) * 15 * math.pi / 180 * ro < .55), 'pizarra', .6, tono=0); X, Y = x - MOS[0], (y - MOS[1]) / K
+    for i in range(24):  # las lunas del mes: llena adelante, nueva detrás de la fuente
+        t = math.radians(i * 15 + 7.5); u, v = X - (R1 - 11) * math.cos(t), Y - (R1 - 11) * math.sin(t); d = np.hypot(u, v) < 5.1; f = ((i * 15 + 7.5 - 270) % 360) / 360; w = np.sqrt(np.clip(5.1 ** 2 - v * v, 0, 99)) * math.cos(math.tau * f); L.pon(d, 'bordillo', .6, tono=1); L.pon(d & ((u < -w) if f > .5 else (u > w)), 'marmol', .6, tono=3, luz=noche)
+    L.pon(m & (np.abs(ro - R1 + 5) < .8) | m & (np.abs(ro - R1 + 17) < .8), 'junta', 0, tono=1); a = m & (ro < R1 - 17.8) & (ro > R1 - 22); L.pon(a, 'oro', .8, tono=np.where((an % 6 < 3), 1, 2)); L.pon(m & (np.abs(ro - R1 + 22.5) < .7), 'junta', 0, tono=0); de = 0 if noche else 1  # de día el oro va gastado; de noche brilla
+    a = m & (ro < R1 - 23); tz = np.floor(ro / 4.4); ta = np.floor(an / 360 * np.maximum(8, np.round(math.tau * (tz + .5) * 4.4 / 5.2))); r_ = azar(tz, ta, 8); L.pon(a, 'azul', .4, tono=np.where(r_ > .86, 1, 0))
     for i in range(8):  # los rayos: apagados hasta que vuelve cada vecino; de noche brillan
         c0 = (i * 45 + 202.5) % 360; da = (an - c0 + 180) % 360 - 180; u = np.clip((ro - 55) / (R1 - 23.5 - 55), -1, 1); w = 13.5 * (1 - np.clip(u, 0, 1)) ** .85 * math.pi / 180 * 62; lat = np.sin(np.radians(da)) * ro; q = a & (np.abs(da) < 40) & (np.abs(lat) < w) & (u < 1); on = i < rayos
-        L.pon(q, 'oro' if on else 'bordillo', .8, tono=4 if on else 1, luz=on and noche); q2 = q & (np.abs(lat) < w - 1.7) & (u < .93); L.pon(q2, 'oro' if on else 'bordillo', .8, tono=np.where(lat < 0, 3, 2) if on else np.where(lat < 0, 2, 1), luz=on and noche); L.pon(q2 & (np.hypot(lat, ro - 68) < 3.4), 'morado', .8, tono=1); L.pon(q2 & (np.hypot(lat, ro - 68) < 2.4), VEC[i] if on else 'bordillo', .8, tono=3 if on else 1, luz=on and noche)
-        c1 = i * 45; da = (an - c1 + 180) % 360 - 180; lat = np.sin(np.radians(da)) * ro; q = a & (np.abs(da) < 30) & (np.hypot(lat, ro - 74) < 5.2); L.pon(q & ((np.abs(lat) + np.abs(ro - 74) < 5.2) | (np.abs(lat) * np.abs(ro - 74) < 1.3)), 'agua', .8, tono=3, luz=noche)
+        L.pon(q, 'oro' if on else 'bordillo', .8, tono=4 - de if on else 1, luz=on and noche); q2 = q & (np.abs(lat) < w - 1.7) & (u < .93); L.pon(q2, 'oro' if on else 'bordillo', .8, tono=np.where(lat < 0, 3, 2) - de if on else np.where(lat < 0, 2, 1), luz=on and noche); L.pon(q2 & (np.hypot(lat, ro - 68) < 3.4), 'morado', .8, tono=1); L.pon(q2 & (np.hypot(lat, ro - 68) < 2.4), VEC[i] if on else 'bordillo', .8, tono=3 if on else 1, luz=on and noche)
+        c1 = i * 45; da = (an - c1 + 180) % 360 - 180; lat = np.sin(np.radians(da)) * ro; q = a & (np.abs(da) < 30) & (np.hypot(lat, ro - 74) < 5.2); L.pon(q & ((np.abs(lat) + np.abs(ro - 74) < 5.2) | (np.abs(lat) * np.abs(ro - 74) < 1.3)), 'agua', .8, tono=3 - de, luz=noche)
     L.pon(ro < 57, 'bordillo', .8, tono=1); j = jardin(x, y)  # jardineras: bordillo claro y una cama de hojas (las flores van a mano)
     L.pon((j > -1.6) & (j <= 0) & (y > MOS[1]), 'junta', .2, tono=0); L.pon(j > 0, 'bordillo', 3 + np.clip(np.minimum(j, 3 - j) / 1., 0, 1)); u = an * ro / 57.3; L.pon((j > 0) & (j < 3) & (np.floor(u / 8) != np.floor((u - .8) / 8)), 'bordillo', 2.6, tono=1); L.pon(j > 2.8, 'hoja', 2, tono=0); bo = [(MOS[0] + (R + dr) * math.cos(math.radians(a)), MOS[1] + (R + dr) * math.sin(math.radians(a)) * K, 5.2, 2 + dr * .1) for R in (129.5,) for k in range(4) for i in range(10) for a, dr in ((k * 90 + 20.5 + i * 5.45, -5.5 if i % 2 else 5), (k * 90 + 22 + i * 5.45, 6 if i % 2 else -6))]; bo = [b for b in bo if x.min() - 9 < b[0] < x.max() + 9 and y.min() - 9 < b[1] < y.max() + 9]
     if bo: follaje(L, bo, 'hoja', 91, 2.5, 3, -.1)
@@ -100,7 +104,7 @@ def suelo(x0=0, y0=0, x1=W, y1=H, rayos=8, noche=False):
         cx, cy, cid = celdas(x, y, 4.2, 3); n = ruido(cx, cy, 34, 2) * .62 + ruido(cx, cy, 13, 4) * .38 + (cid - .5) * .1; L.pon(T, 'pasto', 0, tono=np.where(n > .68, 3, np.where(n < .25, 1, 2)))
     if y1 > MURO[1]:  # bordillo (las juntas siguen el borde) y explanada en abanicos con orla
         d = dist(L); ab = y >= MURO[1]; gy, gx = np.gradient(d); lo = np.where(np.abs(gy) > np.abs(gx), x, y); b = (d < 4.5) & (d >= 0) & ab; L.pon(b, 'bordillo', 1.6 + np.clip(np.minimum(d, 4.5 - d) / 1.2, 0, 1) * 1.1, dt=(azar(np.floor(lo / 11), 3) - .5) * .12); L.pon(b & (lo % 11 < .9), 'bordillo', 1.5, tono=1); q = (d < 0) & ab
-        if q.any(): abanicos(L, q, 26, 6.5, 7.8, ('losaD', 'losaA', 'losaR', .07), 4); L.pon(q, dt=.045); f = q & (d > -9); L.pon(f, 'losaR', 0); sillares(L.en(0, .5), f & (d > -8.2), 11, 8, 'losaR', 0, 6, junta=1, g=1, var=.1, bisel=.8); L.pon(f & (d <= -8.2), 'losaR', 0, tono=0)
+        if q.any(): abanicos(L, q, 26, 6.5, 7.8, ('losaD', 'losaA', 'losaR', .07), 4); L.pon(q, dt=.1 - .27 * np.clip((np.hypot((x - MOS[0]) / 318, (y - MOS[1] - 6) / 152) - .42) / .58, 0, 1)); f = q & (d > -9); L.pon(f, 'losaR', 0); sillares(L.en(0, .5), f & (d > -8.2), 11, 8, 'losaR', 0, 6, junta=1, g=1, var=.1, bisel=.8); L.pon(f & (d <= -8.2), 'losaR', 0, tono=0)
     if toca(MOS[1] - 90, MOS[1] + 90): mosaico(L, x, y, rayos, noche)
     if toca(140, MURO[1] + 14): terraza(L, x, y, noche)
     if toca(PATIO[1] - 6, H): canchas(L, x, y)

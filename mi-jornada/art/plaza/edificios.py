@@ -29,7 +29,7 @@ def puerta(L, M, cx, w, h, mat='teal', marco='madera', alt=3, noche=False, vidri
     L.pon(M.r(cx + w * .3, -h * .38, 1.1) < 1, 'oro', alt + 1.5, tono=3); L.pon(M.caja(cx - w / 2 - 4, -1.5, cx + w / 2 + 4, 1.5), 'muro', alt + 3)
 def toldo(L, M, x0, x1, y0, y1, ca, franja=6, alt=8, abre=4, onda=3.4, borde='oro'):  # paño de un color con pliegues, caída en ondas y un ribete
     x, y = M.x, M.y; t = np.clip((y - y0) / (y1 - y0), 0, 1.4); cx = (x0 + x1) / 2; an = (x1 - x0) / 2 + abre * t; u = (x - cx) / an; n = round((x1 - x0) / franja); g = (u + 1) / 2 * n; c = np.floor(g); f = g - c; fu = np.abs(f - .5) * 2; on = y1 + onda * np.sqrt(np.clip(1 - fu * fu, 0, 1)); q = (np.abs(u) < 1) & (y > y0) & (y < on)
-    L.pon(q, ca, alt + t * 3.5, tono=np.where(y > y1, np.where(f < .5, 2, 1), np.where(t < .16, 4, np.where(f < .3, 3, np.where(f > .82, 1, 2))))); L.pon(q & (np.abs(y - y1) < .6), borde, alt + 5, tono=np.where(u < .3, 3, 2)); return q
+    L.pon(q, ca, alt + t * 3.5, tono=np.where(y > y1, np.where(f < .5, 2, 1), np.where(t < .14, 3, np.where((f > .84) & (t > .3 + .2 * azar(c, 7)), 1, np.where((f < .24) & (t < .42 + .2 * azar(c, 5)), 3, 2))))); L.pon(q & (np.abs(y - y1) < .6), borde, alt + 5, tono=np.where(u < .3, 3, 2)); return q
 def entramado(L, M, w, h, mat='madera', alt=1.5, diag=(), g=2.6, medio=False):  # vigas a la vista en una pared de w × h con el pie en 0
     for a, b in ((-w / 2, -w / 2 + g), (w / 2 - g, w / 2)): L.pon(M.caja(a, -h, b, 0), mat, alt)
     L.pon(M.caja(-w / 2, -h, w / 2, -h + g), mat, alt); L.pon(M.caja(-w / 2, -g, w / 2, 0), mat, alt)
@@ -98,20 +98,20 @@ bOoo.ooOo
 ...oooo..
 ....h....
 """, 5, -155, {'c': ('coral', 2), 'o': ('oro', 3), 'O': ('oro', 4), 'b': ('cobre', 2), 'r': ('coral', 1), 'h': ('hierro', 2)})
-    pared(L, M, 24, 15, 'verdeP', 0); entramado(L, M, 24, 15, 'nogal', 1, g=2); ventana(L, M, 0, -8, 8, 7, 'nogal', noche, 2, arco=True)
+    pared(L, M, 24, 15, 'lavanda', 0); entramado(L, M, 24, 15, 'nogal', 1, g=2); ventana(L, M, 0, -8, 8, 7, 'nogal', noche, 2, arco=True)
     q = M.poli((-16.5, -13), (0, -31), (16.5, -13)); tejas(M, q, 6, 4.5, 'teal', 6, 4, y0=-31); s = q & (M.x > 5 + (M.y + 31) * .15); L.t[s] = np.maximum(L.t[s] - 1, 0); L.pon(q & (M.y > -14.8), 'nogal', 9); L.pon(M.r(0, -31, 2, 2) < 1, 'oro', 12)
     # tercera, con ventana redonda
-    M = L.en(-4, -78, -6); pared(L, M, 38, 21, 'rosado', 3); entramado(L, M, 38, 21, 'madera', 4.2, (((-18, 0), (-9, -20)), ((18, 0), (9, -20)))); ventana_redonda(L, M, 0, -10.5, 7.2, 'madera', noche, alt=5); techo(L, M, 50, 12.5, 'lila', -18.5, 8, 32, 5)
+    M = L.en(-4, -78, -6); pared(L, M, 38, 21, 'rosado', 3); entramado(L, M, 38, 21, 'madera', 4.2, (((-18, 0), (-9, -20)), ((18, 0), (9, -20)))); ventana_redonda(L, M, 0, -10.5, 7.2, 'madera', noche, alt=5); techo(L, M, 50, 12.5, 'techoL', -18.5, 8, 32, 5)
     # segunda, con el gato en la ventana y ropa tendida
     M = L.en(5, -45, 4); L.pon(M.poli((15, -30), (15.6, -50), (21.6, -50), (22.4, -30)), 'ladrillo', 4 + np.clip(4 - np.abs(M.x - 18.7), 0, 4) * .6, dt=np.where((np.floor(M.y / 3) % 2 > 0), -.1, .06)); L.pon(M.caja(13.6, -52.5, 23.6, -49), 'pizarra', 9)
-    pared(L, M, 50, 25, 'celeste', 6); entramado(L, M, 50, 25, 'nogal', 7.2, (((0, -2), (0, -25)),)); ventana(L, M, -12.5, -14, 11, 11, 'nogal', noche, 8, cortina='coral', flores='rosa'); ventana(L, M, 12.5, -14, 11, 11, 'nogal', noche, 8, flores='sol', cortina='menta'); techo(L, M, 62, 14, 'sol', -22, 12, 42, 7)
+    pared(L, M, 50, 25, 'lavanda', 6); entramado(L, M, 50, 25, 'nogal', 7.2, (((0, -2), (0, -25)),)); ventana(L, M, -12.5, -14, 11, 11, 'nogal', noche, 8, cortina='coral', flores='rosa'); ventana(L, M, 12.5, -14, 11, 11, 'nogal', noche, 8, flores='rosa', cortina='crema'); techo(L, M, 62, 14, 'teal', -22, 12, 42, 7)
     # la de al lado, en zancos, con escalera
-    M = L.en(43, -19, -3); L.pon(L.linea([(33, -20), (31, 0)], 3) | L.linea([(54, -20), (56, 0)], 3) | L.linea([(34, -4), (54, -17)], 2), 'madera', 1); pared(L, M, 28, 22, 'lavanda', 5); entramado(L, M, 28, 22, 'madera', 6.2); ventana(L, M, 0, -12, 10, 10, 'madera', noche, 7, arco=True, flores='coral'); techo(L, M, 38, 12, 'menta', -19.5, 11, 25, 9)
+    M = L.en(43, -19, -3); L.pon(L.linea([(33, -20), (31, 0)], 3) | L.linea([(54, -20), (56, 0)], 3) | L.linea([(34, -4), (54, -17)], 2), 'madera', 1); pared(L, M, 28, 22, 'rosado', 5); entramado(L, M, 28, 22, 'madera', 6.2); ventana(L, M, 0, -12, 10, 10, 'madera', noche, 7, arco=True, flores='rosa'); techo(L, M, 38, 12, 'teal', -19.5, 11, 25, 9)
     for s in (-1, 1): L.pon(L.linea([(43 + s * 3.4, -19), (40 + s * 3.4, 1)], 1.6), 'miel', 9)
     for i in range(5): L.pon(L.linea([(43 - i * .68 - 3.4, -17 + i * 4), (43 - i * .68 + 3.4, -17 + i * 4)], 1.4), 'miel', 8, tono=3)
     # la de abajo, con la puerta
     M = L.en(-14, 0); pared(L, M, 66, 32, 'crema', 8); L.pon(M.caja(-33, -7, 33, 0), 'pizarra', 9); sillares(M, M.caja(-33, -7, 33, 0), 9, 3.6, 'muro', 9, 4, junta=1, g=.9, var=.14); entramado(L, M, 66, 32, 'madera', 10, (((-31, -8), (-17, -31)), ((31, -8), (17, -31))), 3); L.pon(M.caja(-33, -9, 33, -6.6), 'madera', 10.5)
-    puerta(L, M, 0, 17, 24, 'coral', 'nogal', 12, noche); ventana(L, M, -22.5, -18, 12, 11, 'nogal', noche, 11, flores='lila', cortina='sol'); ventana(L, M, 22.5, -18, 12, 11, 'nogal', noche, 11, flores='rosa', cortina='sol'); techo(L, M, 80, 15, 'coral', -29, 16, 58, 3, 8, 5)
+    puerta(L, M, 0, 17, 24, 'coral', 'nogal', 12, noche); ventana(L, M, -22.5, -18, 12, 11, 'nogal', noche, 11, flores='rosa', cortina='crema'); ventana(L, M, 22.5, -18, 12, 11, 'nogal', noche, 11, flores='rosa', cortina='crema'); techo(L, M, 80, 15, 'techoL', -29, 16, 58, 3, 8, 5)
     L.sella('''
 n...n
 nn.nn
@@ -121,10 +121,10 @@ nnnnn
 ''', -10, -61, {'n': ('negro', 2), 'y': ('oro', 4, 1)})
     # ropa tendida
     L.pon(L.linea([(-47, -40), (-48.5, -73)], 1.8), 'madera', 14); L.pon(L.linea([(-48, -72), (-36, -73.5), (-23, -86)], .9), 'papel', 16, tono=3)
-    L.sella('aabaa\nababa\n.aaa.\n.aba.\n.aaa.', -46, -72, {'a': ('coral', 2), 'b': ('coral', 4)}); L.sella('aa\naa\naa\naab\nbb.', -39, -72, {'a': ('sol', 3), 'b': ('sol', 1)}); L.sella('.aa.\naaaa\nabba\nabba\naaaa', -35, -73, {'a': ('teal', 3), 'b': ('teal', 2)}); L.sella('aa\naa\naab', -29, -79, {'a': ('lila', 3), 'b': ('lila', 1)})
+    L.sella('aabaa\nababa\n.aaa.\n.aba.\n.aaa.', -46, -72, {'a': ('coral', 2), 'b': ('coral', 4)}); L.sella('aa\naa\naa\naab\nbb.', -39, -72, {'a': ('crema', 3), 'b': ('crema', 1)}); L.sella('.aa.\naaaa\nabba\nabba\naaaa', -35, -73, {'a': ('lila', 2), 'b': ('lila', 1)}); L.sella('aa\naa\naab', -29, -79, {'a': ('crema', 3), 'b': ('crema', 1)})
     # farolito sobre la puerta y buzón
     L.pon(L.linea([(-14, -29), (-14, -27)], 1), 'hierro', 22); L.pon(L.r(-14, -24.6, 2.3, 2.8) < 1, 'luzv' if noche else 'oro', 22, tono=4 if noche else 3, luz=noche)
-    L.pon(L.caja(-55, -13, -53, 0), 'nogal', 2); L.pon(L.caja(-59, -20, -49, -12.5, 2), 'azul', 4); L.pon(L.caja(-57, -17.5, -51, -16.5), 'azul', 4, tono=0); L.pon(L.caja(-49, -22, -48, -16) | L.caja(-49, -22, -46, -20), 'coral', 6, tono=2)
+    L.pon(L.caja(-55, -13, -53, 0), 'nogal', 2); L.pon(L.caja(-59, -20, -49, -12.5, 2), 'pizarra', 4, dt=.1); L.pon(L.caja(-57, -17.5, -51, -16.5), 'pizarra', 4, tono=0); L.pon(L.caja(-49, -22, -48, -16) | L.caja(-49, -22, -46, -20), 'coral', 6, tono=2)
     return L
 def cafe(noche=False):  # el café: techo de torta con glaseado, ventana de dona y la taza gigante humeando
     L = Lienzo(136, 146, 68, 140); x, y = L.x, L.y
@@ -156,7 +156,7 @@ def cafe(noche=False):  # el café: techo de torta con glaseado, ventana de dona
     return L
 def quiosco(noche=False, duerme=False):  # el quiosco de las carreras es una gallina gigante echada en su nido
     L = Lienzo(108, 106, 50, 100); x, y = L.x, L.y
-    for i, (g, c) in enumerate(((58, 'teal'), (38, 'sol'), (18, 'coral'))):  # cola
+    for i, (g, c) in enumerate(((58, 'lila'), (38, 'brasa'), (18, 'brasa'))):  # cola
         M = L.en(22, -34, g); r2 = (M.x / 6.4) ** 2 + ((M.y + 17) / 20) ** 2; q = r2 < 1; L.pon(q, c, 1 + i + (1 - r2) * 3); L.pon(q & (np.abs(M.x) < .6), c, 2 + i, tono=1); L.pon(q & (np.abs((M.y + M.x.__abs__() * .8) % 5 - 2.5) < .5) & (np.abs(M.x) > .6), tono=1)
     cu = lambda q, cx, cy, rx, ry, a: a + np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1)) * min(rx, ry) * .8
     q = (L.r(0, -31, 36, 33) < 1) & (y < -3); L.pon(q, 'crema', 4); tejas(L, q, 9, 7, 'crema', 4, 6, y0=-64, base=3, prob=.1); h = L.r(0, -31, 36, 33); L.t[q & (x + (y + 31) * .5 > 20)] -= 1; L.t[q & (x + (y + 31) * .5 > 30)] -= 1

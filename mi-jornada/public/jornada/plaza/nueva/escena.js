@@ -119,7 +119,7 @@ export class Plaza {
   }
   orilla(w, h) { // las esquinas de la vista se hunden en la sombra, en cinco pasos
     const k = w + 'x' + h; if (this.kO === k) return this.cO; this.kO = k; const [c, x] = lienzo(w, h), d = x.createImageData(w, h); this.cO = c;
-    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = Math.hypot((i + .5 - w / 2) / (w * .5), (y + .5 - h / 2) / (h * .52)), b = Math.max(0, Math.min(5, Math.floor((q - .84) * 11 + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .5 + .5))), j = (y * w + i) * 4; d.data[j] = 14; d.data[j + 1] = 8; d.data[j + 2] = 44; d.data[j + 3] = [0, 50, 100, 150, 200, 240][b]; }
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const q = Math.hypot((i + .5 - w / 2) / (w * .5), (y + .5 - h / 2) / (h * .52)), b = Math.max(0, Math.min(5, Math.floor((q - .84) * 11 + (BAYER[(y & 3) * 4 + (i & 3)] - .5) * .2 + .5))), j = (y * w + i) * 4; d.data[j] = 14; d.data[j + 1] = 8; d.data[j + 2] = 44; d.data[j + 3] = [0, 50, 100, 150, 200, 240][b]; }
     x.putImageData(d, 0, 0); return c;
   }
   haces(x, M, vx, vy, t) { // luz del sol que se cuela entre las copas
@@ -183,5 +183,5 @@ const MARIPOSAS = [[262, 330], [462, 326], [258, 446], [466, 440], [64, 214], [1
 export const HUMOS = [['fragua', 0, -136, 'humo'], ['casitas', 26, -108, 'humo'], ['cafe', 10, -128, 'vapor'], ['sopa', -2, -68, 'vapor']];
 export const CUERDAS = [[238, 431, 314, 431, 9, 0, 490], [314, 431, 406, 431, 10, 0, 490], [406, 431, 482, 431, 9, 0, 490], [459, 510, 622, 484, 9, 0, 509]]; // focos entre los faroles: x, y de cada punta, cuánto cuelga y en qué línea se ordena
 const cada = (n) => Array.from({length: n}, (_, i) => i);
-const DE_LA_PLAZA = {cielo: 66, bruma: [0, 0], luna: [268, 19], niebla: [142, 210], humos: HUMOS, cuerdas: CUERDAS, mariposas: MARIPOSAS, caen: {en: CEREZOS, n: 40, col: ['#ffc0dc', '#ff94c4']}, luciernagas: {n: 46, en: [0, 230], col: ['#b8f26a', '#fdffc0']}, haces: [], anima: {fuente: [9, cada(8)], reloj: [5, cada(8)], antorcha: [8, cada(4), 1], meta: [5, cada(3)]}};
-const DE_UN_ESPACIO = {humos: [], cuerdas: [], mariposas: [], caen: {en: [], n: 0, col: ['', '']}, anima: {}};
+const DE_LA_PLAZA = {cielo: 66, bruma: [0, .14], alba: .4, vineta: [.26, .34], velo: ['#4638b8', .42], sol: .6, sombra: 1.2, luna: [268, 19], niebla: [142, 210], humos: HUMOS, cuerdas: CUERDAS, mariposas: MARIPOSAS, caen: {en: CEREZOS, n: 40, col: ['#ffc0dc', '#ff94c4']}, luciernagas: {n: 46, en: [0, 230], col: ['#b8f26a', '#fdffc0']}, haces: [], anima: {fuente: [9, cada(8)], reloj: [5, cada(8)], antorcha: [8, cada(4), 1], meta: [5, cada(3)]}};
+const DE_UN_ESPACIO = {velo: null, sol: 0, sombra: 1, alba: 1, humos: [], cuerdas: [], mariposas: [], caen: {en: [], n: 0, col: ['', '']}, anima: {}};

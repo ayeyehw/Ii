@@ -18,6 +18,7 @@ R = {  # rampas de oscuro a claro: todo parte del ciruela; el dorado, el coral y
  'musgo': '102c40 1a4c56 2c6e64 4a947a 86c096', 'hojarasca': '2c1c40 4a3252 6e4e66 967284 c4a4aa', 'corteza': '20122e 382240 563854 7c5670 ac8494', 'albura': '2a1c48 4a3a6c 74629a a690c2 dccfe6',
  'lejos1': '5c74b0 7c94c8 a0b4dc c4d2ec e2e8f8', 'lejos2': '2c4a78 41679a 5f88b0 86abc6 b2cfdc', 'lejos3': '16284e 21426a 335f80 4c7d92 74a0a8', 'rio': '102c60 184e80 2a7ca0 5cb8c0 c0ecec', 'mar': '141e58 1e3c84 2c68ac 5aa4cc bce4f0',
  'greda': '40203c 6a3440 9a5648 c88a62 f0c896', 'morado': '22104c 3c1e78 6238a8 9470d8 d0b8fa', 'magia': '1a3f9c 2a7ede 46c4f4 9af2f6 f4ffff', 'verdeA': '16364a 24584e 3e7e56 6cac66 b4d68c', 'surco': '2a1830 442a40 643e4a 8c5e58 b88c74', 'trigo': '5a2a3c 8e4a34 c47c34 e8ac48 f8dc88',
+ 'pano': '28123e 48225c 6e3a7e 985e9e c89cc4', 'techoL': '281a4c 42307a 5e4c9c 8674ba b4a8dc', 'fronda': '2c4468 3f6388 5a80a2 7fa0ba a8c0d0',
 }
 N = list(R); I = {n: i for i, n in enumerate(N)}
 PAL = np.array([[[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in v.split()] for v in R.values()], np.uint8)
