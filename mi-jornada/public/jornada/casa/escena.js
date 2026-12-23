@@ -18,7 +18,7 @@ import {DISENOS, PISOS, paredDe, pisoDe} from './paredes.js';
 import * as TX from './texturas.js';
 import {cortina} from './tela.js';
 import {pixelarMundo, MAQUETA} from './hd2d.js';
-import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=3';
+import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=4';
 import {fpOf, cellsOf} from '../casa-core.mjs';
 import {crearPersonas} from './personas.js?v=6';
 

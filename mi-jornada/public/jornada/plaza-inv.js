@@ -7,7 +7,7 @@ import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
 import {NOMBRE_HERR, TXT_HERR} from './plaza-herramientas.mjs';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
-import {MUESTRAS} from './casa/mochila.js?v=3';
+import {MUESTRAS} from './casa/mochila.js?v=4';
 import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=7';
 
 const $ = (id) => document.getElementById(id);
@@ -70,9 +70,9 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=12'), fetch('./plaza/objetos.json?v=12').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=13'), fetch('./plaza/objetos.json?v=13').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
-  [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=2'), fetch('./casa/iconos.json?v=2').then((r) => r.json()).catch(() => ({}))]);
+  [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=3'), fetch('./casa/iconos.json?v=3').then((r) => r.json()).catch(() => ({}))]);
 }
 
 // ---- dibujo ----

@@ -1,5 +1,5 @@
 # Las armas de fuego de La Plaza modeladas en Blender. 1 unidad = 1 pixel del ícono (ESC las achica para la mano); el cañón mira a la derecha (+x).
-# Uso: python3 armas3d.py <arma> <salida>   (arma: r1, laton, sanguina, grieta, trabuco)
+# Uso: python3 armas3d.py <arma> <salida>   (arma: r1, laton, sanguina, grieta, trabuco, canon)
 # Saca, por cuadro, <arma>_<vista>_<cuadro>_l.png (luz) y _i.png (qué material y qué pieza es cada punto); pixelar.py los pasa a pixel.
 # Cuadros: q0 q1 (quieta, el cristal late) d0 d1 d2 d3 (disparo). Vista: mano (de lado) e ico (para la mochila).
 import bpy, math, sys, os
@@ -104,8 +104,18 @@ def trabuco(p, luz, f):  # boca enorme de campana con brasas adentro; fierro neg
     perfil([(6 - p, .8), (13 - p, .8), (12 - p, -2.4), (7 - p, -2.4)], 'madera', 4.6, bisel=1)
     v = {'d0': 2, 'd1': 4, 'd2': 2.4, 'q1': .8}.get(f, 0); perfil([(-6.4, 1.6), (-3.8, 2), (-5 - v, -4.4 + v), (-7.6 - v, -3.2 + v * .8)], 'rojo', 1.4, y=-2.8, bisel=.3)
     if luz > .4: torno([(19.6 - p, 6.4), (22 - p, 5.4), (23 - p, 2)], 'brasa', z=4)
-ESC = {'r1': .52, 'laton': .52, 'sanguina': .48, 'grieta': .48, 'trabuco': .5}[ARMA]  # tamaño en la mano: el personaje mide unos 16 px de ancho
-P = {'r1': (0, 0, 2.2, 1.4, .5, 0), 'laton': (0, 0, 2.4, 1.6, .6, 0), 'sanguina': (0, 0, 3.4, 2.6, 1.2, .3), 'grieta': (0, 0, 2.6, 3.4, 2, .8), 'trabuco': (0, 0, 4, 3, 1.4, .4)}[ARMA]
+def canon(p, luz, f):  # el cañón del Cabo Torreón, arrancado con su pedazo de muralla: bronce gordo, tres almenas encima y el paño con el galón
+    perfil([(-2, 1.4), (2, .8), (.4, -4), (-3.4, -4.6), (-5.4, -1)], 'madera', 4.4, bisel=1.1); aro(3, -1, 1.9, .55, 'oro', eje='y')
+    torno([(-9 - p, .6), (-8.6 - p, 2), (-7.4 - p, 2), (-6.6 - p, 1)], 'oro', z=4.4); torno([(-6.6 - p, 3.6), (-5 - p, 5.6), (3 - p, 5.8), (6 - p, 5)], 'lata', z=4.4)
+    torno([(5 - p, 4.6), (13 - p, 4.1), (15.4 - p, 4.6), (17 - p, 6.4), (19.4 - p, 6.6), (19.4 - p, 5), (16.8 - p, 3.4)], 'laton', z=4.4)
+    aro(18.4 - p, 4.4, 6.1, 1, 'oro'); aro(5.4 - p, 4.4, 5.4, 1, 'oro'); aro(11.6 - p, 4.4, 4.3, .75, 'oro'); torno([(19 - p, 4.6), (19.8 - p, 4.6)], 'hueco', z=4.4)
+    for x in (-5.8, -2.2, 1.4): caja(x - p, 9.2, 2.5, 3.4, 'lata', 5, bisel=.4)
+    caja(-6.4 - p, 8.6, 10.8, 1.3, 'blanco', 6, bisel=.3)
+    v = {'d0': 1.4, 'd1': 3, 'd2': 1.8, 'q1': .5}.get(f, 0); perfil([(-4.6 - p, 7.4), (1.6 - p, 7.4), (1.2 - p - v, -.6 + v * .5), (-1.5 - p - v, -2.6 + v), (-4.4 - p - v, -.4 + v * .5)], 'rojo', 1.2, y=-5.7, bisel=.3)
+    for z in (4.6, 2): cable([(-3.6 - p - v * .4, z - 1.5), (-1.5 - p - v * .4, z + .5), (.6 - p - v * .4, z - 1.5)], .55, 'oro', y=-6.8)
+    if luz > .4: torno([(18.8 - p, 5), (21.4 - p, 4.2), (22.4 - p, 1.6)], 'brasa', z=4.4)
+ESC = {'r1': .52, 'laton': .52, 'sanguina': .48, 'grieta': .48, 'trabuco': .5, 'canon': .5}[ARMA]  # tamaño en la mano: el personaje mide unos 16 px de ancho
+P = {'r1': (0, 0, 2.2, 1.4, .5, 0), 'laton': (0, 0, 2.4, 1.6, .6, 0), 'sanguina': (0, 0, 3.4, 2.6, 1.2, .3), 'grieta': (0, 0, 2.6, 3.4, 2, .8), 'trabuco': (0, 0, 4, 3, 1.4, .4), 'canon': (0, 0, 5, 3.6, 1.8, .5)}[ARMA]
 LUZ = (0, .3, 1, .9, .55, .2)
 def limpia():
     for o, _, _ in OBJ: me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)

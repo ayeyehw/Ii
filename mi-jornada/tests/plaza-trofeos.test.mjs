@@ -4,6 +4,7 @@ import {TROFEOS, PROB_TROFEO, sueltaJefe, limpiarTrofeos} from '../lib/plaza-tro
 import {createRoom, join, handle, cleanProfile} from '../lib/plaza-core.mjs';
 import {minPiso, ARMA_INICIAL, armasPosibles} from '../lib/plaza-descenso.mjs';
 import {limpiarMascs, siguienteMasc, esMascota} from '../lib/plaza-mascotas.mjs';
+import {esMontura, limpiarMonts, siguienteMont} from '../lib/plaza-monturas.mjs';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
 import {readFileSync} from 'node:fs';
 
@@ -16,8 +17,8 @@ test('la primera vez suelta sí o sí; después con suerte y nunca repite', () =
 });
 test('cada trofeo existe, tiene dibujo y no se consigue por otro lado', () => {
   const obj = JSON.parse(readFileSync(new URL('../public/jornada/plaza/objetos.json', import.meta.url)));
-  for (const t of Object.values(TROFEOS).flat()) if (t.tipo === 'mascota') assert.ok(esMascota(t.id)); else { assert.ok(TEMPLATES[t.id], t.id); if (t.tipo === 'arma') assert.ok(obj[TEMPLATES[t.id].icon], t.id); else assert.equal(TEMPLATES[t.id].costo, 0); }
-  for (let s = 1; s < 60; s++) assert.ok(!armasPosibles(s, 16, true).has('corona_huesardo'));
+  for (const t of Object.values(TROFEOS).flat()) if (t.tipo === 'mascota') assert.ok(esMascota(t.id)); else if (t.tipo === 'montura') assert.ok(esMontura(t.id)); else { assert.ok(TEMPLATES[t.id], t.id); if (t.tipo === 'arma') assert.ok(obj[TEMPLATES[t.id].icon], t.id); else assert.equal(TEMPLATES[t.id].costo, 0); }
+  for (let s = 1; s < 60; s++) assert.ok(!armasPosibles(s, 16, true).has('corona_huesardo') && !armasPosibles(s, 16, true).has('canon_torreon'));
 });
 function mata(r, owner, c, t0) { // baja la primera etapa y bota al Rey
   let t = t0; const T = (ms) => (t += ms), f = () => r.profiles.get(owner), m = handle(r, c, {t: 'calabozo'}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg;
@@ -40,4 +41,14 @@ test('el perrito no se adopta por la ventana, y las mascotas se turnan', () => {
   handle(r, 'c1', {t: 'mascCambia', id: 'huesito'}, t + 5000); assert.equal(f.masc.id, 'huesito'); assert.deepEqual(f.mascs, [{id: 'lobo', nombre: 'Sombra'}]);
   assert.equal(da(), null); handle(r, 'c1', {t: 'mascCasa', on: true}, t + 7000); assert.equal(da().id, 'lobo');
   handle(r, 'c1', {t: 'mascCambia', id: 'lobo'}, t + 9000); assert.equal(f.masc.nombre, 'Sombra'); assert.equal(f.mascCasa, false);
+});
+test('la montura: solo la tuya, se ve en el mapa y te bajas al pegar', () => {
+  const r = createRoom(), t = Date.UTC(2026, 11, 9, 15, 30); join(r, 'c1', {owner: 'ana', name: 'Ana', look: null, admin: false}, t); const p = r.players.get('c1'), f = r.profiles.get('ana');
+  handle(r, 'c1', {t: 'montar', id: 'caballito'}, t + 1000); assert.equal(p.mont, null, 'no la tiene');
+  f.monts = ['caballito']; const o = handle(r, 'c1', {t: 'montar', id: 'caballito'}, t + 2000); assert.equal(p.mont, 'caballito'); assert.ok(o.some((x) => x.to === 'map' && x.msg.t === 'mont' && x.msg.mont === 'caballito'));
+  handle(r, 'c1', {t: 'move', x: p.x + 1, y: p.y}, t + 2500); assert.equal(p.mont, 'caballito');
+  const b = handle(r, 'c1', {t: 'hit', a: 0}, t + 3000); assert.equal(p.mont, null); assert.ok(b.some((x) => x.msg.t === 'mont' && x.msg.mont === null));
+  handle(r, 'c1', {t: 'montar', id: 'caballito'}, t + 4000); handle(r, 'c1', {t: 'montar', id: null}, t + 5000); assert.equal(p.mont, null);
+  assert.deepEqual(cleanProfile(JSON.parse(JSON.stringify(f))).monts, ['caballito']); assert.deepEqual(limpiarMonts(['caballito', 'x', 'caballito', '__proto__']), ['caballito']);
+  assert.equal(siguienteMont(['caballito'], null), 'caballito'); assert.equal(siguienteMont(['caballito'], 'caballito'), null);
 });

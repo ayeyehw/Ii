@@ -18,7 +18,7 @@ import {miembrosDe, enVista, despiertan, trasCaida, CAIDAS_MAX, BOLA_R} from './
 import {dibujarFogata, luzFogata, brasasHud, dibujarHieloSuelo, rajaMuro, dibujarEscarabajo, ESC_MS, dibujarFlor, avisoPuno, dibujarPuno, FLOR_MS, PUNO_FIN, PUAS_Q, huecoPua, dibujarPua, nivelPua, dibujarBola, dibujarInterruptor, dibujarTele, dibujarTurista, dibujarLanzado, TUR_MS, dibujarEspiritu, APAGA, VUELVE, ESP_MS, dibujarLava, dibujarPuente, dibujarGolem, avisoGolem, GOLEM_MS, dibujarColoso, dibujarMano, avisoMano, COLOSO_MS} from './calabozo-guarida.js?v=23';
 import {PODERES} from './plaza-legendarias.mjs';
 import {dibujarEfecto as dibujarPieza, sumarPieza, piezasDe, dibujarFranja, dibujarHaz, css as cssFx, GAMAS} from './calabozo-efectos.mjs?v=1'; // todos los efectos, de una sola familia
-import * as SK from './plaza-sk.js?v=3'; // las armas de fuego: en la mano, balas, fogonazos e impactos
+import * as SK from './plaza-sk.js?v=4'; // las armas de fuego: en la mano, balas, fogonazos e impactos
 import {NUEVOS, CLASICOS, pensar, devuelve, dibujarNuevo, dibujarQueda, dibujarPrisa, PRISA, cubierto} from './calabozo-enemigos.mjs?v=2';
 import {JEFES, CUADROS, pensar as pensarJefe, tiron, dibujarJefe as dibujarPropio, caraDe, barajar, focos, memoriaRey, aturdirRey, SITIOS_BARRIL, REY, dejarHueso, dibujarTumba, dibujarPalma, TORRE, celdasDe, lugar, salidaDe, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-jefes.mjs?v=4'; // el Rey Huesardo, el Cabo Torreón y el Chef Tizón
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
@@ -27,7 +27,8 @@ import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujar
 import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS} from './calabozo-combate.mjs?v=2';
 import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha, presaHacha, saltarHacha} from './calabozo-hacha.mjs?v=2'; // el hacha que se lanza y vuelve
 import {BENDICIONES, COMBOS, FAMILIAS, familiasDe, combosDe, pactosDe, ofrecerBend, tomarBend, valorBend, cartaBend, parDe, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=6';
-import * as MASC from './plaza-mascotas.js?v=8';
+import {MONTURAS} from './plaza-monturas.mjs';
+import * as MASC from './plaza-mascotas.js?v=9';
 import {MASCOTA, nuevaMascota, seguir as seguirMasc} from './plaza-mascotas.mjs?v=4';
 import {crearManiobras, poseManiobra, poseArma, GLIFOS} from './calabozo-maniobra.mjs?v=1'; // lo que hace cada familia con el botón de la especial
 import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=1';
@@ -873,10 +874,10 @@ export function iniciarCalabozo(dep) {
       if (LIBERA && fam === 'arco' && carga >= F.carga[1] && clock >= peliSig) { pelicula(aa, F.danoCarga * mult); return; }
       if (ARCOIRIS && ++disparos >= 5 && clock >= peliSig) { disparos = 0; pelicula(aa, base * 3, true); return; } // el cetro: cada cinco disparos, el rayo arcoíris
       if (SK.esTiro(fam)) { // las de fuego: la escopeta suelta sus perdigones en abanico y el fusil atraviesa la fila
-        const n = F.perdigones || 1;
+        const n = F.perdigones || 1, canon = w?.k === 'canon_torreon';
         for (let i = 0; i < n; i++) {
           const ab = aa + (n > 1 ? (i / (n - 1) - 0.5) * F.abre : 0), v2 = vel * (n > 1 ? 0.94 + Math.random() * 0.12 : 1);
-          const b = {x: cx + Math.cos(ab) * 8, y: cy + Math.sin(ab) * 8, ox: cx, oy: cy, vx: Math.cos(ab) * v2, vy: Math.sin(ab) * v2, a: ab, dano, cerca: F.cerca ? base : 0, mia: true, fam, q, vida: F.alcance * 1.4 / v2 * 1000, t0: clock, radio: F.radio || 0, r: 4, rebotes: bv('rebote'), pasa: F.atraviesa ? 99 : bv('atraviesa'), polvora: polvora && !i, peso: pesoB};
+          const b = {x: cx + Math.cos(ab) * 8, y: cy + Math.sin(ab) * 8, ox: cx, oy: cy, vx: Math.cos(ab) * v2, vy: Math.sin(ab) * v2, a: ab, dano, cerca: F.cerca ? base : 0, mia: true, fam, q, vida: F.alcance * 1.4 / v2 * 1000, t0: clock, radio: F.radio || 0, r: 4, rebotes: bv('rebote') + (canon ? 1 : 0), bomba: canon, pasa: F.atraviesa ? 99 : bv('atraviesa'), polvora: polvora && !i, peso: pesoB};
           balas.push(b); evento({k: 'tiro', x: r1(b.x), y: r1(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy), a: Math.round(ab * 100) / 100, fam, q, vida: Math.round(b.vida)});
           if (eco) { const cop = {...b}; despues(150, () => { if (vivo()) balas.push({...cop, x: yo.x + Math.cos(ab) * 8, y: yo.y - 9 + Math.sin(ab) * 8, ox: yo.x, oy: yo.y - 9, t0: clock, dano: cop.dano * bv('eco'), cerca: cop.cerca * bv('eco'), eco: true, hit: null}); }); }
         }
@@ -1196,10 +1197,12 @@ export function iniciarCalabozo(dep) {
   }
   const combo = (k) => combosDe(bend).includes(k);
   function cercano(x, y, fuera, max = 140) { let best = null, bd = max; for (const e of objetivos()) { if (fuera?.has?.(e) || fuera === e) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; best = e; } } return best; }
+  function revientaTiro(b) { if (SK.esTiro(b.fam)) temblor = Math.max(temblor, 6); else vfx('arcano', b.x, b.y, b.radio * 2.2 / 72); son('g-explosion'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); }
   function rebotar(b, e) { // Rebote: la bala salta al enemigo más cercano que no haya tocado
     if (!(b.rebotes > 0)) return false;
-    (b.hit ||= new Set()).add(e); const sig = cercano(b.x, b.y, b.hit); if (!sig) return false;
-    const a = Math.atan2(sig.y - 8 * (sig.esc || 1) - b.y, sig.x - b.x), v = Math.hypot(b.vx, b.vy);
+    (b.hit ||= new Set()).add(e); const sig = cercano(b.x, b.y, b.hit); if (!sig && !b.bomba) return false;
+    if (b.bomba) { SK.impacto(b.x, b.y, b.a, b.fam, b.q, clock, true); revientaTiro(b); if (!sig) b.vida = 240; } // el cañón de mano: revienta en cada bote, y sin nadie cerca vuelve de un salto corto
+    const a = sig ? Math.atan2(sig.y - 8 * (sig.esc || 1) - b.y, sig.x - b.x) : b.a + Math.PI + (Math.random() - 0.5), v = Math.hypot(b.vx, b.vy);
     b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.a = a; b.t0 = clock; b.rebotes--; b.dano = Math.round(b.dano * REBOTE_K * 100) / 100; brillo('estrellaOro', b.x, b.y, 0.45, {ms: 20}); son('g-desvio', 0.4, 1.4);
     return true;
   }
@@ -2776,7 +2779,7 @@ export function iniciarCalabozo(dep) {
         { const it = salaAct()?.interruptor; if (it && b.mia && Math.hypot(b.x - it[0], b.y - (it[1] - 8)) < 12) { pegarInterruptor(); fuera = true; } }
         for (let i = 0; i < (salaAct()?.campanas || 0); i++) if (Math.hypot(b.x - PILARES[i][0], b.y - PILARES[i][1] + 12) < 12) { tocarCampana(i); fuera = true; } }
       else if (Math.hypot(b.x - yo.x, b.y - (yo.y - 8)) < 7 && herirme(fase === 'jefe' || fase === 'victoria' ? b.dano : b.dano * 0.5, b)) { fuera = !b.libre; balaEstado(b); } // en las hordas cada bala quita medio corazón
-      if (fuera) { b.fin = 1; if (b.spr && CUADROS[b.spr]) { if (b.spr !== 'corona') { brillo('humo', b.x, b.y, 0.3, {ms: 24}); vfx('vasija', b.x, b.y, 0.25); } if (b.spr === 'hueso' && soyHost && jefe?.mem && !jefe.muerto && Math.random() < 0.6) dejarHueso(jefe, clamp(b.x, X0 + 4, X1 - 4), clamp(b.y + 8, Y0 + 4, Y1 - 4)); continue; } if (b.spr) { efc.push({k: 'estalla', x: b.x, y: b.y + 6, t0: clock, dur: 320, esc: 0.5}); continue; } if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else if (b.fuego) vfx('fuego', b.x + 8, b.y, 0.3, {desde: 300}); else if (b.mia && SK.esTiro(b.fam)) SK.impacto(b.x, b.y, b.a, b.fam, b.q, clock, true); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) { if (SK.esTiro(b.fam)) temblor = Math.max(temblor, 6); else vfx('arcano', b.x, b.y, b.radio * 2.2 / 72); son('g-explosion'); for (const e of objetivos()) if (Math.hypot(b.x - e.x, b.y - e.y + 8) < b.radio + e.r) dañar(e, b.dano * 0.6, Math.atan2(e.y - b.y, e.x - b.x), 8); } }
+      if (fuera) { b.fin = 1; if (b.spr && CUADROS[b.spr]) { if (b.spr !== 'corona') { brillo('humo', b.x, b.y, 0.3, {ms: 24}); vfx('vasija', b.x, b.y, 0.25); } if (b.spr === 'hueso' && soyHost && jefe?.mem && !jefe.muerto && Math.random() < 0.6) dejarHueso(jefe, clamp(b.x, X0 + 4, X1 - 4), clamp(b.y + 8, Y0 + 4, Y1 - 4)); continue; } if (b.spr) { efc.push({k: 'estalla', x: b.x, y: b.y + 6, t0: clock, dur: 320, esc: 0.5}); continue; } if (b.flecha) vfx('flecha', b.x, b.y, 0.6, {flip: Math.cos(b.a) < 0}); else if (b.fuego) vfx('fuego', b.x + 8, b.y, 0.3, {desde: 300}); else if (b.mia && SK.esTiro(b.fam)) SK.impacto(b.x, b.y, b.a, b.fam, b.q, clock, true); else fxAdd('impacto', {x: b.x, y: b.y, dur: 240}); if (b.radio) revientaTiro(b); }
     }
     balas = balas.filter((b) => !b.fin);
     pasoGrietas(); trampasPaso(dt); pasoFractura();
@@ -3356,11 +3359,12 @@ export function iniciarCalabozo(dep) {
     let ic = null;
     try {
       if (s.tipo === 'arma') ic = cv(G.obj, G.objMap[TEMPLATES[id].icon]);
-      else if (s.tipo === 'casa') { const [im, m] = await Promise.all([cargar('./casa/iconos.png?v=2'), fetch('./casa/iconos.json?v=2').then((r) => r.json())]); ic = cv(im, m[id]); }
+      else if (s.tipo === 'casa') { const [im, m] = await Promise.all([cargar('./casa/iconos.png?v=3'), fetch('./casa/iconos.json?v=3').then((r) => r.json())]); ic = cv(im, m[id]); }
+      else if (s.tipo === 'montura') { ic = MASC.iconoMontura(id); }
       else { MASC.cargar(); ic = cv(await cargar('./plaza/mascotas.png?v=2'), [10, (MASCOTA[id].i * 3 + 2) * 40 + 12, 20, 28]); }
     } catch (e) { console.error(e); return; }
     if (!run) return; A.suelto['t:' + id] = ic;
-    suelta = {...s, ic, x0, y0: y0 - 10, x: fin2.x, y: fin2.y, t0: clock + 500, sala: salaId, piso, nom: TEMPLATES[id]?.name || MASCOTA[id]?.nombre};
+    suelta = {...s, ic, x0, y0: y0 - 10, x: fin2.x, y: fin2.y, t0: clock + 500, sala: salaId, piso, nom: TEMPLATES[id]?.name || MASCOTA[id]?.nombre || MONTURAS[id]?.nombre};
   }
   function pasoSuelta(dt) {
     if (perrito) { if (perrito.piso !== piso) perrito = null; else seguirMasc(perrito, yo.x, yo.y, dt); }

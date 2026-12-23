@@ -22,7 +22,7 @@ import {abrirAntesala} from './antesala.js?v=6';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
-import * as SK from './plaza-sk.js?v=3'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
+import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=5';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
@@ -39,7 +39,8 @@ import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-pod
 import * as TZ from './plaza-tierras.js?v=53';
 import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
-import * as MASC from './plaza-mascotas.js?v=8';
+import {MONTURAS} from './plaza-monturas.mjs';
+import * as MASC from './plaza-mascotas.js?v=9';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -181,6 +182,7 @@ function onMsg(m) {
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       { const antes = S.mascCasa; S.masc = m.masc || null; S.mascCasa = !!m.mascCasa; if (me) me.masc = S.mascCasa ? null : S.masc;
         ponerMascBtn?.(S.masc, S.mascCasa, m.mascs); if (S.masc && antes !== undefined && antes !== S.mascCasa) toast(MASC.dichoCasa(S.masc, S.mascCasa), false, '', {icono: MASC.retrato(S.masc)}); }
+      if (me) me.mont = m.mont || null; S.monts = m.monts || []; ponerMontBtn?.(S.monts, m.mont);
       quizaAdopcion();
       invMod?.redraw();
       if (S.aim !== null && TEMPLATES[S.inv[S.aim]]?.uso !== 'lanzar') endAim();
@@ -345,6 +347,7 @@ function onMsg(m) {
     case 'fx': useFx(m); break;
     case 'gear': { const p = S.players.get(m.id); if (p) { const ant = p.arm?.pecho || p.arm?.pies, nue = m.arm?.pecho || m.arm?.pies; if (nue && nue !== ant) p.armFx = {t0: t, k: nue}; p.weapon = m.weapon; p.arm = m.arm || null; if (m.maxHp) p.maxHp = m.maxHp; } if (m.id === S.me) { renderHearts(); renderCombateHud(); if (m.weapon) sonar('espadazo', {vol: 0.6}); } break; }
     case 'look': { const p = S.players.get(m.id); if (p) { p.look = m.look; addFx('chispas', p.x, p.y - 12, 600); } break; }
+    case 'mont': { const p = S.players.get(m.id); if (!p) break; const sube = m.mont && !p.mont; p.mont = m.mont || null; addFx('polvo', p.x, p.y, 380); if (m.id === S.me) { ponerMontBtn?.(S.monts, p.mont); sonar(sube ? 'rapido' : 'paso2', {vol: 0.6, rate: sube ? 1.3 : 0.8}); } break; }
     case 'masc': { const p = S.players.get(m.id); if (p) p.masc = m.masc; break; }
     case 'mano': { const p = S.players.get(m.id); if (p) p.mano = m.mano; break; } // el espíritu que alguien lleva en alto
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } sonar('sentarse', {vol: 0.6}); break; }
@@ -2085,6 +2088,10 @@ function drawPlayer0(p, t) {
     const k = t - p.ko.start;
     if (k < 1300) { drawChar(ctx, c, 2, Math.min(8, Math.floor(k / 140)), p.ko.x0, p.ko.y0, p.flip, big); return; }
   }
+  if (p.mont && !p.sit && big === 1) { // montado: las armas van guardadas y el cuerpo va sobre la silla
+    const der = !p.flip, golpe = t < p.hurtUntil, m = MASC.dibujarMontura(ctx, p.mont, p.x, p.y, der, p.moving, t);
+    if (m) { if (p.moving) pisada(p, t); const c0 = p.moving ? 0 : Math.floor(t / 125) % 8; drawCharArm(ctx, c, golpe ? 3 : 0, golpe ? 0 : c0, p.x + m.dx, p.y - m.sube, p.flip, 1, p.arm, t); if (t < (p.blanco || 0)) drawBlanco(c, golpe ? 3 : 0, golpe ? 0 : c0, p.x + m.dx, p.y - m.sube, p.flip, 1); return; }
+  }
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1, 6 * big, 2 * big, 0, 0, 7); ctx.fill();
   let row = 0, col = Math.floor(t / 125) % 8, flip = p.flip, x = p.x;
   const sw = t - p.swingAt;
@@ -2398,7 +2405,7 @@ function drawTags(t, SX, SY) {
   for (const p of scenePlayers().values()) {
     const ko = p.ko && t >= p.ko.start;
     const px = ko ? p.ko.x0 : p.x, py = ko ? p.ko.y0 : p.y, big = t < p.giantUntil ? 2 : 1;
-    const x = SX(px), top = SY(py - Math.max((p.sit ? 18 : 25) * big, ko ? 0 : FR.altoMano(p))), hp = hpOf(p, t);
+    const x = SX(px), top = SY(py - Math.max(((p.sit ? 18 : 25) + (p.mont && !ko ? 9 : 0)) * big, ko ? 0 : FR.altoMano(p))), hp = hpOf(p, t);
     const bar = S.mode === 'game' && hp < maxOf(p) && !ko, emote = p.emote && t < p.emoteUntil;
     // la caja del cartel: desde lo más alto (gesto, vida o corona; si no hay, la letra) hasta la sombra del nombre
     let y = top - nameSize - zoom * 2, w = ctx.measureText(p.name).width + 2 * o;
@@ -2690,7 +2697,7 @@ function step(dt, t) {
   stepChicks(dt, t);
   const me = meP();
   if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapadoMover() || cuerpoQuieto(S)) { if (me) me.moving = false; return; } // jugando abajo, el de arriba no camina, no recoge ni cruza bordes
-  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1);
+  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1) * (MONTURAS[me.mont]?.vel || 1);
   if (S.empujon) { // te pegaron: un toquecito desde donde estás, sin quitarte los controles ni saltar a donde te tenía el servidor
     const e = S.empujon, k = Math.min(1, dt / Math.max(0.001, 0.09 - (t - e.t) / 1000)), vx = e.x * k, vy = e.y * k; e.x -= vx; e.y -= vy;
     if (walkable(S.map, me.x + vx, me.y)) me.x += vx; if (walkable(S.map, me.x, me.y + vy)) me.y += vy;
@@ -3442,6 +3449,7 @@ $('espBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); especia
 $('cambiarBtn').onclick = cambiarArma;
 function openChat() { $('chat').hidden = false; $('chatText').focus(); }
 // La mascota: el botoncito con su cara la guarda en casa o la vuelve a sacar (plaza-mascotas.js).
+const ponerMontBtn = MASC.botonMontura($('montBtn'), (id) => send({t: 'montar', id}));
 const ponerMascBtn = MASC.botonMascota($('mascBtn'), (m) => send(m ? {t: 'mascCambia', id: m.id} : {t: 'mascCasa', on: true}));
 $('chatBtn').onclick = () => { if ($('chat').hidden) openChat(); else $('chat').hidden = true; };
 $('chat').onsubmit = (e) => { e.preventDefault(); const i = $('chatText'), t = i.value.trim(); if (t) send({t: 'say', text: t}); i.value = ''; i.blur(); $('chat').hidden = true; };
@@ -3468,7 +3476,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=36').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=37').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});

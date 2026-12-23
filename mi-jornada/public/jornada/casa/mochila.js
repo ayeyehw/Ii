@@ -53,8 +53,8 @@ export const MUESTRAS = {
 let atlas = null, mapa = null, cargando = null;
 export function iconosListos() {
   if (!cargando) {
-    atlas = new Image(); atlas.src = new URL('./iconos.png?v=2', import.meta.url).href;
-    cargando = Promise.all([fetch(new URL('./iconos.json?v=2', import.meta.url)).then((r) => r.json()).then((m) => { mapa = m; }).catch(() => {}), atlas.decode().catch(() => {})]);
+    atlas = new Image(); atlas.src = new URL('./iconos.png?v=3', import.meta.url).href;
+    cargando = Promise.all([fetch(new URL('./iconos.json?v=3', import.meta.url)).then((r) => r.json()).then((m) => { mapa = m; }).catch(() => {}), atlas.decode().catch(() => {})]);
   }
   return cargando;
 }

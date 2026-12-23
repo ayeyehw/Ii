@@ -8,3 +8,5 @@ Modeladas en Blender (módulo `bpy`) y bajadas a pixel con rampas de color propi
 
 El código que las dibuja es `public/jornada/plaza-sk.js` (plaza y calabozo); los números están en `FAM` de `lib/plaza-armas.mjs`.
 Reemplazan a las de `art/armero/armas.py` y a las balas de `art/remache-fx`.
+
+Fila 5: el cañón de mano de Cabo Torreón (`canon`). Usa los efectos del trabuco y su bala de fierro se dibuja en `plaza-sk.js`.

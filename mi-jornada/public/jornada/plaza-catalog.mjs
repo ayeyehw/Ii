@@ -51,6 +51,7 @@ gear('lanza_cana', 'Lanza de caña', 'arma', 1, 'pp_lanza_madera', {fue: [1, 2],
 gear('lanza_guardian', 'Lanza del Guardián', 'arma', 3, 'pp_lanza_diamante', {fue: [3, 5], agu: [1, 3], def: [1, 2]}, {sub: 'lanzas', fam: 'lanza', set: 'guardian'});
 gear('hacha_lenador', 'Hacha de leñador', 'arma', 1, 'pp_hacha_madera', {fue: [2, 3]}, {sub: 'hachas', fam: 'hacha', txt: 'Todavía tiene astillas.'});
 gear('corona_huesardo', 'Corona de Huesardo', 'arma', 3, 'corona_huesardo', {fue: [4, 6], cri: [2, 3]}, {sub: 'hachas', fam: 'hacha', precio: 0, txt: 'Tírala. Siempre vuelve a una cabeza.'});
+gear('canon_torreon', 'Cañón de mano', 'arma', 3, 'canon_torreon', {agi: [2, 4], fue: [2, 3], cri: [1, 2]}, {sub: 'tirador', fam: 'trabuco', propia: true, tiro: 5, precio: 0, txt: 'La bala revienta, rebota y vuelve a reventar. Orden del Cabo.'});
 gear('martillo_fuente', 'Martillo de la Fuente', 'arma', 4, 'pp_hacha_diamante', {fue: [5, 7], agu: [2, 3]}, {sub: 'hachas', fam: 'hacha', set: 'guardian', txt: 'Suena como una ola al caer.'});
 gear('arco_rama', 'Arco de rama', 'arma', 1, 'pp_arco_madera', {agi: [1, 3]}, {sub: 'arcos', fam: 'arco'});
 gear('arco_musgo', 'Arco de musgo', 'arma', 2, 'pp_arco_esmeralda', {agi: [2, 4]}, {sub: 'arcos', fam: 'arco', set: 'bosque'});
@@ -149,6 +150,7 @@ hogar('alfombra_paja', 'Alfombra de paja', 'decoracion', 1, 35, {fp: [2, 2], alf
 // chico = va encima de una mesa o en el piso; muro = se cuelga en la pared.
 hogar('cama_campamento', 'Cama de campamento', 'muebles', 1, 0, {fp: [1, 2], sentar: true}, {col: 'regalo', txt: 'Para que descanses mientras armas tu casa.'});
 hogar('trono_huesos', 'Trono de huesos', 'muebles', 3, 0, {fp: [1, 1], sentar: true}, {col: 'jefes', txt: 'Ya no camina. Casi nunca.'});
+hogar('almena_torreon', 'Almena del Cabo', 'muebles', 3, 0, {fp: [2, 1], superficie: 2}, {col: 'jefes', txt: 'En los huecos caben dos cosas chicas. O dos arqueros muy chicos.'});
 hogar('mesa', 'Mesa', 'muebles', 1, 0, {fp: [2, 1], superficie: 2}, {col: 'basicos'});
 hogar('silla', 'Silla', 'muebles', 1, 0, {fp: [1, 1], sentar: true}, {col: 'basicos'});
 hogar('repisa', 'Repisa', 'muebles', 1, 0, {fp: [1, 1], superficie: 1}, {col: 'basicos'});

@@ -25,7 +25,7 @@ def bajar(n, sube=0):
     T = np.where(np.isin(k, BR), np.clip(T + sube, 1, 5), T)
     out = np.zeros((H, W, 4), np.uint8); out[..., :3] = RA[k, T]; out[..., 3] = np.where(k > 0, 255, 0)
     s = k > 0; p = np.pad(s, 1); bor = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~s; out[bor] = (22, 16, 38, 255); return Image.fromarray(out)
-A = ['r1', 'laton', 'sanguina', 'grieta', 'trabuco']; F = ['q0', 'q1', 'd0', 'd1', 'd2', 'd3']; hoja = Image.new('RGBA', (56 * 6, 32 * 5)); ver = Image.new('RGBA', (56 * 6 + 40, 32 * 5), (74, 92, 66, 255))
+A = ['r1', 'laton', 'sanguina', 'grieta', 'trabuco', 'canon']; F = ['q0', 'q1', 'd0', 'd1', 'd2', 'd3']; hoja = Image.new('RGBA', (56 * 6, 32 * 5)); ver = Image.new('RGBA', (56 * 6 + 40, 32 * 5), (74, 92, 66, 255))
 for j, a in enumerate(A):
     for i, f in enumerate(F): c = bajar(f'{a}_mano_{f}', (0, 1, 2, 2, 1, 0)[i]); hoja.paste(c, (i * 56, j * 32))
     ic = bajar(f'{a}_ico_q0', 1); ic.save(f'{O}/ico_{a}.png'); ver.paste(ic, (56 * 6 + 4, j * 32), ic)

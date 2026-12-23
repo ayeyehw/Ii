@@ -19,3 +19,6 @@ Los sonidos (`calabozo/x-e-*.mp3`) se hicieron con ElevenLabs; el de la mano que
 `guardia` (D), `artillero` (A) y `corneta` (N): casaca roja, botones de oro y paños del castillo. Piensan en `lib/calabozo-enemigos.mjs`.
 
 `cuartel.py` arma `public/jornada/calabozo/fortaleza/cosas.png`: dianas, armeros, balas, pendones, el rastrillo y la tabla del puente de las salas de la Fortaleza (medidas en `lib/plaza-salas-fortaleza.mjs`).
+
+## Premios de la Fortaleza
+`premios.py` arma el caballito (`plaza/monturas.png`), la almena (`casa/iconos.png`) y el cañón de mano (`plaza/pistolas.png`, fila 5, e ícono en `plaza/objetos.png`) desde los renders: `python3 art/enemigos/premios.py <renders> public/jornada`, con `cab/`, `alm/` y `can/` dentro de `<renders>`.

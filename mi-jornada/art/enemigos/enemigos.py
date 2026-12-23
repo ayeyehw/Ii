@@ -2,10 +2,10 @@
 # Usa las piezas, la cámara y la luz de criaturas.py. Uso: python enemigos.py <monaguillo|vitral|sepulturero|mano> lado <carpeta>
 import os, sys
 AQUI = os.environ.get('CRIATURAS') or os.path.dirname(os.path.abspath(__file__)) + '/../criaturas'; src = open(AQUI + '/criaturas.py').read()
-cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6, 'pilar': 13.2, 'ojo': 14, 'guardia': 14, 'artillero': 13.4, 'corneta': 14, 'cuartel': 14}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
+cab = src[:src.index('# ---------- el topo')].replace('(28, 35), 15.5', '(28, 35), ' + str({'monaguillo': 12.6, 'vitral': 13.2, 'sepulturero': 13, 'mano': 12, 'zombi': 14.6, 'corredor': 15.5, 'bruto': 14, 'bomba': 14, 'craneo': 15, 'limo': 15.5, 'gargola': 14.5, 'duende': 14, 'arquero': 14, 'escudero': 14, 'francotirador': 14, 'brujo': 13.6, 'invocador': 13.6, 'pilar': 13.2, 'ojo': 14, 'guardia': 14, 'artillero': 13.4, 'corneta': 14, 'cuartel': 14, 'caballito': 14, 'almena': 17}[sys.argv[1]])); i = cab.index('MATS = ['); j = cab.index('\n', i)
 MATS_ = ['', 'vino', 'roquete', 'negro', 'brillo', 'bronce', 'verdin', 'piel', 'plomo', 'vRojo', 'vAzul', 'vAmbar', 'vVerde', 'vClaro', 'acero', 'madera', 'abrigo', 'sombrero', 'tierra', 'hueso', 'bufanda', 'manga', 'fantasma', 'mortaja', 'carne', 'muerto', 'piedra', 'alma', 'limo', 'duende', 'losa', 'cutis', 'verde', 'brasa', 'morado', 'talla', 'pluma', 'iris']
 exec(cab[:i] + 'MATS = MATS_' + cab[j:].replace('k * 8 / 255', 'k * 4 / 255')); k = src.index('R = random.Random(4)'); exec(src[k:src.index('def ANIM_topo')])
-BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5, 'pilar': -1.05, 'ojo': -1.2, 'guardia': -.8, 'artillero': -.55, 'corneta': -.8, 'cuartel': -1.57}.get(QUIEN, -.95))
+BASE = G(0, 0, {'monaguillo': -1.05, 'vitral': -.95, 'sepulturero': -.95, 'mano': -1.1, 'corredor': -.6, 'arquero': -.62, 'francotirador': -.5, 'pilar': -1.05, 'ojo': -1.2, 'guardia': -.8, 'artillero': -.55, 'corneta': -.8, 'cuartel': -1.57, 'caballito': -.32, 'almena': -1.3}.get(QUIEN, -.95))
 def plano(f, **a):
     me = malla(f, **a); [setattr(p, 'use_smooth', False) for p in me.polygons]; return me
 CUBO = plano(P.primitive_cube_add, size=1); HEX = plano(P.primitive_cylinder_add, vertices=6, radius=1, depth=1); PUNTA = plano(P.primitive_cone_add, vertices=6, radius1=1, radius2=.02, depth=1); ESQ = plano(P.primitive_ico_sphere_add, subdivisions=1, radius=1)
@@ -508,6 +508,33 @@ def ANIM_corneta():
     for f in range(6):
         q = [.3, .8, 1.2, 1.45, 1.52, 1.52][f]; corneta(BASE @ T(-.1 * f, 0, .1) @ G(0, -q, 0), .1, 0, ojos=0, conC=0, m2=(.35, -.4, .7), susto=f < 3); clarin(BASE @ T(.3 + .04 * f, .3, max(.13, 1.0 + .2 * f - .16 * f * f)) @ G(1.3 * min(1, f / 3), .8 * f if f < 3 else .1, .5)); yield 'muere', f
 # ---------- las cosas del cuartel, para las salas de la Fortaleza (de frente) ----------
+# ---------- premios del Cabo Torreón: el caballito de madera con ruedas (montura) y la almena para la casa (ícono) ----------
+def caballito(M, rueda=0, cab=0, cola=0, riendas=0):
+    for sy in (-1, 1):
+        palo(M, (-.46, sy * .2, .13), (.46, sy * .2, .13), .055, 'vRojo', 1 + (sy > 0))  # la tabla de abajo, roja
+        for i, x in enumerate((-.36, .36)):
+            palo(M, (x, sy * .24, .14), (x, sy * .33, .14), .14, 'bronce', 3 + i * 2 + (sy > 0)); palo(M, (x, sy * .31, .14), (x, sy * .35, .14), .06, 'vRojo', 7)
+            a = rueda + i * .6; [palo(M, (x, sy * .345, .14), (x + math.cos(a + q * TAU / 3) * .11, sy * .345, .14 + math.sin(a + q * TAU / 3) * .11), .022, 'madera', 8) for q in range(3)]
+        for i, x in enumerate((-.28, .28)): palo(M, (x * 1.12, sy * .19, .16), (x, sy * .13, .5), .075, 'cutis', 10 + i * 2 + (sy > 0))
+    C = M @ T(0, 0, .56); esf(C, (0, 0, 0), (.42, .23, .2), 'cutis', 14); esf(C, (-.24, 0, .04), (.2, .22, .19), 'cutis', 14)
+    pon(ARO, C @ T(.02, 0, 0) @ G(0, math.pi / 2, 0) @ S(.42, .5, 1.5) @ T(0, 0, -.0), 'vRojo', 15); esf(C, (-.04, 0, .15), (.2, .21, .09), 'vRojo', 16); esf(C, (-.22, 0, .22), (.05, .17, .08), 'bronce', 17)  # montura
+    palo(C, (-.4, 0, .06), (-.62, 0, .12 + .1 * cola), .07, 'roquete', 18); palo(C, (-.6, 0, .13 + .1 * cola), (-.7, 0, -.16 + .14 * cola), .08, 'roquete', 18, CONO)
+    H_ = C @ T(.3, 0, .08) @ G(0, cab, 0); palo(H_, (0, 0, 0), (.2, 0, .36), .15, 'cutis', 20); esf(H_, (.24, 0, .44), (.18, .15, .16), 'cutis', 21); esf(H_, (.42, 0, .37), (.14, .12, .11), 'cutis', 21); esf(H_, (.53, 0, .34), (.05, .09, .07), 'roquete', 22)
+    for i in range(5): esf(H_, (-.09 + i * .055, 0, .16 + i * .12), (.085, .06, .09), 'roquete', 23)  # crin de lana
+    esf(H_, (.3, 0, .6), (.1, .055, .07), 'roquete', 23)
+    for sy in (-1, 1):
+        pon(PUNTA, H_ @ T(.17, sy * .09, .63) @ S(.055, .05, .16), 'cutis', 24); esf(H_, (.31, sy * .135, .48), (.04, .035, .055), 'negro', 25)
+        palo(H_, (.38, sy * .13, .28), (.38, sy * .11, .48), .026, 'vRojo', 26); palo(H_, (.38, sy * .13, .34), (-.1, sy * .17, .2 + riendas), .022, 'vRojo', 26); esf(H_, (.38, sy * .14, .34), .038, 'bronce', 27)
+def ANIM_caballito():
+    for f in range(2): caballito(BASE, 0, .04 * f, .2 * f); yield 'quieto', f
+    for f in range(6): caballito(BASE @ T(0, 0, .03 * abs(ol(f, 6))) @ G(0, .05 * ol(f, 6, 1), 0), f * TAU / 18, .1 * ol(f, 6, .6), .8 * abs(ol(f, 6, 2)), .03 * ol(f, 6)); yield 'anda', f
+def ANIM_almena():  # el mueble: dos dientes de muralla con paño y un farol de guardia
+    M = BASE; cubo(M, (0, 0, .34), (.46, 1.36, .68), 'losa', 1); cubo(M, (0, 0, .05), (.54, 1.44, .1), 'piedra', 2); cubo(M, (0, 0, .7), (.52, 1.42, .08), 'losa', 3)
+    for i, y in enumerate((-.56, 0, .56)): cubo(M, (0, y, .88), (.46, .28, .3), 'losa', 4 + i); cubo(M, (0, y, 1.04), (.5, .32, .06), 'hueso', 7 + i)
+    for z, l in ((.24, (-.45, 0, .45)), (.44, (-.22, .22))): [cubo(M, (.236, y, z), (.02, .3, .1), 'piedra', 10 + int(y * 10)) for y in l]
+    pon(placa([(-.17, .68), (.17, .68), (.17, .22), (0, .1), (-.17, .22)], .24, .27), M, 'vRojo', 20)
+    for z in (.36, .5): [palo(M, (.285, s * .11, z - .06), (.285, 0, z + .04), .025, 'bronce', 21) for s in (-1, 1)]
+    yield 'icono', 0
 def ANIM_cuartel():
     M = BASE
     for s in (-1, 1): palo(M, (-.1, s * .5, 0), (0, s * .2, 1.0), .06, 'madera', 1)

@@ -25,6 +25,7 @@ import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc, limpiarMascs, MASCOTA} from './plaza-mascotas.mjs';
+import {esMontura, limpiarMonts, BAJA_DE} from './plaza-monturas.mjs';
 import {limpiarTrofeos, sueltaJefe} from './plaza-trofeos.mjs';
 import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, hojaCerca, cercaDeRemache} from './plaza-remache.mjs';
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
@@ -111,6 +112,7 @@ export function cleanProfile(x, seedLook) {
     zonas: Array.isArray(p.zonas) ? [...new Set(p.zonas.filter((k) => typeof k === 'string' && ZONAS[k]))] : [], // zonas de las Tierras ya pisadas
     masc: limpiarMasc(p.masc), // la mascota adoptada {id, nombre}; null = le toca la adopción al entrar
     mascs: limpiarMascs(p.mascs, limpiarMasc(p.masc)), // las otras mascotas que ganaste
+    monts: limpiarMonts(p.monts), // las monturas que te ganaste
     trof: limpiarTrofeos(p.trof), // lo que ya te soltaron los jefes
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
@@ -159,7 +161,7 @@ export function isBanned(room, owner, now) { const u = room.bans.get(owner); ret
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 const maxOf = (p) => p.maxHp || MAX_HP;
 const hpNow = (p, now) => (p.hp >= maxOf(p) ? maxOf(p) : Math.min(maxOf(p), p.hp + Math.floor((now - p.lastHit) / REGEN_MS)));
-const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null, arm: p.arm || null, mano: p.mano || null});
+const pub = (p, now) => ({id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, hp: hpNow(p, now), maxHp: maxOf(p), weapon: p.weapon || null, sit: !!p.sit, crown: p.crown === today(now), tranquilo: tranqOn(p, now), masc: p.masc || null, mont: p.mont || null, arm: p.arm || null, mano: p.mano || null});
 const pubItem = (i) => ({id: i.id, k: i.k, x: i.x, y: i.y, q: i.inst ? i.inst.q : TEMPLATES[i.k]?.q ?? 1, ...(i.de ? {de: i.de} : {})});
 const pubChick = (c, now) => ({id: c.id, x: c.x, y: c.y, gold: c.gold, age: now - c.born});
 const inMap = (room, map) => [...room.players.values()].filter((p) => p.map === map);
@@ -177,7 +179,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -815,7 +817,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   const prevMap = prev ? prev.map : null;
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
-  Object.assign(p, {name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, mano: f.pesca ? manoPub(f.pesca) : null, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
+  Object.assign(p, {mont: null, name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, mano: f.pesca ? manoPub(f.pesca) : null, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
   refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now));
@@ -889,7 +891,7 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   }
   target.inv = now + INVULN_GOLPE;
   if (dmg <= 0) return {hit: {id: target.id, hp: target.hp, x: target.x, y: target.y, para: 1}, out};
-  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.ultDano = now; target.sit = false;
+  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.ultDano = now; target.sit = false; if (target.mont) { target.mont = null; out.push(montMsg(target)); }
   // el empujón viaja aparte (e): quien lo recibe se corre eso desde donde se ve, no salta a donde lo tenía el servidor
   let e = null;
   if (push) { const [ex, ey] = retroceso(push), nx = target.x + ex, ny = target.y + ey; if ((ex || ey) && walkable(target.map, nx, ny)) { target.x = nx; target.y = ny; e = [ex, ey]; } }
@@ -1349,10 +1351,12 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
   if (!esFinal(etapa)) Object.assign(run, {etapa: etapa + 1, piso: piso + 1, tramoT0: now, pisoT0: now, ultimoT: now});
   return recordRun(room, p, run, 'hondo', piso, now);
 }
+const montMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'mont', id: p.id, mont: p.mont || null}});
 // Lo que suelta el jefe: el arma y el mueble van a la mochila, la mascota se suma a las tuyas.
 function soltarTrofeo(room, p, f, maz, now) {
   const s = sueltaJefe(maz, f.trof ||= [], (id) => canAdd(room, p.owner, id)); if (!s) return null;
   if (s.tipo === 'mascota') { f.mascs ||= []; if (f.masc?.id !== s.id && !f.mascs.some((m) => m.id === s.id)) f.mascs.push(limpiarMasc({id: s.id})); }
+  else if (s.tipo === 'montura') { f.monts ||= []; if (!f.monts.includes(s.id)) f.monts.push(s.id); }
   else { const it = rollItem(s.id, {now, por: p.name, serials: room.serials}); if (!it || !addItem(room, p.owner, it)) return null; }
   f.trof.push(s.id); return s;
 }
@@ -1442,6 +1446,7 @@ export function handle(room, connId, msg, now) {
     return done([{to: 'mapOthers', map: p.map, msg: on ? {t: 'leave', id: p.id} : {t: 'join', p: pub(p, now)}}]);
   }
   if (p.abajo && (msg.t === 'move' || msg.t === 'hit' || msg.t === 'warp')) { p.abajo = false; if (msg.t !== 'warp') vuelve = [{to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}]; }
+  if (p.mont && BAJA_DE.has(msg.t)) { p.mont = null; vuelve.push(montMsg(p)); }
   switch (msg.t) {
     case 'move': {
       const x = Math.round(Number(msg.x)), y = Math.round(Number(msg.y));
@@ -1963,6 +1968,11 @@ export function handle(room, connId, msg, now) {
       if (m !== f.masc) { f.mascs = [...f.mascs.filter((q) => q !== m), f.masc]; f.masc = m; }
       f.mascCasa = false; p.masc = m;
       return done([{to: 'map', map: p.map, msg: {t: 'masc', id: p.id, masc: m}}, meMsg(room, p)]);
+    }
+    case 'montar': { // subirse a una de tus monturas, o bajarse (id vacío)
+      const id = esMontura(msg.id) && (f.monts || []).includes(msg.id) ? msg.id : null;
+      if (casa || (msg.id && !id) || (p.mont || null) === id || slow(p, 'montar', 250, now)) return done([]);
+      p.mont = id; if (id) p.sit = false; return done([montMsg(p)]);
     }
     case 'mascCasa': { // guardar la mascota en casa o volver a sacarla (los demás dejan de verla o la ven volver)
       if (!f.masc || !!msg.on === !!f.mascCasa || slow(p, 'mascCasa', 600, now)) return done([]);

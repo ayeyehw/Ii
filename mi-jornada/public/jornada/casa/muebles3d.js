@@ -659,6 +659,20 @@ export function tronoHuesos() {
   M.fin();
   return {grupo: M.grupo, alto: 0.88, medidas: {asiento: 0.255, respaldo: 0.88}, asientos: [V(0, 0.255, 0.05)]};
 }
+// ---- Almena del Cabo (2 x 1): un pedazo de su muralla. En los dos huecos caben cosas chicas; el paño lleva el galón.
+export function almenaTorreon() {
+  const M = new Modelo(), c = (h, r = 0.85) => mat({color: h, roughness: r}), piedra = c('#8791b4'), clara = c('#b4bedb', 0.8), losa = c('#dfe7f5', 0.75), junta = c('#4b5174', 1), rojo = c('#c53a4c', 0.9), oro = mat({color: '#ffc84a', roughness: 0.45, metalness: 0.2});
+  M.pon(caja(1.18, 0.05, 0.46, 0.012, [0, 0, 0]), junta); M.pon(caja(1.1, 0.33, 0.38, 0.008, [0, 0.05, 0]), junta); M.pon(caja(1.16, 0.045, 0.44, 0.012, [0, 0.375, 0]), losa);
+  for (let f = 0; f < 3; f++) for (const s of [-1, 1]) { // hiladas trabadas por delante y por detrás
+    const n = f % 2 ? 4 : 5, an = 1.1 / n; for (let i = 0; i < n; i++) M.pon(caja(an - 0.018, 0.092, 0.03, 0.008, [-0.55 + an * (i + 0.5), 0.062 + f * 0.105, s * 0.19]), (i * 7 + f * 3) % 4 ? piedra : clara);
+  }
+  for (const s of [-1, 1]) for (let f = 0; f < 3; f++) M.pon(caja(0.03, 0.092, 0.36, 0.008, [s * 0.55, 0.062 + f * 0.105, 0]), f % 2 ? piedra : clara);
+  for (const [x, w] of [[-0.525, 0.13], [0, 0.17], [0.525, 0.13]]) { M.pon(caja(w, 0.15, 0.4, 0.012, [x, 0.42, 0]), clara); M.pon(caja(w + 0.025, 0.035, 0.43, 0.01, [x, 0.565, 0]), losa); }
+  M.pon(caja(0.24, 0.27, 0.014, 0.004, [0, 0.13, 0.215]), rojo); for (const s of [-1, 1]) M.pon(girar(caja(0.115, 0.06, 0.014, 0.003, [0, 0, 0]), [0, 0, -s * 0.55]).translate(s * 0.06, 0.1, 0.215), rojo); M.pon(caja(0.28, 0.028, 0.03, 0.008, [0, 0.4, 0.222]), oro);
+  for (const y of [0.2, 0.27]) for (const s of [-1, 1]) M.pon(girar(caja(0.095, 0.024, 0.01, 0.003, [0, 0, 0]), [0, 0, -s * 0.6]).translate(s * 0.037, y, 0.226), oro);
+  M.fin();
+  return {grupo: M.grupo, alto: 0.42, medidas: {}};
+}
 function alfombra(px, k = 1.1) {
   const m = mat({map: tex(px, {repite: false}), normalMap: relieve(px, k, false), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4});
   // las de 2 x 2 casillas dejan 1 cm de aire por lado (35 pixeles pasaban 3 mm: se aprietan sin que se note)
@@ -704,6 +718,7 @@ export const CATALOGO = {
   lampara_gallina: {nombre: 'Lámpara gallina', fp: [1, 1], escala: 0.8, crear: lamparaGallina},
   mesa_granero: {nombre: 'Mesa de granero', fp: [2, 1], superficie: {lado: 0.46}, crear: mesaGranero},
   alfombra_paja: {nombre: 'Alfombra de paja', fp: [2, 2], crear: alfombraPaja},
+  almena_torreon: {nombre: 'Almena del Cabo', fp: [2, 1], superficie: {lado: 0.36}, crear: almenaTorreon},
   trono_huesos: {nombre: 'Trono de huesos', fp: [1, 1], crear: tronoHuesos},
 };
 
