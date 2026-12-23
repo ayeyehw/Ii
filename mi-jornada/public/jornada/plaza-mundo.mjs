@@ -1,5 +1,6 @@
 // El mundo de La Plaza fuera del combate entre jugadores: sombras (rivales), cosas que se rompen, el cofre dorado,
 // los encargos de los vecinos y el comerciante. Datos y reglas puras; plaza-core las conecta con la sala.
+import {SITIOS} from './plaza-mercadillo.mjs';
 import {pasoCriatura} from './plaza-criaturas.mjs';
 import {andar, loVe, recta} from './plaza-rutas.mjs';
 import {walkable, MAPS, mapW, mapH} from './plaza-maps.mjs';
@@ -204,9 +205,9 @@ export function abanico(map, x, y, n, rnd = Math.random) {
 // Los vecinos y Panchito viven en el Mercadillo, al sur de la plaza.
 export const BARRIO = 'mercadillo';
 export const VECINOS = [
-  {id: 'ramon', nombre: 'Don Ramón', look: 21, x: 112, y: 168, saludo: '¡Buenas! Las sombras del bosque no me dejan dormir.'},
-  {id: 'rosa', nombre: 'Tía Rosa', look: 43, x: 372, y: 142, saludo: 'Mijita, ¿me haces un favorcito?'},
-  {id: 'nieves', nombre: 'Nieves', look: 44, x: 146, y: 244, saludo: 'Hace frío, pero se trabaja igual.'},
+  {id: 'ramon', nombre: 'Don Ramón', look: 21, ...SITIOS.ramon, saludo: '¡Buenas! Las sombras del bosque no me dejan dormir.'},
+  {id: 'rosa', nombre: 'Tía Rosa', look: 43, ...SITIOS.rosa, saludo: 'Mijita, ¿me haces un favorcito?'},
+  {id: 'nieves', nombre: 'Nieves', look: 44, ...SITIOS.nieves, saludo: 'Hace frío, pero se trabaja igual.'},
 ];
 export const ENCARGOS = {
   sombras: {txt: (n) => `Derrota ${n} sombras`, n: [5, 8]},
@@ -233,7 +234,7 @@ export const textoEncargo = (e) => ENCARGOS[e.k].txt(e.n);
 
 // ---------- el comerciante ----------
 // Llega los primeros 15 minutos de cada hora con tres ofertas que cambian con cada visita.
-export const MERCADER = {nombre: 'Panchito', look: 14, x: 240, y: 196, minutos: 15};
+export const MERCADER = {nombre: 'Panchito', look: 14, ...SITIOS.panchito, minutos: 15};
 export const mercaderAqui = (now, minutos = MERCADER.minutos) => new Date(now).getUTCMinutes() < minutos;
 export const visitaMercader = (now) => Math.floor(now / 3600000);
 export function ofertasMercader(visita) {

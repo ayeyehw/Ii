@@ -1,10 +1,11 @@
 // El pueblo que se mejora entre todos: cada quien dona monedas en el letrero de obra del Mercadillo y, al juntar
 // la meta, el Mercadillo sube de nivel para toda la oficina. Reglas puras; plaza-core las conecta con la sala.
-export const OBRA = {map: 'mercadillo', x: 152, y: 108};
+import {OBRA_MUELLE} from './plaza-mercadillo.mjs';
+export const OBRA = {map: 'mercadillo', ...OBRA_MUELLE};
 export const MEJORAS = [
-  {meta: 1500, nombre: 'Banderines', txt: 'El Mercadillo se llena de banderines de colores.'},
-  {meta: 4000, nombre: 'Vecinos agradecidos', txt: 'Los encargos de los vecinos pagan la mitad más.'},
-  {meta: 8000, nombre: 'Panchito se queda', txt: 'Panchito se queda 30 minutos cada hora en vez de 15.'},
+  {meta: 1500, nombre: 'El casco', txt: 'El barco del muelle deja de ser puras costillas.'},
+  {meta: 4000, nombre: 'Mástil y cubierta', txt: 'El barco crece y los encargos de los vecinos pagan la mitad más.'},
+  {meta: 8000, nombre: 'Barco listo', txt: 'Queda con su vela puesta, y Panchito se queda 30 minutos cada hora en vez de 15.'},
 ];
 export const DONES = [10, 50, 200];
 

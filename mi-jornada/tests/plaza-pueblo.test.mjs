@@ -1,6 +1,7 @@
 // El pueblo que se mejora entre todos: donaciones en el letrero de obra del Mercadillo.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import {createRoom, join, handle, exportWorld, importWorld, WORLD_MSGS} from '../lib/plaza-core.mjs';
+import {OBRA_MUELLE} from '../lib/plaza-mercadillo.mjs';
 import {OBRA, MEJORAS, DONES, nivelPueblo, premioEncargo, minutosMercader, donar, nuevoPueblo, importPueblo} from '../lib/plaza-pueblo.mjs';
 import {mercaderAqui, PREMIO_ENCARGO, VECINOS} from '../lib/plaza-mundo.mjs';
 import {walkable, findPath, MAPS} from '../lib/plaza-maps.mjs';
@@ -26,7 +27,7 @@ test('pueblo: solo montos permitidos y nunca más de lo que tienes', () => {
   pb.fondo = 1e9; assert.equal(donar(pb, 'b', 'Beto', 10, 99).dado, 0, 'completo: ya no recibe');
 });
 test('pueblo: el letrero de obra está en el Mercadillo y se llega a él', () => {
-  assert.ok(MAPS[OBRA.map].objects.some(([k, x, y]) => k === 'letrero' && x === OBRA.x && y === OBRA.y));
+  assert.deepEqual([OBRA.x, OBRA.y], [OBRA_MUELLE.x, OBRA_MUELLE.y]);
   assert.ok(walkable(OBRA.map, OBRA.x, OBRA.y + 12));
   assert.ok(findPath(OBRA.map, ...MAPS[OBRA.map].spawn, OBRA.x, OBRA.y + 12)?.length);
 });

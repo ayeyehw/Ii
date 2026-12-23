@@ -5,6 +5,7 @@ import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 import {SPRITES_TALLER} from './plaza-remache.mjs';
 import {MAPA_PLAZA, FUENTE_PLAZA, QUIOSCO, PUERTA_CASAS, ESCONDITE, SPRITES_PLAZA} from './plaza-plano.mjs';
+import {MAPA_MERCADILLO, ESCONDITE_MERCADILLO, SPRITES_MERCADILLO} from './plaza-mercadillo.mjs';
 import {MAPA_HUERTO, CARTEL_HUEVOS, PATIO, ESCONDITE_HUERTO} from './plaza-huerto.mjs';
 import {MAPA_BOSQUE, ESPADA_BOSQUE, ARBOL_DORMIDO, ESCONDITE_BOSQUE, SPRITES_BOSQUE} from './plaza-bosque.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
@@ -35,7 +36,7 @@ export const SPRITES = {
   spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0],
   spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], spFlorChica: [23, 24, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7],
   ...SPRITES_PLAZA, // las bancas y sillas de la Plaza (las dibuja plaza/nueva/escena.js)
-  ...SPRITES_BOSQUE, // el columpio y los tocones del Bosque (también)
+  ...SPRITES_MERCADILLO, ...SPRITES_BOSQUE, // el columpio y los tocones del Bosque (también)
   ...SPRITES_TALLER, // el taller de Remache (lo dibuja plaza-remache.js)
 };
 
@@ -67,30 +68,7 @@ export const MAPS = {
     itemSpots: [[60, 200], [80, 280], [440, 230], [430, 140]],
   },
   huerto: MAPA_HUERTO,
-  mercadillo: {
-    // Al sur de la plaza: donde viven los vecinos, el carrito de Panchito y los animalitos.
-    name: 'Mercadillo', grass: 'claro',
-    sand: [[214, 0, 52, 90], [70, 80, 340, 186]],
-    spawn: [240, 40],
-    exits: [{x: 214, y: 0, w: 52, h: 22, to: 'plaza', tx: 360, ty: 548, label: 'Plaza'}],
-    objects: [
-      ['arbol', 20, 44], ['rosaAncho', 60, 44], ['arbolClaro', 104, 44], ['arbolAncho', 150, 44], ['rosa', 190, 44],
-      ['rosa', 290, 44], ['arbolAncho', 330, 44], ['arbolClaro', 376, 44], ['rosaAncho', 420, 44], ['arbol', 462, 44],
-      ...border(['arbolAncho', 'rosa', 'arbolClaro', 'rosaAncho', 'arbol', 'arbolClaroAncho'], 318, [22, 62, 104, 150, 196, 242, 288, 334, 376, 418, 460]),
-      ...column(['arbolAlto', 'rosaAlto'], 14, [92, 136, 180, 224, 268]),
-      ...column(['rosaAlto', 'arbolAlto'], 466, [92, 136, 180, 224, 268]),
-      ['farol', 200, 98], ['farol', 280, 98],
-      // el puesto de flores de la Tía Rosa
-      ['macetaRosa', 348, 136], ['macetaRosa', 396, 136], ['maceta', 396, 160],
-      ['floresRosa', 340, 112], ['flores', 400, 112], ['floresRosa', 430, 150],
-      // la banca de Don Ramón y el farol de Nieves
-      ['banca', 146, 172], ['farol', 124, 236],
-      ['banca', 330, 254], ['macetaRosa', 84, 96],
-      ['letrero', 152, 108], // letrero de obra: el pueblo que se mejora entre todos
-      ['flores', 50, 120], ['pasto', 440, 250], ['floresRosa', 60, 280], ['pasto', 120, 296], ['flores', 420, 296],
-    ],
-    itemSpots: [[100, 116], [380, 96], [96, 240], [400, 236], [240, 252], [170, 120], [310, 120], [300, 200]],
-  },
+  mercadillo: MAPA_MERCADILLO,
   fragua: MAPA_FRAGUA,
   tierras: MAPA_TIERRAS,
 };
@@ -108,11 +86,11 @@ export const CASAS_DOOR = {map: 'plaza', ...PUERTA_CASAS};       // la puerta ro
 export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
 export const EGG_SIGN = {map: 'huerto', ...CARTEL_HUEVOS};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = PATIO;                      // x0, y0, x1, y1 donde caen los huevos
-export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}, {id: 'zapallar', map: 'huerto', ...ESCONDITE_HUERTO}]; // detrás del árbol rosado, del escondite del claro y entre los zapallos
+export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}, {id: 'zapallar', map: 'huerto', ...ESCONDITE_HUERTO}, {id: 'olla', map: 'mercadillo', ...ESCONDITE_MERCADILLO}]; // detrás del árbol rosado, del escondite del claro, entre los zapallos y detrás de la olla
 export const READABLE = {letrero: 1, tablon: 1};
 // Asientos: dos lugares por banca, uno por silla.
-export const ASIENTOS = {banca: 1, silla: 1, columpio: 1, tocon: 1};
-export const seatsOf = (x, y, k = 'banca') => (k === 'silla' ? [[x, y - 2]] : k === 'columpio' ? [[x, y - 11]] : k === 'tocon' ? [[x - 23, y - 7], [x + 24, y - 7]] : [[x - 7, y - 3], [x + 7, y - 3]]);
+export const ASIENTOS = {banca: 1, silla: 1, columpio: 1, tocon: 1, taburete: 1};
+export const seatsOf = (x, y, k = 'banca') => (k === 'silla' ? [[x, y - 2]] : k === 'taburete' ? [[x, y - 9]] : k === 'columpio' ? [[x, y - 11]] : k === 'tocon' ? [[x - 23, y - 7], [x + 24, y - 7]] : [[x - 7, y - 3], [x + 7, y - 3]]);
 
 // Rectángulos que chocan, calculados una vez por mapa.
 const blockCache = new Map();

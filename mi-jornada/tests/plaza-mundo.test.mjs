@@ -106,12 +106,12 @@ test('mercadillo: se llega por abajo de la plaza y se vuelve; vecinos y Panchito
  assert.ok(ida&&vuelta);
  // llegar a cada salida caminando desde el centro, y aparecer en un lugar caminable que no te devuelve
  assert.ok(findPath('plaza',...MAPS.plaza.spawn,ida.x+ida.w/2,ida.y+ida.h/2-2),'se llega a la salida de la plaza');
- assert.ok(walkable(BARRIO,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2)&&findPath(BARRIO,240,150,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2),'se llega a la salida del mercadillo');
+ assert.ok(walkable(BARRIO,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2)&&findPath(BARRIO,360,300,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2),'se llega a la salida del mercadillo');
  assert.ok(walkable(BARRIO,ida.tx,ida.ty)&&!exitAt(BARRIO,ida.tx,ida.ty,0));assert.ok(walkable('plaza',vuelta.tx,vuelta.ty)&&!exitAt('plaza',vuelta.tx,vuelta.ty,0));
  const r=createRoom();join(r,'c1',who('ana'),DIA);handle(r,'c1',{t:'move',x:ida.x+ida.w/2,y:ida.y+4},DIA);handle(r,'c1',{t:'warp'},DIA+10);
  assert.equal(P(r,'c1').map,BARRIO,'cruzó');
  // cada vecino y el carrito: alguien puede pararse delante a hablar
- for(const o of [...VECINOS,{x:MERCADER.x,y:MERCADER.y}]){const y=o.y+14;assert.ok(walkable(BARRIO,o.x,y)&&findPath(BARRIO,240,40,o.x,y),'se llega a '+(o.nombre||'Panchito'));}
+ for(const o of [...VECINOS,{x:MERCADER.x,y:MERCADER.y}]){const y=o.y+14;assert.ok(walkable(BARRIO,o.x,y)&&findPath(BARRIO,360,244,o.x,y),'se llega a '+(o.nombre||'Panchito'));}
  for(const [x,y] of MAPS[BARRIO].itemSpots)assert.ok(walkable(BARRIO,x,y),'ítem en '+x+','+y);
  assert.ok(!SOMBRA_MAPS.includes(BARRIO),'sin sombras: es un lugar tranquilo');
 });

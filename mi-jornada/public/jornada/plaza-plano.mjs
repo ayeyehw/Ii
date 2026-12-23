@@ -53,7 +53,7 @@ export const MAPA_PLAZA = {
     {x: 158, y: 138, w: 28, h: 18, to: 'fragua', tx: 320, ty: 352, label: 'Fragua del Portón'}, // la fragua de Bruni; su torii lleva a las Tierras
     {x: 0, y: 158, w: 10, h: 34, to: 'huerto', tx: 664, ty: 246, label: 'Huerto'},
     {x: 710, y: 158, w: 10, h: 34, to: 'bosque', tx: 44, ty: 242, label: 'Bosque'},
-    {x: 328, y: 576, w: 64, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
+    {x: 328, y: 576, w: 64, h: 16, to: 'mercadillo', tx: 360, ty: 244, label: 'Mercadillo'},
   ],
   objects: [['banca', 276, 482], ['banca', 444, 482], ['silla', 432, 184], ['silla', 484, 185]],
   itemSpots: [[90, 290], [220, 290], [500, 290], [620, 300], [100, 380], [240, 440], [480, 440], [620, 400], [300, 176], [600, 178], [230, 545], [540, 545], [360, 520], [158, 412]],

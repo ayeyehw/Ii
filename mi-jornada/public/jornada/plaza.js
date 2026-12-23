@@ -2,6 +2,7 @@
 // Con ?demo=1 todo corre en el navegador con compañeros simulados (para probar sin cuenta).
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {ATAJOS} from './plaza-plano.mjs';
+import {BARCO, OLLA} from './plaza-mercadillo.mjs';
 import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
 import {Plaza as Escena} from './plaza/nueva/escena.js?v=3';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
@@ -37,7 +38,7 @@ import * as PO from './plaza-pollo.mjs?v=2';
 import {CARTEL_RECORDS} from './plaza-records.mjs';
 import {etapaDe} from './plaza-descenso.mjs?v=c37';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
-import {arteMundo, dibujarCarrito} from './plaza-mundo-arte.js?v=1';
+import {arteMundo} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
 import * as TZ from './plaza-tierras.js?v=53';
 import * as CRI from './plaza-criaturas.js?v=1';
@@ -758,8 +759,7 @@ function drawVecino(v, t) {
   drawChar(ctx, v.look, 0, Math.floor(t / 180) % 8, v.x, v.y, mira);
 }
 function drawMercader(t) {
-  dibujarCarrito(ctx, MERCADER.x, MERCADER.y - 8, t);
-  if (!S.mercAqui) return; // el carrito queda; Panchito anda de viaje
+  if (!S.mercAqui) return; // la olla queda; Panchito anda de viaje
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(MERCADER.x + 22, MERCADER.y - 1, 6, 2, 0, 0, 7); ctx.fill();
   drawChar(ctx, MERCADER.look, 0, Math.floor(t / 180) % 8, MERCADER.x + 22, MERCADER.y, true);
 }
@@ -779,7 +779,7 @@ function drawNpcTags(t, SX, SY) {
 // Animalitos de la plaza (solo en tu pantalla): el gato se acerca si te quedas quieto, el perro te sigue un rato,
 // los pajaritos saltan y se espantan si corres cerca. Al acariciarlos sale un corazón.
 function crearAnimales(map) {
-  const lista = {mercadillo: [['gato', 310, 236], ['perro', 196, 150], ['gatoGris', 92, 214], ['pajaro', 420, 100], ['pajaro', 432, 106], ['pajaro', 60, 250]], plaza: [['pajaro', 200, 110], ['pajaro', 214, 116], ['pajaro', 300, 270]], huerto: [['gatoGris', 520, 292]]}[map] || [];
+  const lista = {mercadillo: [['gato', 340, 300], ['perro', 590, 330], ['gatoGris', 120, 380]], plaza: [['pajaro', 200, 110], ['pajaro', 214, 116], ['pajaro', 300, 270]], huerto: [['gatoGris', 520, 292]]}[map] || [];
   S.animales = lista.map(([k, x, y], i) => ({id: 'a' + i, k, x, y, tx: x, ty: y, hx: x, hy: y, flip: false, moving: false, next: 0, vuela: 0, salta: 0, amor: 0}));
 }
 function stepAnimales(dt, t) {
@@ -876,23 +876,6 @@ function renderPueblo() {
 function fiestaPueblo() {
   const t = now0(), cols = ['#ff6b8a', '#f7c548', '#63d46b', '#5fb0e6', '#c07ef0', '#fff8e6'];
   for (let i = 0; i < 60; i++) S.confeti.push({x: Math.random(), y: -0.05 - Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: 0.25 + Math.random() * 0.35, col: cols[i % cols.length], g: Math.random() * 6, t0: t});
-}
-// Banderines del Mercadillo (primera mejora): cuerdas entre faroles y árboles con triangulitos de colores que se mecen.
-const BANDERINES = [[[200, 61], [280, 61]], [[104, 22], [200, 61]], [[280, 61], [376, 22]]];
-function drawBanderines(t) {
-  if (S.map !== BARRIO || S.pueblo.nivel < 1) return;
-  const cols = ['#e0464f', '#f7c548', '#63d46b', '#5fb0e6', '#c07ef0'];
-  for (const [[x0, y0], [x1, y1]] of BANDERINES) {
-    const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 8), comba = 7;
-    const pt = (k) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * comba];
-    ctx.fillStyle = '#3b2622';
-    for (let i = 0; i <= 60; i++) { const [x, y] = pt(i / 60); ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
-    for (let i = 1; i < n; i++) {
-      const [x, y] = pt(i / n), X = Math.round(x), Y = Math.round(y) + 1, largo = 4 + (Math.sin(t / 420 + i * 1.7 + x0) > 0.6 ? 1 : 0);
-      for (let r = 0; r < largo; r++) { const w = Math.max(1, Math.round(5 * (1 - r / largo))); ctx.fillStyle = cols[(i + x0) % cols.length]; ctx.fillRect(X - Math.floor(w / 2), Y + r, w, 1); }
-      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(X - 2, Y, 2, 1);
-    }
-  }
 }
 // Sala de espera del portal: bajar solo, armar un grupo o unirse a uno que espera (hasta 4).
 function renderGrupo() {
@@ -1594,13 +1577,13 @@ function interactables(map) {
   MAPS[map].objects.forEach(([k, x, y], i) => {
     if (k === 'silla') list.push({kind: 'sit', o: i, x, y: y + 4, label: 'Sentarse', icon: 'banca', rect: [x - 7, y - 16, 14, 16]});
     if (k === 'banca') list.push({kind: 'sit', o: i, x, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x - 16, y - 22, 32, 22]});
+    if (k === 'taburete') list.push({kind: 'sit', o: i, x, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x - 8, y - 14, 16, 15]});
     if (k === 'columpio') list.push({kind: 'sit', o: i, x, y: y + 6, label: 'Sentarse', icon: 'banca', rect: [x - 16, y - 60, 32, 60]});
     if (k === 'tocon') for (const d of [-23, 24]) list.push({kind: 'sit', o: i, x: x + d, y: y + 5, label: 'Sentarse', icon: 'banca', rect: [x + d - 9, y - 16, 18, 16]});
     if (k === 'tablon') list.push({kind: 'race', x, y: y + 8, label: 'Apostar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === EGG_SIGN.map) list.push({kind: 'eggs', x, y: y + 8, label: 'Jugar', icon: 'item_huevo', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === CARTEL_RECORDS.map && x === CARTEL_RECORDS.x && y === CARTEL_RECORDS.y) list.push({kind: 'records', x, y: y + 8, label: 'Récords', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero' && map === TABLON_JEFE.map && x === TABLON_JEFE.x && y === TABLON_JEFE.y) list.push({kind: 'semana', x, y: y + 8, label: 'Ver', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
-    else if (k === 'letrero' && map === OBRA.map && x === OBRA.x && y === OBRA.y) list.push({kind: 'obra', x, y: y + 8, label: 'Mejorar', icon: 'item_moneda', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
     else if (k === 'letrero') list.push({kind: 'read', k, x, y: y + 6, label: 'Leer', icon: 'letrero', rect: [x - SPRITES[k][0] / 2, y - SPRITES[k][1], SPRITES[k][0], SPRITES[k][1]]});
   });
   if (map === PORTAL.map) list.push({kind: 'portal', x: PORTAL.x, y: PORTAL.y + 10, label: 'Entrar', icon: 'flecha', rect: [PORTAL.x - 18, PORTAL.y - 46, 36, 48]});
@@ -1613,7 +1596,8 @@ function interactables(map) {
   if (map === 'fragua') list.push({kind: 'pescar', x: PESCAR.x, y: PESCAR.y + 2, label: 'Pescar', icon: 'item_estrella', rect: [PESCAR.x - 12, PESCAR.y - 26, 24, 30]});
   if (map === 'fragua') list.push({kind: 'pescadera', x: PESCADERA.x - 34, y: PESCADERA.y - 2, label: 'Pescadera', icon: 'item_estrella', rect: [PESCADERA.x - 30, PESCADERA.y - 56, 60, 56]});
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
-  if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [MERCADER.x - 18, MERCADER.y - 40, 50, 42]}); }
+  if (map === OBRA.map) list.push({kind: 'obra', x: OBRA.x, y: OBRA.y + 8, label: 'Mejorar', icon: 'item_moneda', rect: [OBRA.x - 24, OBRA.y - 47, 48, 48]});
+  if (map === BARRIO) { for (const v of VECINOS) list.push({kind: 'vecino', v, x: v.x, y: v.y + 8, label: 'Hablar', icon: 'chat', rect: [v.x - 10, v.y - 24, 20, 26]}); list.push({kind: 'merc', x: MERCADER.x + 10, y: MERCADER.y + 6, label: 'Comprar', icon: 'item_moneda', rect: [OLLA.x - 46, OLLA.y - 92, 94, 106]}); }
   if (MAPS[map].mundo) list.push(...TZ.lugares(S.tz?.leidos, S.tz?.obel, S.tz?.cofT, S.tz?.secT));
   if (MAPS[map].mundo) list.push(...RM.lugares()); // Remache y las hojas de su plano
   if (map === FOUNTAIN.map) for (const [x, y] of [[0, 10], [-46, -8], [46, -8], [-66, -32], [66, -32]]) list.push({kind: 'wish', x: FOUNTAIN.x + x, y: FOUNTAIN.y + y, label: 'Deseo', icon: 'item_moneda', rect: x ? [0, 0, 0, 0] : [FOUNTAIN.x - 54, FOUNTAIN.y - 110, 108, 110]});
@@ -1665,9 +1649,9 @@ function nearInteract(p) {
 }
 
 // ---------- la Plaza nueva ----------
-const ESC = {}, NUEVAS = {plaza: '', bosque: 'bosque/', huerto: 'huerto/'}; // escenas cargadas y los mapas que ya usan el dibujo nuevo
+const ESC = {}, NUEVAS = {plaza: '', bosque: 'bosque/', huerto: 'huerto/', mercadillo: 'mercadillo/'}; // escenas cargadas y los mapas que ya usan el dibujo nuevo
 function cargarEscena(m, n = 0) {
-  Escena.carga('./plaza/nueva/' + NUEVAS[m]).then((e) => { e.per = G.atlas; e.perJ = G.A; e.silPer = e.silueta(G.atlas); e.abiertos.clear(); ESC[m] = e; }) // los puestos esperan cerrados a sus vecinos
+  Escena.carga('./plaza/nueva/' + NUEVAS[m]).then((e) => { e.per = G.atlas; e.perJ = G.A; e.silPer = e.silueta(G.atlas); e.abiertos.clear(); if (m === BARRIO) for (let i = 0; i < 5; i++) delete e.json.luces['puesto' + i]; ESC[m] = e; }) // los puestos esperan cerrados a sus vecinos
     .catch(() => { if (n < 5) setTimeout(() => cargarEscena(m, n + 1), 2000 * 2 ** n); else toast('No cargó el dibujo de este lugar. Revisa tu conexión.'); });
 }
 // el cuadro del personaje que hace sombra en el piso
@@ -1782,7 +1766,6 @@ function render(t) {
     if (S.sword.pulls > 0 && t - S.sword.at < 30000) for (let i = 0; i < 8; i++) { ctx.fillStyle = '#2a1c28'; ctx.fillRect(x - 12 + i * 3, y - 58, 3, 3); ctx.fillStyle = i < S.sword.pulls ? '#f7c548' : '#5a4a5a'; ctx.fillRect(x - 11 + i * 3, y - 57, 1, 1); }
     if (Math.floor(t / 1800) % 3 === 0) drawFrame(ctx, 'chispa' + Math.floor((t % 1800) / 1800 * 16), x - 12, y - 52);
   }
-  drawBanderines(t);
   if (S.map === 'plaza') { drawDrops(t, false); drawMago(t); }
   if (S.map === 'huerto') drawEggs(t, false);
   // proyectiles en arco
@@ -1817,7 +1800,7 @@ function render(t) {
     ctx = lz.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false;
     const eh = t - (S.hongoT || -1e9);
     esc.dibuja(ctx, {juego: 1, w: ew, h: eh2, vx, vy, t, hora: skyCache.h, lluvia: skyCache.w === 'lluvia', piso, encima, yo: yo && !yo.ko ? yo : null,
-      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : null, cuadro: {partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
+      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : S.map === BARRIO && S.pueblo.nivel < 3 ? ['barcoListo'] : null, cuadro: {puesto0: 0, puesto1: 0, puesto2: 0, puesto3: 0, puesto4: 0, letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO && S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
       gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, som: o.p ? sombraDe(o.p, t) : null})),
       brillos: (glow) => {
         for (const p of scenePlayers().values()) { glow(p.x, p.y - 8, 26, '120,105,80', 0.5); if (p.mano && !p.ko) FR.luzMano(glow, p, 1); if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.6); }

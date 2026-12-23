@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, EGG_SIGN, EGG_AREA, SWORD, PORTAL, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
 import {ATAJOS} from '../lib/plaza-plano.mjs';
+import {OBRA_MUELLE, OLLA, BARCO, SITIOS} from '../lib/plaza-mercadillo.mjs';
 import {TUNEL_HUERTO} from '../lib/plaza-huerto.mjs';
 import {HONGOS_BOSQUE, RECORDS_BOSQUE} from '../lib/plaza-bosque.mjs';
 import {createRoom, join, handle, importWorld} from '../lib/plaza-core.mjs';
@@ -90,4 +91,16 @@ test('huerto: la acequia, las huertas y la cerca no se pisan; el puente y la ent
   const [x0, y0, x1, y1] = EGG_AREA; let n = 0, m = 0;
   for (let y = y0; y < y1; y += 8) for (let x = x0; x < x1; x += 8) if (walkable('huerto', x, y)) { n++; m += alcanzable('huerto', x, y); }
   assert.ok(n > 400 && n - m < 6, 'los huevos caen donde se puede llegar: ' + [n, m]);
+});
+
+const K = MAPS.mercadillo;
+test('mercadillo: mide lo mismo que su dibujo y se llega a todo', () => {
+  const j = JSON.parse(readFileSync(new URL('../public/jornada/plaza/nueva/mercadillo/cosas.json', import.meta.url)));
+  assert.deepEqual([K.w, K.h], [j.w, j.h]);
+  const hay = (k, x, y) => j.cosas.some((c) => c[0] === k && c[1] === x && c[2] === y);
+  for (const [k, x, y] of [...K.objects, ['letreroObra', OBRA_MUELLE.x, OBRA_MUELLE.y], ['olla', OLLA.x, OLLA.y], ['barcoListo', BARCO.x, BARCO.y]]) assert.ok(hay(k, x, y), k);
+  assert.ok(j.spr.barco.f.length === 3 && j.spr.grua && j.spr.letreroObra.f.length === 4);
+  const p = findPath('mercadillo', ...K.spawn, ...centro(K.exits[0])); assert.ok(p?.length && exitAt('mercadillo', ...p.at(-1), 8));
+  for (const [x, y] of [[OBRA_MUELLE.x, OBRA_MUELLE.y + 8], [477, 346], [520, 348], [200, 479], ...K.itemSpots, ...Object.values(SITIOS).map((s) => [s.x, s.y + 8]), ...SECRETS.filter((s) => s.map === 'mercadillo').map((s) => [s.x, s.y])]) assert.ok(alcanzable('mercadillo', x, y), [x, y] + '');
+  for (const [x, y] of [[300, 440], [452, 296], [640, 480], [590, 240], [98, 200], [214, 230]]) assert.ok(!walkable('mercadillo', x, y), 'no ' + [x, y]);
 });
