@@ -17,7 +17,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=157';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=158';
 import {abrirAntesala} from './antesala.js?v=6';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca

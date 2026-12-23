@@ -26,6 +26,7 @@ import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujar
 import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS} from './calabozo-combate.mjs?v=1';
 import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha} from './calabozo-hacha.mjs?v=1'; // el hacha que se lanza y vuelve
 import {BENDICIONES, COMBOS, FAMILIAS, familiasDe, pactosDe, ofrecerBend, tomarBend, valorBend, cartaBend, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=5';
+import {puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=1'; // las bendiciones se te ven encima
 // Catedral: arte propio (art/catedral). Un fondo por tipo de sala, lo suelto, y Kiki en una hoja de 72×64 con los pies en (36, 50)
 const CAT_SALAS = ['nave', 'vitrales', 'biblioteca', 'campanario', 'abismo', 'jefe', 'fuente'];
 const CAT = [...CAT_SALAS.map((n) => 'sala-' + n), 'puerta-n', 'puerta-o', 'puerta-s', 'campana', 'fuente', 'explosion', 'pilar-bala', 'ojo-aro', 'ojo-punta', 'bala-gato', 'corazon', 'bomba-grande', 'aro', 'bomba', 'estalla', 'rayo'];
@@ -248,6 +249,7 @@ export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; for
 
 export function iniciarCalabozo(dep) {
   const {S, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
+  const dibujarVestido = crearVestidor({G, drawChar});
   // en grupo: puesto propio, anfitrión (calcula los monstruos), miembros y con cuántos se bajó (sube la vida de los monstruos)
   const GR = dep.grupo ? {yo: dep.grupo.yo, host: dep.grupo.g.host, m: dep.grupo.g.m, n0: Math.max(1, dep.grupo.g.n0 || 1)} : null;
   let soyHost = !GR || GR.host === GR.yo;
@@ -1174,11 +1176,11 @@ export function iniciarCalabozo(dep) {
     aplicarBend(c);
   }
   function aplicarBend(c) {
-    const r = tomarBend(bend, c.k, c.salto || 1); if (!r) return;
+    const antes = puestasDe(bend, famAct), r = tomarBend(bend, c.k, c.salto || 1); if (!r) return;
     recalcBend();
     if (c.k === 'cristal') { yo.cristal = Math.min(2, (yo.cristal || 0) + (c.salto || 1)); brillo('llamaAzul', yo.x, yo.y - 6, 0.8, {ms: 40}); }
     if (c.k === 'hueso' && (fase === 'olas' || fase === 'jefe')) yo.hueso = Math.max(yo.hueso || 0, bv('hueso'));
-    famAct = familiasDe(bend);
+    famAct = familiasDe(bend); alza = {k: c.k, antes, t0: clock};
     if (r.pacto) { yo.pactos = (yo.pactos || 0) + 1; yo.max = Math.max(1, yo.max - 1); yo.hp = Math.min(yo.hp, yo.max); despues(500, () => { flotar('−1 corazón máximo', yo.x, yo.y - 34, '#ff6878', true); son('dolor', 0.6); brillo('nubeR', yo.x, yo.y - 10, 0.7, {ms: 30}); }); }
     if (r.trans) despues(r.combo ? 3000 : 1500, () => { // transformación: tres de una familia
       const Fm = FAMILIAS[r.trans]; anuncio = {R: {k: c.k, nom: Fm.nom, txt: Fm.txt, q: 5, combo: true, col: Fm.col}, t0: clock};
@@ -2739,7 +2741,7 @@ export function iniciarCalabozo(dep) {
     const t = performance.now();
     if (t - ultYo > YO_MS || evs.length > 20) {
       ultYo = t;
-      gsend({k: 'p', c0: Math.round(clock), x: r1(yo.x), y: r1(yo.y), a: Math.round(yo.a * 100) / 100, f: yo.flip ? 1 : 0, hp: yo.hp, mx: yo.max, r: yo.rodar && clock - yo.rodar.t0 < 250 ? 1 : 0, rd: yo.rodar ? Math.sign(yo.rodar.dx) : 0,
+      gsend({k: 'p', c0: Math.round(clock), x: r1(yo.x), y: r1(yo.y), a: Math.round(yo.a * 100) / 100, f: yo.flip ? 1 : 0, hp: yo.hp, mx: yo.max, r: yo.rodar && clock - yo.rodar.t0 < 250 ? 1 : 0, rd: yo.rodar ? Math.sign(yo.rodar.dx) : 0, bp: puestasDe(bend, famAct),
         c: yo.corre ? 1 : 0, w: w?.k || null, g: Math.round(yo.golpeT), cb: yo.combo, cai: yo.caido ? 1 : 0, po: portal && !eleccion && Math.hypot(yo.x - portal.x, yo.y - portal.y) < 13 ? 1 : 0, sigo: yo.sigo ? 1 : 0, s: salaId, p: piso, ev: evs});
       evs = [];
     }
@@ -2796,7 +2798,7 @@ export function iniciarCalabozo(dep) {
     if (!g) { g = {puesto: de, x: d.x, y: d.y, kx: 0, ky: 0, b: [], name: m?.name || '', look: m?.look || null, golpeT: -1e9}; amigos.set(de, g); }
     if (d.p !== piso || d.s !== salaId) { g.lejos = 1; g.b = []; } else g.lejos = 0;
     bufPush(g.b, d.c0, d.x, d.y);
-    Object.assign(g, {a: d.a, flip: !!d.f, hp: d.hp, max: d.mx, r: d.r, rd: d.rd, c: d.c, w: d.w, cai: d.cai, po: d.po, sigo: d.sigo, cb: d.cb, s: d.s});
+    Object.assign(g, {a: d.a, flip: !!d.f, hp: d.hp, max: d.mx, r: d.r, rd: d.rd, bp: limpiarPuestas(d.bp), c: d.c, w: d.w, cai: d.cai, po: d.po, sigo: d.sigo, cb: d.cb, s: d.s});
     if (d.g > g.golpeT + 1) g.golpeT = d.g;
     for (const ev of Array.isArray(d.ev) ? d.ev : []) eventoDe(de, g, ev);
   }
@@ -2846,9 +2848,9 @@ export function iniciarCalabozo(dep) {
     const look = g.look?.c ?? 0;
     sombra(g.x, g.y, 7); ctx.save();
     if (g.hp <= 0 || g.cai) { ctx.globalAlpha = 0.85; drawChar(ctx, look, 2, 8, g.x, g.y, g.flip, 1); ctx.restore(); return; }
-    if (g.r) { ctx.translate(g.x, g.y - 9); ctx.rotate((clock % 250) / 250 * Math.PI * 2 * (g.rd < 0 ? -1 : 1)); drawChar(ctx, look, 1, 2, 0, 9, g.flip, 1); ctx.restore(); return; }
+    if (g.r) { ctx.translate(g.x, g.y - 9); ctx.rotate((clock % 250) / 250 * Math.PI * 2 * (g.rd < 0 ? -1 : 1)); dibujarVestido(ctx, look, 1, 2, 0, 9, g.flip, g.bp, clock); ctx.restore(); return; }
     const sw = clock - RETRASO - g.golpeT, golpe = sw >= 0 && sw < 200, row = golpe || g.c ? 1 : 0, col = golpe ? 2 : g.c ? Math.floor(clock / 100) % 4 : Math.floor(clock / 125) % 8;
-    drawChar(ctx, look, row, col, g.x, g.y, g.flip, 1); ctx.restore();
+    dibujarVestido(ctx, look, row, col, g.x, g.y, g.flip, g.bp, clock); ctx.restore();
   }
   // arma, nombre y vida de cada compañero (capa de pantalla, como el arma propia)
   function capaAmigos() {
@@ -3198,6 +3200,13 @@ export function iniciarCalabozo(dep) {
     }
     for (const o of ondas) { if (clock < o.t0) continue; const r = (clock - o.t0) / 1000 * o.vel; if (r > 3 && r < o.max) dibujarPieza(ctx, {pieza: 'aro', gama: 'peligro', x: o.x, y: o.y, k: 0, R: r, sc: 1}); }
   }
+  // al tomar una bendición la levantas sobre la cabeza y lo que te pone parpadea hasta quedar puesto
+  let alza = null;
+  const puestas = () => { const L = puestasDe(bend, famAct); return alza && clock - alza.t0 < 900 && Math.floor((clock - alza.t0) / 90) % 2 ? L.filter((k) => alza.antes.includes(k)) : L; };
+  function dibujarAlza() {
+    if (!alza || yo.hp <= 0) return; const e = clock - alza.t0; if (e > 1000 || e < 0) { if (e > 1000) alza = null; return; }
+    const ic = A.reliq?.[alza.k]; if (ic) ctx.drawImage(ic, Math.round(yo.x - ic.width / 2), Math.round(yo.y - 26 - ic.height - Math.min(6, e / 30)));
+  }
   function dibujarYo() {
     if (!S.look) return;
     const rodando = yo.rodar && clock - yo.rodar.t0 < 250;
@@ -3205,7 +3214,7 @@ export function iniciarCalabozo(dep) {
     ctx.save();
     if (clock < yo.inv && Math.floor(clock / 70) % 2) ctx.globalAlpha = 0.35;
     if (yo.hp <= 0) { drawChar(ctx, S.look.c, 2, Math.min(8, Math.floor((clock - yo.muerto) / 140)), yo.x, yo.y, yo.flip, 1); ctx.restore(); return; }
-    if (rodando) { ctx.translate(yo.x, yo.y - 9); ctx.rotate((clock - yo.rodar.t0) / 250 * Math.PI * 2 * (yo.rodar.dx < 0 ? -1 : 1)); drawChar(ctx, S.look.c, 1, 2, 0, 9, yo.flip, 1); ctx.restore(); return; }
+    if (rodando) { ctx.translate(yo.x, yo.y - 9); ctx.rotate((clock - yo.rodar.t0) / 250 * Math.PI * 2 * (yo.rodar.dx < 0 ? -1 : 1)); dibujarVestido(ctx, S.look.c, 1, 2, 0, 9, yo.flip, puestas(), clock); ctx.restore(); return; }
     const sw = clock - yo.golpeT, golpe = sw < 200 || !!yo.mov?.alto, herido = clock < yo.inv - 650;
     // igual que en la plaza: fila 1 = correr (4 cuadros), 0 = quieto (8), 3 = herido; el golpe es un cuadro de carrera con estirón
     const row = herido ? 3 : golpe || yo.corre ? 1 : 0, col = herido ? 0 : golpe ? 2 : yo.corre ? Math.floor(clock / 100) % 4 : Math.floor(clock / 125) % 8;
@@ -3214,7 +3223,7 @@ export function iniciarCalabozo(dep) {
     const mv = yo.mov, km = mv?.alto ? Math.min(1, (clock - mv.t0) / mv.dur) : 0, alto = mv?.alto ? Math.sin(km * Math.PI) * mv.alto : 0, ca = yo.cae ? (clock - yo.cae) / 160 : 1;
     const gi = yo.giro && clock - yo.giro.t0 < yo.giro.ms, fl = gi ? (Math.floor((clock - yo.giro.t0) / 55) % 2 ? !yo.flip : yo.flip) : yo.flip; // giro: se da vuelta cuadro a cuadro
     const baja = !alto && ca < 1 ? Math.round(1.5 * (1 - ca)) : 0; // al caer, una flexión de un pixel; sin deformar al personaje
-    drawChar(ctx, S.look.c, row, col, yo.x + dx, yo.y - alto + baja, fl, 1);
+    dibujarVestido(ctx, S.look.c, row, col, yo.x + dx, yo.y - alto + baja, fl, puestas(), clock);
     ctx.restore();
   }
   const altoYo = () => (yo.mov?.alto ? Math.sin(Math.min(1, (clock - yo.mov.t0) / yo.mov.dur) * Math.PI) * yo.mov.alto : 0);
@@ -3802,7 +3811,7 @@ export function iniciarCalabozo(dep) {
     cosas.push({y: yo.y - 0.03, d: dibujarBendSuelo}, {y: yo.y, d: dibujarYo}, {y: yo.y + (armaAtras() ? -0.01 : 0.01), d: dibujarArma}, {y: yo.y + 0.02, d: dibujarEstados}, {y: yo.y + 0.03, d: dibujarBendArriba});
     cosas.sort((a, b) => a.y - b.y).forEach((c) => c.d());
     if (cat) for (const ef of efc) if (ef.suelo !== false) dibujarEfecto(ef);
-    luz();
+    luz(); dibujarVestido.luces(ctx); dibujarAlza();
     for (const mk of marcas) if (clock >= mk.t0 && !mk.pego && !mk.sinDano) dibujarPieza(ctx, {pieza: 'borde', gama: 'peligro', x: mk.x, y: mk.y, k: Math.min(0.999, (clock - mk.t0) / mk.dur), R: mk.r, sc: 1});
     for (const o of ondas) { const r = (clock - o.t0) / 1000 * o.vel; if (r > 3 && r < o.max) dibujarPieza(ctx, {pieza: 'aro', gama: 'peligro', x: o.x, y: o.y, k: 0, R: r, sc: 1}); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
