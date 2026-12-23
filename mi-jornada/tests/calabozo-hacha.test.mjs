@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha} from '../lib/calabozo-hacha.mjs';
+import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha, presaHacha, saltarHacha} from '../lib/calabozo-hacha.mjs';
 const libre = () => false, vuela = (h, mano, choca = libre, dt = 1 / 60) => { const v = []; for (let i = 0, t = h.t; i < 300 && h.st !== 'clavada'; i++) { t += dt * 1000; const r = pasoHacha(h, dt, t, typeof mano === 'function' ? mano(t) : mano, choca); if (r) v.push([r, Math.round(t)]); if (r === 'llega') break; h.ahora = t; } return v; };
 
 test('hacha: se alza, sale derecho y se clava en el muro', () => {
@@ -31,4 +31,16 @@ test('hacha en el teléfono: de un toque busca al cercano sin muro por medio, ha
   assert.equal(blancoHacha(0, 0, [a, b], null, libre), a); assert.equal(blancoHacha(0, 0, [a, b], Math.PI, libre), b);
   assert.equal(blancoHacha(0, 0, [a, b], null, (x) => x > 20 && x < 30), b); assert.equal(blancoHacha(0, 0, [a], null, (x) => x > 20 && x < 30), a, 'si no hay otro, ese'); assert.equal(blancoHacha(0, 0, [{x: 900, y: 0}], null, libre), null);
   assert.equal(caeHacha(0, 0, 0, [{x: 90, y: 0, r: 6}], libre).x, 90); assert.ok(caeHacha(0, 0, 0, [], (x) => x > 50).d <= 60);
+});
+import {poseHacha, huesoBrazo} from '../public/jornada/calabozo-brazo.mjs';
+test('ulti del hacha: persigue a su presa aunque haya un muro y salta al más cercano', () => {
+  const muro = (x) => x > 40 && x < 60, h = lanzarHacha(0, 0, 0, 0), meta = {x: 100, y: 60}; h.meta = meta; pasoHacha(h, 0.016, 200, {x: 0, y: 0}, muro);
+  let t = 200, cerca = false; for (let i = 0; i < 40 && !cerca; i++) { h.meta = meta; assert.equal(pasoHacha(h, 0.016, t += 16, {x: 0, y: 0}, muro), null); cerca = Math.hypot(h.x - 100, h.y - 60) < 10; } assert.ok(cerca);
+  const a = {x: 50, y: 0}, b = {x: -30, y: 0}; assert.equal(presaHacha(0, 0, 0, [a, b]), a, 'al lanzarla, hacia donde apuntas'); assert.equal(presaHacha(0, 0, null, [a, b]), b); assert.equal(presaHacha(0, 0, 0, []), null);
+  clavarHacha(h, 900, 'x'); saltarHacha(h, 950); assert.equal(h.st, 'va'); assert.equal(h.en, null);
+});
+test('brazo: estira la palma hacia el hacha para llamarla y cede al atraparla; clavada, descansa', () => {
+  const h = lanzarHacha(0, -10, 0, 0); assert.equal(poseHacha(h, 50, 0, 0).mano, 'puño'); clavarHacha(h, 300); h.x = -80; h.y = -7; assert.equal(poseHacha(h, 900, 0, 0), null);
+  llamarHacha(h, 1000); const p = poseHacha(h, 1060, 0, 0); assert.equal(p.mano, 'palma'); assert.ok(Math.cos(p.a) < -0.99, 'mira hacia donde está');
+  assert.ok(poseHacha(null, 1000, 0, 0, 990)); assert.equal(poseHacha(null, 2000, 0, 0, 990), null); assert.ok(huesoBrazo(-Math.PI / 2, 1, 'palma').punta[1] <= -9, 'hacia arriba es más largo');
 });

@@ -24,10 +24,11 @@ import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './c
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=3';
 import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujarGolpe} from './calabozo-golpe.mjs?v=6';
 import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS} from './calabozo-combate.mjs?v=2';
-import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha} from './calabozo-hacha.mjs?v=1'; // el hacha que se lanza y vuelve
+import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha, presaHacha, saltarHacha} from './calabozo-hacha.mjs?v=2'; // el hacha que se lanza y vuelve
 import {BENDICIONES, COMBOS, FAMILIAS, familiasDe, combosDe, pactosDe, ofrecerBend, tomarBend, valorBend, cartaBend, parDe, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=6';
 import * as MASC from './plaza-mascotas.js?v=8';
 import {MASCOTA, nuevaMascota, seguir as seguirMasc} from './plaza-mascotas.mjs?v=4';
+import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
 import {crearTienda, BAZAR, cajaBazar} from './calabozo-tienda.mjs?v=1'; // el bazar de Panchito
 import {PUESTA_DE, puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=2'; // las bendiciones se te ven encima
@@ -200,7 +201,7 @@ export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; for
 
 export function iniciarCalabozo(dep) {
   const {S, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
-  const dibujarVestido = crearVestidor({G, drawChar});
+  const dibujarVestido = crearVestidor({G, drawChar}), brazo = crearBrazo({G});
   // en grupo: puesto propio, anfitrión (calcula los monstruos), miembros y con cuántos se bajó (sube la vida de los monstruos)
   const GR = dep.grupo ? {yo: dep.grupo.yo, host: dep.grupo.g.host, m: dep.grupo.g.m, n0: Math.max(1, dep.grupo.g.n0 || 1)} : null;
   let soyHost = !GR || GR.host === GR.yo;
@@ -360,30 +361,38 @@ export function iniciarCalabozo(dep) {
     temblor = Math.max(temblor, tipo === 'carne' ? 4 : 3); stopHasta = Math.max(stopHasta, performance.now() + (tipo === 'carne' ? 80 : 45));
     vib(tipo === 'carne' ? 30 : 18);
     if (tipo === 'carne') { son('dcorte', 0.7, 0.8); son('jpisa', 0.4, 1.1); } else { son('jpisa', 0.5, 1.4); son('g-crack', 0.45, 1.2); fxAdd('trozos', {x: h.x, y: h.y + (h.suelo ? 9 : 3), dur: 420}); vfx('aterriza', h.x, h.y + 9, 0.4); }
-    if (h.brava) { h.sig = clock; h.fin = clock + HACHA.torbellino; h.en = null; son('corte_fuerte', 0.8); }
+    if (h.brava) { h.sig = clock; h.fin = clock + (h.quedan ?? HACHA.torbellino); son('corte_fuerte', 0.8); }
   }
+  const alturaDe = (e) => e.y - 8 * (e.esc || 1) - (e.z || 0);
+  function apuntaBrava(h) { // la ulti no se clava en muros: elige una presa, la persigue y se le clava encima
+    const l = objetivos(); if (!l.includes(h.presa)) { const o = presaHacha(h.x, h.y, h.salto ? null : h.a, l.map((e) => ({x: e.x, y: alturaDe(e), e}))); h.presa = o?.e || null; h.hit.delete(h.presa); }
+    h.meta = h.presa && {x: h.presa.x, y: alturaDe(h.presa)};
+  }
+  function vuelveSola(h) { if (!h.toco) espN = espMax(); h.brava = 0; h.meta = null; llamarHacha(h, clock); evento({k: 'hv'}); } // no quedó nadie: a la mano; si no tocó a nadie, no se gasta
   function tickHacha(dt) {
     if (!hacha) { if (w?.fam === 'hacha' && clock - hachaPide < 700 && clock >= hachaT + HACHA.espera) botonHacha(hachaDir); return; }
     if (YO.hp <= 0) { guardarHacha(); return; }
-    const h = hacha, st0 = h.st, r = pasoHacha(h, dt, clock, manoYo(), chocaHacha);
+    const h = hacha; if (h.brava && (h.st === 'alza' || h.st === 'va')) apuntaBrava(h); else h.meta = null;
+    const st0 = h.st, r = pasoHacha(h, dt, clock, manoYo(), chocaHacha);
+    if (h.brava && (h.salto || h.st === 'clavada') && clock > (h.av2 || 0)) { h.av2 = clock + 200; evento({k: 'hp', x: r1(h.x), y: r1(h.y)}); } // los compañeros la ven seguir a su presa
     if (r === 'sale') { manos(true); YO.golpeT = clock; impulso(h.a, 5, 110); temblor = Math.max(temblor, 2); son('corte_fuerte', 0.7, 0.75); son('rodar', 0.5, 1.2); vib(12); if (h.pide) botonHacha(); }
     if ((h.st === 'va' || h.st === 'vuelve') && clock > (h.zum || 0)) { h.zum = clock + 110; son('corte', 0.3, h.st === 'va' ? 0.75 : 0.8 + h.u * 0.7); } // el zumbido sube mientras se acerca
     if (st0 === 'va' || st0 === 'vuelve') {
       const ida = st0 === 'va', a = ida ? h.a : h.av ?? 0;
       for (const e of objetivos()) {
         if (h.hit.has(e) || Math.hypot(h.x - e.x, h.y - (e.y - 8 * (e.esc || 1) - (e.z || 0))) > e.r + HACHA.radio + 2) continue;
-        h.hit.add(e); const mato = golpeHacha(e, ida ? HACHA.dano : HACHA.vuelta, a, ida ? 7 : 11); vfx('crit', e.x, e.y - 8, 0.5); acerto(ida ? 60 : 45);
+        h.hit.add(e); h.toco = 1; const mato = golpeHacha(e, ida ? HACHA.dano : HACHA.vuelta, a, ida ? 7 : 11); vfx('crit', e.x, e.y - 8, 0.5); acerto(ida ? 60 : 45);
         if (mato) { lento(0.35, 130); continue; } // al que mata lo atraviesa y sigue; en el primero que aguanta, se clava
-        if (ida && !h.brava && h.st === 'va') { clavarHacha(h, clock, e); h.ex = clamp(h.x - e.x, -5, 5); h.ey = clamp(h.y - e.y, -14, -5); clavadaEn('carne'); break; }
+        if (ida && h.st === 'va' && (!h.brava || e === h.presa)) { clavarHacha(h, clock, e); h.ex = clamp(h.x - e.x, -5, 5); h.ey = clamp(h.y - e.y, -14, -5); clavadaEn('carne'); break; }
       }
       for (const j of jarrones) if (j.hp > 0 && !h.hit.has(j) && Math.hypot(h.x - j.x, h.y - j.y + 6) < 12) { h.hit.add(j); romper(j); }
       { const it = salaAct()?.interruptor; if (it && !h.hit.has(it) && Math.hypot(h.x - it[0], h.y - (it[1] - 8)) < 14) { h.hit.add(it); pegarInterruptor(); } }
       for (let i = 0; i < (salaAct()?.campanas || 0); i++) if (!h.hit.has(i) && Math.hypot(h.x - PILARES[i][0], h.y - PILARES[i][1] + 12) < 13) { h.hit.add(i); tocarCampana(i); }
     }
-    if (r === 'muro' || r === 'suelo') clavadaEn(r);
+    if (r === 'muro' || r === 'suelo') { if (h.brava) vuelveSola(h); else clavadaEn(r); }
     if (h.st === 'clavada') {
-      if (h.en) { const e = h.en; if (e.muerto || e.bajo || (e !== jefe && !ene.includes(e))) { h.en = null; h.suelo = true; h.t = clock; } else { h.x = e.x + h.ex; h.y = e.y + h.ey - (e.z || 0); } }
-      if (h.brava) { h.giro += dt * 26; if (clock > h.fin) h.brava = 0; else if (clock >= h.sig) { h.sig = clock + 180; vfx('giro', h.x, h.y + 4, 0.8); son('corte', 0.45, 0.9);
+      if (h.en) { const e = h.en; if (e.muerto || e.bajo || (e !== jefe && !ene.includes(e))) { h.en = null; if (h.brava) { h.quedan = h.fin - clock; if (h.quedan > 120 && objetivos().length) { saltarHacha(h, clock); h.hit = new Set(); son('corte_fuerte', 0.6, 1.2); } else if (!objetivos().length) vuelveSola(h); else { h.brava = 0; h.suelo = true; h.t = clock; } } else { h.suelo = true; h.t = clock; } } else { h.x = e.x + h.ex; h.y = e.y + h.ey - (e.z || 0); } }
+      if (h.brava && h.st === 'clavada') { h.giro += dt * 26; if (clock > h.fin) h.brava = 0; else if (clock >= h.sig) { h.sig = clock + 180; vfx('giro', h.x, h.y + 4, 0.8); son('corte', 0.45, 0.9);
         for (const e of objetivos()) { const dx = e.x - h.x, dy = e.y - h.y - 6, d = Math.hypot(dx, dy) || 1; if (d < 42 + e.r) golpeEsp(e, F0.dano * multHacha() * 0.45, Math.atan2(dy, dx), 2); else if (d < 105 && !e.jefe) { e.kx -= dx / d * 60; e.ky -= dy / d * 60; } } } }
     }
     if (r === 'llega') { // el golpe en la mano
@@ -393,7 +402,7 @@ export function iniciarCalabozo(dep) {
     }
   }
   // las de los compañeros: solo se ven
-  function pasoHachaAmigo(g, dt) { const h = g.hacha; if (!h) return; if (g.lejos || g.cai) { g.hacha = null; return; } if (h.brava) { h.giro += dt * 26; if (clock > h.brava) h.brava = 0; else if (clock > (h.sig || 0)) { h.sig = clock + 180; vfx('giro', h.x, h.y + 4, 0.8); } } if (pasoHacha(h, dt, clock, {x: g.x + (g.flip ? -5 : 5), y: g.y - 10}, chocaHacha) === 'llega') { g.hacha = null; brillo('estrellaOro', g.x, g.y - 10, 0.4, {ms: 16}); son('g-desvio', 0.25, 0.75); } }
+  function pasoHachaAmigo(g, dt) { const h = g.hacha; if (!h) return; if (g.lejos || g.cai) { g.hacha = null; return; } if (h.brava) { if (h.px != null) { const f = Math.min(1, dt * 10); h.x += (h.px - h.x) * f; h.y += (h.py - h.y) * f; } h.giro += dt * 26; if (clock > h.brava) h.brava = 0; else if (clock > (h.sig || 0)) { h.sig = clock + 180; vfx('giro', h.x, h.y + 4, 0.8); } } if (pasoHacha(h, dt, clock, {x: g.x + (g.flip ? -5 : 5), y: g.y - 10}, chocaHacha) === 'llega') { g.hacha = null; g.regT = clock; brillo('estrellaOro', g.x, g.y - 10, 0.4, {ms: 16}); son('g-desvio', 0.25, 0.75); } }
   function dibujarHacha(h, tpl, borde) {
     const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (!fr || h.st === 'alza') return;
     const [fx0, fy0, fw, fh] = fr, esc = sc * 0.75 * Math.min(1, 22 / Math.max(fw, fh)), e = clock - h.t, vuela = h.st === 'va' || h.st === 'vuelve' || h.brava, izq = Math.cos(h.a) < 0 ? -1 : 1;
@@ -2865,6 +2874,7 @@ export function iniciarCalabozo(dep) {
       case 'tiro': if (!g.lejos) balas.push({x: ev.x, y: ev.y, ox: ev.x, oy: ev.y, vx: ev.vx, vy: ev.vy, a: ev.a, fam: ev.fam, q: ev.q, mia: true, fantasma: true, vida: ev.vida, t0: clock, r: 4, radio: 0, ...(ev.u === 't' ? {tajo: new Set(), chico: 0.8} : ev.u === 'h' ? {hoja: true} : {})}); break;
       case 'hl': if (!g.lejos) { g.hacha = lanzarHacha(g.x, g.y - 10, +ev.a || 0, clock); son('corte_fuerte', 0.35, 0.75); } break;
       case 'hc': if (g.hacha && !g.lejos) { clavarHacha(g.hacha, clock, null, !!ev.s); g.hacha.x = +ev.x || 0; g.hacha.y = +ev.y || 0; if (ev.b) g.hacha.brava = clock + HACHA.torbellino; son('jpisa', 0.3, 1.4); } break;
+      case 'hp': if (g.hacha) { g.hacha.px = +ev.x || 0; g.hacha.py = +ev.y || 0; if (g.hacha.st === 'clavada') g.hacha.brava = Math.max(g.hacha.brava || 0, clock + 400); } break;
       case 'hv': if (g.hacha) g.hacha.brava = 0, llamarHacha(g.hacha, clock); break;
       case 'ha': if (g.hacha && g.hacha.st !== 'vuelve') g.hacha = null; break;
       case 'esp': if (!g.lejos) { flotar('¡' + ev.n + '!', g.x, g.y - 34, '#fff3a0', true); if (SK.esTiro(ev.f)) SK.ulti(g.x, g.y, ev.a || 0, ev.f, ev.q, clock, 320); else brillo('ondaOro', g.x, g.y - 6, 0.8, {crece: 1.6, ms: 16}); son('estrella', 0.4); } break;
@@ -2888,7 +2898,8 @@ export function iniciarCalabozo(dep) {
     if (g.hp <= 0 || g.cai) { ctx.globalAlpha = 0.85; drawChar(ctx, look, 2, 8, g.x, g.y, g.flip, 1); ctx.restore(); return; }
     if (g.r) { ctx.translate(g.x, g.y - 9); ctx.rotate((clock % 250) / 250 * Math.PI * 2 * (g.rd < 0 ? -1 : 1)); dibujarVestido(ctx, look, 1, 2, 0, 9, g.flip, g.bp, clock); ctx.restore(); return; }
     const sw = clock - RETRASO - g.golpeT, golpe = sw >= 0 && sw < 200, row = golpe || g.c ? 1 : 0, col = golpe ? 2 : g.c ? Math.floor(clock / 100) % 4 : Math.floor(clock / 125) % 8;
-    dibujarVestido(ctx, look, row, col, g.x, g.y, g.flip, g.bp, clock); ctx.restore();
+    const pb = golpe ? null : poseHacha(g.hacha, clock, g.x, g.y, g.regT), gf = pb?.tira ? Math.cos(pb.a) < 0 : g.flip;
+    dibujarVestido(ctx, look, row, col, g.x, g.y, gf, g.bp, clock); brazo(ctx, look, g.x, g.y, gf, pb, clock); ctx.restore();
   }
   // arma, nombre y vida de cada compañero (capa de pantalla, como el arma propia)
   function capaAmigos() {
@@ -3291,7 +3302,9 @@ export function iniciarCalabozo(dep) {
     const mv = yo.mov, km = mv?.alto ? Math.min(1, (clock - mv.t0) / mv.dur) : 0, alto = mv?.alto ? Math.sin(km * Math.PI) * mv.alto : 0, ca = yo.cae ? (clock - yo.cae) / 160 : 1;
     const gi = yo.giro && clock - yo.giro.t0 < yo.giro.ms, fl = gi ? (Math.floor((clock - yo.giro.t0) / 55) % 2 ? !yo.flip : yo.flip) : yo.flip; // giro: se da vuelta cuadro a cuadro
     const baja = !alto && ca < 1 ? Math.round(1.5 * (1 - ca)) : 0; // al caer, una flexión de un pixel; sin deformar al personaje
-    dibujarVestido(ctx, S.look.c, row, col, yo.x + dx, yo.y - alto + baja, fl, puestas(), clock);
+    // con el hacha suelta el brazo actúa: la echa atrás, queda estirado al soltarla, la llama con la palma abierta y cede al atraparla. Si estás pegando, mandan los puños
+    const pb = herido || (sw < 200 && hacha?.st !== 'alza' && !(hacha?.st === 'va' && clock - hacha.t < 200)) || alza ? null : poseHacha(hacha, clock, yo.x, yo.y, hacha ? undefined : regresoT), f2 = pb?.tira ? Math.cos(pb.a) < 0 : fl, bx = yo.x + dx, by = yo.y - alto + baja;
+    dibujarVestido(ctx, S.look.c, row, col, bx, by, f2, puestas(), clock); brazo(ctx, S.look.c, bx, by, f2, pb, clock);
     ctx.restore();
   }
   const altoYo = () => (yo.mov?.alto ? Math.sin(Math.min(1, (clock - yo.mov.t0) / yo.mov.dur) * Math.PI) * yo.mov.alto : 0);
