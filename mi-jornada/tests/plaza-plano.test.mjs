@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
+import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, SWORD, PORTAL, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
 import {ATAJOS} from '../lib/plaza-plano.mjs';
+import {HONGOS_BOSQUE, RECORDS_BOSQUE} from '../lib/plaza-bosque.mjs';
 import {createRoom, join, handle, importWorld} from '../lib/plaza-core.mjs';
 
 const P = MAPS.plaza, centro = (e) => [e.x + e.w / 2, e.y + e.h / 2];
@@ -22,7 +23,7 @@ test('plaza: desde el centro se llega a cada salida, y volver no te devuelve de 
 });
 test('plaza: lo que se usa y lo que aparece queda donde se camina', () => {
   for (const s of P.itemSpots) assert.ok(alcanzable('plaza', ...s), 'cosa en ' + s);
-  for (const a of ATAJOS) assert.ok(alcanzable('plaza', a.x, a.y) && alcanzable('plaza', a.tx, a.ty), a.k);
+  for (const a of ATAJOS.filter((q) => q.map === 'plaza')) assert.ok(alcanzable('plaza', a.x, a.y) && alcanzable('plaza', a.tx, a.ty), a.k);
   assert.ok(alcanzable('plaza', BOARD.x, BOARD.y + 4)); assert.ok(alcanzable('plaza', SECRETS[0].x, SECRETS[0].y));
   for (const [k, x, y] of P.objects) { assert.ok(alcanzable('plaza', x, y + (k === 'silla' ? 4 : 5)), k); assert.equal(seatsOf(x, y, k).length, k === 'silla' ? 1 : 2); }
   for (const [x, y] of [[360, 398], [294, 356], [426, 356], [360, 318]]) assert.ok(walkable('plaza', x, y) && enFuente({map: 'plaza', x, y}), 'deseo desde ' + [x, y]);
@@ -39,4 +40,32 @@ test('plaza: el resbalín y el hongo solo sirven de cerca y todos ven el salto',
 test('plaza: lo guardado con el plano viejo no queda dentro de una pared', () => {
   const r = createRoom(); importWorld(r, {items: [{id: 'v', map: 'plaza', k: 'rosa', x: 270, y: 240}]});
   const i = r.items.get('v'); assert.ok(alcanzable('plaza', i.x, i.y));
+});
+
+const B = MAPS.bosque;
+test('bosque: mide lo mismo que su dibujo y lo que se usa está donde se dibuja', () => {
+  const j = JSON.parse(readFileSync(new URL('../public/jornada/plaza/nueva/bosque/cosas.json', import.meta.url)));
+  assert.deepEqual([B.w, B.h], [j.w, j.h]);
+  const hay = (k, x, y, m = 0) => j.cosas.some((c) => c[0] === k && Math.abs(c[1] - x) <= m && Math.abs(c[2] - y) <= m);
+  for (const [k, x, y] of B.objects) assert.ok(hay(k, x, y), k);
+  assert.ok(hay('espada', SWORD.x, SWORD.y)); assert.ok(hay('arbolon', PORTAL.x, PORTAL.y));
+  for (const h of HONGOS_BOSQUE) assert.ok(hay('hongoSalto', h.x, h.y, 8), h.k);
+});
+test('bosque: se llega a todo, y volver no te devuelve de inmediato', () => {
+  for (const e of B.exits) {
+    const p = findPath('bosque', ...B.spawn, ...centro(e)); assert.ok(p?.length && exitAt('bosque', ...p.at(-1), 8), e.to);
+    const v = MAPS[e.to].exits.find((q) => q.to === 'bosque'); assert.ok(alcanzable('bosque', v.tx, v.ty) && !exitAt('bosque', v.tx, v.ty, 0), 'vuelta ' + e.to);
+  }
+  for (const [x, y] of [[SWORD.x, SWORD.y + 8], [PORTAL.x, PORTAL.y + 10], [RECORDS_BOSQUE.x, RECORDS_BOSQUE.y + 6], [492, 232], [581, 321], [628, 321], [660, 390], ...B.itemSpots]) assert.ok(alcanzable('bosque', x, y), [x, y] + '');
+  for (const s of SECRETS.filter((q) => q.map === 'bosque')) assert.ok(alcanzable('bosque', s.x, s.y));
+  for (const h of HONGOS_BOSQUE) assert.ok(alcanzable('bosque', h.x, h.y) && alcanzable('bosque', h.tx, h.ty), h.k);
+});
+test('bosque: el agua no se pisa, pero los puentes, las piedras y la isla sí', () => {
+  for (const [x, y] of [[260, 356], [560, 430], [146, 200], [640, 420], [400, 368]]) assert.ok(!walkable('bosque', x, y), 'agua ' + [x, y]);
+  for (const [x, y] of [[174, 266], [330, 366], [508, 402], [572, 378], [660, 390]]) assert.ok(walkable('bosque', x, y), 'paso ' + [x, y]);
+});
+test('bosque: cada hongo sirve solo en su mapa', () => {
+  const r = createRoom(); join(r, 'a', {owner: 'ana', name: 'Ana'}, 1000); const p = r.players.get('a'), h = HONGOS_BOSQUE[0];
+  Object.assign(p, {x: h.x, y: h.y}); assert.equal(handle(r, 'a', {t: 'atajo', k: h.k}, 2000).length, 0);
+  p.map = 'bosque'; assert.ok(handle(r, 'a', {t: 'atajo', k: h.k}, 4000).length); assert.deepEqual([p.x, p.y], [h.tx, h.ty]);
 });

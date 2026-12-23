@@ -2,10 +2,11 @@
 // servidor tramo a tramo, así nadie lo puede inventar). Se reinicia con la semana de la plaza (el lunes, igual que el
 // jefe). Reglas puras; plaza-core lo conecta.
 import {semanaDe} from './plaza-jefe.mjs';
+import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
 
 export const RECORDS_TOP = 5;
-// Cartel de récords junto a la entrada del calabozo (el portal está en el bosque, 352,122).
-export const CARTEL_RECORDS = {map: 'bosque', x: 390, y: 126};
+// Cartel de récords junto a la entrada del calabozo (la boca del árbol dormido, en el Bosque).
+export const CARTEL_RECORDS = {map: 'bosque', ...RECORDS_BOSQUE};
 
 export const nuevosRecords = (sem) => ({sem, hondo: [], tiempo: [], guarida: []});
 // Los de esta semana (si cambió la semana, la tabla parte en blanco).

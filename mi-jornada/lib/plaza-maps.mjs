@@ -5,6 +5,7 @@ import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 import {SPRITES_TALLER} from './plaza-remache.mjs';
 import {MAPA_PLAZA, FUENTE_PLAZA, QUIOSCO, PUERTA_CASAS, ESCONDITE, SPRITES_PLAZA} from './plaza-plano.mjs';
+import {MAPA_BOSQUE, ESPADA_BOSQUE, ARBOL_DORMIDO, ESCONDITE_BOSQUE, SPRITES_BOSQUE} from './plaza-bosque.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
 const LADO = 13; // ni el cuerpo a los bordes de los costados (salvo en una salida)
@@ -33,6 +34,7 @@ export const SPRITES = {
   spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0],
   spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], spFlorChica: [23, 24, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7],
   ...SPRITES_PLAZA, // las bancas y sillas de la Plaza (las dibuja plaza/nueva/escena.js)
+  ...SPRITES_BOSQUE, // el columpio y los tocones del Bosque (también)
   ...SPRITES_TALLER, // el taller de Remache (lo dibuja plaza-remache.js)
 };
 
@@ -44,30 +46,13 @@ const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 
 export const MAPS = {
   plaza: MAPA_PLAZA,
-  bosque: {
-    name: 'Bosque', grass: 'oscuro',
-    sand: [[0, 136, 210, 48], [190, 96, 200, 150], [388, 140, 92, 36]],
-    spawn: [40, 160],
-    exits: [{x: 0, y: 136, w: 10, h: 48, to: 'plaza', tx: 688, ty: 178, label: 'Plaza'}, {x: 470, y: 140, w: 10, h: 36, to: 'nido', tx: 28, ty: 160, label: 'Nido'}],
-    objects: [
-      ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande'], 78, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
-      ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
-      ...column(['arbolAlto', 'arbolAlto'], 12, [104, 128, 214, 246, 280]),
-      ...column(['arbolGrande', 'arbolGrande2'], 470, [128, 236, 288]),
-      ['arbolAncho', 70, 236], ['arbol', 120, 268], ['rosaAlto', 150, 228], ['arbolAncho', 90, 116],
-      ['arbol', 420, 236], ['rosa', 440, 290],
-      ['roca', 250, 120], ['rocaChica', 340, 236], ['rocaChica', 180, 280],
-      ['espada', 438, 110], ['letrero', 390, 126],
-      ['hongo', 60, 280], ['hongoRojo', 200, 214], ['hongo', 380, 270], ['hongoRojo', 160, 96], ['hongo', 300, 280], ['pasto', 240, 270], ['pasto', 120, 200],
-    ],
-    itemSpots: [[230, 150], [320, 140], [360, 200], [260, 220], [110, 220], [60, 300], [440, 260], [200, 300], [300, 300], [140, 110]],
-  },
+  bosque: MAPA_BOSQUE,
   nido: {
     // Al fondo del bosque: el claro donde anida el Pollo de Hule, jefe de la semana. Solo para pelear con él.
     name: 'Nido del Pollo', grass: 'oscuro',
     sand: [[0, 140, 120, 36], [112, 84, 300, 196], [140, 70, 244, 224]],
     spawn: [30, 158],
-    exits: [{x: 0, y: 140, w: 10, h: 36, to: 'bosque', tx: 452, ty: 158, label: 'Bosque'}],
+    exits: [{x: 0, y: 140, w: 10, h: 36, to: 'bosque', tx: 668, ty: 240, label: 'Bosque'}],
     objects: [
       ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande2'], 66, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
       ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
@@ -135,18 +120,18 @@ export const mapW = (id) => MAPS[id]?.w || MAP_W, mapH = (id) => MAPS[id]?.h || 
 // Cosas con las que se puede interactuar.
 export const FOUNTAIN = {map: 'plaza', ...FUENTE_PLAZA};          // la fuente de los deseos (gacha)
 export const enFuente = (p) => p.map === 'plaza' && Math.hypot(p.x - FOUNTAIN.x, (p.y - FOUNTAIN.cy) / 0.6) < 100; // al lado de la fuente, por cualquier lado
-export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
-export const PORTAL = {map: 'bosque', x: 352, y: 122};           // portal del bosque: entrada al calabozo
+export const SWORD = {map: 'bosque', ...ESPADA_BOSQUE};          // la espada en la piedra
+export const PORTAL = {map: 'bosque', ...ARBOL_DORMIDO};         // la boca del árbol dormido: entrada al calabozo
 export const BOARD = {map: 'plaza', ...QUIOSCO};                  // el quiosco de la gallina: apuestas de la carrera
 export const CASAS_DOOR = {map: 'plaza', ...PUERTA_CASAS};       // la puerta roja de las casitas: lleva a las casas (casa.html)
 export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
 export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
-export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}]; // escondite detrás del árbol rosado
+export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}]; // detrás del árbol rosado y del escondite del claro
 export const READABLE = {letrero: 1, tablon: 1};
 // Asientos: dos lugares por banca, uno por silla.
-export const ASIENTOS = {banca: 1, silla: 1};
-export const seatsOf = (x, y, k = 'banca') => (k === 'silla' ? [[x, y - 2]] : [[x - 7, y - 3], [x + 7, y - 3]]);
+export const ASIENTOS = {banca: 1, silla: 1, columpio: 1, tocon: 1};
+export const seatsOf = (x, y, k = 'banca') => (k === 'silla' ? [[x, y - 2]] : k === 'columpio' ? [[x, y - 11]] : k === 'tocon' ? [[x - 23, y - 7], [x + 24, y - 7]] : [[x - 7, y - 3], [x + 7, y - 3]]);
 
 // Rectángulos que chocan, calculados una vez por mapa.
 const blockCache = new Map();

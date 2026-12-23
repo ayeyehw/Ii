@@ -147,7 +147,7 @@ export function importWorld(room, w) {
     if (Number.isFinite(it.vence)) o.vence = it.vence;
     if (Number.isInteger(it.v) && it.v > 0 && it.v <= 5) o.v = it.v;
     if (i) o.inst = i;
-    if (o.map === 'plaza' && !alcanzable('plaza', o.x, o.y)) [o.x, o.y] = pick(MAPS.plaza.itemSpots); // quedó del plano viejo
+    if (MAPS[o.map].bloques && !alcanzable(o.map, o.x, o.y)) [o.x, o.y] = pick(MAPS[o.map].itemSpots); // quedó del plano viejo
     room.items.set(o.id, o);
   }
   for (const [tpl, n] of Object.entries(w.serials && typeof w.serials === 'object' ? w.serials : {})) if (TEMPLATES[tpl] && Number.isInteger(n) && n > (room.serials.get(tpl) || 0)) room.serials.set(tpl, n);
@@ -1898,8 +1898,8 @@ export function handle(room, connId, msg, now) {
       return done(out);
     }
     case 'atajo': {
-      // El resbalín y el hongo que salta: unen la calle de arriba con la explanada.
-      const a = p.map === 'plaza' && ATAJOS.find((q) => q.k === msg.k);
+      // El resbalín y los hongos que lanzan: la calle con la explanada, y las dos orillas del Bosque.
+      const a = ATAJOS.find((q) => q.k === msg.k && q.map === p.map);
       if (!a || Math.hypot(a.x - p.x, a.y - p.y) > 30 || slow(p, 'atajo', 500, now)) return done([]);
       Object.assign(p, {x: a.tx, y: a.ty, sit: false});
       return done([{to: 'map', map: p.map, msg: {t: 'atajo', id: p.id, k: a.k}}]);

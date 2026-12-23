@@ -1,7 +1,7 @@
 // Récords del descenso: el piso más hondo y la partida ganada más rápida de la semana.
 import test from 'node:test'; import assert from 'node:assert/strict';
+import {RECORDS_BOSQUE} from '../lib/plaza-bosque.mjs';
 import {nuevosRecords, recordsDeSemana, anotarHondo, anotarTiempo, pubRecords, importRecords, CARTEL_RECORDS, RECORDS_TOP} from '../lib/plaza-records.mjs';
-import {MAPS} from '../lib/plaza-maps.mjs';
 const DIA = Date.UTC(2026, 11, 9, 15, 30);
 
 test('récords: más hondo y más rápido; formato viejo se descarta', () => {
@@ -26,5 +26,5 @@ test('récords: la tabla parte en blanco con la semana nueva y sobrevive al guar
   assert.deepEqual(back.hondo, [{owner: 'a', name: 'Ana', piso: 6, look: {c: 3}}]);
   assert.deepEqual(back.tiempo, [{owner: 'a', name: 'Ana', ms: 120000, look: {c: 3}}]);
   assert.equal(importRecords({sem: 'x'}), null);
-  assert.ok(MAPS[CARTEL_RECORDS.map].objects.some(([k, x, y]) => k === 'letrero' && x === CARTEL_RECORDS.x && y === CARTEL_RECORDS.y));
+  assert.deepEqual([CARTEL_RECORDS.map, CARTEL_RECORDS.x, CARTEL_RECORDS.y], ['bosque', RECORDS_BOSQUE.x, RECORDS_BOSQUE.y]);
 });

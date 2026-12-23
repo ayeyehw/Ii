@@ -33,6 +33,7 @@ export class Plaza {
     [this.nubes] = this.hazNubes(256, .56, 5); [this.bruma] = this.hazNubes(256, .5, 9);
     if (r.agua) { const [c, x] = lienzo(r.agua.width, r.agua.height); x.drawImage(r.agua, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; this.moja = new Uint8Array(c.width * c.height); this.gotas = []; for (let i = 0; i < this.moja.length; i++) if (d[i * 4 + 3]) { this.moja[i] = 1; if (azar(i * .37) < .02) this.gotas.push(i); } }
   }
+  cuadroDe(k, x, y, t) { const an = this.e.anima[k]; return an ? an[1][Math.floor(t / 1000 * an[0] + (an[2] ? x * .37 + y * .11 : 0)) % an[1].length] : 0; } // en qué cuadro va algo que se mueve solo
   silueta(im) { const [c, x] = lienzo(im.width, im.height); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#34164f'; x.fillRect(0, 0, c.width, c.height); return c; }
   hazNubes(n, corte, sem) { // mancha que se repite sin costura, con borde escalonado
     const [c, x] = lienzo(n, n), d = x.createImageData(n, n), g = (i, j, m, s) => azar(((i % m) + m) % m * 31 + ((j % m) + m) % m * 57 + s), v = (px, py, m, s) => { const a = px / n * m, b = py / n * m, i = Math.floor(a), j = Math.floor(b); let u = a - i, w = b - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); return mez(mez(g(i, j, m, s), g(i + 1, j, m, s), u), mez(g(i, j + 1, m, s), g(i + 1, j + 1, m, s), u), w); };
@@ -74,7 +75,7 @@ export class Plaza {
       if (an) f = an[1][Math.floor(t * an[0] + (an[2] > 1 ? 1e3 - x / an[2] - y / an[2] * .6 : an[2] ? x * .37 + y * .11 : 0)) % an[1].length];
       else if (spr[k].f.length > 1 && this.puestos.some((p) => p[0] === k)) f = this.abiertos.has(k) ? 0 : 1;
       if (o.cuadro && k in o.cuadro) f = o.cuadro[k];
-      pon(k === 'quiosco' && o.duerme ? 'quioscoDuerme' : k, x, y, {...op, f});
+      pon(k === 'quiosco' && o.duerme ? 'quioscoDuerme' : k, x + (o.mueve?.[k] || 0), y, {...op, f});
       if (k === 'reloj') l.at(-1).hora = o.hora;
     }
     for (const [k, dx, dy, ti] of o.humos || e.humos) for (const c of json.cosas) { if (c[0] !== k || this.puestos.some((p) => p[0] === k) && !this.abiertos.has(k)) continue; for (let i = 0; i < 3; i++) { const u = (t * .42 + i / 3 + dx * .013) % 1; pon(ti, Math.round(c[1] + dx + u * 9 + Math.sin(u * 6 + i) * 2), Math.round(c[2] + dy - u * 26), {f: Math.min(5, Math.floor(u * 6)), z: c[2] + 1, s: 1, a: .9}); } }
@@ -111,7 +112,7 @@ export class Plaza {
   // el agua: devuelve lo que tiene arriba, tiembla, chispea y de noche alarga las luces
   pintaAgua(x, l, M, vx, vy, t, w, h) {
     const {xT, cT, moja, json: {w: W, h: H, luces}} = this, hay = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && moja[(Y | 0) * W + (X | 0)]; xT.globalCompositeOperation = 'source-over'; xT.globalAlpha = 1; xT.clearRect(0, 0, w, h); let algo = 0;
-    for (const q of l) { if (q.c || q.s === 1 || q.y - vy > h + 10 || q.y - vy < -90 || q.x - vx > w + 90 || q.x - vx < -90) continue; let cerca = 0; for (let j = 2; j < 44 && !cerca; j += 6) cerca = hay(q.x, q.y + j) || hay(q.x - 10, q.y + j) || hay(q.x + 10, q.y + j); if (!cerca) continue; algo = 1; const y = Math.round(q.y) - vy + 1; xT.save(); xT.translate(0, y * 2 + (q.dy || 0)); xT.scale(1, -1); this.uno(xT, q.p ? this.per : this.cosas, {...q, dy: 0}, vx, vy); xT.restore(); }
+    for (const q of l) { if (q.c || (q.fn && q.som?.c == null) || q.s === 1 || q.y - vy > h + 10 || q.y - vy < -90 || q.x - vx > w + 90 || q.x - vx < -90) continue; let cerca = 0; for (let j = 2; j < 44 && !cerca; j += 6) cerca = hay(q.x, q.y + j) || hay(q.x - 10, q.y + j) || hay(q.x + 10, q.y + j); if (!cerca) continue; algo = 1; const y = Math.round(q.y) - vy + 1; xT.save(); xT.translate(0, y * 2 + (q.dy || 0)); xT.scale(1, -1); this.uno(xT, q.p || q.fn ? this.per : this.cosas, {...q, dy: 0, p: q.p || (q.fn && q.som)}, vx, vy); xT.restore(); }
     if (algo) { xT.globalCompositeOperation = 'destination-in'; xT.drawImage(this.agua, -vx, -vy); xT.globalCompositeOperation = 'source-over'; x.globalAlpha = .3; for (let y = 0; y < h; y += 2) x.drawImage(cT, 0, y, w, 2, Math.round(Math.sin(t / 420 + (y + vy) * .55) * 1.2), y, w, 2); x.globalAlpha = 1; }
     for (let i = 0; i < this.gotas.length; i++) { const T = 2600 + azar(i) * 2600, u = ((t + azar(i + 9) * T) % T) / T; if (u > .5) continue; const p = this.gotas[(i * 7 + Math.floor((t + azar(i + 9) * T) / T) * 13) % this.gotas.length], X = p % W, Y = p / W | 0, g = Math.round(1 + 3.4 * Math.sin(u * 2 * Math.PI)); if (X < vx - 6 || X > vx + w + 6 || Y < vy || Y > vy + h) continue; for (let k = -g; k <= g; k++) if (hay(X + k, Y)) { x.fillStyle = Math.abs(k) < g - 1 ? '#e8fffa' : '#90e5e8'; x.fillRect(X + k - vx, Y - vy, 1, 1); } }
   }

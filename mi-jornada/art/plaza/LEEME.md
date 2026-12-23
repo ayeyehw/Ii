@@ -67,4 +67,5 @@ La Plaza lo tiene en `DE_LA_PLAZA` (`escena.js`); cada espacio, en `EX` de su `z
 - `lib/plaza-plano.mjs` dice por dónde se camina, las salidas, los asientos, los atajos (resbalín y hongo) y dónde aparecen las cosas. **Si mueves algo en el dibujo, muévelo también ahí**: `tests/plaza-plano.test.mjs` revisa que calcen.
 - `public/jornada/plaza/nueva/escena.js` dibuja; `plaza.js` le pasa la gente y los efectos. Todo se arma en un lienzo de 2 px por píxel del mundo y se agranda una vez, para que ande fluido en celular.
 - Los puestos parten cerrados (`abiertos` vacío) hasta que existan los vecinos rescatados.
-- Bosque, Huerto, Mercadillo y Nido siguen con su dibujo anterior dentro del juego.
+- El Bosque también está conectado: su plano es `lib/plaza-bosque.mjs` (río, puentes, piedras, isla de la espada, hongos que lanzan). En `plaza.js`, `NUEVAS` dice qué mapas usan el dibujo nuevo.
+- Huerto, Mercadillo y Nido siguen con su dibujo anterior dentro del juego.

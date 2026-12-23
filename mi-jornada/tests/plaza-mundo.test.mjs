@@ -21,10 +21,10 @@ test('sombras: aparecen en el bosque y el huerto, nunca en la plaza ni encima de
  for(const m of ss){assert.ok(SOMBRA_MAPS.includes(m.map));assert.ok(walkable(m.map,m.x,m.y));}
 });
 test('sombras: persiguen, pegan y no tocan a quien está tranquilo',()=>{
- const m=nuevaSombra('s1','bosque','sombra',200,200,0),yo={id:'p',x:260,y:200};
+ const m=nuevaSombra('s1','bosque','sombra',400,300,0),yo={id:'p',x:440,y:310};
  let golpe=null;for(let t=100;t<6000&&!golpe;t+=100)golpe=pasoSombra(m,[yo],t,100);
  assert.equal(golpe,yo,'te alcanza y te pega');
- const m2=nuevaSombra('s2','bosque','sombra',200,200,0);
+ const m2=nuevaSombra('s2','bosque','sombra',400,300,0);
  for(let t=100;t<6000;t+=100)assert.equal(pasoSombra(m2,[yo],t,100,Math.random,()=>true),null,'tranquilo: ni te mira');
 });
 test('golpear una sombra: le baja la vida, al caer suelta monedas que saltan, experiencia y cuenta para el encargo',()=>{
