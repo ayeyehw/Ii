@@ -88,6 +88,15 @@ export function takeOne(room, owner, uid) {
   return it;
 }
 
+// Saca n de un montón (o el objeto entero) como un solo objeto suelto.
+export const partir = (it, n) => ({...it, uid: newUid(), n, st: {...it.st}, hist: [...(it.hist || [])]});
+export function takeN(room, owner, uid, n) {
+  const bag = bagOf(room, owner), it = bag.get(uid), hay = it?.n || 1;
+  if (!it || it.lugar !== 'mochila' || !Number.isInteger(n) || n < 1 || n > hay) return null;
+  if (n < hay) { it.n = hay - n; dirty(room, uid); return partir(it, n); }
+  bag.delete(uid); gone(room, uid); return it;
+}
+
 const slotOk = (t, key) => t.slot === 'anillo' ? ['anillo', 'anillo1', 'anillo2'].includes(key) : t.slot === 'arma' ? key === 'arma' || key === 'arma2' : key === t.slot;
 const at = (bag, key) => { for (const it of bag.values()) if (it.lugar === 'equipo:' + key) return it; return null; };
 

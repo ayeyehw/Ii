@@ -5,7 +5,7 @@
 // - mantener apretado el portal lo carga y bajan (solo o el anfitrión con todos).
 // - el letrero de abajo a la izquierda vuelve a la plaza (y te saca del grupo).
 // Todo se pinta en un lienzo chico (píxeles del mundo) y se agranda entero; los textos van encima en nítido.
-import {G, drawChar, drawFrame, pixelText, FONT, CELL} from './plaza-gfx.js?v=27';
+import {G, drawChar, drawFrame, pixelText, FONT, CELL} from './plaza-gfx.js?v=28';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const MANTENER = 750; // ms apretando el portal para bajar

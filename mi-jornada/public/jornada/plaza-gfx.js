@@ -137,6 +137,7 @@ export const ICONS = {
   pantalla: ['kkk.kkk', 'kw...wk', 'k.....k', '.......', 'k.....k', 'kw...wk', 'kkk.kkk'],
   corona: ['k...k...k', 'kk.kyk.kk', 'kykyyykyk', 'kyyyryyyk', 'kyyyyyyyk', 'kYYYYYYYk', 'kkkkkkkkk'],
   bombita: ['.....kk', '....k.y', '..kkk..', '.kddDk.', 'kdwdDDk', 'kddDDDk', 'kdDDDDk', '.kDDDk.', '..kkk..'],
+  moneda: ['..kkkkk..', '.kyyyyyk.', 'kyWyyyyYk', 'kyyYYyyYk', 'kyyYYyyYk', 'kyyYYyyYk', 'kyyyyyyYk', '.kYYYYYk.', '..kkkkk..'],
   gota: ['...k...', '..kbk..', '..kbk..', '.kbbbk.', 'kbWbbBk', 'kbWbbBk', 'kbbbbBk', '.kbBBk.', '..kkk..'],
   estrellita: ['...k...', '..kyk..', 'kkkyykk', 'kyyyyyk', '.kyyyk.', 'kyk.kyk', 'kk...kk'],
   hoja: ['....kk.', '..kkgk.', '.kgggk.', 'kgggGk.', 'kggGk..', 'kgGk...', '.kk....', 'k......'],

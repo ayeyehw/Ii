@@ -219,7 +219,7 @@ export const ENCARGOS = {
   deseo: {txt: () => 'Pide un deseo en la fuente', n: [1, 1]},
 };
 export const PREMIO_ENCARGO = {monedas: 40, xp: 40};
-const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const semilla = (seed) => { let a = seed >>> 0; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
 // Los encargos del día de una persona (siempre los mismos ese día; distintos entre personas).
 export function encargosDelDia(owner, dia) {
