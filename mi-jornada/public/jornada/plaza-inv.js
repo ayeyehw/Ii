@@ -1,7 +1,7 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=26';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=27';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
@@ -70,7 +70,7 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=13'), fetch('./plaza/objetos.json?v=13').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=14'), fetch('./plaza/objetos.json?v=14').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
   [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=3'), fetch('./casa/iconos.json?v=3').then((r) => r.json()).catch(() => ({}))]);
 }

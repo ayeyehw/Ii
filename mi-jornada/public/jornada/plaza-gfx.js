@@ -5,7 +5,7 @@ export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, ite
 const SUELO_V = {fragua: 7}; // suelos que cambiaron después (para que no se quede el viejo guardado)
 export async function loadArt(maps) {
   const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
-  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=13'), fetch('./plaza/objetos.json?v=13').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
+  [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=14'), fetch('./plaza/objetos.json?v=14').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=${SUELO_V[m] || 6}`); }));
 }
 export const frame = (key) => G.A?.frames[key];
@@ -137,6 +137,7 @@ export const ICONS = {
   pantalla: ['kkk.kkk', 'kw...wk', 'k.....k', '.......', 'k.....k', 'kw...wk', 'kkk.kkk'],
   corona: ['k...k...k', 'kk.kyk.kk', 'kykyyykyk', 'kyyyryyyk', 'kyyyyyyyk', 'kYYYYYYYk', 'kkkkkkkkk'],
   bombita: ['.....kk', '....k.y', '..kkk..', '.kddDk.', 'kdwdDDk', 'kddDDDk', 'kdDDDDk', '.kDDDk.', '..kkk..'],
+  gota: ['...k...', '..kbk..', '..kbk..', '.kbbbk.', 'kbWbbBk', 'kbWbbBk', 'kbbbbBk', '.kbBBk.', '..kkk..'],
   estrellita: ['...k...', '..kyk..', 'kkkyykk', 'kyyyyyk', '.kyyyk.', 'kyk.kyk', 'kk...kk'],
   hoja: ['....kk.', '..kkgk.', '.kgggk.', 'kgggGk.', 'kggGk..', 'kgGk...', '.kk....', 'k......'],
   rodar: ['..kkkk..', '.kwwwwk.', 'kwk..kwk', 'kwk...kk', 'kwk.....', 'kwwk..k.', '.kwwkkwk', '..kkwwk.', '....kk..'],

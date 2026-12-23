@@ -105,6 +105,11 @@ pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 
 
 // ── Materiales ──
 pila('trigo', 'Trigo', 'material', 'cultivos', 1, 'trigo');
+// lo que se cosecha en la parcela propia (lib/plaza-parcela.mjs, íconos en art/objetos/cultivos.py)
+pila('zanahoria', 'Zanahoria', 'consumible', 'cultivos', 1, 'cu_zanahoria', {uso: 'rapido', precio: 2, txt: 'Corres más rápido. Nadie sabe si es por la vitamina o por el miedo al topo.'});
+pila('tomate', 'Tomate', 'consumible', 'cultivos', 1, 'cu_tomate', {uso: 'curar', cura: 2, precio: 2, txt: 'Cura dos corazones. Todavía está tibio de sol.'});
+pila('repollo', 'Repollo morado', 'consumible', 'cultivos', 1, 'cu_repollo', {uso: 'curar', cura: 4, precio: 3, txt: 'Cura cuatro corazones. No lo mires mucho: tiene cara de pensar.'});
+pila('choclo', 'Choclo', 'consumible', 'cultivos', 2, 'cu_choclo', {uso: 'gigante', precio: 4, txt: 'Te hace enorme un rato. El invernadero queda muy cerca de los cultivos.'});
 pila('madera', 'Madera', 'material', 'naturaleza', 1, 'madera');
 pila('mineral', 'Hierro', 'material', 'naturaleza', 1, 'mineral', {precio: 2, txt: 'Pesado y terco. Sale en la Bruma y en las Ruinas.'});
 pila('cobre', 'Cobre', 'material', 'naturaleza', 1, 'cobre', {precio: 2, txt: 'Liviano y tibio. Sale en la Pradera.'});

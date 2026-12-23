@@ -207,7 +207,7 @@ def espantapajaros(f, noche=False):  # cuida el campo con el arma de cada quien;
     else: L.pon(M.r(3.3, 1, 1.9) < 1, 'nogal', 26, tono=0); L.pon(M.linea([(-4.9, -.6), (-1.7, 2.6)], 1.1) | M.linea([(-1.7, -.6), (-4.9, 2.6)], 1.1), 'nogal', 26, tono=0)
     L.pon(M.linea([(-4, 5.2), (4, 4.8)], .9), 'nogal', 26, tono=0); [L.pon(M.linea([(k, 4), (k, 6.4)], .8), 'nogal', 26, tono=0) for k in (-2.6, .2, 2.8)]
     M = L.en(0, -51, -9 + b * 3); L.pon(M.r(0, 0, 16, 4.2) < 1, 'nogal', 27, dt=.12); H = suave([(0, 1), (-1, -9), (4, -17), (10, -17)], 6); dd, s = lejos(M.x, M.y, H); L.pon((dd < 7.6 - s * .28) & (M.y < 1.4), 'nogal', 29 + np.clip(7.6 - s * .28 - dd, 0, 9), dt=.1); L.pon((dd < 7.8 - s * .28) & (np.abs(M.y + 3.4 - .03 * M.x ** 2) < 1.7), 'cobre', 36, dt=.05)
-    M = L.en(24, -35, 14); L.pon(M.poli((-2.6, -4), (2.6, -4), (2.6, -28), (0, -33), (-2.6, -28)), 'hierro', 20, tono=np.where(M.x < -.3, 4, np.where(M.x < .6, 2, 3))); L.pon(M.caja(-6, -5, 6, -2.4, 1), 'paja', 22); L.pon(M.caja(-1.4, -2.4, 1.4, 5), 'brasa', 21, tono=2); L.pon(M.r(0, 6, 2) < 1, 'paja', 22, tono=3); return L
+    return L  # la mano derecha queda vacía: ahí va el arma que le presta cada quien (huerto-parcela.mjs)
 def trigo(v, f, lejos=False):  # mata de trigo que se mece; la ola la hace la escena con la posición, y la espiga que se dobla recibe la luz
     L = Lienzo(42, 40, 21, 35); x, y = L.x, L.y; rng = np.random.default_rng(40 + v); L.suave = True; P = sorted([(rng.uniform(-13, 13), rng.uniform(-5, 0), rng.uniform(16, 20) if lejos else rng.uniform(18, 25)) for _ in range(15 if lejos else 17)], key=lambda t: t[1])
     for i, (X, Y, h) in enumerate(P):
@@ -263,8 +263,10 @@ def planta(k, m):  # k: 0 tomate, 1 repollo morado, 2 zanahoria, 3 choclo; m: ma
         r = 7.6 if m else 5; [petalo(L, 0, -1, g, r * 1.24, r * .46, 'lila', 2 + i, 1 + (i % 2)) for i, g in enumerate((-86, 86, -56, 56))]; d = L.r(0, -r * .72, r * .8, r * .72); L.pon(d < 1, 'lila', 8 + 4 * np.sqrt(np.clip(1 - d * d, 0, 1)), dt=.06)
         [L.pon((d < 1) & L.linea(p, .9), 'lila', 12, tono=4) for p in ([(-r * .1, -r * .1), (-r * .3, -r * 1.2)], [(r * .1, -r * .4), (r * .5, -r * 1.)], [(-r * .2, -r * .6), (-r * .66, -r * .9)])]
     elif k == 2:
-        for i, g in enumerate((-46, 44, -22, 24, 0)): l = (13 if m else 8) * (1 - .1 * (i % 2)); M = L.en(0, -2, g); u = np.clip(-M.y / l, 0, 1); L.pon((np.abs(M.x) < .7 + 1.7 * u * (np.abs(M.y % 3 - 1.5) < 1)) & (M.y < 0) & (M.y > -l), 'hoja', 2 + i, tono=np.where(M.x < 0, 3, 2) + (i == 4))
-        if m: d = L.r(0, 0, 3.6, 3); L.pon((d < 1) & (y < 1), 'cobre', 9, tono=np.where(x < -1, 4, np.where(x < 1.6, 3, 2)))
+        for i, g in enumerate((-50, 48, -18, 20)):  # plumas finas y separadas, con hojitas a los lados
+            l = (15 if m else 10) - 3 * (i < 2); M = L.en(0, -2, g); L.pon((np.abs(M.x) < .6) & (M.y < 0) & (M.y > -l), 'hoja', 2 + i, tono=2)
+            for n, b in enumerate(range(3, l, 3)): [L.pon(M.linea([(0, -b), (e * (2.6 - n * .3), -b - 2)], 1.1), 'hoja', 3 + i, tono=4 if M.x[0, 0] < 0 and e < 0 or i > 1 else 3) for e in (-1, 1)]
+        if m: d = L.r(0, .4, 4.2, 4); L.pon((d < 1) & (y < 2), 'cobre', 9, tono=np.where(x < -1.4, 4, np.where(x < 1.8, 3, 2))); L.pon((d < 1) & (y > 0) & (y < 1.2) & (x < 0), 'cobre', 9, tono=2)
     else:
         h = 25 if m else 15; L.pon(L.linea([(0, 0), (.6, -h)], 2), 'hoja', 1, tono=2)
         for i, (b, s) in enumerate(((-4, -1), (-7, 1), (-11, -1), (-15, 1), (-18, -1))):
