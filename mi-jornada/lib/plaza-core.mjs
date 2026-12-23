@@ -2,7 +2,8 @@
 // El chat nunca se guarda: solo se reparte a quienes están en el mismo mapa.
 // Cada salida es {to, map?, conn?, msg}: 'self' (quien mandó), 'conn' (otra conexión), 'map', 'mapOthers' o 'all'.
 // El perfil de cada persona (mochila, monedas, personajes, look) lo guarda el Durable Object cuando sale un mensaje 'me'.
-import {MAPS, MAP_IDS, MAP_W, MAP_H, FOUNTAIN, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, alcanzable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {MAPS, MAP_IDS, mapW, mapH, enFuente, ASIENTOS, SWORD, BOARD, EGG_SIGN, EGG_AREA, SECRETS, walkable, alcanzable, exitAt, seatsOf} from './plaza-maps.mjs';
+import {ATAJOS} from './plaza-plano.mjs';
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
 import {rollItem, bagOf, canAdd, addItem, takeOne, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
@@ -146,6 +147,7 @@ export function importWorld(room, w) {
     if (Number.isFinite(it.vence)) o.vence = it.vence;
     if (Number.isInteger(it.v) && it.v > 0 && it.v <= 5) o.v = it.v;
     if (i) o.inst = i;
+    if (o.map === 'plaza' && !alcanzable('plaza', o.x, o.y)) [o.x, o.y] = pick(MAPS.plaza.itemSpots); // quedó del plano viejo
     room.items.set(o.id, o);
   }
   for (const [tpl, n] of Object.entries(w.serials && typeof w.serials === 'object' ? w.serials : {})) if (TEMPLATES[tpl] && Number.isInteger(n) && n > (room.serials.get(tpl) || 0)) room.serials.set(tpl, n);
@@ -1032,7 +1034,7 @@ function evStart(room, p, now) {
   return [{to: 'all', msg: {t: 'ev', ...evPub(room, now)}}];
 }
 const plazaSpot = () => {
-  for (let i = 0; i < 40; i++) { const x = 30 + Math.random() * (MAP_W - 60), y = 40 + Math.random() * (MAP_H - 70); if (walkable('plaza', x, y)) return [Math.round(x), Math.round(y)]; }
+  for (let i = 0; i < 40; i++) { const x = 30 + Math.random() * (mapW('plaza') - 60), y = 40 + Math.random() * (mapH('plaza') - 70); if (alcanzable('plaza', x, y)) return [Math.round(x), Math.round(y)]; }
   return MAPS.plaza.spawn;
 };
 function evStep(room, now) {
@@ -1876,24 +1878,31 @@ export function handle(room, connId, msg, now) {
     case 'sit': {
       // Sentarse en una banca: objeto por número dentro del mapa.
       const o = MAPS[p.map].objects[msg.o];
-      if (!o || o[0] !== 'banca' || Math.hypot(o[1] - p.x, o[2] - p.y) > SIT_RANGE) return done([]);
-      const seats = seatsOf(o[1], o[2]), taken = (s) => inMap(room, p.map).some((q) => q !== p && q.sit && q.x === s[0] && q.y === s[1]);
+      if (!o || !ASIENTOS[o[0]] || Math.hypot(o[1] - p.x, o[2] - p.y) > SIT_RANGE) return done([]);
+      const seats = seatsOf(o[1], o[2], o[0]), taken = (s) => inMap(room, p.map).some((q) => q !== p && q.sit && q.x === s[0] && q.y === s[1]);
       const seat = seats.filter((s) => !taken(s)).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y))[0];
       if (!seat) return done([]);
       [p.x, p.y] = seat; p.sit = true;
       const out = [{to: 'map', map: p.map, msg: {t: 'sit', id: p.id, x: p.x, y: p.y}}];
-      // Secreto: sentarse en las cuatro bancas de la plaza el mismo día.
+      // Secreto: sentarse en los cuatro asientos de la plaza (dos bancas y las dos sillas del café) el mismo día.
       if (p.map === 'plaza') {
         const day = today(now);
         if (f.bench.day !== day) f.bench = {day, set: [], done: false};
         if (!f.bench.set.includes(msg.o)) f.bench.set.push(msg.o);
-        const all = MAPS.plaza.objects.map((x, i) => (x[0] === 'banca' ? i : -1)).filter((i) => i >= 0);
+        const all = MAPS.plaza.objects.map((x, i) => (ASIENTOS[x[0]] ? i : -1)).filter((i) => i >= 0);
         if (!f.bench.done && all.every((i) => f.bench.set.includes(i))) {
           f.bench.done = true; f.coins += 20;
           out.push({to: 'self', msg: {t: 'secret', k: 'bancas', coins: 20}}, meMsg(room, p));
         }
       }
       return done(out);
+    }
+    case 'atajo': {
+      // El resbalín y el hongo que salta: unen la calle de arriba con la explanada.
+      const a = p.map === 'plaza' && ATAJOS.find((q) => q.k === msg.k);
+      if (!a || Math.hypot(a.x - p.x, a.y - p.y) > 30 || slow(p, 'atajo', 500, now)) return done([]);
+      Object.assign(p, {x: a.tx, y: a.ty, sit: false});
+      return done([{to: 'map', map: p.map, msg: {t: 'atajo', id: p.id, k: a.k}}]);
     }
     case 'pull': {
       // La espada en la piedra: hacen falta 8 tirones (de quien sea) seguidos.
@@ -1914,7 +1923,7 @@ export function handle(room, connId, msg, now) {
     case 'huevos': return done(slow(p, 'huevos', 1000, now) ? [] : eggStart(room, p, now));
     case 'ev': return done([]); // latido durante la lluvia: hace avanzar las bombas aunque nadie se mueva
     case 'lluvia': {
-      if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'lluvia', 1200, now)) return done([]);
+      if (!enFuente(p) || slow(p, 'lluvia', 1200, now)) return done([]);
       if (room.ev) return done([{to: 'self', msg: {t: 'wish', error: '¡Ya hay una lluvia de bombas!'}}]);
       if (now < (room.evReady || 0)) return done([{to: 'self', msg: {t: 'wish', error: `La fuente está descansando. Prueba en ${Math.ceil((room.evReady - now) / 1000)} s.`}}]);
       if (f.coins < EV_COST) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
@@ -1923,7 +1932,7 @@ export function handle(room, connId, msg, now) {
     }
     case 'wish': {
       // La fuente de los deseos: 50 monedas por un personaje al azar, o 10 deseos por 450 con un raro o mejor asegurado.
-      if (p.map !== FOUNTAIN.map || Math.hypot(FOUNTAIN.x - p.x, FOUNTAIN.y - p.y) > 48 || slow(p, 'wish', 1200, now)) return done([]);
+      if (!enFuente(p) || slow(p, 'wish', 1200, now)) return done([]);
       const diez = msg.n === 10, costo = diez ? WISH10_COST : WISH_COST;
       if (f.coins < costo) return done([{to: 'self', msg: {t: 'wish', error: 'Te faltan monedas.'}}]);
       f.coins -= costo;

@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 11, 15, 15, 0, 0);
 function entrar(now = T0, owner = 'o1', conn = 'c1') {
   const room = core.createRoom();
   core.join(room, conn, {owner, name: 'Ana', look: {c: 0}}, now, null);
-  const p = room.players.get(conn); p.x = 150; p.y = 6;
+  const p = room.players.get(conn); p.x = 172; p.y = 148;
   core.handle(room, conn, {t: 'warp'}, now); // a la Fragua del Portón
   p.x = 320; p.y = 143; core.handle(room, conn, {t: 'warp'}, now); // y por su torii, a las Tierras
   return {room, p};
@@ -45,7 +45,7 @@ test('un cofre escondido se abre de cerca, da monedas y experiencia, y no otra v
 test('lo abierto es de cada persona: otro jugador encuentra el cofre lleno', () => {
   const {room, p} = entrar(); const c = COFRES_ESCONDIDOS[3];
   core.join(room, 'c2', {owner: 'o2', name: 'Beto', look: {c: 0}}, T0, null);
-  const q = room.players.get('c2'); q.x = 150; q.y = 6; core.handle(room, 'c2', {t: 'warp'}, T0); q.x = 320; q.y = 143; core.handle(room, 'c2', {t: 'warp'}, T0);
+  const q = room.players.get('c2'); q.x = 172; q.y = 148; core.handle(room, 'c2', {t: 'warp'}, T0); q.x = 320; q.y = 143; core.handle(room, 'c2', {t: 'warp'}, T0);
   p.x = q.x = c.x; p.y = q.y = c.y + 10;
   assert.ok(monedas(abrir(room, 3, T0)) > 0);
   assert.ok(monedas(abrir(room, 3, T0, 'c2')) > 0);

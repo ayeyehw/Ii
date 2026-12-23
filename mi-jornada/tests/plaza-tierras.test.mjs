@@ -18,7 +18,7 @@ function entrar(now = T0) {
 }
 // De La Plaza se sale a la Fragua del Portón, y su torii lleva a las Tierras.
 function aTierras(room, id, now = T0) {
-  const p = room.players.get(id); p.x = 150; p.y = 6;
+  const p = room.players.get(id); p.x = 172; p.y = 148;
   const r = core.handle(room, id, {t: 'warp'}, now);
   if (p.map !== 'fragua') return r;
   p.x = 320; p.y = 143;

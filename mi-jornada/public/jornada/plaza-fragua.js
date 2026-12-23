@@ -2,7 +2,7 @@
 // los espíritus que nadan en él) y la pesca, que se juega como en Fisch: lanzar (mantener y soltar), agitar (tocar los
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
 // La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
-import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=5';
+import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=6';
 import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS, largoDe} from './plaza-pesca.mjs?v=7';
 
 let dep = null; // {S, send, Audio, sonar, toast, meP, aPantalla, dpr}

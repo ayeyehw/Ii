@@ -62,7 +62,7 @@ export const MAPA_FRAGUA = {
   sand: [], objects: [], itemSpots: [[300, 300], [396, 268], [120, 330], [244, 304], [380, 356]],
   spawn: [320, 350],
   exits: [
-    {x: 296, y: 372, w: 48, h: 12, to: 'plaza', tx: 150, ty: 36, label: 'La Plaza'},
+    {x: 296, y: 372, w: 48, h: 12, to: 'plaza', tx: 172, ty: 176, label: 'La Plaza'},
     {x: 300, y: 136, w: 40, h: 14, to: 'tierras', tx: 1600, ty: 2300, label: 'Tierras Calladas'},
   ],
   terreno: pisableFragua,

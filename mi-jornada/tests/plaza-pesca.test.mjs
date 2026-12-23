@@ -10,7 +10,7 @@ const NOCHE = Date.UTC(2026, 11, 16, 2, 0, 0); // 23:00 en Chile
 
 test('la Fragua del Portón: de la plaza se llega, el torii lleva a las Tierras y el portón de las Tierras vuelve aquí', () => {
   const m = MAPS.fragua;
-  assert.equal(MAPS.plaza.exits.find((e) => e.x === 132).to, 'fragua');
+  assert.ok(MAPS.plaza.exits.some((e) => e.to === 'fragua'));
   assert.deepEqual(m.exits.map((e) => e.to).sort(), ['plaza', 'tierras']);
   assert.equal(MAPS.tierras.exits[0].to, 'fragua');
   assert.ok(walkable('fragua', ...MAPS.tierras.exits[0].tx === undefined ? m.spawn : [MAPS.tierras.exits[0].tx, MAPS.tierras.exits[0].ty]));
@@ -98,7 +98,7 @@ test('el perfil se limpia: nada inventado en el álbum ni cañas que no existen'
 function alMuelle(now = T0) {
   const room = core.createRoom();
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
-  const p = room.players.get('c1'); p.x = 150; p.y = 6;
+  const p = room.players.get('c1'); p.x = 172; p.y = 148;
   core.handle(room, 'c1', {t: 'warp'}, now);
   assert.equal(p.map, 'fragua');
   p.x = MUELLE.x; p.y = MUELLE.y;

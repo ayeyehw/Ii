@@ -113,11 +113,11 @@ export function nido(ctx) { NIDO ||= hazNido(); ctx.drawImage(NIDO, JEFE.x - 62,
 // ---------- el globito de la plaza ----------
 export function aviso(ctx, t) {
   if (!listo(POLLO)) return;
-  const x = 428, y = 96 - (Math.sin(t / 260) > 0 ? 1 : 0), w = 42, h = 36, f = Math.floor(t / 150) % 6;
+  const x = 640, y = 108 - (Math.sin(t / 260) > 0 ? 1 : 0), w = 42, h = 36, f = Math.floor(t / 150) % 6;
   ctx.fillStyle = '#181124'; ctx.fillRect(x + 1, y - 1, w - 2, h + 2); ctx.fillRect(x - 1, y + 1, w + 2, h - 2); ctx.fillRect(x, y, w, h); ctx.fillRect(x + w - 10, y + h, 7, 3); ctx.fillRect(x + w - 6, y + h + 3, 3, 1);
   ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2); ctx.fillStyle = '#fff6e0'; ctx.fillRect(x + 1, y + 1, w - 2, h - 5); ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x + w - 9, y + h - 1, 5, 3);
   ctx.drawImage(POLLO, f * C.w + C.x - 13, C.h + CARA, 38, 32, x + 2, y + 2, 38, 32);
   if (Math.floor(t / 400) % 2) return; // flechita hacia el bosque
-  ctx.fillStyle = '#e0464f'; const ax = 458, ay = 150; ctx.fillRect(ax, ay - 1, 5, 3); ctx.fillRect(ax + 5, ay - 3, 1, 7); ctx.fillRect(ax + 6, ay - 2, 1, 5); ctx.fillRect(ax + 7, ay - 1, 1, 3); ctx.fillRect(ax + 8, ay, 1, 1);
+  ctx.fillStyle = '#e0464f'; const ax = 694, ay = 175; ctx.fillRect(ax, ay - 1, 5, 3); ctx.fillRect(ax + 5, ay - 3, 1, 7); ctx.fillRect(ax + 6, ay - 2, 1, 5); ctx.fillRect(ax + 7, ay - 1, 1, 3); ctx.fillRect(ax + 8, ay, 1, 1);
 }
 const CARA = 25; // desde qué fila del cuadro se recorta la cabeza

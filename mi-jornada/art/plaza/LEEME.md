@@ -61,3 +61,10 @@ La Plaza lo tiene en `DE_LA_PLAZA` (`escena.js`); cada espacio, en `EX` de su `z
 - Salidas: Huerto por la pérgola (42, 199), Bosque por los árboles (678, 200), Mercadillo por el arco (360, 584).
 - Puertas: Fragua (172, 150), casitas (346, 157), café (576, 150). Resbalín (24, 256) para bajar y hongo (694, 254) para subir.
 - El quiosco gallina (668, 511) reemplaza al tablón de apuestas; la carrera corre en la pista de verdad.
+
+## La Plaza ya está conectada al juego
+
+- `lib/plaza-plano.mjs` dice por dónde se camina, las salidas, los asientos, los atajos (resbalín y hongo) y dónde aparecen las cosas. **Si mueves algo en el dibujo, muévelo también ahí**: `tests/plaza-plano.test.mjs` revisa que calcen.
+- `public/jornada/plaza/nueva/escena.js` dibuja; `plaza.js` le pasa la gente y los efectos. Todo se arma en un lienzo de 2 px por píxel del mundo y se agranda una vez, para que ande fluido en celular.
+- Los puestos parten cerrados (`abiertos` vacío) hasta que existan los vecinos rescatados.
+- Bosque, Huerto, Mercadillo y Nido siguen con su dibujo anterior dentro del juego.

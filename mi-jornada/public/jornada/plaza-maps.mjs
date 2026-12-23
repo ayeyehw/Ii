@@ -4,6 +4,7 @@
 import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 import {SPRITES_TALLER} from './plaza-remache.mjs';
+import {MAPA_PLAZA, FUENTE_PLAZA, QUIOSCO, PUERTA_CASAS, ESCONDITE, SPRITES_PLAZA} from './plaza-plano.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
 const LADO = 13; // ni el cuerpo a los bordes de los costados (salvo en una salida)
@@ -31,6 +32,7 @@ export const SPRITES = {
   // adornos chicos de prototipo de las Tierras, con arte de CrossCode (los dibuja plaza-flora.js)
   spBrote: [22, 61, 0, 0], spBambu1: [19, 50, 0, 0], spBambu2: [16, 45, 0, 0],
   spMataMorada: [24, 29, 0, 0], spRoca1: [29, 29, 20, 8], spFlorChica: [23, 24, 0, 0], spFlor: [47, 23, 0, 0], spRoca2: [31, 22, 20, 7],
+  ...SPRITES_PLAZA, // las bancas y sillas de la Plaza (las dibuja plaza/nueva/escena.js)
   ...SPRITES_TALLER, // el taller de Remache (lo dibuja plaza-remache.js)
 };
 
@@ -41,36 +43,12 @@ const border = (keys, y, xs) => xs.map((x, i) => [keys[i % keys.length], x, y]);
 const column = (keys, x, ys) => ys.map((y, i) => [keys[i % keys.length], x, y]);
 
 export const MAPS = {
-  plaza: {
-    name: 'Plaza', grass: 'claro',
-    sand: [[0, 136, 480, 48], [146, 56, 188, 212], [274, 0, 36, 70], [214, 260, 52, 60], [132, 0, 36, 70]],
-    spawn: [240, 224],
-    exits: [
-      {x: 132, y: 0, w: 36, h: 22, to: 'fragua', tx: 320, ty: 352, label: 'Fragua del Portón'}, // la fragua de Bruni; su torii lleva a las Tierras
-      {x: 0, y: 136, w: 10, h: 48, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
-      {x: 470, y: 136, w: 10, h: 48, to: 'bosque', tx: 28, ty: 160, label: 'Bosque'},
-      {x: 214, y: 304, w: 52, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
-    ],
-    objects: [
-      ['fuente', 240, 182],
-      ['tablon', 240, 80],
-      ['banca', 186, 112], ['banca', 294, 112], ['banca', 186, 248], ['banca', 294, 248],
-      ['farol', 162, 96], ['farol', 318, 96], ['farol', 162, 236], ['farol', 318, 236],
-      ['maceta', 150, 128], ['maceta', 330, 128], ['macetaRosa', 150, 200], ['macetaRosa', 330, 200],
-      ...border(['arbol', 'rosaAncho', 'arbolClaro', 'arbolAncho', 'rosa', 'arbolClaroAncho'], 44, [18, 56, 96, 384, 424, 462]),
-      ...border(['arbolAncho', 'rosa', 'arbolClaro', 'rosaAncho', 'arbol', 'arbolClaroAncho'], 318, [22, 62, 104, 376, 418, 460]),
-      ...column(['arbolAlto', 'rosaAlto'], 14, [92, 128, 230, 270]),
-      ...column(['rosaAlto', 'arbolAlto'], 466, [92, 128, 230, 270]),
-      ['rosaGrande', 100, 120], ['arbolGrande', 380, 260], ['arbolClaro', 112, 268], ['rosa', 372, 112],
-      ['flores', 60, 200], ['floresRosa', 410, 190], ['pasto', 120, 220], ['pasto', 360, 76], ['flores', 70, 100], ['floresRosa', 120, 300],
-    ],
-    itemSpots: [[70, 210], [110, 96], [400, 210], [380, 80], [60, 300], [430, 290], [210, 290], [270, 300], [120, 180], [360, 150]],
-  },
+  plaza: MAPA_PLAZA,
   bosque: {
     name: 'Bosque', grass: 'oscuro',
     sand: [[0, 136, 210, 48], [190, 96, 200, 150], [388, 140, 92, 36]],
     spawn: [40, 160],
-    exits: [{x: 0, y: 136, w: 10, h: 48, to: 'plaza', tx: 452, ty: 160, label: 'Plaza'}, {x: 470, y: 140, w: 10, h: 36, to: 'nido', tx: 28, ty: 160, label: 'Nido'}],
+    exits: [{x: 0, y: 136, w: 10, h: 48, to: 'plaza', tx: 688, ty: 178, label: 'Plaza'}, {x: 470, y: 140, w: 10, h: 36, to: 'nido', tx: 28, ty: 160, label: 'Nido'}],
     objects: [
       ...border(['arbolGrande', 'arbolGrande2', 'rosaGrande', 'arbolGrande'], 78, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
       ...border(['arbolGrande2', 'arbolGrande', 'arbolGrande2', 'rosaGrande'], 320, [26, 76, 126, 176, 226, 276, 326, 376, 426, 466]),
@@ -106,7 +84,7 @@ export const MAPS = {
     name: 'Huerto', grass: 'claro',
     sand: [[270, 136, 210, 48], [110, 70, 190, 196]],
     spawn: [440, 160],
-    exits: [{x: 470, y: 136, w: 10, h: 48, to: 'plaza', tx: 28, ty: 160, label: 'Plaza'}],
+    exits: [{x: 470, y: 136, w: 10, h: 48, to: 'plaza', tx: 32, ty: 178, label: 'Plaza'}],
     objects: [
       // huerta cercada (con entrada abajo)
       ['cerca', 145, 104], ['cerca', 175, 104], ['cerca', 205, 104], ['cerca', 235, 104], ['cerca', 265, 104],
@@ -128,7 +106,7 @@ export const MAPS = {
     name: 'Mercadillo', grass: 'claro',
     sand: [[214, 0, 52, 90], [70, 80, 340, 186]],
     spawn: [240, 40],
-    exits: [{x: 214, y: 0, w: 52, h: 22, to: 'plaza', tx: 240, ty: 296, label: 'Plaza'}],
+    exits: [{x: 214, y: 0, w: 52, h: 22, to: 'plaza', tx: 360, ty: 548, label: 'Plaza'}],
     objects: [
       ['arbol', 20, 44], ['rosaAncho', 60, 44], ['arbolClaro', 104, 44], ['arbolAncho', 150, 44], ['rosa', 190, 44],
       ['rosa', 290, 44], ['arbolAncho', 330, 44], ['arbolClaro', 376, 44], ['rosaAncho', 420, 44], ['arbol', 462, 44],
@@ -155,25 +133,27 @@ export const MAP_IDS = Object.keys(MAPS);
 export const mapW = (id) => MAPS[id]?.w || MAP_W, mapH = (id) => MAPS[id]?.h || MAP_H;
 
 // Cosas con las que se puede interactuar.
-export const FOUNTAIN = {map: 'plaza', x: 240, y: 182};          // la fuente de los deseos (gacha)
+export const FOUNTAIN = {map: 'plaza', ...FUENTE_PLAZA};          // la fuente de los deseos (gacha)
+export const enFuente = (p) => p.map === 'plaza' && Math.hypot(p.x - FOUNTAIN.x, (p.y - FOUNTAIN.cy) / 0.6) < 100; // al lado de la fuente, por cualquier lado
 export const SWORD = {map: 'bosque', x: 438, y: 110};            // la espada en la piedra
 export const PORTAL = {map: 'bosque', x: 352, y: 122};           // portal del bosque: entrada al calabozo
-export const BOARD = {map: 'plaza', x: 240, y: 80};              // tablón: apuestas de la carrera de gallinas
-export const CASAS_DOOR = {map: 'plaza', x: 274, y: 0, w: 36, h: 22}; // camino de arriba de la plaza: lleva a las casas (casa.html)
+export const BOARD = {map: 'plaza', ...QUIOSCO};                  // el quiosco de la gallina: apuestas de la carrera
+export const CASAS_DOOR = {map: 'plaza', ...PUERTA_CASAS};       // la puerta roja de las casitas: lleva a las casas (casa.html)
 export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
 export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
 export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
-export const SECRETS = [{id: 'arbol', map: 'plaza', x: 100, y: 100, r: 10}]; // escondite detrás del árbol rosado
+export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}]; // escondite detrás del árbol rosado
 export const READABLE = {letrero: 1, tablon: 1};
-// Asientos de una banca (dos lugares por banca).
-export const seatsOf = (x, y) => [[x - 7, y - 3], [x + 7, y - 3]];
+// Asientos: dos lugares por banca, uno por silla.
+export const ASIENTOS = {banca: 1, silla: 1};
+export const seatsOf = (x, y, k = 'banca') => (k === 'silla' ? [[x, y - 2]] : [[x - 7, y - 3], [x + 7, y - 3]]);
 
 // Rectángulos que chocan, calculados una vez por mapa.
 const blockCache = new Map();
 export function blocks(mapId) {
   let b = blockCache.get(mapId);
   if (b) return b;
-  b = [];
+  b = [...(MAPS[mapId].bloques || [])];
   for (const [key, x, y] of MAPS[mapId].objects) {
     const [, , fw, fh] = SPRITES[key];
     if (fw && fh) b.push([x - fw / 2, y - fh, fw, fh]);

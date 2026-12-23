@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL,today} from '../lib/plaza-core.mjs';
-import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
+import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,ASIENTOS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
 import {BAG_SIZE,rollItem,addItem,bagOf} from '../lib/plaza-items.mjs';
 const B=(r,o)=>[...(r.ledger.get(o)?.values()||[])];
@@ -39,8 +39,8 @@ test('puerta de las casas: se llega desde el inicio y no cae en otra salida',()=
  for(const [x,y] of p)assert.ok(walkable(d.map,x,y),'el camino se puede pisar');
 });
 test('colisiones: no se camina dentro de la fuente ni fuera del mapa',()=>{
- assert.equal(walkable('plaza',240,170),false);assert.equal(walkable('plaza',-5,100),false);
- const p=findPath('plaza',240,224,240,110);assert.ok(p);for(const [x,y] of p)assert.ok(walkable('plaza',x,y));
+ assert.equal(walkable('plaza',360,356),false);assert.equal(walkable('plaza',-5,176),false);
+ const p=findPath('plaza',360,452,360,290);assert.ok(p);for(const [x,y] of p)assert.ok(walkable('plaza',x,y));
 });
 test('perfil nuevo: monedas de inicio y solo los personajes iniciales (más un común elegido antes)',()=>{
  const f=cleanProfile(undefined,null);assert.equal(f.coins,START_COINS);assert.deepEqual(f.own,STARTERS);assert.equal(f.look.c,STARTERS[0]);
@@ -63,9 +63,9 @@ test('entrar: hello y me (sin datos privados); regalo diario al volver otro día
 });
 test('moverse: solo a lugares que se pueden pisar; ráfagas limitadas',()=>{
  const r=createRoom();enter(r,'c1','ana');
- assert.equal(handle(r,'c1',{t:'move',x:240,y:170},1000).length,0);
- assert.equal(handle(r,'c1',{t:'move',x:240,y:224},1000)[0].msg.x,240);
- let n=0;for(let i=0;i<20;i++)n+=handle(r,'c1',{t:'move',x:200+i,y:224},5000+i).filter(o=>o.msg.t==='move').length;
+ assert.equal(handle(r,'c1',{t:'move',x:360,y:356},1000).length,0);
+ assert.equal(handle(r,'c1',{t:'move',x:240,y:300},1000)[0].msg.x,240);
+ let n=0;for(let i=0;i<20;i++)n+=handle(r,'c1',{t:'move',x:200+i,y:300},5000+i).filter(o=>o.msg.t==='move').length;
  assert.equal(n,10);
 });
 test('chat, gestos y la estampida secreta',()=>{
@@ -115,11 +115,11 @@ test('equip con uid ajeno, casilla equivocada o consumible no cambia nada',()=>{
 });
 test('soltar un ejemplar: otro lo recoge con la misma serie e historial; dos take del mismo id → solo uno lo obtiene',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');enter(r,'c3','caro');
- const arco=give(r,'ana','arco_rama');Object.assign(P(r,'c1'),{x:200,y:224});
+ const arco=give(r,'ana','arco_rama');Object.assign(P(r,'c1'),{x:200,y:300});
  const out=handle(r,'c1',{t:'drop',uid:arco.uid},10),sp=out.find(o=>o.msg.t==='spawn');assert.ok(sp);
  assert.equal(sp.msg.it.k,'arco_rama');assert.equal(B(r,'ana').length,0);assert.ok(r.gone.has(arco.uid));
  const g=r.items.get(sp.msg.it.id);assert.equal(g.inst.uid,arco.uid);
- Object.assign(P(r,'c2'),{x:200,y:226});Object.assign(P(r,'c3'),{x:200,y:226});
+ Object.assign(P(r,'c2'),{x:200,y:302});Object.assign(P(r,'c3'),{x:200,y:302});
  handle(r,'c2',{t:'take',id:g.id},20);const c=handle(r,'c3',{t:'take',id:g.id},21);
  assert.equal(self(c,'gone').id,g.id);assert.equal(B(r,'caro').length,0);
  const b=B(r,'beto')[0];assert.equal(b.uid,arco.uid);assert.equal(b.serie,arco.serie);assert.ok(b.hist.some(h=>/ana/.test(h)));assert.ok(r.dirty.has(b.uid));
@@ -134,29 +134,29 @@ test('combate: Aguante 12 da maxHp 7 en pub; Fuerza 12 suma 1 de daño al golpe'
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
  const it=give(r,'ana','peto_cuero',{st:{agu:12,fue:12}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'pecho'},10);
  const j=enter(r,'c3','caro',20);assert.equal(self(j.out,'hello').players.find(p=>p.name==='ana').maxHp,7);
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
  const h=handle(r,'c1',{t:'hit',dir:1},2000).find(o=>o.msg.t==='hit').msg;assert.equal(h.hits[0].hp,MAX_HP-2);
  assert.equal(self(handle(r,'c1',{t:'look',c:STARTERS[0]},2100),'me').combat.maxHp,7);
 });
 test('pelear: golpe de puño hacia donde mira, empuja y quita vida; KO da monedas y reaparece',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
  assert.equal(handle(r,'c1',{t:'hit',dir:-1},1000).find(o=>o.msg.t==='hit').msg.hits.length,0,'mirando al otro lado');
  const h=handle(r,'c1',{t:'hit',dir:1},2000).find(o=>o.msg.t==='hit').msg;
  assert.equal(h.hits[0].hp,MAX_HP-1);assert.ok(b.x>212,'empujado');
  assert.equal(handle(r,'c1',{t:'hit',dir:1},2100).length,0,'muy seguido');
- let ko;for(let t=3000;t<10000&&!ko;t+=500){Object.assign(b,{x:212,y:224});ko=handle(r,'c1',{t:'hit',dir:1},t).find(o=>o.msg.t==='ko');}
+ let ko;for(let t=3000;t<10000&&!ko;t+=500){Object.assign(b,{x:212,y:300});ko=handle(r,'c1',{t:'hit',dir:1},t).find(o=>o.msg.t==='ko');}
  assert.ok(ko);assert.equal(b.hp,MAX_HP);assert.equal(F(r,'ana').coins,START_COINS+3);
 });
 test('la vida se recupera sola con el tiempo',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
- handle(r,'c1',{t:'hit',dir:1},1000);Object.assign(b,{x:212,y:224});handle(r,'c1',{t:'hit',dir:1},2000);
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
+ handle(r,'c1',{t:'hit',dir:1},1000);Object.assign(b,{x:212,y:300});handle(r,'c1',{t:'hit',dir:1},2000);
  const j=enter(r,'c3','caro',2000+45000);assert.equal(self(j.out,'hello').players.find(p=>p.name==='beto').hp,MAX_HP-2+2);
 });
 test('lanzar bomba: sale de la mochila, vuela y daña en el lugar donde cae',()=>{
  const r=createRoom();enter(r,'c1','ana',0,{inv:['bomba','rosa']});enter(r,'c2','beto');
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:300,y:240});
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:300,y:240});
  const out=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:300,y:240},1000),t=out.find(o=>o.msg.t==='throw').msg;
  assert.equal(t.k,'bomba');assert.equal(t.hits[0].id,b.id);assert.equal(t.hits[0].hp,MAX_HP-2);assert.ok(t.flight>250);
  assert.deepEqual(self(out,'me').bag.map(i=>i.tpl),['rosa']);
@@ -179,9 +179,9 @@ test('gallinas: máximo 8 por mapa y se van después de un rato',()=>{
  for(let i=0;i<10;i++){const h=give(r,'ana','huevo');handle(r,'c1',{t:'use',uid:h.uid},1000+i*400);}
  assert.equal(r.chicks.size,8);tick(r,1000+300000);assert.equal(r.chicks.size,0);
 });
-test('bancas: sentarse cerca; las cuatro de la plaza el mismo día dan un premio',()=>{
+test('bancas: sentarse cerca; los cuatro asientos de la plaza el mismo día dan un premio',()=>{
  const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');
- const idx=MAPS.plaza.objects.map((o,i)=>o[0]==='banca'?i:-1).filter(i=>i>=0);assert.equal(idx.length,4);
+ const idx=MAPS.plaza.objects.map((o,i)=>ASIENTOS[o[0]]?i:-1).filter(i=>i>=0);assert.equal(idx.length,4);
  assert.equal(handle(r,'c1',{t:'sit',o:idx[0]},10).length,0,'lejos');
  let last;for(const i of idx){const [,x,y]=MAPS.plaza.objects[i];Object.assign(a,{x,y:y+6});last=handle(r,'c1',{t:'sit',o:i},100+i);assert.ok(last.some(o=>o.msg.t==='sit'));assert.ok(a.sit);}
  assert.equal(self(last,'secret').k,'bancas');assert.equal(F(r,'ana').coins,START_COINS+20);
@@ -199,7 +199,7 @@ test('espada en la piedra: 8 tirones seguidos la sacan; después la piedra queda
  assert.equal(handle(r,'c1',{t:'pull'},5000).find(o=>o.msg.t==='sword').msg.empty,true);
 });
 test('fuente de los deseos: cuesta monedas, da un personaje y los repetidos devuelven monedas',()=>{
- const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:100,y:224});
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:100,y:300});
  assert.equal(handle(r,'c1',{t:'wish'},10).length,0,'lejos de la fuente');
  Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
  const w=handle(r,'c1',{t:'wish'},2000),res=self(w,'wish');
@@ -239,7 +239,7 @@ test('si te dejan K.O. con la espada, la pierdes y vuelve a la piedra para todos
  for(let i=0;i<8;i++)handle(r,'c2',{t:'pull'},1000+i*300);
  const esp=B(r,'beto')[0];handle(r,'c2',{t:'use',uid:esp.uid},4000);assert.equal(b.weapon.k,'espada_piedra');
  a.map='bosque';
- let out=[];for(let t=5000;t<20000&&!out.some(o=>o.msg.t==='ko');t+=500){Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});out=handle(r,'c1',{t:'hit',dir:1},t);}
+ let out=[];for(let t=5000;t<20000&&!out.some(o=>o.msg.t==='ko');t+=500){Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});out=handle(r,'c1',{t:'hit',dir:1},t);}
  assert.ok(out.some(o=>o.msg.t==='ko'));
  assert.deepEqual(tpls(r,'beto'),[]);assert.equal(b.weapon,null);assert.ok(r.gone.has(esp.uid));assert.ok(esp.hist.includes('volvió a la piedra'));
  const s=out.find(o=>o.msg.t==='sword');assert.equal(s.to,'all');assert.equal(s.msg.empty,false);assert.equal(s.msg.back,b.id);
@@ -251,15 +251,15 @@ test('si te dejan K.O. con la espada, la pierdes y vuelve a la piedra para todos
  assert.equal(B(r,'ana')[0].uid,esp.uid,'mismo ejemplar');assert.equal(B(r,'ana')[0].serie,1);assert.equal(r.serials.get('espada_piedra'),1);
 });
 test('si tú mismo te haces K.O. con una bomba, la espada también vuelve',()=>{
- const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:200,y:224,hp:1});
+ const r=createRoom();enter(r,'c1','ana');const a=P(r,'c1');Object.assign(a,{x:200,y:300,hp:1});
  give(r,'ana','espada_piedra');give(r,'ana','bomba');
- const out=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:205,y:224},1000);
+ const out=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:205,y:300},1000);
  assert.ok(out.some(o=>o.msg.t==='ko'));assert.deepEqual(tpls(r,'ana'),[]);
 });
 const evMsgs=(out,phase)=>out.filter(o=>o.msg.t==='ev'&&o.msg.phase===phase).map(o=>o.msg);
 test('lluvia de bombas: 10 monedas en la fuente traen al mago y empieza para todos en la plaza',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');enter(r,'c3','caro');
- const a=P(r,'c1');Object.assign(a,{x:100,y:224});
+ const a=P(r,'c1');Object.assign(a,{x:100,y:300});
  assert.equal(handle(r,'c1',{t:'lluvia'},10).length,0,'lejos de la fuente');
  Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});
  const s=handle(r,'c1',{t:'lluvia'},2000);
@@ -273,12 +273,12 @@ test('lluvia de bombas: 10 monedas en la fuente traen al mago y empieza para tod
 });
 test('lluvia de bombas: las bombas dañan, quien cae queda fuera y el último gana premio y corona',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});Object.assign(b,{x:100,y:224});
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});Object.assign(b,{x:100,y:300});
  handle(r,'c1',{t:'lluvia'},1000);handle(r,'c1',{t:'ev'},1000+EV_INTRO);
  const coins=F(r,'beto').coins;
  // bombas justo encima de ana hasta que cae
  let out=[],t=1000+EV_INTRO;
- while(!evMsgs(out,'end').length&&t<200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:224});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
+ while(!evMsgs(out,'end').length&&t<200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:300});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
  assert.ok(out.some(o=>o.msg.t==='boom'));
  const end=evMsgs(out,'end')[0];assert.ok(end);assert.deepEqual(end.winners.map(w=>w.name),['beto']);assert.equal(end.crown,true);
  assert.equal(F(r,'beto').coins,coins+EV_PRIZE);assert.equal(r.ev,null);
@@ -347,9 +347,9 @@ test('atrapa los huevos: caen en el huerto, quien está debajo los junta y el qu
 });
 
 const ganaBeto=(r,t0)=>{
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12,hp:MAX_HP,lastHit:0});Object.assign(b,{x:100,y:224});
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12,hp:MAX_HP,lastHit:0});Object.assign(b,{x:100,y:300});
  handle(r,'c1',{t:'lluvia'},t0);let out=[],t=t0+EV_INTRO;handle(r,'c1',{t:'ev'},t);
- while(!evMsgs(out,'end').length&&t<t0+200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:224});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
+ while(!evMsgs(out,'end').length&&t<t0+200000){t+=300;r.ev&&r.ev.drops.push({id:'x'+t,x:a.x,y:a.y,at:t});Object.assign(b,{x:100,y:300});out=handle(r,'c2',{t:'ev'},t);if(r.ev)r.ev.drops=r.ev.drops.filter(d=>Math.hypot(d.x-b.x,d.y-b.y)>30);}
  return {out,t};
 };
 test('premios: ganar la lluvia de bombas da ojo_mago la primera vez y después un objeto de PRIZE_POOL',()=>{
@@ -369,12 +369,12 @@ test('equiparse y desequiparse no cura de más',()=>{
 });
 
 // ── Armas: golpe en 360°, familias cuerpo a cuerpo, hacha y cambio de arma ──
-const duelo=(armaTpl)=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:212,y:224});
+const duelo=(armaTpl)=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
  if(armaTpl){const it=give(r,'ana',armaTpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);}return {r,a,b};};
 const golpe=(out)=>out.find(o=>o.msg.t==='hit')?.msg;
 test('armas: golpe con ángulo pega hacia arriba',()=>{
- const {r,b}=duelo();Object.assign(b,{x:200,y:206});
- const h=golpe(handle(r,'c1',{t:'hit',a:-Math.PI/2},1000));assert.equal(h.hits.length,1);assert.equal(h.fam,'puño');assert.ok(b.y<206,'empujado hacia arriba');
+ const {r,b}=duelo();Object.assign(b,{x:200,y:282});
+ const h=golpe(handle(r,'c1',{t:'hit',a:-Math.PI/2},1000));assert.equal(h.hits.length,1);assert.equal(h.fam,'puño');assert.ok(b.y<282,'empujado hacia arriba');
 });
 test('armas: cliente viejo con dir sigue pegando',()=>{
  const {r}=duelo();assert.equal(golpe(handle(r,'c1',{t:'hit',dir:1},1000)).hits.length,1);
@@ -383,12 +383,12 @@ test('armas: ángulo basura no hace nada',()=>{
  const {r}=duelo();let T=1000;for(const a of [NaN,'x',Infinity,null])assert.equal(golpe(handle(r,'c1',{t:'hit',a},T+=1000)),undefined,String(a));
 });
 test('armas: la lanza llega a 44 px en línea; el puño no',()=>{
- let {r,b}=duelo();Object.assign(b,{x:244,y:224});assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)).hits.length,0);
- ({r,b}=duelo('lanza_cana'));Object.assign(b,{x:244,y:224});const h=golpe(handle(r,'c1',{t:'hit',a:0},1000));assert.equal(h.fam,'lanza');assert.equal(h.hits.length,1);assert.equal(h.k,'lanza_cana');
+ let {r,b}=duelo();Object.assign(b,{x:244,y:300});assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)).hits.length,0);
+ ({r,b}=duelo('lanza_cana'));Object.assign(b,{x:244,y:300});const h=golpe(handle(r,'c1',{t:'hit',a:0},1000));assert.equal(h.fam,'lanza');assert.equal(h.hits.length,1);assert.equal(h.k,'lanza_cana');
 });
 test('armas: espada, el tercer golpe seguido es combo 2 y empuja más',()=>{
  const {r,a,b}=duelo('espada_hierro');const xs=[];let T=1000;
- for(let i=0;i<3;i++){Object.assign(b,{x:212,y:224});Object.assign(a,{x:200,y:224});const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=500));assert.equal(h.combo,i);xs.push(b.x-212);}
+ for(let i=0;i<3;i++){Object.assign(b,{x:212,y:300});Object.assign(a,{x:200,y:300});const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=500));assert.equal(h.combo,i);xs.push(b.x-212);}
  assert.ok(xs[2]>xs[0],'el tercero empuja más');
  const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=2000));assert.equal(h.combo,0,'vuelve a empezar');
 });
@@ -408,7 +408,7 @@ test('armas: en casa no se golpea',()=>{
 });
 
 // ── Armas: balas ──
-const tiro=(tpl,{bx=300,by=224}={})=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:bx,y:by});
+const tiro=(tpl,{bx=300,by=440}={})=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:440});Object.assign(b,{x:bx,y:by});
  const it=give(r,'ana',tpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);return {r,a,b};};
 const msgOf=(out,t)=>out.find(o=>o.msg.t===t)?.msg;
 test('balas: la flecha avanza con tic y daña al llegar',()=>{
@@ -427,7 +427,7 @@ test('balas: el dueño se va y la bala igual termina, sin dar monedas',()=>{
  assert.ok(pum);assert.equal(pum.hits[0].id,b.id);assert.equal(F(r,'ana').coins,c0);
 });
 test('balas: flecha cargada atraviesa a dos',()=>{
- const {r,b}=tiro('arco_rama');enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:330,y:224});
+ const {r,b}=tiro('arco_rama');enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:330,y:440});
  handle(r,'c1',{t:'hit',a:0,carga:900},1000);const pums=[];for(let t=1100;t<3000;t+=100)pums.push(...handle(r,'c2',{t:'tic'},t).filter(o=>o.msg.t==='pum').map(o=>o.msg));
  assert.ok(b.hp<MAX_HP);assert.ok(c.hp<MAX_HP);
  assert.ok(pums.some(m=>m.pasa&&m.hits.some(h=>h.id===b.id)),'el golpe al del medio también se avisa');
@@ -435,7 +435,7 @@ test('balas: flecha cargada atraviesa a dos',()=>{
 test('balas: bastón sin energía no dispara; con energía explota alrededor',()=>{
  let {r,a,b}=tiro('baston_aprendiz');a.energia=10;a.energiaT=1000;
  const out=handle(r,'c1',{t:'hit',a:0},1000);assert.equal(msgOf(out,'bala'),undefined);assert.ok(msgOf(out,'sinEnergia'));
- ({r,a,b}=tiro('baston_aprendiz',{bx:290}));enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:300,y:236});
+ ({r,a,b}=tiro('baston_aprendiz',{bx:290}));enter(r,'c3','caro');const c=P(r,'c3');Object.assign(c,{x:300,y:452});
  assert.ok(msgOf(handle(r,'c1',{t:'hit',a:0},1000),'bala'));let pum;for(let t=1100;t<3000&&!pum;t+=100)pum=msgOf(handle(r,'c2',{t:'tic'},t),'pum');
  assert.equal(pum.hits.length,2);
 });
@@ -467,23 +467,23 @@ test('después de un golpe hay 450 ms sin daño (no se mata en cadena)',()=>{
 });
 test('al reaparecer tras un KO hay 3 s de protección',()=>{
  const {r,a,b}=duelo();let t=1000,ko;
- while(!ko&&t<20000){Object.assign(b,{x:212,y:224});ko=handle(r,'c1',{t:'hit',a:0},t+=500).find(o=>o.msg.t==='ko');}
+ while(!ko&&t<20000){Object.assign(b,{x:212,y:300});ko=handle(r,'c1',{t:'hit',a:0},t+=500).find(o=>o.msg.t==='ko');}
  Object.assign(b,{x:a.x+12,y:a.y});assert.equal(pega(r,t+600),0);Object.assign(b,{x:a.x+12,y:a.y});assert.equal(pega(r,t+3200),1);
 });
 test('tranquilo: no recibe ni hace daño a jugadores',()=>{
  const {r,a,b}=duelo();const o=handle(r,'c2',{t:'tranquilo',on:true},1000);assert.ok(o.find(m=>m.msg.t==='tranquilo'&&m.msg.on));
- assert.equal(pega(r,1100),0);Object.assign(a,{x:224,y:224});assert.equal(golpe(handle(r,'c2',{t:'hit',a:0},1200)).hits.length,0);
+ assert.equal(pega(r,1100),0);Object.assign(a,{x:224,y:300});assert.equal(golpe(handle(r,'c2',{t:'hit',a:0},1200)).hits.length,0);
  assert.equal(a.hp,MAX_HP);
 });
 test('tranquilo: activarlo justo después de un golpe tarda 5 s; apagarlo es inmediato',()=>{
  const {r,b}=duelo();assert.equal(pega(r,1000),1);
  const m=handle(r,'c2',{t:'tranquilo',on:true},1500).find(o=>o.msg.t==='tranquilo').msg;assert.ok(m.en>=4400&&m.en<=5000);
- Object.assign(b,{x:212,y:224});assert.equal(pega(r,3000),1);Object.assign(b,{x:212,y:224});assert.equal(pega(r,7000),0);
- handle(r,'c2',{t:'tranquilo',on:false},7100);Object.assign(b,{x:212,y:224});assert.equal(pega(r,7600),1);
+ Object.assign(b,{x:212,y:300});assert.equal(pega(r,3000),1);Object.assign(b,{x:212,y:300});assert.equal(pega(r,7000),0);
+ handle(r,'c2',{t:'tranquilo',on:false},7100);Object.assign(b,{x:212,y:300});assert.equal(pega(r,7600),1);
 });
 test('tranquilo: la bomba de la lluvia sí lo daña; la bomba lanzada por otro no',()=>{
  const r=createRoom();enter(r,'c1','ana',0,{inv:['bomba']});enter(r,'c2','beto');
- const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:224});Object.assign(b,{x:300,y:240});handle(r,'c2',{t:'tranquilo',on:true},500);
+ const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:300,y:240});handle(r,'c2',{t:'tranquilo',on:true},500);
  const t=handle(r,'c1',{t:'throw',uid:U(r,'ana','bomba'),x:300,y:240},1000).find(o=>o.msg.t==='throw').msg;assert.equal(t.hits.length,0);assert.equal(b.hp,MAX_HP);
  Object.assign(a,{x:FOUNTAIN.x,y:FOUNTAIN.y+12});F(r,'ana').coins+=50;handle(r,'c1',{t:'lluvia'},2000);handle(r,'c1',{t:'ev'},2000+EV_INTRO);
  const T=2000+EV_INTRO+300;r.ev.drops.push({id:'z',x:b.x,y:b.y,at:T});handle(r,'c2',{t:'ev'},T);assert.ok(b.hp<MAX_HP);
@@ -500,7 +500,7 @@ test('equipar pide nivel desde azul',()=>{
 });
 test('regalar una rosa: se gasta, cura al otro y le suma una rosa recibida (una por amigo al día)',()=>{
  const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');
- Object.assign(P(r,'c1'),{x:200,y:224});Object.assign(P(r,'c2'),{x:210,y:224,hp:1});
+ Object.assign(P(r,'c1'),{x:200,y:300});Object.assign(P(r,'c2'),{x:210,y:300,hp:1});
  const a=give(r,'ana','rosa'),b=give(r,'ana','rosa');
  const o=handle(r,'c1',{t:'use',uid:a.uid},1000);
  assert.ok(!tpls(r,'ana').includes('rosa')||B(r,'ana').find(i=>i.tpl==='rosa').n===1);assert.ok(!tpls(r,'beto').includes('rosa'),'no le llega como objeto');

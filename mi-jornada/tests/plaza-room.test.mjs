@@ -19,12 +19,12 @@ test('dos personas se ven, hablan y al salir se avisa',async()=>{
 test('al despertar de la hibernación conserva a quienes siguen conectados',async()=>{
  const ctx=fakeCtx(),room=new PlazaRoom(ctx,{});
  const a=await enter(room,ctx,'ana');await enter(room,ctx,'beto');
- await room.webSocketMessage(a,JSON.stringify({t:'move',x:300,y:250}));
+ await room.webSocketMessage(a,JSON.stringify({t:'move',x:300,y:460}));
  const again=new PlazaRoom(ctx,{});
  const c=await enter(again,ctx,'caro');
  const players=c.last('hello').players;
  assert.equal(players.length,3);
- assert.deepEqual(players.filter(p=>p.name==='ana').map(p=>[p.x,p.y]),[[300,250]]);
+ assert.deepEqual(players.filter(p=>p.name==='ana').map(p=>[p.x,p.y]),[[300,460]]);
 });
 test('misma persona en dos conexiones: la vieja se cierra con 4000',async()=>{
  const ctx=fakeCtx(),room=new PlazaRoom(ctx,{});
@@ -49,7 +49,7 @@ test('mensajes basura no rompen la sala',async()=>{
 test('mapas: los mensajes solo llegan a quienes están en el mismo mapa',async()=>{
  const ctx=fakeCtx(),room=new PlazaRoom(ctx,{});
  const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
- room.room.players.forEach(p=>{if(p.owner==='ana'){p.x=468;p.y=160;}});
+ room.room.players.forEach(p=>{if(p.owner==='ana'){p.x=715;p.y=176;}});
  await room.webSocketMessage(a,JSON.stringify({t:'warp'}));
  assert.equal(a.last('hello').map,'bosque');assert.ok(b.last('leave'));
  const before=b.sent.length;
@@ -218,7 +218,7 @@ test('hibernación: una conexión vieja que sigue listada no pisa el perfil guar
  const vieja=new WSMuda();await room.accept(vieja,{owner:'juan',name:'juan',look:null,admin:false});
  const b=await enter(room,ctx,'juan');                       // vuelve a entrar: la sala cierra la vieja, el teléfono no contesta
  assert.equal(vieja.cerrada,4000);
- const p=[...room.room.players.values()].find(q=>q.owner==='juan');p.x=240;p.y=182;   // junto a la fuente
+ const p=[...room.room.players.values()].find(q=>q.owner==='juan');p.x=360;p.y=398;   // junto a la fuente
  const r=Math.random;Math.random=()=>0.05;                   // épico y el primero de su grupo: el tiburón (45)
  try{await room.webSocketMessage(b,JSON.stringify({t:'wish'}));}finally{Math.random=r;}
  assert.equal(b.last('wish').c,45);assert.ok(ctx.store.get('pl:juan').own.includes(45));

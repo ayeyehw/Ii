@@ -13,7 +13,7 @@ const T0 = Date.UTC(2026, 11, 15, 15, 0, 0);
 function entrar(now = T0) {
   const room = core.createRoom();
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, now, null);
-  const p = room.players.get('c1'); p.x = 150; p.y = 6; core.handle(room, 'c1', {t: 'warp'}, now);
+  const p = room.players.get('c1'); p.x = 172; p.y = 148; core.handle(room, 'c1', {t: 'warp'}, now);
   p.x = 320; p.y = 143; core.handle(room, 'c1', {t: 'warp'}, now);
   assert.equal(p.map, 'tierras');
   return {room, p, f: room.profiles.get('o1')};

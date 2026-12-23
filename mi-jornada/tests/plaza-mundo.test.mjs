@@ -98,14 +98,14 @@ test('comerciante: solo los primeros 15 minutos de cada hora; vende sus tres ofe
 });
 test('lugares libres: caminables y lejos de las salidas',()=>{
  for(const map of Object.keys(MAPS))for(let i=0;i<30;i++){const pt=lugarLibre(map);assert.ok(pt&&walkable(map,...pt),map);for(const e of MAPS[map].exits)assert.ok(!(pt[0]>e.x-30&&pt[0]<e.x+e.w+30&&pt[1]>e.y-30&&pt[1]<e.y+e.h+30));}
- for(const v of VECINOS)assert.ok(walkable('plaza',v.x,v.y+14),v.id+': se puede llegar a su lado');
- assert.ok(walkable('plaza',MERCADER.x,MERCADER.y+14),'se llega al comerciante');
+ for(const v of VECINOS)assert.ok(walkable(BARRIO,v.x,v.y+14),v.id+': se puede llegar a su lado');
+ assert.ok(walkable(BARRIO,MERCADER.x,MERCADER.y+14),'se llega al comerciante');
 });
 test('mercadillo: se llega por abajo de la plaza y se vuelve; vecinos y Panchito quedan donde se puede llegar',()=>{
  const ida=MAPS.plaza.exits.find(e=>e.to===BARRIO),vuelta=MAPS[BARRIO].exits.find(e=>e.to==='plaza');
  assert.ok(ida&&vuelta);
  // llegar a cada salida caminando desde el centro, y aparecer en un lugar caminable que no te devuelve
- assert.ok(findPath('plaza',240,224,ida.x+ida.w/2,ida.y+ida.h/2-2),'se llega a la salida de la plaza');
+ assert.ok(findPath('plaza',...MAPS.plaza.spawn,ida.x+ida.w/2,ida.y+ida.h/2-2),'se llega a la salida de la plaza');
  assert.ok(walkable(BARRIO,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2)&&findPath(BARRIO,240,150,vuelta.x+vuelta.w/2,vuelta.y+vuelta.h-2),'se llega a la salida del mercadillo');
  assert.ok(walkable(BARRIO,ida.tx,ida.ty)&&!exitAt(BARRIO,ida.tx,ida.ty,0));assert.ok(walkable('plaza',vuelta.tx,vuelta.ty)&&!exitAt('plaza',vuelta.tx,vuelta.ty,0));
  const r=createRoom();join(r,'c1',who('ana'),DIA);handle(r,'c1',{t:'move',x:ida.x+ida.w/2,y:ida.y+4},DIA);handle(r,'c1',{t:'warp'},DIA+10);

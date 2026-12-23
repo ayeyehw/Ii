@@ -2,7 +2,7 @@
 // los encargos de los vecinos y el comerciante. Datos y reglas puras; plaza-core las conecta con la sala.
 import {pasoCriatura} from './plaza-criaturas.mjs';
 import {andar, loVe, recta} from './plaza-rutas.mjs';
-import {walkable, MAPS} from './plaza-maps.mjs';
+import {walkable, MAPS, mapW, mapH} from './plaza-maps.mjs';
 import {TEMPLATES, SPAWN_POOL, PRIZE_POOL} from './plaza-catalog.mjs';
 import {RECURSOS} from './plaza-tierras.mjs';
 
@@ -60,7 +60,7 @@ export function tipoSombra(r = Math.random()) { return r < 0.45 ? 'sombrita' : r
 export function lugarLibre(map, rnd = Math.random, lejosDe = []) {
   const m = MAPS[map];
   for (let i = 0; i < 40; i++) {
-    const x = 30 + Math.round(rnd() * 420), y = 40 + Math.round(rnd() * 250);
+    const x = 30 + Math.round(rnd() * (mapW(map) - 60)), y = 40 + Math.round(rnd() * (mapH(map) - 70));
     if (!walkable(map, x, y) || !walkable(map, x - 8, y) || !walkable(map, x + 8, y)) continue;
     if (Math.hypot(x - m.spawn[0], y - m.spawn[1]) < 60) continue;
     if ((m.exits || []).some((e) => x > e.x - 30 && x < e.x + e.w + 30 && y > e.y - 30 && y < e.y + e.h + 30)) continue;

@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 11, 15, 15, 0, 0);
 function entrar() {
   const room = core.createRoom();
   core.join(room, 'c1', {owner: 'o1', name: 'Ana', look: {c: 0}}, T0, null);
-  const p = room.players.get('c1'); p.x = 150; p.y = 6;
+  const p = room.players.get('c1'); p.x = 172; p.y = 148;
   core.handle(room, 'c1', {t: 'warp'}, T0); p.x = 320; p.y = 143; core.handle(room, 'c1', {t: 'warp'}, T0); // plaza → fragua → torii
   p.prot = T0 + 1e12; // que no le peguen mientras mira (las pruebas son del campamento, no de la pelea; la vida se topa en el máximo)
   return {room, p};

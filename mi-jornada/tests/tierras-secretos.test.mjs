@@ -9,7 +9,7 @@ const T0 = Date.UTC(2026, 11, 15, 15, 0, 0);
 function entrar(now = T0, owner = 'o1', conn = 'c1') {
   const room = core.createRoom();
   core.join(room, conn, {owner, name: 'Ana', look: {c: 0}}, now, null);
-  const p = room.players.get(conn); p.x = 150; p.y = 6;
+  const p = room.players.get(conn); p.x = 172; p.y = 148;
   core.handle(room, conn, {t: 'warp'}, now); // a la Fragua del Portón
   p.x = 320; p.y = 143; core.handle(room, conn, {t: 'warp'}, now); // y por su torii, a las Tierras
   return {room, p};

@@ -14,7 +14,7 @@ const armar = (r, c, owner, tpl) => { const it = rollItem(tpl, {now: DIA, por: o
 // dos personas frente a frente en la plaza (que no estén protegidas al aparecer)
 function duelo() {
   const r = createRoom(); join(r, 'a', who('ana'), DIA); join(r, 'b', who('beto'), DIA);
-  Object.assign(P(r, 'a'), {x: 200, y: 224, prot: 0}); Object.assign(P(r, 'b'), {x: 214, y: 224, prot: 0});
+  Object.assign(P(r, 'a'), {x: 200, y: 300, prot: 0}); Object.assign(P(r, 'b'), {x: 214, y: 300, prot: 0});
   return r;
 }
 
@@ -40,7 +40,7 @@ test('especial: se carga acertando y avisa a quien pega; fallar no carga', () =>
   const e = out.find((o) => o.msg.t === 'esp'); assert.ok(e); assert.deepEqual(e.msg, {t: 'esp', n: 1, max: cargaMax(0)});
 });
 test('especial: sin carga no sale; con carga pega en la zona, se vacía y lo ven todos', () => {
-  const r = duelo(); join(r, 'c', who('caro'), DIA); Object.assign(P(r, 'c'), {x: 200, y: 290, prot: 0});
+  const r = duelo(); join(r, 'c', who('caro'), DIA); Object.assign(P(r, 'c'), {x: 200, y: 366, prot: 0});
   assert.equal(handle(r, 'a', {t: 'especial', a: 0}, DIA + 500).length, 0);
   armar(r, 'a', 'ana', 'espada_hierro'); const max = cargaMax(P(r, 'a').weapon.q);
   P(r, 'a').esp = max; const hpB = P(r, 'b').hp, hpC = P(r, 'c').hp;
