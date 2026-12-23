@@ -26,7 +26,7 @@ test('semillaPiso: distinta por piso, entero sin signo', () => {
 });
 test('generarPiso: 5-6 salas, portal o jefe al fondo, sin tesoro, igual con la misma semilla', () => {
   for (let p = 1; p <= 16; p++) for (const s of [1, 77, 4242]) {
-    const m = generarPiso(s, p), sin = m.salas.filter((x) => !['secreta', 'tienda', 'reto', 'trato'].includes(x.tipo));
+    const m = generarPiso(s, p), sin = m.salas.filter((x) => !['secreta', 'tienda', 'reto', 'trato', 'rescate'].includes(x.tipo));
     assert.ok(sin.length >= 5 && sin.length <= 6, `piso ${p}: ${sin.length}`);
     assert.equal(m.salas.filter((x) => x.tipo === (p % 4 ? 'portal' : 'jefe')).length, 1);
     assert.equal(m.salas.filter((x) => x.tipo === (p % 4 ? 'jefe' : 'portal')).length, 0);

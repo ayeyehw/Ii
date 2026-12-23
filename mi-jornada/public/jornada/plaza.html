@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>La Plaza · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./plaza.css?v=36">
+<link rel="stylesheet" href="./plaza.css?v=37">
 <link rel="stylesheet" href="./plaza-inv.css?v=4">
 </head>
 <body class="en-menu">
@@ -89,6 +89,14 @@
     <header><h2>Panchito <small>comerciante</small></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
     <p class="muted tiny"><span id="mercBolsa"></span> · <span id="mercHasta"></span></p>
     <ul class="arma-lista" id="mercLista"></ul>
+  </div>
+</section>
+<section class="sheet" id="puesto" hidden aria-label="Puesto">
+  <div class="px-panel sheet-box narrow">
+    <header><h2 id="puNom"></h2><button class="px-btn px-icon" type="button" data-close data-icon="cerrar" aria-label="Cerrar"></button></header>
+    <p class="pu-dice"><span id="puCara"></span><span id="puDice"></span></p>
+    <p class="muted tiny" id="puPide"></p>
+    <ul class="arma-lista" id="puLista"></ul>
   </div>
 </section>
 <section class="sheet" id="pueblo" hidden aria-label="Obra del Mercadillo">
@@ -204,8 +212,8 @@
 <div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
 <audio id="music" src="./temporal/gt/m-plaza.mp3?v=1" loop preload="auto"></audio>
 <script src="./casa/ui.js?v=4"></script>
-<script type="importmap">{"imports":{"./calabozo-rey.mjs":"./calabozo-rey.mjs?v=1","./plaza-guarida.mjs":"./plaza-guarida.mjs?v=c33","./plaza-forja.mjs":"./plaza-forja.mjs?v=t4","./plaza-armas-propias.mjs":"./plaza-armas-propias.mjs?v=1","./plaza-especial.mjs":"./plaza-especial.mjs?v=c16","./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c15","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c8","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c22","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c13","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c18","./plaza-plano.mjs":"./plaza-plano.mjs?v=4","./plaza-nido.mjs":"./plaza-nido.mjs?v=1","./plaza-mercadillo.mjs":"./plaza-mercadillo.mjs?v=1","./plaza-huerto.mjs":"./plaza-huerto.mjs?v=1","./plaza-bosque.mjs":"./plaza-bosque.mjs?v=2","./plaza-tierras.mjs":"./plaza-tierras.mjs?v=18","./tierras-geo.mjs":"./tierras-geo.mjs?v=4","./plaza-mundo.mjs":"./plaza-mundo.mjs?v=t12","./plaza-core.mjs":"./plaza-core.mjs?v=t47","./plaza-mascotas.mjs":"./plaza-mascotas.mjs?v=4","./plaza-cliente.mjs":"./plaza-cliente.mjs?v=1","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6","./plaza-botin.mjs":"./plaza-botin.mjs?v=c13","./plaza-salas.mjs":"./plaza-salas.mjs?v=c20","./plaza-descenso.mjs":"./plaza-descenso.mjs?v=c37","./plaza-roguelike.mjs":"./plaza-roguelike.mjs?v=1","./plaza-salas-cripta.mjs":"./plaza-salas-cripta.mjs?v=2","./plaza-salas-fortaleza.mjs":"./plaza-salas-fortaleza.mjs?v=1","./plaza-records.mjs":"./plaza-records.mjs?v=c14","./plaza-poderes.mjs":"./plaza-poderes.mjs?v=c13","./plaza-bendiciones.mjs":"./plaza-bendiciones.mjs?v=7","./plaza-monturas.mjs":"./plaza-monturas.mjs?v=1","./plaza-trofeos.mjs":"./plaza-trofeos.mjs?v=2","./plaza-grupos.mjs":"./plaza-grupos.mjs?v=1","./plaza-herramientas.mjs":"./plaza-herramientas.mjs?v=3","./plaza-criaturas.mjs":"./plaza-criaturas.mjs?v=2","./plaza-rutas.mjs":"./plaza-rutas.mjs?v=1","./plaza-remache.mjs":"./plaza-remache.mjs?v=1"}}</script>
-<script type="module" src="./plaza.js?v=353"></script>
+<script type="importmap">{"imports":{"./plaza-vecinos.mjs":"./plaza-vecinos.mjs?v=1","./calabozo-jaula.mjs":"./calabozo-jaula.mjs?v=1","./calabozo-rey.mjs":"./calabozo-rey.mjs?v=1","./plaza-guarida.mjs":"./plaza-guarida.mjs?v=c33","./plaza-forja.mjs":"./plaza-forja.mjs?v=t4","./plaza-armas-propias.mjs":"./plaza-armas-propias.mjs?v=1","./plaza-especial.mjs":"./plaza-especial.mjs?v=c16","./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c15","./plaza-items.mjs":"./plaza-items.mjs?v=c6","./plaza-armas.mjs":"./plaza-armas.mjs?v=c8","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c22","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c13","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c18","./plaza-plano.mjs":"./plaza-plano.mjs?v=4","./plaza-nido.mjs":"./plaza-nido.mjs?v=1","./plaza-mercadillo.mjs":"./plaza-mercadillo.mjs?v=1","./plaza-huerto.mjs":"./plaza-huerto.mjs?v=1","./plaza-bosque.mjs":"./plaza-bosque.mjs?v=2","./plaza-tierras.mjs":"./plaza-tierras.mjs?v=18","./tierras-geo.mjs":"./tierras-geo.mjs?v=4","./plaza-mundo.mjs":"./plaza-mundo.mjs?v=t12","./plaza-core.mjs":"./plaza-core.mjs?v=t48","./plaza-mascotas.mjs":"./plaza-mascotas.mjs?v=4","./plaza-cliente.mjs":"./plaza-cliente.mjs?v=1","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6","./plaza-botin.mjs":"./plaza-botin.mjs?v=c13","./plaza-salas.mjs":"./plaza-salas.mjs?v=c20","./plaza-descenso.mjs":"./plaza-descenso.mjs?v=c37","./plaza-roguelike.mjs":"./plaza-roguelike.mjs?v=2","./plaza-salas-cripta.mjs":"./plaza-salas-cripta.mjs?v=2","./plaza-salas-fortaleza.mjs":"./plaza-salas-fortaleza.mjs?v=1","./plaza-records.mjs":"./plaza-records.mjs?v=c14","./plaza-poderes.mjs":"./plaza-poderes.mjs?v=c13","./plaza-bendiciones.mjs":"./plaza-bendiciones.mjs?v=7","./plaza-monturas.mjs":"./plaza-monturas.mjs?v=1","./plaza-trofeos.mjs":"./plaza-trofeos.mjs?v=2","./plaza-grupos.mjs":"./plaza-grupos.mjs?v=1","./plaza-herramientas.mjs":"./plaza-herramientas.mjs?v=3","./plaza-criaturas.mjs":"./plaza-criaturas.mjs?v=2","./plaza-rutas.mjs":"./plaza-rutas.mjs?v=1","./plaza-remache.mjs":"./plaza-remache.mjs?v=1"}}</script>
+<script type="module" src="./plaza.js?v=354"></script>
 <div class="esp-tip" id="espTip" hidden></div>
 </body>
 </html>

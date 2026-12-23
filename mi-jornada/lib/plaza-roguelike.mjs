@@ -17,8 +17,11 @@ function colgar(r, m, tipo, n) {
   if (!huecos.length) return null;
   const s = {id: m.salas.length, ...uno(r, huecos), tipo, tema: m.maz === 'catedral' ? 'nave' : 'piedra', pilares: [], jarrones: [], monstruos: []};
   if (tipo === 'reto') s.reto = monstruosReto(r, m.maz, s.dist, n);
+  if (tipo === 'rescate') s.reto = monstruosJaula(r, m.maz, n);
   m.salas.push(s); return s;
 }
+// Quienes cuidan la jaula de un vecino: pocos, se vence en un momento.
+function monstruosJaula(r, maz, n) { const b = bandoDe(maz, n); return sumar([], Array.from({length: 6}, () => uno(r, b.pelea)), b.pelea[0]); }
 // El desafío: una horda larga, o pocos pero todos de los grandes.
 function monstruosReto(r, maz, dist, n) {
   const b = bandoDe(maz, n), horda = r() < 0.5;
@@ -29,6 +32,8 @@ export function salasExtra(m, semilla, n) {
   const r = azar(((semilla >>> 0) * 61 + 401) >>> 0), bolsa = ['tienda', 'tienda', 'reto', 'reto', 'trato'];
   const primera = n === 4 ? 'tienda' : uno(r, bolsa); colgar(r, m, primera, n);
   if (r() < 0.45) colgar(r, m, uno(r, bolsa.filter((t) => t !== primera)), n);
+  // la jaula de un vecino perdido, en los pisos 2 y 3 de cada etapa (quién es: plaza-vecinos). Va al final y con su propio azar
+  if (['cripta', 'catedral', 'fortaleza', 'infierno'].includes(m.maz) && (n === 2 || n === 3)) { const r2 = azar(((semilla >>> 0) * 73 + 2203) >>> 0); if (!colgar(r2, m, 'rescate', n)) { const s = m.salas.filter((x) => EXTRAS.includes(x.tipo)).at(-1); if (s) Object.assign(s, {tipo: 'rescate', reto: monstruosJaula(r2, m.maz, n)}); } } // sin hueco: ocupa el de otra optativa
   return m;
 }
 
@@ -62,4 +67,4 @@ export function aplicarCamino(m, k, semilla) {
   if (k === 'mercado' && !m.salas.some((s) => s.tipo === 'tienda') && !colgar(r, m, 'tienda')) { const s = m.salas.find((x) => x.tipo === 'reto' || x.tipo === 'trato'); if (s) { s.tipo = 'tienda'; delete s.reto; } }
   return m;
 }
-export const esDesvio = (m, s) => EXTRAS.includes(s.tipo) && vecinos(m, s).length === 1;
+export const esDesvio = (m, s) => (EXTRAS.includes(s.tipo) || s.tipo === 'rescate') && vecinos(m, s).length === 1;

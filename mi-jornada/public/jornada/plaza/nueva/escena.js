@@ -160,7 +160,8 @@ export class Plaza {
     for (const q of l) {
       if (!ve(q)) continue;
       if (q.c) { this.cuerda(x, q.c, vx, vy, t, noche); if (noche) this.cuerda(xG, q.c, vx, vy, t, true); continue; }
-      if (q.fn) { mundo(q.fn); if (noche && q.som) { xG.globalCompositeOperation = 'destination-out'; this.uno(xG, this.per, {p: q.som, x: q.x, y: q.y, dy: 0}, vx, vy); xG.globalCompositeOperation = 'source-over'; } continue; }
+      if (q.fn) { mundo(q.fn); if (noche && q.som) { xG.globalCompositeOperation = 'destination-out'; this.uno(xG, this.per, {p: q.som, x: q.x, y: q.y, dy: 0}, vx, vy); xG.globalCompositeOperation = 'source-over'; }
+        if (noche && q.tapa) { xG.save(); xG.globalCompositeOperation = 'destination-out'; xG.translate(-vx, -vy); q.tapa(xG); xG.restore(); } continue; } // tapa(ctx): lo que esto oculta del brillo de los faroles
       if (!q.p) { const v = this.vela(q, o); if (v < 1) q.a = (q.a || 1) * v; }
       if (q.a) x.globalAlpha = q.a; this.uno(x, q.p ? this.per : this.cosas, q, vx, vy); if (q.hora !== undefined) this.manecillas(x, q, q.hora, vx, vy); x.globalAlpha = 1;
       if (noche) { xG.globalCompositeOperation = 'destination-out'; if (q.a) xG.globalAlpha = q.a * .6; this.uno(xG, q.p ? this.per : this.cosas, q, vx, vy); xG.globalAlpha = 1; xG.globalCompositeOperation = 'source-over'; if (!q.p && spr[q.k].luz) { xG.globalAlpha = q.a || 1; this.uno(xG, this.luz, q, vx, vy); xG.globalAlpha = 1; } if (q.hora !== undefined) this.manecillas(xG, q, q.hora, vx, vy); }

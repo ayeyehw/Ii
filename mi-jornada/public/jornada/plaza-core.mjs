@@ -14,8 +14,9 @@ import {ABIERTO, CARNERO, bajoTierra} from './plaza-criaturas.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
-import {pagoTramo, CAL_POR_DIA} from './plaza-calabozo.mjs';
+import {pagoTramo, CAL_POR_DIA, MIN_SALA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
+import {PUESTO_Y, CAMBIOS, perdido, presoDe, premiosCofre, limpiarVecinos, limpiarViandas} from './plaza-vecinos.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
@@ -118,6 +119,9 @@ export function cleanProfile(x, seedLook) {
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
     picos: herrDe(p).pico, hachas: herrDe(p).hacha, // el nivel del pico y del hacha que forjó Bruni
+    vec: limpiarVecinos(p.vec), // los vecinos que sacaste del calabozo: su puesto está abierto
+    vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
+    cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
     remache: tratoOk(p.remache), // el trato de Remache: en qué va y qué hojas del plano encontró
   };
 }
@@ -181,7 +185,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, vec: f.vec || [], vian: f.vian || [], cof: (f.vec || []).includes('llaves') ? premiosCofre(p.owner, f.cofG || 0) : null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -1326,6 +1330,7 @@ function limpiarRun(r) {
     cobrado: r.cobrado && Number.isInteger(r.cobrado.etapa) ? {etapa: Math.max(0, Math.min(ULTIMA, r.cobrado.etapa)), piso: (Math.max(0, Math.min(ULTIMA, r.cobrado.etapa)) + 1) * PISOS_ETAPA, pago: {coins: n(r.cobrado.pago?.coins), xp: n(r.cobrado.pago?.xp), cristales: n(r.cobrado.pago?.cristales), sube: 0}} : null,
     traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, ULTIMA * PISOS_ETAPA + 1)} : {}),
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)},
+    ...(limpiarViandas(r.vian).length ? {vian: limpiarViandas(r.vian)} : {}),
     caidas: Math.max(0, Math.min(CAIDAS_MAX, Math.floor(n(r.caidas))))}; // la Guarida larga: caídas de esta vuelta
 }
 // La partida de la Guarida larga solo vale dentro de su etapa.
@@ -1339,7 +1344,9 @@ const nuevaRun = (now, traida = null, maz = null) => { const e = Math.max(0, ETA
 const recordRun = (room, p, run, tipo, v, now) => (run.desde > 1 ? [] : recordCal(room, p, tipo, v, now));
 const runBase = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
 const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0});
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || []});
+// Lo de los puestos se gasta al empezar una bajada nueva.
+const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } return run; };
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
 const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= hasta; q++) t += minPiso(seed, q); return t; };
 // Botó al jefe de la etapa: paga una sola vez, anota el piso y guarda con qué sigue (la etapa siguiente empieza ya).
@@ -1561,7 +1568,7 @@ export function handle(room, connId, msg, now) {
         run.jugadoMs += Math.max(0, run.ultimoT - run.tramoT0);
         // la Guarida sigue en su última fogata (el piso donde iba); el descenso vuelve al inicio de su etapa
         Object.assign(run, {...(gu ? {} : {piso: run.etapa * PISOS_ETAPA + 1}), tramoT0: now, pisoT0: now, ultimoT: now, cobrado: null});
-      } else run = f[slot] = gu ? {...nuevaRun(now, armaTraida(room, p.owner), 'guarida'), caidas: 0} : nuevaRun(now, armaTraida(room, p.owner), ETAPAS.includes(msg.maz) ? msg.maz : null);
+      } else run = f[slot] = conViandas(f, gu ? {...nuevaRun(now, armaTraida(room, p.owner), 'guarida'), caidas: 0} : nuevaRun(now, armaTraida(room, p.owner), ETAPAS.includes(msg.maz) ? msg.maz : null));
       return done([...antes, {to: 'self', msg: {...runMsg(run), ...marca}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'grupo': {
@@ -1581,8 +1588,8 @@ export function handle(room, connId, msg, now) {
         for (const x of r.g.m) {
           const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
           if (!f2) continue;
-          f2.calRunG = {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed};
-          runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1}});
+          f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed});
+          runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1}}, meMsg(room, room.players.get(c), 'conn'));
         }
         return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
       }
@@ -1606,6 +1613,43 @@ export function handle(room, connId, msg, now) {
       // la Guarida larga guarda en la fogata del piso nuevo las armas y bendiciones con que llegas (y la vida llena)
       if (msg.gu) run.guardado = {armas: armasOk(msg.armas, (id) => armasPosibles(run.seedBase, msg.piso).has(id) || id === run.traida), bend: bendOk(msg.bend), hp: null};
       return done([ack(), ...recordRun(room, p, run, 'hondo', run.piso, now), meMsg(room, p)]);
+    }
+    case 'calabozoRescate': { // abrió la jaula del piso msg.piso; siempre responde, para que el teléfono deje de reintentar
+      const run = f[lugarRun(msg)], v = Number.isInteger(msg.piso) ? presoDe(msg.piso) : null, eco = (ok, nuevo) => ({to: 'self', msg: {t: 'calabozoRescate', piso: msg.piso, ok, nuevo}});
+      if (!run || msg.id !== run.id || !v) return done([]);
+      if (f.vec.includes(v.id)) return done([eco(true, false)]);
+      // el piso donde va, uno que ya pasó, o el siguiente si el aviso del portal se perdió: con el tiempo de recorrerlo
+      const llego = msg.piso <= run.piso || etapaDe(msg.piso).etapa === run.etapa, falta = msg.piso < run.piso ? 0 : MIN_SALA + (msg.piso > run.piso ? minTramo(run.seedBase, run.piso, msg.piso - 1) : 0);
+      if (!llego || msg.piso < (run.desde || 1) || now - run.pisoT0 < falta) return done([eco(false, false)]);
+      f.vec = limpiarVecinos([...f.vec, v.id]);
+      return done([eco(true, true), meMsg(room, p)]);
+    }
+    case 'puesto': { // comprar en el puesto de un vecino rescatado
+      const v = perdido(msg.v), no = (txt) => done([{to: 'self', msg: {t: 'aviso', k: 'puesto', txt}}]);
+      if (!v || !f.vec.includes(v.id) || p.map !== 'plaza' || Math.hypot(p.x - v.x, p.y - PUESTO_Y - 10) > 60 || slow(p, 'puesto', 350, now)) return done([]);
+      const cobra = (tpls, n) => { // junta n entre todas las que acepta; si no alcanza no toca nada
+        const l = [...bagOf(room, p.owner).values()].filter((x) => tpls.includes(x.tpl) && x.lugar === 'mochila');
+        if (l.reduce((a, x) => a + x.n, 0) < n) return false;
+        for (let i = 0; i < n; i++) takeOne(room, p.owner, l.find((x) => bagOf(room, p.owner).has(x.uid)).uid);
+        return true;
+      };
+      const entrega = (tpl, n) => { for (let i = 0; i < n; i++) { const it = rollItem(tpl, {now, por: p.name, serials: room.serials}); if (it) addItem(room, p.owner, it); } };
+      if (v.id === 'chatarra') {
+        const c = CAMBIOS[msg.i]; if (!c) return done([]);
+        if (!canAdd(room, p.owner, c[2])) return full(c[2]);
+        if (!cobra([c[0]], c[1])) return no('Te faltan materiales.');
+        entrega(c[2], c[3]);
+      } else if (v.id === 'llaves') {
+        const k = premiosCofre(p.owner, f.cofG || 0)[msg.i]; if (!k) return done([]);
+        if (!canAdd(room, p.owner, k)) return full(k);
+        if (!cobra(...v.pide)) return no('Trae una llave de bronce o un cofre viejo.');
+        entrega(k, 1); f.cofG = (f.cofG || 0) + 1;
+      } else {
+        if (f.vian.includes(v.id)) return no('Ya lo llevas contigo.');
+        if (!cobra(...v.pide)) return no('Todavía no te alcanza.');
+        f.vian = limpiarViandas([...f.vian, v.id]);
+      }
+      return done([{to: 'self', msg: {t: 'puestoOk', v: v.id}}, meMsg(room, p)]);
     }
     case 'calabozoEtapa': { // jefe: sin seguir/arma cobra y guarda; con seguir actualiza lo guardado; con arma vuelve a la plaza
       const slot = lugarRun(msg), run = f[slot];

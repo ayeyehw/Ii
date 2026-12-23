@@ -4,7 +4,7 @@ import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PO
 import {ATAJOS} from './plaza-plano.mjs';
 import {BARCO, OLLA} from './plaza-mercadillo.mjs';
 import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
-import {Plaza as Escena, momento} from './plaza/nueva/escena.js?v=3';
+import {Plaza as Escena, momento} from './plaza/nueva/escena.js?v=4';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
@@ -21,7 +21,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=162';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=163';
 import {abrirAntesala} from './antesala.js?v=6';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=15'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -32,6 +32,7 @@ import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
 import {propsCalabozo} from './calabozo-pixel.js?v=2';
 import {JEFE} from './plaza-jefe.mjs';
 import {ESPECIALES} from './plaza-especial.mjs';
+import {PERDIDOS, PUESTO_Y, CAMBIOS, perdido} from './plaza-vecinos.mjs';
 import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui} from './plaza-mundo.mjs';
 import {TABLON_JEFE} from './plaza-jefe.mjs';
 import * as PO from './plaza-pollo.mjs?v=3';
@@ -180,8 +181,8 @@ function onMsg(m) {
         const son = tintineo(S.coinCombo, t); if (son) sonar('moneda', son); // muchas seguidas: una cada tanto, no una encima de otra
       }
       firstMe = false;
-      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
-      quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader();
+      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, vec: m.vec || [], vian: m.vian || [], cof: m.cof || null, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
+      quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader(); if (!$('puesto').hidden) renderPuesto(); ponerPuestos();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       { const antes = S.mascCasa; S.masc = m.masc || null; S.mascCasa = !!m.mascCasa; if (me) me.masc = S.mascCasa ? null : S.masc;
@@ -427,6 +428,7 @@ function onMsg(m) {
     }
     case 'gift': toast(`${m.from} te regaló una rosa` + (m.n > 1 ? ` · llevas ${m.n}` : ''), true); sonar('brillo'); sonar('curar', {vol: 0.6}); renderHearts(); break;
     case 'full': toast('Tu mochila está llena.'); sonar('error'); break;
+    case 'puestoOk': { sonar('moneda'); const v = perdido(m.v); if (v) { S.puestoT = t; floatText(v.id === 'chatarra' ? '¡Trato!' : v.nom, v.x, PUESTO_Y - 40, '#ffe08a', true); } break; }
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
     case 'pesca': FR.mensaje(m); invMod?.redraw(); break;
     case 'remache': RM.mensaje(m); break;
@@ -764,6 +766,46 @@ function drawVecino(v, t) {
   const me = meP(), mira = me && Math.hypot(me.x - v.x, me.y - v.y) < 70 ? me.x < v.x : Math.floor(t / 4000 + v.x) % 2 === 0;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(v.x, v.y - 1, 6, 2, 0, 0, 7); ctx.fill();
   drawChar(ctx, v.look, 0, Math.floor(t / 180) % 8, v.x, v.y, mira);
+}
+// ---------- los vecinos rescatados y sus puestos en la Plaza ----------
+// Detrás del mesón: se le ve de la cintura para arriba, te sigue con la mirada y salta cuando vende.
+function drawPuestero(v, t, c = ctx) {
+  const me = meP(), mira = me && Math.hypot(me.x - v.x, me.y - PUESTO_Y) < 80 ? me.x < v.x : Math.floor(t / 4000 + v.x) % 2 === 0, abre = t - (S.abreT?.[v.id] || -1e9), vende = t - (S.puestoT || -1e9) < 700 && S.puesto === v.id;
+  const salta = abre < 1800 || vende ? Math.round(Math.abs(Math.sin(t / 110)) * 3) : 0;
+  c.save(); c.beginPath(); c.rect(v.x - 24, PUESTO_Y - 32, 48, 17); c.clip(); drawChar(c, v.look, 0, Math.floor(t / 180) % 8, v.x, PUESTO_Y - 8 - salta, mira); c.restore();
+}
+// Los que ya viste abrir aparecen abiertos; los nuevos levantan la lona de a uno, cuando estás en la Plaza para verlo.
+const vistosVec = () => { try { return new Set(JSON.parse(localStorage.getItem('pz-vec') || '[]')); } catch { return S.vecVistos || new Set(); } };
+function ponerPuestos() {
+  const e = ESC.plaza, l = S.vec || []; S.vecVistos ||= vistosVec();
+  if (l.join() !== S.vecAntes) { S.vecAntes = l.join(); INTER.plaza = interactables('plaza'); }
+  if (e) for (const k of l) if (S.vecVistos.has(k)) e.abiertos.add(k);
+}
+function pasoPuestos(t) {
+  const e = ESC.plaza; if (!e || S.map !== 'plaza' || S.mode !== 'game' || S.cal || S.antesala?.abierta || !S.vec?.length || t < (S.abreSig || 0)) return;
+  const k = S.vec.find((x) => !e.abiertos.has(x)); if (!k) return;
+  if (S.abreMira !== 1) { S.abreMira = 1; S.abreSig = t + 1300; return; } // un respiro al llegar
+  const v = perdido(k); e.abiertos.add(k); S.vecVistos.add(k); (S.abreT ||= {})[k] = t; S.abreSig = t + 1500;
+  try { localStorage.setItem('pz-vec', JSON.stringify([...S.vecVistos])); } catch {}
+  trozos(v.x, PUESTO_Y - 20, ['#5a86c8', '#3b67c0', '#8fb4e8', '#ffcf87', '#fff3a0'], 26, 1.2); sonar('legendario', {vol: 0.7}); toast(`${v.nombre} abrió su puesto`, true);
+}
+const cuantosDe = (l) => (S.bag || []).filter((x) => l.includes(x.tpl) && x.lugar === 'mochila').reduce((a, x) => a + (x.n || 1), 0);
+const dibujoDe = (k) => { const q = TEMPLATES[k]; return q?.icon ? iconoObj(q.icon) : frameCanvas(q?.atlas || 'item_' + k, 2); };
+function renderPuesto() {
+  const v = perdido(S.puesto), box = $('puLista'); if (!v || !box) return; box.replaceChildren();
+  $('puNom').textContent = v.nombre; $('puCara').replaceChildren(charCanvas(v.look, {size: 48})); $('puDice').textContent = v.saludo;
+  const fila = (k, nom, txt, boton, off, i) => {
+    const li = document.createElement('li'), d = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button');
+    li.className = 'arma-fila'; n.textContent = nom; s.textContent = txt; d.append(n, s); b.type = 'button'; b.className = 'px-btn primary'; b.textContent = boton; b.disabled = off;
+    b.onclick = () => { sonar('click'); flushMove(now0(), true); send({t: 'puesto', v: v.id, i}); };
+    li.append(dibujoDe(k), d, b); box.append(li);
+  };
+  const nom = (k) => TEMPLATES[k]?.name || k;
+  if (v.id === 'chatarra') { $('puPide').textContent = v.da; CAMBIOS.forEach(([a, n, b, m], i) => { const hay = cuantosDe([a]); fila(b, `${m} de ${nom(b)}`, `Entregas ${n} de ${nom(a)}. Tienes ${hay}.`, 'Cambiar', hay < n, i); }); return; }
+  const [acepta, n] = v.pide, hay = cuantosDe(acepta), pide = acepta.map(nom).join(' o ');
+  if (v.id === 'llaves') { $('puPide').textContent = `Pide ${pide}. Tienes ${hay}.`; (S.cof || []).forEach((k, i) => fila(k, nom(k), TEMPLATES[k].txt || 'Venía en el fondo del cofre.', 'Elegir', hay < n, i)); return; }
+  const ya = (S.vian || []).includes(v.id); $('puPide').textContent = `Pide ${n} de ${pide}. Tienes ${hay}.`;
+  fila(acepta[0], v.nom, v.da, ya ? 'Listo' : 'Pedir', ya || hay < n);
 }
 function drawMercader(t) {
   if (!S.mercAqui) return; // la olla queda; Panchito anda de viaje
@@ -1596,6 +1638,7 @@ function interactables(map) {
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y - 16, d.w, d.h + 22]}); }
   if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60]}); }
+  if (map === 'plaza') for (const v of PERDIDOS) if ((S.vec || []).includes(v.id)) list.push({kind: 'puesto', v, x: v.x, y: PUESTO_Y + 12, label: 'Hablar', icon: 'chat', rect: [v.x - 32, PUESTO_Y - 70, 64, 74]});
   if (map === EGG_SIGN.map) list.push({kind: 'eggs', x: EGG_SIGN.x, y: EGG_SIGN.y + 6, label: 'Jugar', icon: 'item_huevo', rect: [EGG_SIGN.x - 13, EGG_SIGN.y - 31, 26, 32]});
   if (map === 'bosque') list.push({kind: 'records', x: RECORDS_BOSQUE.x, y: RECORDS_BOSQUE.y + 6, label: 'Récords', icon: 'letrero', rect: [RECORDS_BOSQUE.x - 24, RECORDS_BOSQUE.y - 52, 48, 52]});
   for (const a of ATAJOS) if (a.map === map) list.push({kind: 'atajo', k: a.k, x: a.x, y: a.y, label: a.k === 'resbalin' ? 'Bajar' : a.map === 'huerto' ? 'Entrar' : 'Saltar', icon: 'flecha', rect: a.k === 'hongo' ? [670, 214, 48, 42] : a.k === 'resbalin' ? [10, 172, 28, 84] : a.k === 'tunel' ? [2, 236, 52, 50] : a.k === 'bodega' ? [348, 464, 56, 32] : [a.x - 22, a.y - 46, 44, 42]});
@@ -1658,7 +1701,7 @@ function nearInteract(p) {
 // ---------- la Plaza nueva ----------
 const ESC = {}, NUEVAS = {plaza: '', bosque: 'bosque/', huerto: 'huerto/', mercadillo: 'mercadillo/', nido: 'nido/'}; // escenas cargadas y los mapas que ya usan el dibujo nuevo
 function cargarEscena(m, n = 0) {
-  Escena.carga('./plaza/nueva/' + NUEVAS[m]).then((e) => { e.per = G.atlas; e.perJ = G.A; e.silPer = e.silueta(G.atlas); e.abiertos.clear(); if (m === BARRIO) for (let i = 0; i < 5; i++) delete e.json.luces['puesto' + i]; ESC[m] = e; }) // los puestos esperan cerrados a sus vecinos
+  Escena.carga('./plaza/nueva/' + NUEVAS[m]).then((e) => { e.per = G.atlas; e.perJ = G.A; e.silPer = e.silueta(G.atlas); e.abiertos.clear(); if (m === BARRIO) for (let i = 0; i < 5; i++) delete e.json.luces['puesto' + i]; ESC[m] = e; if (m === 'plaza') ponerPuestos(); }) // los puestos esperan cerrados a sus vecinos
     .catch(() => { if (n < 5) setTimeout(() => cargarEscena(m, n + 1), 2000 * 2 ** n); else toast('No cargó el dibujo de este lugar. Revisa tu conexión.'); });
 }
 // el cuadro del personaje que hace sombra en el piso
@@ -1740,6 +1783,7 @@ function render(t) {
   if (S.map === 'tierras' && S.tz.caida && t > S.tz.caida.t) list.push({y: S.tz.caida.y - 1, fn: () => drawCaida(t)});
   if (S.jefe && S.map === JEFE.map && !polloDuerme(t)) list.push({y: S.jefe.y, jefe: 1});
   for (const a of S.animales) list.push({y: a.y, an: a});
+  if (S.map === 'plaza' && esc) for (const v of PERDIDOS) if (esc.abiertos.has(v.id)) list.push({y: PUESTO_Y + 0.4, x: v.x, fn: () => drawPuestero(v, t), tapa: (c) => drawPuestero(v, t, c)});
   if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
   const pintar = (o) => {
     if (o.herrero) drawHerrero(t);
@@ -1806,7 +1850,7 @@ function render(t) {
     const eh = t - (S.hongoT || -1e9);
     esc.dibuja(ctx, {juego: 1, w: ew, h: eh2, vx, vy, t, hora: skyCache.h, lluvia: skyCache.w === 'lluvia', piso, encima, yo: yo && !yo.ko ? yo : null,
       duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : S.map === BARRIO && S.pueblo.nivel < 3 ? ['barcoListo'] : S.map === JEFE.map && !S.jefe?.duerme ? ['polloDuerme', 'polloCabeza', 'alaAbraza'] : null, cuadro: {puesto0: 0, puesto1: 0, puesto2: 0, puesto3: 0, puesto4: 0, letreroObra: S.pueblo.nivel, partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : S.map === BARRIO && S.pueblo.nivel < 3 ? [['barco', BARCO.x, BARCO.y, {f: S.pueblo.nivel}], ['grua', ...BARCO.grua, {}]] : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
-      gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, som: o.p ? sombraDe(o.p, t) : null})),
+      gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, tapa: o.tapa, som: o.p ? sombraDe(o.p, t) : null})),
       brillos: (glow) => {
         for (const p of scenePlayers().values()) { glow(p.x, p.y - 8, 26, '120,105,80', 0.5); if (p.mano && !p.ko) FR.luzMano(glow, p, 1); if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.6); }
         SK.luces(glow, t, 1, [...S.balas.values()].filter((b) => SK.esTiro(b.fam)).map((b) => [...posBalaCliente(b, t).slice(0, 2), b.fam, b.q]));
@@ -2746,6 +2790,7 @@ function step(dt, t) {
   if (S.jefe) { const j = S.jefe, dx = j.tx - j.x, dy = j.ty - j.y, d = Math.hypot(dx, dy); if (d > 80) { j.x = j.tx; j.y = j.ty; } else if (d > 0.3) { const s = Math.min(d, Math.max(20, d * 6) * dt); j.x += dx / d * s; j.y += dy / d * s; } }
   if ((S.sombras.size || (S.jefe && !S.jefe.muerto)) && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
   stepAnimales(dt, t);
+  pasoPuestos(t);
   if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now(), minutosMercader(S.pueblo.nivel)); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
   for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final
   if (S.balas.size && S.joined && t - (S.ticAt || 0) > 100) { S.ticAt = t; send({t: 'tic'}); } // latido: hace avanzar las balas
@@ -2907,6 +2952,7 @@ function interact(it) {
   else if (it.kind === 'hojaRm') RM.recoger(it.id);
   else if (it.kind === 'race') openSheet('carrera');
   else if (it.kind === 'vecino') { const e = encargoDe(it.v.id); if (e && !e.cob && e.h >= e.n) send({t: 'encargo', v: it.v.id}); else openSheet('encargos', {saludo: {v: it.v.id, txt: e?.cob ? '¡Gracias por la ayuda! Mañana te pido otra cosa.' : it.v.saludo}}); }
+  else if (it.kind === 'puesto') { S.puesto = it.v.id; openSheet('puesto'); }
   else if (it.kind === 'merc') openSheet('mercader');
   else if (it.kind === 'obra') openSheet('pueblo');
   else if (it.kind === 'semana') openSheet('semana');
@@ -3367,6 +3413,7 @@ function openSheet(id, op = {}) {
   if (id === 'herrero') { S.herTab ||= 'armeria'; send({t: 'armeria'}); renderHerrero(); }
   if (id === 'carrera') renderRace();
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
+  if (id === 'puesto') renderPuesto();
   if (id === 'mercader') { send({t: 'mercader'}); renderMercader(); }
   if (id === 'grupo') { send({t: 'grupo', a: 'lista'}); renderGrupo(); }
   if (id === 'pueblo') { send({t: 'pueblo'}); renderPueblo(); }
