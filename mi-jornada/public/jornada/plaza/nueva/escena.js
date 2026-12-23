@@ -70,7 +70,7 @@ export class Plaza {
   lista(o) {
     const l = [], {spr, json, e} = this, t = o.t / 1000, noche = momento(o.hora).noche, pon = (k, x, y, op = {}) => l.push({k, x, y, z: op.z ?? y, f: op.f || 0, m: op.m, s: op.s, dy: op.dy || 0, a: op.a});
     for (const [k, x, y, op = {}] of json.cosas) {
-      if (op.n && noche < .4 || op.d && noche > .6) continue; // solo de noche, solo de día
+      if (op.n && noche < .4 || op.d && noche > .6 || o.sin?.includes(k)) continue; // solo de noche, solo de día, o lo que el juego esconde un rato
       let f = op.f || 0; const an = e.anima[k];
       if (an) f = an[1][Math.floor(t * an[0] + (an[2] > 1 ? 1e3 - x / an[2] - y / an[2] * .6 : an[2] ? x * .37 + y * .11 : 0)) % an[1].length];
       else if (spr[k].f.length > 1 && this.puestos.some((p) => p[0] === k)) f = this.abiertos.has(k) ? 0 : 1;

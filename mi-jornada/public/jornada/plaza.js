@@ -3,7 +3,7 @@
 import {MAPS, SPRITES, ITEM_NAMES, MAP_W, MAP_H, mapW, mapH, FOUNTAIN, SWORD, PORTAL, SECRETS, BOARD, EGG_SIGN, CASAS_DOOR, HERRERO, walkable, exitAt, findPath} from './plaza-maps.mjs';
 import {ATAJOS} from './plaza-plano.mjs';
 import {RECORDS_BOSQUE} from './plaza-bosque.mjs';
-import {Plaza as Escena} from './plaza/nueva/escena.js?v=2';
+import {Plaza as Escena} from './plaza/nueva/escena.js?v=3';
 import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
@@ -353,7 +353,7 @@ function onMsg(m) {
     case 'mont': { const p = S.players.get(m.id); if (!p) break; const sube = m.mont && !p.mont; p.mont = m.mont || null; addFx('polvo', p.x, p.y, 380); if (m.id === S.me) { ponerMontBtn?.(S.monts, p.mont); sonar(sube ? 'rapido' : 'paso2', {vol: 0.6, rate: sube ? 1.3 : 0.8}); } break; }
     case 'masc': { const p = S.players.get(m.id); if (p) p.masc = m.masc; break; }
     case 'mano': { const p = S.players.get(m.id); if (p) p.mano = m.mano; break; } // el espíritu que alguien lleva en alto
-    case 'atajo': { const p = S.players.get(m.id), a = ATAJOS.find((q) => q.k === m.k); if (!p || !a) return; p.salto = {k: a.k, x: p.x, y: p.y, t0: t}; p.x = p.tx = a.tx; p.y = p.ty = a.ty; p.sit = false; if (a.k.startsWith('hongo')) S.hongoT = t; if (m.id === S.me) { S.path = null; S.goal = null; S.sentX = a.tx; S.sentY = a.ty; } sonar(a.k.startsWith('hongo') ? 'lanzar' : 'viaje', {vol: 0.35 * cerca(a.x, a.y), rate: a.k.startsWith('hongo') ? 1.7 : 1.5}); break; }
+    case 'atajo': { const p = S.players.get(m.id), a = ATAJOS.find((q) => q.k === m.k); if (!p || !a) return; p.salto = {k: a.k, x: p.x, y: p.y, t0: t}; p.x = p.tx = a.tx; p.y = p.ty = a.ty; p.sit = false; if (a.k.startsWith('hongo')) S.hongoT = t; if (a.map === 'huerto') S.bodegaT = t; if (m.id === S.me) { S.path = null; S.goal = null; S.sentX = a.tx; S.sentY = a.ty; } sonar(a.k.startsWith('hongo') ? 'lanzar' : 'viaje', {vol: 0.35 * cerca(a.x, a.y), rate: a.k.startsWith('hongo') ? 1.7 : 1.5}); break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } sonar('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
     case 'prepara': { const p = S.players.get(m.id); if (p) { p.prepara = {a: m.a, t0: t, until: t + m.ms}; p.swingA = m.a; p.flip = Math.cos(m.a) < 0; } break; }
@@ -779,7 +779,7 @@ function drawNpcTags(t, SX, SY) {
 // Animalitos de la plaza (solo en tu pantalla): el gato se acerca si te quedas quieto, el perro te sigue un rato,
 // los pajaritos saltan y se espantan si corres cerca. Al acariciarlos sale un corazón.
 function crearAnimales(map) {
-  const lista = {mercadillo: [['gato', 310, 236], ['perro', 196, 150], ['gatoGris', 92, 214], ['pajaro', 420, 100], ['pajaro', 432, 106], ['pajaro', 60, 250]], plaza: [['pajaro', 200, 110], ['pajaro', 214, 116], ['pajaro', 300, 270]], huerto: [['gatoGris', 300, 220], ['pajaro', 150, 200], ['pajaro', 162, 206]]}[map] || [];
+  const lista = {mercadillo: [['gato', 310, 236], ['perro', 196, 150], ['gatoGris', 92, 214], ['pajaro', 420, 100], ['pajaro', 432, 106], ['pajaro', 60, 250]], plaza: [['pajaro', 200, 110], ['pajaro', 214, 116], ['pajaro', 300, 270]], huerto: [['gatoGris', 520, 292]]}[map] || [];
   S.animales = lista.map(([k, x, y], i) => ({id: 'a' + i, k, x, y, tx: x, ty: y, hx: x, hy: y, flip: false, moving: false, next: 0, vuela: 0, salta: 0, amor: 0}));
 }
 function stepAnimales(dt, t) {
@@ -1607,8 +1607,9 @@ function interactables(map) {
   if (map === SWORD.map) list.push({kind: 'pull', x: SWORD.x, y: SWORD.y + 8, label: 'Tirar', icon: 'item_espada', rect: [SWORD.x - 12, SWORD.y - 24, 24, 24]});
   if (map === CASAS_DOOR.map) { const d = CASAS_DOOR; list.push({kind: 'casas', x: d.x + d.w / 2, y: d.y + d.h + 18, label: 'Casas', icon: 'casita', rect: [d.x, d.y - 16, d.w, d.h + 22]}); }
   if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60]}); }
+  if (map === EGG_SIGN.map) list.push({kind: 'eggs', x: EGG_SIGN.x, y: EGG_SIGN.y + 6, label: 'Jugar', icon: 'item_huevo', rect: [EGG_SIGN.x - 13, EGG_SIGN.y - 31, 26, 32]});
   if (map === 'bosque') list.push({kind: 'records', x: RECORDS_BOSQUE.x, y: RECORDS_BOSQUE.y + 6, label: 'Récords', icon: 'letrero', rect: [RECORDS_BOSQUE.x - 24, RECORDS_BOSQUE.y - 52, 48, 52]});
-  for (const a of ATAJOS) if (a.map === map) list.push({kind: 'atajo', k: a.k, x: a.x, y: a.y, label: a.k === 'resbalin' ? 'Bajar' : 'Saltar', icon: 'flecha', rect: a.k === 'hongo' ? [670, 214, 48, 42] : a.k === 'resbalin' ? [10, 172, 28, 84] : [a.x - 22, a.y - 46, 44, 42]});
+  for (const a of ATAJOS) if (a.map === map) list.push({kind: 'atajo', k: a.k, x: a.x, y: a.y, label: a.k === 'resbalin' ? 'Bajar' : a.map === 'huerto' ? 'Entrar' : 'Saltar', icon: 'flecha', rect: a.k === 'hongo' ? [670, 214, 48, 42] : a.k === 'resbalin' ? [10, 172, 28, 84] : a.k === 'tunel' ? [2, 236, 52, 50] : a.k === 'bodega' ? [348, 464, 56, 32] : [a.x - 22, a.y - 46, 44, 42]});
   if (map === 'fragua') list.push({kind: 'pescar', x: PESCAR.x, y: PESCAR.y + 2, label: 'Pescar', icon: 'item_estrella', rect: [PESCAR.x - 12, PESCAR.y - 26, 24, 30]});
   if (map === 'fragua') list.push({kind: 'pescadera', x: PESCADERA.x - 34, y: PESCADERA.y - 2, label: 'Pescadera', icon: 'item_estrella', rect: [PESCADERA.x - 30, PESCADERA.y - 56, 60, 56]});
   if (map === HERRERO.map) list.push({kind: 'herrero', x: HERRERO.x - 2, y: HERRERO.y + 10, label: 'Herrero', icon: 'item_espada', rect: [HERRERO.x - 28, HERRERO.y - 30, 48, 34]});
@@ -1664,7 +1665,7 @@ function nearInteract(p) {
 }
 
 // ---------- la Plaza nueva ----------
-const ESC = {}, NUEVAS = {plaza: '', bosque: 'bosque/'}; // escenas cargadas y los mapas que ya usan el dibujo nuevo
+const ESC = {}, NUEVAS = {plaza: '', bosque: 'bosque/', huerto: 'huerto/'}; // escenas cargadas y los mapas que ya usan el dibujo nuevo
 function cargarEscena(m, n = 0) {
   Escena.carga('./plaza/nueva/' + NUEVAS[m]).then((e) => { e.per = G.atlas; e.perJ = G.A; e.silPer = e.silueta(G.atlas); e.abiertos.clear(); ESC[m] = e; }) // los puestos esperan cerrados a sus vecinos
     .catch(() => { if (n < 5) setTimeout(() => cargarEscena(m, n + 1), 2000 * 2 ** n); else toast('No cargó el dibujo de este lugar. Revisa tu conexión.'); });
@@ -1798,7 +1799,7 @@ function render(t) {
   if (S.map === 'tierras') TZ.aireTierras(ctx, vista, t);
   if (S.map === 'tierras') TZ.guiaFragmento(ctx, meP(), S.tz.leidos, t);
   if (S.map === 'tierras') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of TZ.lucesBosque(vista)) dibujarPv(ctx, 'luciernagas', fx2, fy2, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
-  if (S.map === 'huerto' || S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
+  if (S.map === 'nido') { const nl = nightLevel(skyCache.h); if (nl > 0.2) for (const [fx2, fy2, d] of LUCES) dibujarPv(ctx, 'luciernagas', fx2 * MAP_W, fy2 * MAP_H, t + d, {loop: true, alpha: Math.min(1, nl * 1.4)}); }
   // efectos
   S.fx = S.fx.filter((f) => t < f.until);
   for (const f of S.fx) if (!f.suelo) drawFx(f, t);
@@ -1816,7 +1817,7 @@ function render(t) {
     ctx = lz.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false;
     const eh = t - (S.hongoT || -1e9);
     esc.dibuja(ctx, {juego: 1, w: ew, h: eh2, vx, vy, t, hora: skyCache.h, lluvia: skyCache.w === 'lluvia', piso, encima, yo: yo && !yo.ko ? yo : null,
-      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, cuadro: {partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
+      duerme: nightLevel(skyCache.h) > 0.9 && !S.race, sin: S.eg && S.map === 'huerto' ? ['huevo0', 'huevo1', 'huevo2'] : null, cuadro: {partida: corre ? 1 : 0, espada: S.sword.empty ? 1 : 0, sotano: t - (S.bodegaT || -1e9) < 1500 ? 1 : 0, hongoSalto: eh < 90 ? 1 : eh < 260 ? 2 : 0}, extra: S.map === 'plaza' ? gallinasPista(t) : null, palomas: S.map === 'plaza' ? palomas(t) : null, mueve: t - S.sword.shakeAt < 200 ? {espada: Math.round(Math.sin(t / 15))} : null,
       gente: list.map((o) => ({fn: () => pintar(o), x: o.p ? o.p.x : o.x || 0, y: o.p ? o.p.y : o.y, z: o.y, som: o.p ? sombraDe(o.p, t) : null})),
       brillos: (glow) => {
         for (const p of scenePlayers().values()) { glow(p.x, p.y - 8, 26, '120,105,80', 0.5); if (p.mano && !p.ko) FR.luzMano(glow, p, 1); if (TEMPLATES[p.weapon?.k]?.tiro != null && !p.ko) glow(p.x + (p.flip ? -8 : 8), p.y - 8, 30, '165,150,110', 0.6); }
@@ -2145,6 +2146,7 @@ function drawCaida(t) {
   const k = (t / 1800) % 1; ctx.globalAlpha = a * (1 - k) * 2; ctx.fillStyle = '#dceeff'; ctx.fillRect(Math.round(c.x + Math.sin(t / 400) * 4), Math.round(c.y - 6 - k * 16), 1, 1); ctx.globalAlpha = 1;
 }
 function drawPlayer0(p, t) {
+  if (p.salto && ATAJOS.find((a) => a.k === p.salto.k)?.map === 'huerto') { const e = (t - p.salto.t0) / 800; if (e < 1) return; p.salto = null; addFx('polvo', p.x, p.y, 420); } // va bajo tierra
   if (p.salto) { // baja sentado por el resbalín o sale volando del hongo
     const {k, x, y, t0} = p.salto, hongo = k.startsWith('hongo'), e = (t - t0) / (hongo ? 620 : 520); if (e >= 1) { p.salto = null; if (!hongo) addFx('polvo', p.x, p.y, 420); } else {
       const u = hongo ? e : e * e, X = x + (p.x - x) * u, Y = y + (p.y - y) * u - (hongo ? Math.sin(Math.PI * e) * 58 : 0);
@@ -3551,7 +3553,8 @@ async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
   RM.init({S, send, sonar, toast, drawFrame, alCambiar: () => { INTER.tierras = interactables('tierras'); }});
-  try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo && m !== 'plaza')); for (const m in NUEVAS) cargarEscena(m); } catch { toast('No cargó el arte. Revisa tu conexión.'); }
+  try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo && (!(m in NUEVAS) || m === 'bosque'))); for (const m in NUEVAS) cargarEscena(m); } // el suelo viejo del bosque lo usa la antesala
+  catch { toast('No cargó el arte. Revisa tu conexión.'); }
   // el suelo de las Tierras pesa casi un mega: llega después, sin hacer esperar a nadie (mientras, se ve pasto liso).
   // Si no llega (mala señal), se vuelve a pedir a los 2, 4, 8, 16 y 32 s; si aún así no llega, se avisa.
   const cargarSuelo = (m, n = 0) => { const i = new Image(); i.onload = () => { G.ground[m] = i; }; i.onerror = () => { if (n < 5) setTimeout(() => cargarSuelo(m, n + 1), 2000 * 2 ** n); else toast('No cargó el suelo de las Tierras. Revisa tu conexión.'); }; i.src = `./plaza/suelo-${m}.png?v=7`; };

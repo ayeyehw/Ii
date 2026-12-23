@@ -337,7 +337,7 @@ test('atrapa los huevos: caen en el huerto, quien está debajo los junta y el qu
  let t=1000+EGG_INTRO,caughtA=0;
  for(;t<1000+EGG_INTRO+EGG_TIME+500;t+=200){
   // ana corre a donde va a caer el próximo huevo bueno; beto se queda quieto lejos
-  const next=r.eg?.drops.find(d=>d.k!=='podrido');if(next)Object.assign(a,{x:next.x,y:next.y});Object.assign(b,{x:440,y:160});
+  const next=r.eg?.drops.find(d=>d.k!=='podrido');if(next)Object.assign(a,{x:next.x,y:next.y});Object.assign(b,{x:300,y:262});
   const out=handle(r,'c2',{t:'ev'},t);caughtA+=out.filter(o=>o.msg.t==='egged'&&o.msg.by===a.id).length;
   if(out.some(o=>o.msg.t==='eggs'&&o.msg.phase==='end')){const e=out.find(o=>o.msg.phase==='end').msg;assert.deepEqual(e.winners,['ana']);break;}
  }

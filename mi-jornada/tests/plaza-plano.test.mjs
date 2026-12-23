@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, SWORD, PORTAL, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
+import {MAPS, CASAS_DOOR, FOUNTAIN, BOARD, SECRETS, EGG_SIGN, EGG_AREA, SWORD, PORTAL, walkable, alcanzable, exitAt, findPath, enFuente, seatsOf} from '../lib/plaza-maps.mjs';
 import {ATAJOS} from '../lib/plaza-plano.mjs';
+import {TUNEL_HUERTO} from '../lib/plaza-huerto.mjs';
 import {HONGOS_BOSQUE, RECORDS_BOSQUE} from '../lib/plaza-bosque.mjs';
 import {createRoom, join, handle, importWorld} from '../lib/plaza-core.mjs';
 
@@ -68,4 +69,25 @@ test('bosque: cada hongo sirve solo en su mapa', () => {
   const r = createRoom(); join(r, 'a', {owner: 'ana', name: 'Ana'}, 1000); const p = r.players.get('a'), h = HONGOS_BOSQUE[0];
   Object.assign(p, {x: h.x, y: h.y}); assert.equal(handle(r, 'a', {t: 'atajo', k: h.k}, 2000).length, 0);
   p.map = 'bosque'; assert.ok(handle(r, 'a', {t: 'atajo', k: h.k}, 4000).length); assert.deepEqual([p.x, p.y], [h.tx, h.ty]);
+});
+
+const H = MAPS.huerto;
+test('huerto: mide lo mismo que su dibujo, se llega a todo y se puede volver', () => {
+  const j = JSON.parse(readFileSync(new URL('../public/jornada/plaza/nueva/huerto/cosas.json', import.meta.url)));
+  assert.deepEqual([H.w, H.h], [j.w, j.h]);
+  const hay = (k, x, y) => j.cosas.some((c) => c[0] === k && c[1] === x && c[2] === y);
+  assert.ok(hay('banca', 470, 302) && hay('cartelHuevos', EGG_SIGN.x, EGG_SIGN.y));
+  for (const e of H.exits) {
+    const p = findPath('huerto', ...H.spawn, ...centro(e)); assert.ok(p?.length && exitAt('huerto', ...p.at(-1), 8), e.to);
+    const v = MAPS[e.to].exits.find((q) => q.to === 'huerto'); assert.ok(alcanzable('huerto', v.tx, v.ty) && !exitAt('huerto', v.tx, v.ty, 0));
+  }
+  for (const [x, y] of [[EGG_SIGN.x, EGG_SIGN.y + 6], [470, 307], ...H.itemSpots, ...SECRETS.filter((s) => s.map === 'huerto').map((s) => [s.x, s.y])]) assert.ok(alcanzable('huerto', x, y), [x, y] + '');
+  for (const a of TUNEL_HUERTO) assert.ok(alcanzable('huerto', a.x, a.y) && alcanzable('huerto', a.tx, a.ty), a.k);
+});
+test('huerto: la acequia, las huertas y la cerca no se pisan; el puente y la entrada del patio sí', () => {
+  for (const [x, y] of [[190, 330], [100, 420], [66, 325], [500, 317], [636, 360], [398, 340]]) assert.ok(!walkable('huerto', x, y), 'no ' + [x, y]);
+  for (const [x, y] of [[192, 265], [398, 408], [540, 420]]) assert.ok(walkable('huerto', x, y), 'sí ' + [x, y]);
+  const [x0, y0, x1, y1] = EGG_AREA; let n = 0, m = 0;
+  for (let y = y0; y < y1; y += 8) for (let x = x0; x < x1; x += 8) if (walkable('huerto', x, y)) { n++; m += alcanzable('huerto', x, y); }
+  assert.ok(n > 400 && n - m < 6, 'los huevos caen donde se puede llegar: ' + [n, m]);
 });

@@ -1,5 +1,6 @@
 // El plano de la Plaza: por dónde se camina, qué choca, puertas, salidas, asientos y atajos. El dibujo está en plaza/nueva
 // (hecho con art/plaza/mapa.py); si allá se mueve algo, se mueve también aquí.
+import {TUNEL_HUERTO} from './plaza-huerto.mjs';
 import {HONGOS_BOSQUE} from './plaza-bosque.mjs';
 const CX = 360, CY = 356, K = 0.6; // centro del mosaico y de la fuente, y cuánto se aplasta un círculo en el piso
 const elipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
@@ -10,7 +11,7 @@ export const QUIOSCO = {x: 668, y: 516};
 export const PUERTA_CASAS = {x: 332, y: 144, w: 28, h: 20};
 export const ESCONDITE = {x: 34, y: 430, r: 10};
 // El resbalín baja de la calle a la explanada; el hongo te lanza de vuelta arriba.
-export const ATAJOS = [{k: 'resbalin', map: 'plaza', x: 24, y: 180, tx: 24, ty: 266}, {k: 'hongo', map: 'plaza', x: 694, y: 264, tx: 690, ty: 182}, ...HONGOS_BOSQUE];
+export const ATAJOS = [{k: 'resbalin', map: 'plaza', x: 24, y: 180, tx: 24, ty: 266}, {k: 'hongo', map: 'plaza', x: 694, y: 264, tx: 690, ty: 182}, ...HONGOS_BOSQUE, ...TUNEL_HUERTO];
 export const SPRITES_PLAZA = {silla: [14, 16, 12, 5]};
 
 // jardineras curvas alrededor del mosaico
@@ -50,7 +51,7 @@ export const MAPA_PLAZA = {
   spawn: [360, 452],
   exits: [
     {x: 158, y: 138, w: 28, h: 18, to: 'fragua', tx: 320, ty: 352, label: 'Fragua del Portón'}, // la fragua de Bruni; su torii lleva a las Tierras
-    {x: 0, y: 158, w: 10, h: 34, to: 'huerto', tx: 452, ty: 160, label: 'Huerto'},
+    {x: 0, y: 158, w: 10, h: 34, to: 'huerto', tx: 664, ty: 246, label: 'Huerto'},
     {x: 710, y: 158, w: 10, h: 34, to: 'bosque', tx: 44, ty: 242, label: 'Bosque'},
     {x: 328, y: 576, w: 64, h: 16, to: 'mercadillo', tx: 240, ty: 34, label: 'Mercadillo'},
   ],

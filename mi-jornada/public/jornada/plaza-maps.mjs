@@ -5,6 +5,7 @@ import {MAPA_TIERRAS} from './plaza-tierras.mjs';
 import {MAPA_FRAGUA, BRUNI} from './plaza-fragua.mjs';
 import {SPRITES_TALLER} from './plaza-remache.mjs';
 import {MAPA_PLAZA, FUENTE_PLAZA, QUIOSCO, PUERTA_CASAS, ESCONDITE, SPRITES_PLAZA} from './plaza-plano.mjs';
+import {MAPA_HUERTO, CARTEL_HUEVOS, PATIO, ESCONDITE_HUERTO} from './plaza-huerto.mjs';
 import {MAPA_BOSQUE, ESPADA_BOSQUE, ARBOL_DORMIDO, ESCONDITE_BOSQUE, SPRITES_BOSQUE} from './plaza-bosque.mjs';
 export const TILE = 16, MAP_W = 480, MAP_H = 320;
 const EDGE = 6; // los pies no pueden pegarse al borde del mapa
@@ -65,27 +66,7 @@ export const MAPS = {
     ],
     itemSpots: [[60, 200], [80, 280], [440, 230], [430, 140]],
   },
-  huerto: {
-    name: 'Huerto', grass: 'claro',
-    sand: [[270, 136, 210, 48], [110, 70, 190, 196]],
-    spawn: [440, 160],
-    exits: [{x: 470, y: 136, w: 10, h: 48, to: 'plaza', tx: 32, ty: 178, label: 'Plaza'}],
-    objects: [
-      // huerta cercada (con entrada abajo)
-      ['cerca', 145, 104], ['cerca', 175, 104], ['cerca', 205, 104], ['cerca', 235, 104], ['cerca', 265, 104],
-      ['cerca', 145, 152], ['cerca', 175, 152], ['cerca', 235, 152], ['cerca', 265, 152],
-      ['poste', 128, 152], ['poste', 282, 152],
-      ['floresRosa', 160, 128], ['flores', 190, 136], ['floresRosa', 220, 126], ['flores', 250, 132], ['hongoRojo', 270, 124],
-      ['letrero', 205, 178],
-      ['banca', 140, 236], ['banca', 270, 236], ['farol', 120, 200], ['farol', 290, 200],
-      ...border(['rosaAncho', 'rosa', 'rosaGrande', 'rosaAncho', 'rosa', 'arbolClaro', 'rosaAncho', 'rosa'], 44, [20, 70, 330, 380, 420, 462, 120, 290]),
-      ...border(['rosa', 'arbolClaroAncho', 'rosaAncho', 'rosa', 'arbolClaro', 'rosaAncho'], 318, [22, 64, 110, 330, 380, 440]),
-      ...column(['rosaAlto', 'arbolAlto'], 14, [96, 136, 180, 224, 268]),
-      ...column(['arbolAlto', 'rosaAlto'], 466, [92, 120, 220, 262]),
-      ['macetaRosa', 380, 110], ['macetaRosa', 410, 214], ['flores', 60, 120], ['floresRosa', 360, 280], ['pasto', 420, 250], ['flores', 70, 260],
-    ],
-    itemSpots: [[60, 150], [70, 210], [360, 100], [400, 250], [200, 290], [250, 290], [340, 200], [210, 230], [160, 210], [430, 110]],
-  },
+  huerto: MAPA_HUERTO,
   mercadillo: {
     // Al sur de la plaza: donde viven los vecinos, el carrito de Panchito y los animalitos.
     name: 'Mercadillo', grass: 'claro',
@@ -125,9 +106,9 @@ export const PORTAL = {map: 'bosque', ...ARBOL_DORMIDO};         // la boca del 
 export const BOARD = {map: 'plaza', ...QUIOSCO};                  // el quiosco de la gallina: apuestas de la carrera
 export const CASAS_DOOR = {map: 'plaza', ...PUERTA_CASAS};       // la puerta roja de las casitas: lleva a las casas (casa.html)
 export const HERRERO = {map: 'fragua', x: BRUNI.x, y: BRUNI.y};  // el herrero (Bruni): armería del día y forja, en su fragua
-export const EGG_SIGN = {map: 'huerto', x: 205, y: 178};         // letrero del huerto: empieza "atrapa los huevos"
-export const EGG_AREA = [70, 60, 420, 305];                      // x0, y0, x1, y1 donde caen los huevos
-export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}]; // detrás del árbol rosado y del escondite del claro
+export const EGG_SIGN = {map: 'huerto', ...CARTEL_HUEVOS};         // letrero del huerto: empieza "atrapa los huevos"
+export const EGG_AREA = PATIO;                      // x0, y0, x1, y1 donde caen los huevos
+export const SECRETS = [{id: 'arbol', map: 'plaza', ...ESCONDITE}, {id: 'acecho', map: 'bosque', ...ESCONDITE_BOSQUE}, {id: 'zapallar', map: 'huerto', ...ESCONDITE_HUERTO}]; // detrás del árbol rosado, del escondite del claro y entre los zapallos
 export const READABLE = {letrero: 1, tablon: 1};
 // Asientos: dos lugares por banca, uno por silla.
 export const ASIENTOS = {banca: 1, silla: 1, columpio: 1, tocon: 1};
