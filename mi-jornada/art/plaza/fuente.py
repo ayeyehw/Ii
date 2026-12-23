@@ -18,8 +18,8 @@ def fuente(f=0, noche=False, seca=False):
     # muro de la pila, con mosaico
     q = (np.abs(x) < RX) & (y < cy + A + elp(0, RX, RY)) & (y > cy); s = np.arcsin(np.clip(x / RX, -1, 1)); hh = y - cy - elp(0, RX, RY); curva = np.cos(s) * 9 + 6
     L.pon(q, 'marmol', curva, dt=-.16 - .22 * np.sin(s)); u = s / (math.pi / 15); c = np.floor(u + .5); du = (u + .5) - np.floor(u + .5) - .5
-    mos = q & (hh > 3) & (hh < A - 2.6); L.pon(mos, 'teal', curva - .5, dt=-.05 - .2 * np.sin(s)); ro = mos & (np.abs(du) * 2.2 + np.abs(hh - 6.8) / 3.7 < 1); par = c % 2 == 0
-    L.pon(ro & par, 'coral', curva, dt=-.0 - .18 * np.sin(s)); L.pon(ro & ~par, 'oro', curva, dt=-.0 - .18 * np.sin(s)); L.pon(q & (hh > A - 2.6), 'marmol', curva + 3, dt=-.12 - .2 * np.sin(s))
+    mos = q & (hh > 3) & (hh < A - 2.6); L.pon(mos, 'azul', curva - .5, dt=-.05 - .2 * np.sin(s)); ro = mos & (np.abs(du) * 2.2 + np.abs(hh - 6.8) / 3.7 < 1); par = c % 2 == 0
+    L.pon(ro & par, 'agua', curva, dt=-.0 - .18 * np.sin(s)); L.pon(ro & ~par, 'oro', curva, dt=-.0 - .18 * np.sin(s)); L.pon(q & (hh > A - 2.6), 'marmol', curva + 3, dt=-.12 - .2 * np.sin(s))
     # borde
     d0 = np.hypot(x / RX, (y - cy) / RY); d1 = np.hypot(x / (RX - 7.5), (y - cy) / (RY - 5.2)); aro = (d0 < 1) & (d1 >= 1); an = np.arctan2((y - cy) / RY, x / RX)
     L.pon(aro, 'marmol', 17 + (1 - np.abs((d0 - .92) / .08)) * 1.1, dt=.13 - .1 * np.cos(an - math.pi * .25)); L.pon(aro & (np.abs(((an / math.tau * 22) % 1) - .5) > .47), 'marmol', 16.5, tono=1); L.pon((d0 < 1) & (d0 > .965) & (y > cy), 'marmol', 17, tono=1)

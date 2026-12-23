@@ -3,6 +3,12 @@
 Todo se dibuja con código, a tamaño real, con una sola luz (arriba a la izquierda) y las mismas rampas de color.
 Todavía no está conectado al juego: `public/jornada/plaza/nueva/` se puede ver con `escena.js`, pero `plaza.js` no lo carga.
 
+## La dirección de arte
+- Un ánimo por lugar: dos o tres familias de color sobre una base ciruela oscura, más un acento. El dorado, el coral y el celeste se guardan para lo que importa.
+- El piso va oscuro y tranquilo para que los personajes resalten. Nada de rayas de toldo, arcoíris, globos, banderines ni carruseles: lo vistoso sale del contraste y de la luz.
+- Misterio y personalidad: siluetas torcidas, ojos en lo oscuro, cosas con cara (el reloj, la Fragua, el árbol dormido).
+- `lienzo.tinta(hoja='…')` cambia rampas enteras; cada espacio la llama al empezar para tener su propio ánimo.
+
 ## Archivos
 - `lienzo.py`: el pincel (paletas, tejas, sillares, tablas, adoquines, follaje, contornos). Lo marcado con `luz=True` va a una lámina aparte y brilla de noche.
 - `plano.py`: medidas del mapa (720×592), dónde va cada edificio, puesto y zona.
@@ -10,6 +16,8 @@ Todavía no está conectado al juego: `public/jornada/plaza/nueva/` se puede ver
 - `edificios.py`, `fuente.py`, `puestos.py`, `salidas.py`, `juegos.py`, `cosas.py`: los dibujos.
 - `mapa.py`: qué dibujo va en qué lugar (`COSAS`) y qué luz da de noche (`LUCES`).
 - `junta.py`: arma la lámina con todo.
+- `piezas.py`: agua, caminos, rocas, pinos, helechos y otras piezas que comparten los espacios.
+- `zona.py`: arma un espacio entero (`python3 zona.py bosque`) desde su archivo `z_<espacio>.py`.
 - `escena.py`: escena de prueba antigua, solo para mirar un dibujo suelto con personajes.
 
 ## Volver a generarlo

@@ -12,7 +12,7 @@ def dibuja(k):
     for a in d + lz: v |= a[..., 3] > 0
     ys, xs = np.nonzero(v); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; c = (slice(y0, y1), slice(x0, x1)); return k, [a[c] for a in d], [a[c] for a in lz], int(L[0].ox - x0), int(L[0].oy - y0)
 def main(solo=None):
-    with Pool(4) as p: r = p.map(dibuja, sorted(mapa.SPR, key=lambda k: k not in ('fuente', 'carruselTecho', 'fragua', 'casitas')), 1)
+    with Pool(4) as p: r = p.map(dibuja, sorted(mapa.SPR, key=lambda k: k not in ('fuente', 'reloj', 'fragua', 'casitas')), 1)
     AN = 1024; r.sort(key=lambda t: -t[1][0].shape[0]); x = y = alto = 0; spr = {}; pone = []
     for k, d, lz, ox, oy in r:
         h, w = d[0].shape[:2]; fr = []

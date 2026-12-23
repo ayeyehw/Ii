@@ -3,22 +3,27 @@
 import math, numpy as np
 from PIL import Image
 Z = 4
-R = {  # rampas de oscuro a claro: la sombra se va al violeta y la luz al amarillo
- 'losaD': '94606a b8827a d6a68a eac7a2 fae4c0', 'losaR': '8e566e b2777f cf988f e4baa6 f6dac6', 'losaA': '98705e be9670 dab886 edd5a4 fbeec6', 'junta': '6f4560 7f5468 906470 a2767c b48a88',
- 'bordillo': '4a4470 6e6a9a 9491c0 bcbddc e6e8f6', 'pasto': '2c7350 469548 69b847 93d352 c6ea74', 'pasto2': '1d5550 2c7350 469548 69b847 93d352', 'tierra': '4a2a3c 74463f a06c4a c99762 e8c48a',
- 'muro': '3a3462 5a5488 827eb0 adadd2 dadcf0', 'marmol': '5c5684 8c89b6 b8b9dc dfe1f2 fffdf8', 'pizarra': '291d3e 41335f 5f5182 847aa4 b4adca', 'ladrillo': '4a1c3c 7e2f44 b44c49 dc745a f6a57c',
- 'madera': '3a1d33 643440 95553f c4814a ecb76c', 'miel': '5c2f3a 90513e c27f4a e8ae62 fddc98', 'nogal': '2a1430 482438 6e3c3f 965c48 c08860',
- 'brasa': '3b1238 6f1f4b aa364c de614a ffa35c', 'coral': '7a1e4e b9365c ef5c60 ff9074 ffca9c', 'teal': '0f4262 177080 27a49b 62d2ae b8f2ca', 'sol': '8c3f2c cb722b f6a72f ffd24c fff19c', 'lila': '3a2270 5f3da2 8b63d2 b690ee decaff',
- 'choco': '2c1432 50263a 7c4341 aa674d d79c6a', 'azul': '1f2d7a 2f57b6 4a89e6 84bdfa c8e9ff', 'menta': '1f6a6a 3a9c86 6ccba2 a6e7be defcde', 'rosa': '8a2e6c c44f8c ef7eac ffaec6 ffdee4',
- 'crema': 'a4746e cea288 eccea6 fbe9c8 fffaec', 'celeste': '5a76b0 86a7d8 b1d1f0 d6ecfb f6feff', 'rosado': 'ae5e7e d6889a f3b3b5 ffd7ce fff3ea', 'verdeP': '4f8f88 7dba9a afdcae d8f2c4 f8ffe4', 'lavanda': '6a5cae 9486d2 bdb2ec dfd7fb faf7ff',
- 'cobre': '5a2338 963f30 d6723a f8a95b ffe1a0', 'oro': '7c3a24 ba6a20 eea72b ffd94e fff9bc', 'hierro': '1c1a32 333352 565b7e 868eb2 c8d0e4', 'agua': '1c5896 2b8bc0 46bbd8 90e5e8 e8fffa', 'espuma': '46bbd8 90e5e8 c8f6f2 f2fffc ffffff',
- 'vidrio': '2c4886 4473b4 75aede b4ddf5 f2fcff', 'luzv': 'c4561f f28c2d ffc046 ffe47c fffcd4', 'fuego': 'a82436 ec4f26 ff8c2a ffc63f fff6ac', 'noche': '140b22 1f1434 2e2049 44325f 5e497c',
- 'hoja': '1d4a4c 2d774e 53a345 8bca4b ceed72', 'hojaO': '15364a 1d5656 327b5a 59a15c 98c86c', 'hojaR': '8a328a c456b6 ef85cd ffb5de ffe4f0', 'hojaN': '9a383c d2622f f69b36 ffca50 fff19c', 'tronco': '3a1f34 603642 8a5445 b47d56 dcae7c',
- 'blanco': '7a76a8 b0b0d8 dee0f3 f9f9ff ffffff', 'negro': '120a1e 1c122e 2a1e42 3e2e5a 5a487a', 'paja': '8a5230 bf8436 e6b74a fbdc74 fff6b8', 'papel': '9a7a72 c8aa92 ecdcb8 fdf4da ffffff', 'carbon': '0f0a1a 1a1428 2a2240 40385c 625a80',
+R = {  # rampas de oscuro a claro: todo parte del ciruela; el dorado, el coral y el celeste se guardan para lo que importa
+ 'losaD': '56426a 6d5580 80688f 8f779c a78fae', 'losaR': '4c3864 654c78 7a6089 8e739a a88cab', 'losaA': '5c4668 78607f 917893 aa90a4 cbb3bd', 'junta': '2e2244 3a2c52 463660 54426e 66527e',
+ 'bordillo': '2b2950 464878 6668a0 8c93c6 bcc6e6', 'pasto': '16404a 1f5a58 2e7664 4a9672 7cb888', 'pasto2': '123240 16404a 1f5a58 2e7664 4a9672', 'tierra': '33203e 543650 7a5260 a07a74 c6a68e',
+ 'muro': '2a2852 46487c 6a6fa4 9298c6 c2cae6', 'marmol': '494878 7476a6 a4a8d0 d0d6ee f6f4ff', 'pizarra': '1c1434 2f2450 48406e 6a668e a09fc0', 'ladrillo': '34163a 5a2446 88384e b45a5e d8907e',
+ 'madera': '28152e 46283e 6c404a 965c52 c28c66', 'miel': '44263a 704250 a06a52 ca9860 f0cf90', 'nogal': '1e0f28 341c36 52303f 774a4a a47458',
+ 'brasa': '2c0e38 52184a 82285a b24058 dc7060', 'coral': '4e1446 8a2458 c63c62 e8706e f8ad8e', 'teal': '0d2f48 14536a 208080 4cae98 9edcba', 'sol': '6a3034 a85a30 dd9236 f6c250 fdea94', 'lila': '261a54 433088 664eb4 9380da c4b6f4',
+ 'choco': '22102e 3c1e38 5e3442 885048 b98364', 'azul': '191f58 2a3f92 446cc4 74a0e6 b2d2f8', 'menta': '184458 2c7078 529c90 8cc8ac cceccc', 'rosa': '5e2060 973c80 ca689e ea9cb8 fad4da',
+ 'crema': '6c5070 9a7c94 c8adb2 e8d4c8 faf2e6', 'celeste': '40508c 6680b8 94b2dc c2dcf2 ecf8ff', 'rosado': '7a4870 a8708e cf9cac e8c6c4 f8e8e0', 'verdeP': '2e5c74 4f8690 7cb0a8 afd4c0 e2f2dc', 'lavanda': '4c4288 6e66ac 968fcc c0bce6 e8e6fa',
+ 'cobre': '42193a 74293c b0503c dc8650 f8c888', 'oro': '5e2c34 9c5428 d88e2c f6c448 fff0a4', 'hierro': '16142e 2a2a4e 484e7a 727ca6 b0bada', 'agua': '143c7c 1f68a4 34a0c0 72d4dc dcfcf6', 'espuma': '34a0c0 72d4dc b4f0ee e8fffa ffffff',
+ 'vidrio': '223a78 3a62a2 62a0d0 a2d4ee ecfaff', 'luzv': 'c4561f f28c2d ffc046 ffe47c fffcd4', 'fuego': 'a82436 ec4f26 ff8c2a ffc63f fff6ac', 'noche': '100820 1a1030 281a44 3c2a5c 58477a',
+ 'hoja': '122e44 1a4a58 286c68 489280 86c09a', 'hojaO': '0e2238 153a4c 205658 357668 5e9c80', 'hojaR': '4c1c5a 82307c b8509a e084b2 f8bccb', 'hojaN': '5c2244 983c3c d0703a f0a84c fce092', 'tronco': '261632 402640 603c4e 86584e b48a68',
+ 'blanco': '66648e 9c9cc6 d0d2ec f2f2fc ffffff', 'negro': '120a1e 1c122e 2a1e42 3e2e5a 5a487a', 'paja': '6c4040 a06c42 ce9a50 eec878 fdeeb4', 'papel': '7a6474 ac9498 d8c4b8 f2e6d0 fffaf0', 'carbon': '0f0a1a 1a1428 2a2240 40385c 625a80',
+ 'musgo': '102c40 1a4c56 2c6e64 4a947a 86c096', 'hojarasca': '2c1c40 4a3252 6e4e66 967284 c4a4aa', 'corteza': '20122e 382240 563854 7c5670 ac8494', 'raizv': '142c42 224c56 386e64 5c9278 98bc94',
+ 'lejos1': '5c74b0 7c94c8 a0b4dc c4d2ec e2e8f8', 'lejos2': '2c4a78 41679a 5f88b0 86abc6 b2cfdc', 'lejos3': '16284e 21426a 335f80 4c7d92 74a0a8', 'rio': '102c60 184e80 2a7ca0 5cb8c0 c0ecec', 'mar': '141e58 1e3c84 2c68ac 5aa4cc bce4f0',
+ 'greda': '40203c 6a3440 9a5648 c88a62 f0c896', 'morado': '22104c 3c1e78 6238a8 9470d8 d0b8fa', 'magia': '1a3f9c 2a7ede 46c4f4 9af2f6 f4ffff', 'verdeA': '16364a 24584e 3e7e56 6cac66 b4d68c', 'surco': '2a1830 442a40 643e4a 8c5e58 b88c74',
 }
 N = list(R); I = {n: i for i, n in enumerate(N)}
 PAL = np.array([[[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in v.split()] for v in R.values()], np.uint8)
-FILO = np.clip(PAL[:, 0] * .42 + np.array([30, 16, 40]) * .58, 0, 255).astype(np.uint8)  # contorno: el tono más oscuro de cada material, hacia ciruela
+def tinta(**k):  # cada lugar tiene su ánimo: cambia rampas enteras antes de pintar
+    for n, v in k.items(): PAL[I[n]] = [[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in v.split()]; FILO[I[n]] = np.clip(PAL[I[n], 0] * .42 + np.array([24, 12, 36]) * .58, 0, 255).astype(np.uint8)
+FILO = np.clip(PAL[:, 0] * .42 + np.array([24, 12, 36]) * .58, 0, 255).astype(np.uint8)  # contorno: el tono más oscuro de cada material, hacia ciruela
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
 def azar(*k):  # número fijo entre 0 y 1 para una clave (sirve con arreglos)
     s = 0.
@@ -55,9 +60,9 @@ class Marco:  # coordenadas propias: corridas, giradas o inclinadas; las formas 
 class Lienzo(Marco):
     def __init__(s, w, h, ox=0, oy=0):  # ox, oy: dónde cae el origen (centro del pie)
         s.w, s.h, s.ox, s.oy = w, h, ox, oy; y, x = (np.mgrid[0:h * Z, 0:w * Z] + .5) / Z; Marco.__init__(s, s, x - ox, y - oy); f = x.shape
-        s.m = np.zeros(f, int); s.a = np.zeros(f); s.t = np.full(f, -1.); s.d = np.zeros(f); s.v = np.zeros(f, bool); s.e = np.zeros(f, bool); s.sellos = []; s.luces = []
+        s.m = np.zeros(f, int); s.a = np.zeros(f); s.t = np.full(f, -1.); s.d = np.zeros(f); s.v = np.zeros(f, bool); s.e = np.zeros(f, bool); s.sellos = []; s.luces = []; s.hilos = []; s.ag = None
     def pon(s, q, mat=None, alt=None, tono=None, mas=False, dt=None, luz=None, sube=None):  # alt: altura; tono: fijo 0..4; dt: corrige la luz; luz: brilla de noche
-        if mat is not None: s.m[q] = I[mat]; s.t[q] = -1; s.d[q] = 0; s.v[q] = True; s.e[q] = False
+        if mat is not None: s.m[q] = I[mat]; s.t[q] = -1; s.d[q] = 0; s.v[q] = True; s.e[q] = False; s.ag is not None and s.ag.__setitem__(q, 0)
         if alt is not None: al = np.broadcast_to(alt, s.x.shape)[q]; s.a[q] = s.a[q] + al if mas else al
         if sube is not None: s.a[q] += np.broadcast_to(sube, s.x.shape)[q]
         if tono is not None: s.t[q] = np.broadcast_to(tono, s.x.shape)[q]
@@ -65,6 +70,7 @@ class Lienzo(Marco):
         if luz is not None: s.e[q] = luz
         return s
     def borra(s, q): s.v[q] = False; s.a[q] = 0; s.e[q] = False
+    def hilo(s, pts, mat='negro', tono=1): s.hilos.append((pts, mat, tono)); return s  # línea de un píxel que va después del contorno (cuerdas, cables, bigotes)
     def sella(s, grid, x, y, pal): s.sellos.append((grid, x, y, pal)); return s  # dibujo a mano, un carácter por píxel: pal = {'a': ('oro', 3)}
     def sale(s, k=.17, sombra=4, contorno=True, trama=0, fuerza=.3):
         gy, gx = np.gradient(s.a, 1 / Z); L_ = .5 + k * np.clip(gx * .8 + gy * 1., -2.6, 2.6); som = np.zeros(s.x.shape)
@@ -84,6 +90,13 @@ class Lienzo(Marco):
             for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
                 r = np.zeros_like(q); r2 = np.zeros_like(mm); ys, yd = (slice(0, s.h - 1), slice(1, s.h)) if dy > 0 else (slice(1, s.h), slice(0, s.h - 1)) if dy < 0 else (slice(None), slice(None)); xs, xd = (slice(0, s.w - 1), slice(1, s.w)) if dx > 0 else (slice(1, s.w), slice(0, s.w - 1)) if dx < 0 else (slice(None), slice(None))
                 r[yd, xd] = q[ys, xs]; r2[yd, xd] = mm[ys, xs]; b = r & ~q & (o[..., 3] == 0); o[b, :3] = FILO[r2[b]]; o[b, 3] = 255
+        for pts, mat, tn in s.hilos:
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                n = int(max(abs(x1 - x0), abs(y1 - y0), 1) + .999)
+                for i in range(n + 1):
+                    X, Y = int(math.floor(x0 + (x1 - x0) * i / n)) + s.ox, int(math.floor(y0 + (y1 - y0) * i / n)) + s.oy
+                    if 0 <= X < s.w and 0 <= Y < s.h and not q[Y, X]: o[Y, X] = (*(FILO[I[mat]] if tn < 0 else PAL[I[mat], tn]), 255)
+        if s.ag is not None: s.agua = np.where(s.ag.reshape(s.h, Z, s.w, Z).transpose(0, 2, 1, 3).reshape(s.h, s.w, -1).astype(float).mean(-1) > .5, 1, 0) * s.ag.reshape(s.h, Z, s.w, Z).transpose(0, 2, 1, 3).reshape(s.h, s.w, -1).max(-1)
         lz[ee & q] = o[ee & q]; s.luz = lz; return o
 # ---------- texturas ----------
 def tejas(M, q, w, h, mat, alt=0, seed=1, x0=0, y0=0, conv=0, base=2, prob=.16, filas=None):  # escamas redondas en filas trabadas; conv: cuánto se juntan arriba; filas: tono de más por fila

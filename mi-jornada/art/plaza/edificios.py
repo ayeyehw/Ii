@@ -27,10 +27,9 @@ def puerta(L, M, cx, w, h, mat='teal', marco='madera', alt=3, noche=False, vidri
     L.pon(M.arco(cx, w + 5, -h - 2.5, 0), marco, alt + 1.5); q = M.arco(cx, w, -h, 0); tablas(M.en(cx, 0), q, w / 4, mat, alt - 1, 3, var=.05); L.pon(q & (np.abs(M.x - cx) > w / 2 - 1), mat, alt - 1, tono=1)
     if vidrio: d = M.r(cx, -h * .66, 1); L.pon(d < w * .27, marco, alt + .5); L.pon(d < w * .27 - 1.1, luz if noche else 'vidrio', alt - 1, tono=3 if noche else np.where(M.x - cx + M.y + h * .66 < 0, 4, 2), luz=noche)
     L.pon(M.r(cx + w * .3, -h * .38, 1.1) < 1, 'oro', alt + 1.5, tono=3); L.pon(M.caja(cx - w / 2 - 4, -1.5, cx + w / 2 + 4, 1.5), 'muro', alt + 3)
-def toldo(L, M, x0, x1, y0, y1, ca, cb='crema', franja=6, alt=8, abre=4, onda=3.4):  # franjas que se abren hacia abajo, con el borde en ondas
-    x, y = M.x, M.y; t = np.clip((y - y0) / (y1 - y0), 0, 1.4); cx = (x0 + x1) / 2; an = (x1 - x0) / 2 + abre * t; u = (x - cx) / an; n = round((x1 - x0) / franja); g = (u + 1) / 2 * n; c = np.floor(g); fu = np.abs(g - c - .5) * 2; on = y1 + onda * np.sqrt(np.clip(1 - fu * fu, 0, 1)); q = (np.abs(u) < 1) & (y > y0) & (y < on)
-    for m, p in ((ca, 0), (cb, 1)): s = q & (c % 2 == p); L.pon(s, m, alt + t * 3.5, tono=np.where(y > y1, 1 if m != 'crema' else 2, np.where(t < .16, 4, np.where(t < .62, 3, 2))))
-    L.pon(q & (np.abs(y - y1) < .5), tono=1); return q
+def toldo(L, M, x0, x1, y0, y1, ca, franja=6, alt=8, abre=4, onda=3.4, borde='oro'):  # paño de un color con pliegues, caída en ondas y un ribete
+    x, y = M.x, M.y; t = np.clip((y - y0) / (y1 - y0), 0, 1.4); cx = (x0 + x1) / 2; an = (x1 - x0) / 2 + abre * t; u = (x - cx) / an; n = round((x1 - x0) / franja); g = (u + 1) / 2 * n; c = np.floor(g); f = g - c; fu = np.abs(f - .5) * 2; on = y1 + onda * np.sqrt(np.clip(1 - fu * fu, 0, 1)); q = (np.abs(u) < 1) & (y > y0) & (y < on)
+    L.pon(q, ca, alt + t * 3.5, tono=np.where(y > y1, np.where(f < .5, 2, 1), np.where(t < .16, 4, np.where(f < .3, 3, np.where(f > .82, 1, 2))))); L.pon(q & (np.abs(y - y1) < .6), borde, alt + 5, tono=np.where(u < .3, 3, 2)); return q
 def entramado(L, M, w, h, mat='madera', alt=1.5, diag=(), g=2.6, medio=False):  # vigas a la vista en una pared de w × h con el pie en 0
     for a, b in ((-w / 2, -w / 2 + g), (w / 2 - g, w / 2)): L.pon(M.caja(a, -h, b, 0), mat, alt)
     L.pon(M.caja(-w / 2, -h, w / 2, -h + g), mat, alt); L.pon(M.caja(-w / 2, -g, w / 2, 0), mat, alt)
@@ -138,10 +137,10 @@ def cafe(noche=False):  # el café: techo de torta con glaseado, ventana de dona
     M = L.en(0, -40); pared(L, M, 88, 26, 'rosado', 6); entramado(L, M, 88, 26, 'choco', 7.4, (((-24, 0), (-14, -26)), ((24, 0), (14, -26))), 2.6)
     for s in (-1, 1): L.pon(M.caja(s * 24 - 1.3, -26, s * 24 + 1.3, 0), 'choco', 7.4); ventana(L, M, s * 34, -13, 8.5, 11, 'choco', noche, 9, flores='coral' if s < 0 else 'sol', cortina='crema')
     d = M.r(0, -13, 1); L.pon(d < 11, 'choco', 12 + 2.6 - np.abs(d - 7.6) * .55, tono=np.where(M.x + M.y + 13 < -5, 4, np.where(M.x + M.y + 13 > 7, 2, 3))); gl = d < 9.8 + 1.0 * np.sin(np.arctan2(M.y + 13, M.x) * 7); L.pon(gl, 'rosa', 14.5 - np.abs(d - 7) * .4, tono=np.where(M.x + M.y + 13 < -4, 3, 2)); L.pon(d < 5.2, 'choco', 13, tono=1); q = d < 4.2; L.pon(q, 'luzv' if noche else 'vidrio', 9, tono=(4 if noche else np.where(M.x + M.y + 13 < 0, 4, 2)), luz=noche)
-    for i in range(11): a_ = i * .571 + .2; X, Y = 7.4 * math.cos(a_), -13 + 7.4 * math.sin(a_); L.pon(M.caja(round(X) - .5 + .5 * (i % 2), round(Y), round(X) + 1, round(Y) + 1), ('sol', 'teal', 'blanco', 'azul')[i % 4], 16, tono=3)
+    for i in range(11): a_ = i * .571 + .2; X, Y = 7.4 * math.cos(a_), -13 + 7.4 * math.sin(a_); L.pon(M.caja(round(X) - .5 + .5 * (i % 2), round(Y), round(X) + 1, round(Y) + 1), 'blanco', 16, tono=3)
     # techo de torta: chocolate con glaseado que chorrea
     M = L.en(0, -63); techo(L, M, 104, 31, 'choco', 0, 13, 66, 3, 9, 6, 'crema', 1.35, 3); t = np.clip((M.y + 31) / 31, 0, 1); hw = 33 + 19 * t ** 1.35; ch = -19.5 + 4.6 * np.sin(M.x * .31 + 1) + 2.6 * np.sin(M.x * .73); q = (np.abs(M.x) < hw + .3) & (M.y > -33) & (M.y < ch); L.pon(q, 'crema', 19, tono=np.where(M.y > ch - 1.6, 2, np.where(M.x > hw * .7, 2, np.where(M.y < -29, 4, 3))))
-    for i in range(20): X = -31 + (i * 13.7) % 62; Y = -31 + (i * 5.3) % 9; L.pon(M.caja(round(X), round(Y), round(X) + 1 + (i % 2), round(Y) + 1 + (i + 1) % 2) & q, ('coral', 'teal', 'sol', 'lila')[i % 4], 20, tono=2)
+    for i in range(20): X = -31 + (i * 13.7) % 62; Y = -31 + (i * 5.3) % 9; L.pon(M.caja(round(X), round(Y), round(X) + 1 + (i % 2), round(Y) + 1 + (i + 1) % 2) & q, 'ladrillo', 20, tono=3)
     # planta baja: vitrina, puerta y toldo
     M = L; pared(L, M, 98, 40, 'crema', 8); sillares(M, M.caja(-49, -8, 49, 0), 12, 4, 'choco', 10, 4, junta=1, g=.9, var=.12); [L.pon(M.caja(a, -40, a + 4, 0), 'choco', 10.5) for a in (-49, 13, 45)]
     L.pon(M.caja(-44, -31, 11, -8), 'choco', 11); q = M.caja(-42, -31, 9, -10); L.pon(q, 'luzv' if noche else 'vidrio', 5, tono=(np.where(y > -17, 3, 2) if noche else np.where(y < -24, 1, 2)), luz=noche); L.pon(q & (np.abs(y + 19.5) < .8), 'madera', 8, tono=3)
@@ -151,7 +150,7 @@ def cafe(noche=False):  # el café: techo de torta con glaseado, ventana de dona
         if k in (0, 2, 4): L.pon(M.caja(X - 3.5, B - 5, X + 3.5, B, 1), c[1], 9, tono=3); L.pon(M.caja(X - 3.5, B - 6.4, X + 3.5, B - 3.6, 1), c[0], 10, tono=3); L.pon(M.r(X, B - 7.4, 1.2) < 1, 'coral', 11, tono=2)
         else: L.pon(M.r(X, B - 2.4, 4.2, 2.8) < 1, 'miel', 9); L.pon((M.r(X, B - 2.6, 4.2, 2.8) < 1) & (np.abs((x - X) % 2.8 - 1.4) < .5), 'miel', 9, tono=1)
         if i < 5: L.pon(M.caja(X - 2.2, -23.6, X + 2.2, -20.2, .8), ('teal', 'coral', 'azul', 'sol', 'lila')[i], 9, tono=3); L.pon((M.r(X + 2.6, -22, 1.6) < 1) & (M.r(X + 2.6, -22, .8) > 1), ('teal', 'coral', 'azul', 'sol', 'lila')[i], 8, tono=2)
-    puerta(L, L.en(30, 0), 0, 17, 26, 'teal', 'choco', 12, noche); toldo(L, M, -51, 51, -43, -32.5, 'coral', 'crema', 7.3, 14, 4)
+    puerta(L, L.en(30, 0), 0, 17, 26, 'teal', 'choco', 12, noche); toldo(L, M, -51, 51, -43, -32.5, 'ladrillo', 7.3, 14, 4)
     # letrero colgante: un huevo frito
     L.pon(M.caja(49, -36, 62, -34.4), 'hierro', 9); [L.pon(M.caja(a, -35, a + 1, -31), 'hierro', 8) for a in (53, 60)]; L.pon(M.r(57, -25, 7.2, 6.8) < 1, 'nogal', 10); L.pon(M.r(57, -25, 5.6, 5.2) < 1, 'azul', 11, tono=1); L.pon((M.r(56.4, -24.6, 4.2, 3.2) < 1) | (M.r(58.6, -26, 2.8, 2.6) < 1), 'blanco', 12, tono=3); L.pon(M.r(57, -25, 1.7) < 1, 'sol', 13, tono=np.where(x + y < 31.6, 4, 3))
     return L
@@ -175,7 +174,7 @@ def quiosco(noche=False, duerme=False):  # el quiosco de las carreras es una gal
     q = L.caja(-21, -39, 21, -11); L.pon(q, 'nogal', 16); q = L.caja(-19, -39, 19, -13); L.pon(q, 'luzv' if noche else 'noche', 8, tono=(np.where(y > -22, 2, 1) if noche else 1), luz=noche)
     for i, c in enumerate(('coral', 'azul', 'lila', 'sol')): X = -14.4 + i * 9.6; L.pon(L.caja(X - 3.6, -30, X + 3.6, -22.4, 1), c, 11, tono=2); L.pon(L.caja(X - 3.6, -30, X + 3.6, -29), c, 11, tono=4)
     for i, g in enumerate(('.a.\naa.\n.a.\n.a.\naaa', 'aa.\n..a\n.a.\na..\naaa', 'aa.\n..a\n.a.\n..a\naa.', 'a.a\na.a\naaa\n..a\n..a')): L.sella(g, round(-14.4 + i * 9.6) - 1, -28, {'a': ('blanco', 4)})
-    toldo(L, L, -22, 22, -43.5, -34, 'sol', 'coral', 5.5, 22, 3, 2.8); L.pon(L.caja(-25, -14, 25, -10, 1), 'miel', 26, dt=.08); tablas(L, L.caja(-22, -10, 22, 0), 5.5, 'madera', 18, 3); L.pon(L.caja(-22, -10, 22, -8.8), 'madera', 18, tono=0)
+    toldo(L, L, -22, 22, -43.5, -34, 'ladrillo', 5.5, 22, 3, 2.8); L.pon(L.caja(-25, -14, 25, -10, 1), 'miel', 26, dt=.08); tablas(L, L.caja(-22, -10, 22, 0), 5.5, 'madera', 18, 3); L.pon(L.caja(-22, -10, 22, -8.8), 'madera', 18, tono=0)
     d = L.r(0, -4.4, 4.2, 4); L.pon(d < 1, 'oro', 22 + np.sqrt(np.clip(1 - d * d, 0, 1)) * 3)
     # nido de paja y huevos
     for s in (-1, 1):
