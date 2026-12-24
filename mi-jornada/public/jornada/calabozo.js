@@ -294,7 +294,7 @@ export function iniciarCalabozo(dep) {
     Object.assign(A, {set, antorcha, jarron, agua});
     A.jefes = Object.fromEntries(Object.keys(MAZMORRAS).map((k) => [k, pintar(GUARDIAN, PAL_JEFE[k] || PAL)])); A.jefe = A.jefes[maz || 'fortaleza'];
     A.spr = {}; for (const n of Object.keys(SPR)) cargar(`./calabozo/e-${n}.png?v=1`).then((i) => { A.spr[n] = i; });
-    cargar('./calabozo/fortaleza/cosas.png?v=1').then((i) => { A.cuartel = i; });
+    cargar('./calabozo/fortaleza/cosas.png?v=1').then((i) => { A.cuartel = i; }); cargar('./calabozo/fortaleza/patio-cabo.png?v=1').then((i) => { A.patioCabo = i; }); cargar('./calabozo/fortaleza/patio-ruedas.png?v=1').then((i) => { A.ruedas = i; });
     cargar('./calabozo/enemigos.png?v=4').then((i) => { A.nuevos = i; }); precargarBichos();
     cargar('./calabozo/e-flecha.png?v=2').then((i) => { A.flecha = i; });
     cargar('./calabozo/piezas.png?v=1').then((i) => { A.pz = i; });
@@ -3395,6 +3395,10 @@ export function iniciarCalabozo(dep) {
     const fb = Math.floor(clock / 110) % 5;
     for (const x of BRASEROS) ctx.drawImage(A.inf, INF.brasero[fb], 225, 21, 27, x - 10, 34, 21, 27);
   }
+  function patioCabo() { // el patio de armas: las ruedas del muro giran mientras suben, bajan o desfilan las murallas
+    ctx.drawImage(A.patioCabo, 0, 0); const o = jefe?.obra, mueve = jefe && !jefe.muerto && ((o && clock - o.t0 < 1300) || jefe.desfiles?.length), f = mueve ? Math.floor(clock / 55) % 4 : 0;
+    if (A.ruedas) { ctx.drawImage(A.ruedas, f * 26, 0, 26, 26, 47, 20, 26, 26); ctx.save(); ctx.translate(W - 47, 20); ctx.scale(-1, 1); ctx.drawImage(A.ruedas, f * 26, 0, 26, 26, 0, 0, 26, 26); ctx.restore(); }
+  }
   const PZW = () => mundoPieza(maz);
   function rajas() { // el muro de una sala escondida pierde ladrillos con cada golpe
     if (!A.pz || !mapa || salaId < 0) return;
@@ -3528,9 +3532,9 @@ export function iniciarCalabozo(dep) {
     if (ARTE(maz) && mapa && salaId >= 0 && A.gri?.[mundoSala()]) { salaGrieta(); return; }
     ctx.fillStyle = '#191626'; ctx.fillRect(0, 0, W, H);
     const tm = temaAct();
-    const coc = enCocina(), inf = !coc && maz === 'infierno' && A.inf, cri = !coc && maz === 'cripta' && mapa && salaId >= 0 && A.pz && ['cripta', 'huesos', 'fuegos'].every((n) => A.cri?.[n]);
+    const cabo = maz === 'fortaleza' && mapa && salaId >= 0 && salaAct().tipo === 'jefe' && !enCocina() && !!A.patioCabo, coc = enCocina(), inf = !coc && maz === 'infierno' && A.inf, cri = !coc && maz === 'cripta' && mapa && salaId >= 0 && A.pz && ['cripta', 'huesos', 'fuegos'].every((n) => A.cri?.[n]);
     // suelo de losas (tres variantes)
-    if (coc) { ctx.drawImage(A.coc.sala, 0, 0); sueloTrampas(); } else if (inf) salaInfierno(); else if (cri) salaCripta(); else {
+    if (coc) { ctx.drawImage(A.coc.sala, 0, 0); sueloTrampas(); } else if (inf) salaInfierno(); else if (cri) salaCripta(); else if (cabo) patioCabo(); else {
     ctx.save(); ctx.beginPath(); ctx.rect(16, T, W - 32, H - T - 16); ctx.clip();
     for (let y = T, j = 0; y < H; y += 64, j++) for (let x = 16, i = 0; x < W; x += 64, i++) tile(64 + ((i * 7 + j * 3) % 3) * 64, 16, 64, 64, x, y);
     ctx.restore();
@@ -3544,11 +3548,11 @@ export function iniciarCalabozo(dep) {
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(16, T, W - 32, 6); // sombra al pie del muro
     }
     // costados y abajo
-    if (inf) { if (A.pz) bordesInfierno(ctx, A.pz, W, H); } else if (!cri && !coc) { for (let y = 16; y < H - 16; y += 48) { tile(256, 112, 16, 48, 0, y); tile(256, 112, 16, 48, W - 16, y, true); }
+    if (inf) { if (A.pz) bordesInfierno(ctx, A.pz, W, H); } else if (!cri && !coc && !cabo) { for (let y = 16; y < H - 16; y += 48) { tile(256, 112, 16, 48, 0, y); tile(256, 112, 16, 48, W - 16, y, true); }
     for (let x = 0; x < W; x += 48) tile(256, 144, 48, 16, x, H - 16); }
     // agua que cae del muro
     const fa = Math.floor(clock / 110) % 8;
-    if (A.agua && !inf && !cri && !coc) for (const x of [40, 328]) { ctx.drawImage(A.agua, fa * 16, 0, 16, 32, x, 16, 16, 32); }
+    if (A.agua && !inf && !cri && !coc && !cabo) for (const x of [40, 328]) { ctx.drawImage(A.agua, fa * 16, 0, 16, 32, x, 16, 16, 32); }
     // antorchas
     const ft = Math.floor(clock / 100) % 8;
     if (A.antorcha && !inf && !cri && !coc) for (const x of [88, 152, 232, 296]) ctx.drawImage(A.antorcha, ft * 16, 0, 16, 16, x - 8, 22, 16, 16);
