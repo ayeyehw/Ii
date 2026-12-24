@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import test,{beforeEach} from 'node:test';import assert from 'node:assert/strict';
 import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL,today} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,ASIENTOS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
@@ -532,6 +532,8 @@ test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario a
 // ── Armas: jefe, cofres, forja y armería ──
 import {RANGO_Q,armasDelDia,precioArma} from '../lib/plaza-botin.mjs';
 import {costoForja} from '../lib/plaza-forja.mjs';
+// el azar arranca igual en cada prueba: un golpe crítico de verdad (1 de cada tantos) no puede hacerlas fallar a veces
+beforeEach(()=>{let a=7;Math.random=()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};});
 test('forja: sube +1 cobrando monedas y cristales; sin plata no; el arma en la mano muestra su forja',()=>{
  const r=createRoom();enter(r,'c1','ana');const f=F(r,'ana');
  const it=give(r,'ana','hx044');handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},100);
