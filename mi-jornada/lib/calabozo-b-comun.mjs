@@ -8,6 +8,7 @@ export const NUM = {
   Y: {zona: 'cripta', sale: [0, 0, 1, 1], tope: 1, vida: 9, vel: 26, r: 7, dano: 0.5, suelta: 'ojo', llora: 2500, susto: 1000, revive: 4, vuelve: 0.5, grita: 800, espera: 2600, gotas: 11}, // plañidera; vuelve: con cuánta vida se levanta el caído
   // ---- Catedral ----
   U: {zona: 'catedral', sale: [1, 0, 1, 0], tope: 1, vida: 12, vel: 28, r: 7, dano: 1, suelta: 'aji', avisa: 620, sopla: 380, vuela: 88, dura: 3400, papa: 3000, pasa: 0.45, espera: 2600, huye: 60}, // candelero; papa: cuánto te queda con la llama encima; pasa: parte de la vida que le quita al que se la pegas
+  t: {zona: 'catedral', sale: [0, 2, 0, 1], tope: 1, vida: 7, vel: 52, r: 6, dano: 0.5, suelta: 'pluma', ancho: 33, lejos: 60, tensa: 500, corre: 190, barre: 640, jadea: 1150, viuda: 1.05}, // hermanas del cordón (vida de cada una)
   // ---- Fortaleza ----
   // ---- Infierno ----
 };
