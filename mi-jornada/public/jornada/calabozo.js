@@ -892,8 +892,8 @@ export function iniciarCalabozo(dep) {
   // al levantar dedos, si ya no queda ninguno en la mitad izquierda, se suelta
   const sinDedos = (e) => { if (joy && ![...e.touches].some((t) => t.clientX < innerWidth * 0.6)) joy = null; if (apunta && ![...e.touches].some((t) => t.clientX >= innerWidth * 0.4)) { soltar(apunta.a); apunta = null; } };
   addEventListener('touchend', sinDedos, {passive: true}); addEventListener('touchcancel', sinDedos, {passive: true});
-  const soltarTodo = () => { joy = null; tirar = null; dedoEsp = null; man.corta(); if (apunta) { apunta = null; apretado = false; } keys.clear(); };
-  addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', () => { if (document.hidden) soltarTodo(); });
+  const soltarTodo = () => { joy = null; tirar = null; dedoEsp = null; man.corta(); apunta = null; apretado = false; if (yo) yo.carga = null; keys.clear(); }, alEsconder = () => { if (document.hidden) soltarTodo(); }; // al perder el foco nada queda apretado
+  addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', alEsconder);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- jugador ----------
@@ -4200,7 +4200,7 @@ export function iniciarCalabozo(dep) {
   raf = requestAnimationFrame(paso);
 
   function cerrar() {
-    cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir);
+    cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir); removeEventListener('blur', soltarTodo); document.removeEventListener('visibilitychange', alEsconder); removeEventListener('touchend', sinDedos); removeEventListener('touchcancel', sinDedos);
     for (const a of Object.values(MUS)) a.pause(); Audio.callar(false);
     if (GR && run) send({t: 'calabozoFin', id: run}); // dejar el grupo a medias: se paga lo jugado y los demás siguen
     cv.remove(); alSalir?.();
