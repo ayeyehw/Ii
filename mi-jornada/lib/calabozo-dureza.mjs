@@ -1,6 +1,6 @@
 // Qué tan duro es cada piso y quiénes salen mejor hechos. Proporciones tomadas de Isaac (vida que sube rápido los cuatro primeros
 // pisos y después se calma; un monstruo distinto cada tanto, más seguido mientras más bajas), con números y monstruos propios.
-import {FILAS, cuadro} from './calabozo-enemigos.mjs?v=3';
+import {FILAS, cuadro} from './calabozo-enemigos.mjs?v=4';
 
 // ---------- vida ----------
 // Los grandes (vida base de 11 o más) antes subían a menos de la mitad y caían en seis golpes. Ahora aguantan como grandes.

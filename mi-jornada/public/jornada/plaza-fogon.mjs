@@ -44,7 +44,7 @@ export const PLATOS = {
     ef: {revienta: 1}, bien: () => 'Lo que matas revienta.', mal: () => 'La explosión no sabe quién eres tú.'},
   hambre: {nom: 'Cazuela del que vuelve', q: 2, pide: ['carne', 'hueso', 'baba'], txt: 'Llena un rato. Después pide otra cosa.',
     pista: 'Un poco de cada cosa que encuentras en la Cripta sin buscar.',
-    ef: {hambre: 5, ayuno: 1}, bien: (e) => `Cada ${e.hambre} monstruos que matas, recuperas medio corazón.`, mal: () => 'Los corazones del suelo ya no te sirven.'},
+    ef: {hambre: 8, ayuno: 1}, bien: (e) => `Cada ${e.hambre} monstruos que matas, recuperas medio corazón.`, mal: () => 'Los corazones del suelo ya no te sirven.'},
   vitral: {nom: 'Flan de vitral', q: 3, pide: ['vidrio', 'vidrio', 'baba'], txt: 'Se corta solo. Y a ti también.',
     pista: 'Dos santos rotos y algo que los pegue.',
     ef: {cristalPiso: 1, golpe: 0.5}, bien: () => 'Un corazón de cristal al llegar a cada piso.', mal: (e) => `Cada golpe te quita ${cora(e.golpe)} más.`},

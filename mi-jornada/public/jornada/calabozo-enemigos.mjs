@@ -4,7 +4,7 @@
 import {DATOS, BICHOS, pensarBicho, cuadroBicho, dibujarBicho, dibujarQuedaBicho} from './calabozo-bichos.mjs';
 export const NUEVOS = {
   M: {hp: 5, vel: 30, r: 6, dano: 0},               // no ataca: su campana apura a los demás; si te acercas se asusta
-  V: {hp: 10, vel: 27, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
+  V: {hp: 10, vel: 36, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
   S: {hp: 11, vel: 26, r: 7, dano: 1},              // cava, viaja bajo tierra y sale donde estabas
   H: {hp: 5, vel: 0, r: 6, dano: 0.5, fijo: true},  // escondida en su montón: agarra las piernas un segundo
   D: {hp: 12, vel: 34, r: 7, dano: 0.5, escudo: true}, // se planta entre tú y su compañero: lo que cubre casi no recibe daño
@@ -75,7 +75,7 @@ function vitral(J, m, dt, d) {
   if (m.st === 'golpe') {
     if (!m.sono && e > MS.lanza - 130) { m.sono = 1; J.son('e-v-lanza', 0.55); }
     const f = dx * (m.izq ? -1 : 1); if (!m.pego && e > MS.lanza && e < MS.lanza + 240 && f > -5 && f < 30 && Math.abs(dy) < 13) { m.pego = 1; J.herirme(NUEVOS.V.dano, m); }
-    if (e > MS.golpe) { pasa(m, 'anda', t); m.golT = t + 900; } J.chocar(m, m.r); return;
+    if (e > MS.golpe) { pasa(m, 'anda', t); m.golT = t + 550; } J.chocar(m, m.r); return;
   }
   if ((dx < 0) !== !!m.izq) { m.gira ??= t; if (t - m.gira > 650) { m.izq = dx < 0; m.gira = null; } } else m.gira = null; // le cuesta darse vuelta: se le puede ganar la espalda
   if (m.gira == null && Math.abs(dx) < 32 && Math.abs(dy) < 11 && t > (m.golT || 0)) { pasa(m, 'golpe', t); return; }

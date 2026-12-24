@@ -29,16 +29,16 @@ export function etapaDe(piso) {
 export const semillaPiso = (seedBase, piso) => (Math.imul(seedBase >>> 0, 2654435761) + pisoOk(piso) * 97) >>> 0;
 
 // Los monstruos se ponen más duros piso a piso (ni tu nivel ni tus stats de la plaza cuentan adentro): vida ×2,7 en el
-// piso 1 hasta ×6,1 en el 16, con el salto grande en el infierno. jefe: la escala de vida propia del jefe.
+// piso 1 hasta ×5,7 en el 16, con el salto grande en el infierno. jefe: la escala de vida propia del jefe.
 export function escalaPiso(piso) {
   const p = pisoOk(piso);
   // daño: en la cripta todo golpe quita medio corazón (como el primer piso de Isaac); sube de a cuarto después.
-  // vida, con la forma de Isaac: sube rápido los cuatro primeros (+0.25), se calma (+0.15) y el infierno pega el salto (+0.36); el jefe sigue su escala de antes
+  // vida, con la forma de Isaac: sube rápido los cuatro primeros (+0.25), se calma (+0.15) y el infierno pega el salto (+0.26); el jefe sigue su escala de antes
   const E = etapaDe(p);
   if (E.maz === 'grieta') return {hp: Math.round((3.2 + 0.4 * E.n) * 100) / 100, dano: 0.25, jefe: 1.7}; // se entra de cero: dura como la fortaleza alta
   if (E.maz === 'guarida') return {hp: Math.round((3.4 + 0.45 * E.n) * 100) / 100, dano: 0.25, jefe: 1.8}; // un poco más dura que la grieta
-  const hp = 2.7 + 0.25 * Math.min(p - 1, 3) + 0.15 * Math.max(0, Math.min(p, 12) - 4) + 0.36 * Math.max(0, p - 12);
-  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
+  const hp = 2.7 + 0.25 * Math.min(p - 1, 3) + 0.15 * Math.max(0, Math.min(p, 12) - 4) + 0.26 * Math.max(0, p - 12);
+  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, p > 14 ? 0.5 : 0.25][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
 
 // El mapa de un piso: 5 o 6 salas más 1 o 2 optativas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).

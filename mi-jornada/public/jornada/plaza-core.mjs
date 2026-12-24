@@ -31,6 +31,7 @@ import {esVetaPD, cicloVeta, juzgarGolpe, mineralVeta, misticaVisible, TRIZ_MAX,
 import {guaridas, apartar, pisaBestia, recta} from './plaza-rutas.mjs';
 import {SOMBRA_MAPS, SOMBRAS, SOMBRAS_POR_MAPA, SOMBRA_CADA, MUNDO_PASO, MONEDAS_MUNDO_DIA, DROP_VIDA, COSAS, COSAS_POR_MAPA, COSA_CADA, COFRE_CADA, VECINOS, BARRIO, PREMIO_ENCARGO, MERCADER, tipoSombra, lugarLibre, nuevaSombra, pasoSombra, pasoBestia, esBestia, tipoCosa, botinMundo, abanico, encargosDelDia, textoEncargo, mercaderAqui, visitaMercader, ofertasMercader, claseBestia} from './plaza-mundo.mjs';
 import {JEFE, jefeDeSemana, pubJefe, puntoJefe, pegarJefe, premiosJefe, pasoJefe, exportJefe, importJefe, topJefe, pasadoDe, importPasado, vuelveEn} from './plaza-jefe.mjs';
+import {anotarTumba, tumbasPara, importTumbas} from './plaza-tumbas.mjs';
 import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, importRecords} from './plaza-records.mjs';
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc, limpiarMascs, MASCOTA} from './plaza-mascotas.mjs';
@@ -155,7 +156,7 @@ export function createRoom() {
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
 export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae', 'pueblo']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria), bos: exportBosque(room.bos), nid: exportNid(room.nid)};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, tumbas: room.tumbas || [], pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria), bos: exportBosque(room.bos), nid: exportNid(room.nid)};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -178,7 +179,7 @@ export function importWorld(room, w) {
   room.chicks.clear(); for (const c of Array.isArray(w.chicks) ? w.chicks : []) if (ok(c) && Number.isFinite(c.born)) room.chicks.set(c.id, c);
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
-  room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado); room.records = importRecords(w.records);
+  room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado); room.records = importRecords(w.records); room.tumbas = importTumbas(w.tumbas);
   room.pueblo = importPueblo(w.pueblo); room.huerto = importTierra(w.huerto); room.feria = importFeria(w.feria); room.bos = importBosque(w.bos); room.nid = importNid(w.nid);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
@@ -1857,7 +1858,7 @@ export function handle(room, connId, msg, now) {
         // la Guarida sigue en su última fogata (el piso donde iba); el descenso vuelve al inicio de su etapa
         Object.assign(run, {...(gu ? {} : {piso: run.etapa * PISOS_ETAPA + 1}), tramoT0: now, pisoT0: now, ultimoT: now, cobrado: null});
       } else run = f[slot] = conViandas(f, gu ? {...nuevaRun(now, armaTraida(room, p.owner), 'guarida'), caidas: 0} : nuevaRun(now, armaTraida(room, p.owner), ETAPAS.includes(msg.maz) ? msg.maz : null));
-      return done([...antes, {to: 'self', msg: {...runMsg(run), ...marca}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
+      return done([...antes, {to: 'self', msg: {...runMsg(run), ...marca, tumbas: tumbasPara(room.tumbas, p.owner, now)}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'grupo': {
       if (slow(p, 'grupo', 300, now)) return done([]);
@@ -1877,7 +1878,7 @@ export function handle(room, connId, msg, now) {
           const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
           if (!f2) continue;
           f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed});
-          runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1}}, meMsg(room, room.players.get(c), 'conn'));
+          runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1, tumbas: tumbasPara(room.tumbas, room.players.get(c)?.owner, now)}}, meMsg(room, room.players.get(c), 'conn'));
         }
         return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
       }
@@ -1973,7 +1974,7 @@ export function handle(room, connId, msg, now) {
       if (!run || msg.id !== run.id) return done([]);
       if (run.cobrado) return done([...cerrarRun(room, p, f, run, null, now, slot), ...sale(room, p)]); // ya cobró al jefe: no se paga de nuevo
       const {etapa, maz} = etapaDe(run.piso), pago = pagarTramo(room, p, f, maz, run.piso - (etapa * PISOS_ETAPA + 1), false, now);
-      f[slot] = null;
+      f[slot] = null; if (msg.tu) { room.tumbas = anotarTumba(room.tumbas, p.owner, p.name, run.piso, msg.tu, now); room.jefeSucio = true; } // donde cayó queda su tumba
       return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, muerto: true}}, meMsg(room, p), ...recordRun(room, p, run, 'hondo', run.piso, now), ...sale(room, p)]);
     }
     case 'calabozoCaida': { // la Guarida larga: el teléfono avisa la caída número n (repetirla no suma; la cuarta cierra la vuelta con calabozoFin)
