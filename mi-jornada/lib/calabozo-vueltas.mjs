@@ -1,5 +1,5 @@
-// La segunda vuelta del calabozo: al jefe que ya venciste lo encuentras distinto la próxima vez. Vuelve así hasta que también lo vences de ese
-// modo; desde ahí, a veces sale uno y a veces el otro. El servidor anota quién cayó y decide al empezar la partida, así en grupo todos ven lo mismo.
+// La segunda vuelta del calabozo: se abre cuando te pasas el juego dos veces (FINALES), o sea, cuando el jefe del piso 16 ya cayó dos veces por tu mano.
+// Desde ahí, al jefe que ya venciste lo encuentras distinto. Vuelve así hasta que también lo vences de ese modo; después, a veces sale uno y a veces el otro. El servidor anota quién cayó y decide al empezar la partida, así en grupo todos ven lo mismo.
 const CELDA = [128, 116, 64, 92];
 export const VUELTAS = {
   cripta: {hoja: 'rey2', nombre: 'El Rey en bata y Fémur', r: 14, esc: 1.5, celda: CELDA, filas: ['quieta', 'lanza', 'correa', 'enredo', 'tumbado', 'descalzo', 'vuela', 'salta', 'monta', 'muere'],
@@ -15,9 +15,11 @@ export function limpiarVencidos(v) { // {etapa: [veces que cayó el de siempre, 
   return out;
 }
 export function anotarVencido(v, maz, otro) { const l = (v[maz] ||= [0, 0]); l[otro ? 1 : 0]++; return v; }
-// Cómo toca cada etapa en una partida nueva. 1: segunda vuelta (salas mezcladas) con el jefe de siempre; 2: además vuelve el jefe distinto
+export const FINALES = 2, ULTIMA_ETAPA = 'infierno'; // cuántas veces hay que terminar el calabozo, y la etapa cuyo jefe lo termina
+export const finalesDe = (v) => n(v?.[ULTIMA_ETAPA]?.[0]) + n(v?.[ULTIMA_ETAPA]?.[1]);
+// Cómo toca cada etapa en una partida nueva. Sin los dos finales, todo es como siempre. 1: segunda vuelta (salas mezcladas) con el jefe de siempre; 2: además vuelve el jefe distinto
 export function elegirVueltas(v, semilla) {
-  const out = {};
+  const out = {}; if (finalesDe(v) < FINALES) return out;
   ETAPAS_VUELTA.forEach((maz, i) => { const [a, b] = v?.[maz] || [0, 0]; if (!a && !b) return; out[maz] = !b || !a || moneda(semilla, i) ? 2 : 1; });
   return out;
 }
