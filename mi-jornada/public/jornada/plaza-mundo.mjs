@@ -6,15 +6,17 @@ import {andar, loVe, recta} from './plaza-rutas.mjs';
 import {walkable, MAPS, mapW, mapH} from './plaza-maps.mjs';
 import {TEMPLATES, SPAWN_POOL, PRIZE_POOL} from './plaza-catalog.mjs';
 import {RECURSOS} from './plaza-tierras.mjs';
+import {vidaAfuera} from './plaza-pelea.mjs';
 
 // ---------- sombras ----------
 // Siluetas oscuras de personajes del atlas, con ojos que brillan. Solo en el bosque y el huerto: la plaza queda tranquila.
 export const SOMBRA_MAPS = ['bosque', 'huerto'];
+// sil: las de siempre (silueta con ojos); avisan antes de pegar igual que las bestias, para que haya qué esquivar.
 export const SOMBRAS = {
-  sombrita: {hp: 3, vel: 40, dano: 1, espera: 1000, look: 21, escala: 0.8, xp: 4, monedas: [2, 3], nombre: 'Sombrita'},
-  sombra: {hp: 6, vel: 30, dano: 1, espera: 1200, look: 39, escala: 1, xp: 8, monedas: [3, 5], nombre: 'Sombra'},
-  grande: {hp: 14, vel: 22, dano: 2, espera: 1600, look: 46, escala: 1.4, xp: 20, monedas: [8, 12], nombre: 'Sombra grande'},
-  calavera: {hp: 3, vel: 34, dano: 1, espera: 1100, look: 21, escala: 1, xp: 5, monedas: [1, 2], nombre: 'Calavera', arte: 'calavera'}, // la invoca el Pollo de Hule
+  sombrita: {hp: 3, vel: 40, dano: 1, espera: 1000, look: 21, escala: 0.8, xp: 4, monedas: [2, 3], nombre: 'Sombrita', sil: 1, prep: 420, alcance: 18},
+  sombra: {hp: 6, vel: 30, dano: 1, espera: 1200, look: 39, escala: 1, xp: 8, monedas: [3, 5], nombre: 'Sombra', sil: 1, prep: 480, alcance: 19},
+  grande: {hp: 14, vel: 22, dano: 2, espera: 1600, look: 46, escala: 1.4, xp: 20, monedas: [8, 12], nombre: 'Sombra grande', sil: 1, prep: 640, alcance: 25},
+  calavera: {hp: 3, vel: 34, dano: 1, espera: 1100, look: 21, escala: 1, xp: 5, monedas: [1, 2], nombre: 'Calavera', arte: 'calavera', sil: 1, prep: 420, alcance: 17}, // la invoca el Pollo de Hule
   // ---- bestias de las Tierras Calladas: las del calabozo, sueltas (arte: hojas del calabozo) ----
   // prep: ms que avisa antes de pegar (se puede esquivar rodando); alcance: hasta dónde llega el golpe; area: golpe en círculo; embiste: se lanza en línea;
   // tiro: dispara una flecha en línea desde lejos; manada: aparecen de a varias.
@@ -48,6 +50,7 @@ export const SOMBRAS = {
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
+export const esSilueta = (k) => !!SOMBRAS[k]?.sil;
 export const claseBestia = (k) => { const s = SOMBRAS[k] || {}; return s.tiro ? 'tirador' : s.magia ? 'mago' : s.invoca ? 'invocador' : 'melee'; };
 export const CORREA = 200; // cuánto se aleja una bestia de donde nació antes de volver
 export const PERSIGUE_MS = 8000; // cuánto rato te sigue una bestia sin rendirse; después vuelve a su sitio
@@ -72,8 +75,8 @@ export function lugarLibre(map, rnd = Math.random, lejosDe = []) {
 }
 
 export function nuevaSombra(id, map, k, x, y, now) {
-  const s = SOMBRAS[k];
-  return {id, map, k, x, y, hp: s.hp, max: s.hp, hx: x, hy: y, tx: x, ty: y, atk: now + 800, vago: now, sigue: null, nace: now};
+  const hp = vidaAfuera(SOMBRAS[k].hp); // SOMBRAS guarda la vida base; afuera vale como en el primer piso del calabozo
+  return {id, map, k, x, y, hp, max: hp, hx: x, hy: y, tx: x, ty: y, atk: now + 800, vago: now, sigue: null, nace: now};
 }
 
 // Un paso de la sombra: busca a alguien cerca (que no esté tranquilo), lo persigue y, si lo alcanza, avisa que pega.
@@ -168,7 +171,7 @@ export const COSAS = {
   jarron: {hp: 1, monedas: [1, 2], objeto: 0.06},
   caja: {hp: 2, monedas: [2, 3], objeto: 0.1},
   barril: {hp: 3, monedas: [2, 4], objeto: 0.12},
-  cofre: {hp: 12, monedas: [15, 22], objeto: 1, premio: 0.35, aparte: 1}, // el cofre dorado: aparece cada tanto y todos lo ven
+  cofre: {hp: 30, monedas: [15, 22], objeto: 1, premio: 0.35, aparte: 1}, // el cofre dorado: aparece cada tanto y todos lo ven
   // las que suelta el Pollo de Hule al aterrizar (aparte: no cuentan para reponer jarrones y cajas)
   caca: {hp: 3, monedas: [1, 2], objeto: 0, aparte: 1, caca: 1},
   cacaOro: {hp: 4, monedas: [6, 10], objeto: 0, aparte: 1, caca: 1},

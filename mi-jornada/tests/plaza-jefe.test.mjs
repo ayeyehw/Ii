@@ -62,7 +62,7 @@ test('jefe en la sala: golpes, calaveras y cacas; al caer todos cobran', () => {
   alLado(r, 'c1'); alLado(r, 'c2', -20); P(r, 'c2').x = JEFE.x + 20;
   const hello = msgs(handle(r, 'c1', {t: 'tic'}, DIA + 100), 'jefe');
   assert.ok(r.jefe && r.jefe.hp === JEFE.hp);
-  r.jefe.hp = 40; const c0 = r.profiles.get('ana').coins, b0 = r.profiles.get('beto').coins;
+  r.jefe.hp = 90; const c0 = r.profiles.get('ana').coins, b0 = r.profiles.get('beto').coins;
   let t = DIA + 1000, cae = [], premios = [];
   while (!r.jefe.muerto && t < DIA + 120000) {
     for (const [c, dx] of [['c1', 20], ['c2', -20]]) {

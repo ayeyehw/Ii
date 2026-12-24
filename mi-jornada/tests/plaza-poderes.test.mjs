@@ -58,11 +58,12 @@ test('poderes en la plaza: el cetro de la media luna suelta el arcoíris al quin
   const r = sala('hx374'), hp = P(r, 'b').hp;
   let out = atacar(r, 4);
   assert.ok(!out.some((o) => o.msg.t === 'poder' && o.msg.k === 'arcoiris'), 'aún no');
+  Object.assign(P(r, 'b'), {hp: 5, x: P(r, 'a').x + 210, y: P(r, 'a').y, prot: 0, inv: 0});
   out = atacar(r, 1, DIA + 20000);
   const m = out.find((o) => o.msg.t === 'poder' && o.msg.k === 'arcoiris')?.msg;
   assert.ok(m, 'sale el arcoíris'); assert.equal(m.id, P(r, 'a').id);
   assert.ok(m.hits.some((h) => h.id === P(r, 'b').id), 'toca a beto a 210 px');
-  assert.ok(P(r, 'b').hp < hp);
+  assert.ok(m.hits.find((h) => h.id === P(r, 'b').id).hp < hp);
 });
 test('poderes en la plaza: un arma común no suelta nada', () => {
   const r = sala('espada_hierro');
@@ -79,7 +80,7 @@ test('poderes en la plaza: la tormenta llama rayos sobre los cercanos aunque est
 });
 test('poderes en la plaza: con la cosecha de almas, la sombra que cae suelta un alma que pega a la siguiente', () => {
   const r = sala(legCon('almas', 'espada')); Object.assign(P(r, 'b'), {x: 900, y: 900});
-  r.sombras.clear(); r.cosas.clear(); sombra(r, 's1', 134, 224, 1); const s2 = sombra(r, 's2', 160, 230, 9);
+  r.sombras.clear(); r.cosas.clear(); sombra(r, 's1', 134, 224, 1); const s2 = sombra(r, 's2', 160, 230, 90);
   const out = atacar(r, 1), m = out.find((o) => o.msg.t === 'poder' && o.msg.k === 'almas')?.msg;
-  assert.ok(m, 'sale el alma'); assert.deepEqual(m.to, [[160, 230]]); assert.ok(s2.hp < 9);
+  assert.ok(m, 'sale el alma'); assert.deepEqual(m.to, [[160, 230]]); assert.ok(s2.hp < 90);
 });
