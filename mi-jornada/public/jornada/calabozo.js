@@ -2698,7 +2698,7 @@ export function iniciarCalabozo(dep) {
       if (m.st2 && (!D.franco || clock - m.st2 < 850)) m.apuntaA = a; // sigue apuntando hasta soltar (el francotirador fija la mira al final)
       if (m.st2 && clock - m.st2 > (D.franco ? 1150 : 700)) {
         m.st2 = 0;
-        if (D.abanico) { const a0 = m.apuntaA, x0 = m.x, y0 = m.y - 9; brillo('sol', x0 + Math.cos(a0) * 8, y0 + Math.sin(a0) * 8, 0.5, {ms: 14}); for (let w = 0; w < 1; w++) despues(w * 220, () => { const nA = D.abanico + (maz === 'infierno' && piso < 16 ? 0 : 2); for (let i = 0; i < nA; i++) orbe(x0, y0, a0 + (i - (nA - 1) / 2 + w * 0.5) * 0.26, 165 - w * 20, {orbe: D.orbe || 'fuego'}); }); son('g-hechizo', 0.7); }
+        if (D.abanico) { const a0 = m.apuntaA, x0 = m.x, y0 = m.y - 9; brillo('sol', x0 + Math.cos(a0) * 8, y0 + Math.sin(a0) * 8, 0.5, {ms: 14}); for (let w = 0; w < 1; w++) despues(w * 220, () => { const nA = D.abanico + (maz === 'infierno' ? 0 : 2); for (let i = 0; i < nA; i++) orbe(x0, y0, a0 + (i - (nA - 1) / 2 + w * 0.5) * 0.26, 165 - w * 20, {orbe: D.orbe || 'fuego'}); }); son('g-hechizo', 0.7); }
         else { const v = D.franco ? 400 : 230; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true, imparable: D.franco ? 1 : undefined}); son('aflecha', 0.8); }
       }
     } else if (D.invoca) { // invocador: se aleja, levanta los brazos y llama dos zombis
