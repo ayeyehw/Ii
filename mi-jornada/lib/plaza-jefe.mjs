@@ -6,7 +6,8 @@ import {CASA_POLLO, PODIO} from './plaza-nido.mjs';
 
 export const JEFE = {
   map: 'nido', ...CASA_POLLO, nombre: 'El Pollo de Hule',
-  hp: 4000, vel: 16, radio: 16,       // radio: el cuerpo (golpes y balas lo tocan en el borde)
+  hp: 9000, hp0: 4000, vel: 16, // hp0: la vida de antes; los premios se siguen contando en esa medida
+   radio: 16,       // radio: el cuerpo (golpes y balas lo tocan en el borde)
   ve: 170,                            // se despierta si alguien se acerca a esta distancia
   cada: 2600, cadaFuria: 1800,        // tiempo entre ataques; en furia (menos de la mitad de vida) ataca más seguido
   salto: {aviso: 1100, avisoFuria: 850, r: 34, dano: 2},
@@ -24,7 +25,12 @@ export function nuevoJefe(sem) {
   return {sem, hp: JEFE.hp, max: JEFE.hp, x: JEFE.x, y: JEFE.y, a: Math.PI / 2, dano: {}, nombres: {}, looks: {}, muerto: 0, ataque: null, sig: 0, despierto: false};
 }
 // El jefe de esta semana (si cambió la semana, nace uno nuevo).
-export function jefeDeSemana(j, now) { const s = semanaDe(now); return j && j.sem === s ? j : nuevoJefe(s); }
+export function jefeDeSemana(j, now) { const s = semanaDe(now); return j && j.sem === s ? alDia(j) : nuevoJefe(s); }
+// Uno que nació con la vida de antes: se estira todo por igual, para que lo que ya le quitaron siga valiendo lo mismo.
+function alDia(j) {
+  if (j.max !== JEFE.hp0) return j; const k = JEFE.hp / JEFE.hp0;
+  j.max = JEFE.hp; j.hp = Math.round(j.hp * k); for (const o of Object.keys(j.dano)) j.dano[o] = Math.round(j.dano[o] * k); return j;
+}
 export const furia = (j) => j.hp > 0 && j.hp <= j.max / 2;
 
 // Lo que mandan los clientes: posición, vida y el ataque que viene (para dibujar el aviso en el suelo).
@@ -33,7 +39,7 @@ export function pubJefe(j, now) {
     ataque: j.ataque ? {k: j.ataque.k, x: Math.round(j.ataque.x), y: Math.round(j.ataque.y), r: j.ataque.r, en: Math.max(0, j.ataque.at - now), dur: j.ataque.dur} : null,
     top: topJefe(j, 3), ...(j.zz ? {zz: Math.max(0, now - (j.zT || now)), falta: j.falta ? 1 : 0} : {})};
 }
-export const topJefe = (j, n = 3) => Object.entries(j.dano).sort((a, b) => b[1] - a[1]).slice(0, n).map(([o, d]) => ({name: j.nombres[o] || '', d, ...(j.looks?.[o] ? {look: j.looks[o]} : {})}));
+export const topJefe = (j, n = 3) => Object.entries(j.dano).sort((a, b) => b[1] - a[1]).slice(0, n).map(([o, d]) => ({name: j.nombres[o] || '', d: Math.round(d), ...(j.looks?.[o] ? {look: j.looks[o]} : {})}));
 // Lo que queda de un jefe cuando empieza la semana nueva: solo el podio (nada si nadie le pegó).
 export const pasadoDe = (j) => (j && Object.keys(j.dano).length ? {sem: j.sem, cayo: !!j.muerto, top: topJefe(j, 3)} : null);
 const lookOk = (l) => l && typeof l === 'object' && Number.isInteger(l.c) ? {c: l.c, ...(Number.isInteger(l.h) ? {h: l.h} : {})} : null;
@@ -53,15 +59,15 @@ export function puntoJefe(j, fx, fy) {
 // Un golpe al jefe: cuenta el aporte de quien pega. Devuelve el daño hecho (0 si ya estaba caído).
 export function pegarJefe(j, owner, name, dmg, look) {
   if (j.muerto || j.hp <= 0 || !(dmg > 0)) return 0;
-  const d = Math.min(j.hp, dmg); j.hp -= d; j.despierto = true; // un golpe de lejos también lo despierta
-  if (owner) { j.dano[owner] = (j.dano[owner] || 0) + d; if (name) j.nombres[owner] = name; if (lookOk(look)) (j.looks ||= {})[owner] = lookOk(look); }
+  const d = Math.min(j.hp, dmg); j.hp = Math.round((j.hp - d) * 10) / 10; j.despierto = true; // un golpe de lejos también lo despierta
+  if (owner) { j.dano[owner] = Math.round(((j.dano[owner] || 0) + d) * 10) / 10; if (name) j.nombres[owner] = name; if (lookOk(look)) (j.looks ||= {})[owner] = lookOk(look); }
   return d;
 }
 
 // Lo que cobra cada uno al caer el jefe. Los tres que más aportaron se llevan además un objeto.
 export function premiosJefe(j) {
-  const filas = Object.entries(j.dano).filter(([, d]) => d >= JEFE.minimo).sort((a, b) => b[1] - a[1]);
-  return filas.map(([owner, d], i) => ({owner, d, puesto: i + 1, monedas: Math.min(150, 10 + Math.floor(d / 8)), xp: Math.min(300, 20 + Math.floor(d / 4)), objeto: i < 3}));
+  const k = JEFE.hp0 / j.max, filas = Object.entries(j.dano).map(([o, d]) => [o, Math.round(d), d * k]).filter(([, , v]) => v >= JEFE.minimo).sort((a, b) => b[2] - a[2]);
+  return filas.map(([owner, d, v], i) => ({owner, d, puesto: i + 1, monedas: Math.min(150, 10 + Math.floor(v / 8)), xp: Math.min(300, 20 + Math.floor(v / 4)), objeto: i < 3}));
 }
 
 // Un paso del jefe. jugadores: los del bosque que se pueden atacar. Devuelve eventos para que core los aplique:

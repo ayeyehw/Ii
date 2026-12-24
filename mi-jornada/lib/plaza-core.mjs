@@ -39,7 +39,12 @@ import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, h
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
 import {grupoDe, puestoDe, crearGrupo, unirGrupo, salirGrupo, desconectar, volver, bajarGrupo, pubGrupo, listaGrupos, limpiarGrupos, destinos} from './plaza-grupos.mjs';
-import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, abanicoEspecial, danoEspecial} from './plaza-especial.mjs';
+import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, danoEspecial} from './plaza-especial.mjs';
+import * as PEL from './plaza-pelea.mjs';
+import {sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, haySalida, nuevoParry, pasoParry, golpeParry} from './calabozo-combate.mjs';
+import {HACHA} from './calabozo-hacha.mjs';
+import {CULATA, pegado, danoCulata, RELEVO, cierraCombo} from './calabozo-combate.mjs';
+import {CARGADOR, RITMO, ARCO_JUSTO, tiroJusto} from './calabozo-maniobras.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, danoBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA, amparoHasta, retroceso} from './plaza-armas.mjs';
 export const EMOTES = ['saludo', 'baile', 'risa', 'amor', 'enojo', 'sentarse'];
 export const CHARACTER_COUNT = 54;
@@ -426,9 +431,12 @@ function mundoStep(room, now) {
   const cuerpo = (m) => { if (!m.duerme && !m.prep && !(SOMBRAS[m.k].cri && m.est !== 'pasta')) apartar(m, delMapa(m.map).filter((o) => !bajoTierra(o) && room.sombras.has(o.id) && Math.abs(o.x - m.x) < 30 && Math.abs(o.y - m.y) < 30), (o) => (o.elite ? 1.4 : SOMBRAS[o.k].escala || 1)); };
   // nadie pega a quien está tranquilo, recién aparecido, en la zona segura de las Tierras o junto a la entrada de un mapa
   const quieto = (q) => comido(prof(room, q), now) === 'olor' || q.pausa || q.abajo || tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
+  const anota = (m) => { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); };
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
+    if (m.preso && now < m.preso) { anota(m); continue; } // alguien lo lleva en una maniobra
+    if (now < (m.aturde || 0)) { cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) anota(m); continue; } // aturdido: no camina ni pega
     if (m.duerme) { const d = despierta(room, m, now, quieto); if (!d) continue; out.push(d); }
     if (esBestia(m.k)) { m.turno = m.prep || (turnos.get(m.sigue) || 0) < 2; const av = m.prep; out.push(...bestiaStep(room, m, now, dt, quieto)); if (!av && m.prep && claseBestia(m.k) === 'melee') turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1); cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
     const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, quieto);
@@ -460,7 +468,7 @@ function nuevaBestia(room, x, y, now, fija, elite = false, raza = null) { // raz
   const k = fija || (z.k === 'cementerio' && esNoche(now) && Math.random() < 0.45 ? 'alma' : raza || pool[Math.floor(Math.random() * pool.length)]); // las almas en pena salen solo de noche y solo en el cementerio: en todas partes, el mundo entero parecía de fantasmas
   const cor = nieblaEn(now) === z.k, t = Math.min(4, Math.max(1, z.tier) + (cor ? 1 : 0)), e = ESCALA_TIER(t), luna = lunaRoja(now) ? 1.5 : 1;
   const m = nuevaSombra(newId(), 'tierras', k, x, y, now);
-  m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
+  m.t = t; m.hp = m.max = Math.max(1, Math.round(SOMBRAS[k].hp * PEL.VIDA * e.hp * luna)); m.dano = Math.max(1, Math.round(SOMBRAS[k].dano * e.dano)); m.premio = e.premio * (luna > 1 ? 1.5 : 1); if (cor) m.cor = 1; if (luna > 1) m.lu = 1; // nació en la niebla corrupta / bajo la luna roja
   if (elite || (!fija && k !== 'alma' && t >= 2 && Math.random() < ELITE_PROB)) { m.elite = 1; m.hp = m.max = m.max * 3; m.dano += 1; m.premio *= 2.5; } // una de vez en cuando es élite: grande, dorada y dura
   if (!fija && !m.elite && k !== 'alma' && !cor && luna === 1 && !esNoche(now) && DUERMEN.includes(z.k) && SOMBRAS[k].duerme !== 'noche' && Math.random() < DUERME_PROB) m.duerme = 1; // de día, algunas duermen la siesta
   if (!fija && !m.elite && !cor && luna === 1 && esNoche(now) && SOMBRAS[k].duerme === 'noche' && Math.random() < 0.7) m.duerme = 1; // y otras duermen de noche
@@ -776,7 +784,8 @@ const blancosMundo = (room, map) => [...sombrasIn(room, map), ...cosasIn(room, m
 // Golpe a una sombra o a una cosa. Si cae, suelta su botín y le paga la experiencia a quien la tumbó.
 // Probabilidad de crítico: la de tus estadísticas, y afuera en las Tierras un 8 % de base para que se sienta.
 const critMundo = (p, cb) => (cb.crit || 0) + (p.map === 'tierras' ? 0.08 : 0);
-function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null) { // h: 'pico' o 'hacha' si es lo que lleva en la mano
+// peso: cuánto cansa el golpe (lib/calabozo-combate.mjs); al llenarse el aguante, el monstruo se quiebra.
+function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null, {peso = 1, aturde = 0} = {}) { // h: 'pico' o 'hacha' si es lo que lleva en la mano
   const out = [], esSombra = room.sombras.has(o.id);
   if (!forzar && now < (o.inv || 0)) return {hit: null, out};
   // los recursos se trabajan con el pico o el hacha de Bruni, no con el arma: pega lo que dé su nivel (y la veta dura no cede)
@@ -788,23 +797,28 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null) { // h
   if (gh?.dura) { o.inv = now + 120; return {hit: {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, dura: gh.dura, hr: [gh.tipo, gh.nivel]}, out}; }
   if (gh) dmg = gh.dano;
   const guata = p.owner ? comido(prof(room, p), now) : null; // lo que comió del horno caracol
-  if (esSombra && guata === 'fuerza') dmg = Math.floor(dmg * FUERZA + Math.random());
+  if (esSombra && guata === 'fuerza') dmg *= FUERZA;
   if (esSombra && guata === 'olor') { prof(room, p).coc.h = 0; out.push(meMsg(room, p, 'conn')); } // pegarles les recuerda que existes
-  if (bendDe(p, now) === 'filo') dmg = Math.floor(dmg * BENDICIONES_MUNDO.filo.dano + Math.random());
-  // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
-  const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
-  if (contra) { dmg *= 2; o.prep = 0; o.atk = now + 900; }
+  if (bendDe(p, now) === 'filo') dmg *= BENDICIONES_MUNDO.filo.dano;
+  // el aguante, igual que en el calabozo: cada golpe pesa y, al llenarse, el monstruo se quiebra (pierde el ataque y queda
+  // aturdido). Pegarle mientras avisa pesa el doble: si ahí se quiebra es un contragolpe, y duele el doble. A los chicos les
+  // basta un golpe; a los grandes hay que cansarlos.
+  const avisando = esSombra && o.prep && now < o.prep, s0 = esSombra ? SOMBRAS[o.k] : null;
+  const quiebra = esSombra && (s0.cri ? !!avisando : sumaAguante(o, peso * (avisando ? 2 : 1), now, s0.hp)), contra = quiebra && avisando;
+  if (contra) dmg *= 2;
+  if (quiebra) { o.prep = 0; o.atk = now + 900; if (!s0.cri) o.aturde = Math.max(o.aturde || 0, now + (topeAguante(s0.hp) > 8 ? AGUANTE.aturdeElite : AGUANTE.aturde)); }
+  if (aturde && esSombra && !s0.cri) { o.aturde = Math.max(o.aturde || 0, now + aturde); if (aturde >= 400) o.prep = 0; }
   const abierto = esSombra && !contra && ABIERTO[o.est]; if (abierto) { dmg *= 2; push = null; } // de cabeza o aturdida: golpe doble
   const sorpresa = esSombra && (o.duerme || o.est === 'arbusto') && !contra; if (sorpresa) dmg *= 2; // pillarla durmiendo o escondida: golpe doble
   if (esSombra && SOMBRAS[o.k].cri) { if (o.k === 'carnero' && (o.est === 'pasta' || o.est === 'arbusto')) o.enojo = 1; if (o.est === 'corre') push = null; o.calma = 0; }
   // vetas: con la luz en el medio de la grieta es un golpe justo (doble y un mineral más); con la grieta apagada, se triza
   const pd = !esSombra && esVetaPD(o.k) ? juzgarGolpe(o.k, o.f0 || 0, now) : null;
   if (pd === 'justo') { dmg *= 2; o.justos = (o.justos || 0) + 1; } else if (pd === 'destiempo') o.triz = Math.min(TRIZ_MAX, (o.triz || 0) + 1);
-  o.inv = now + 120; o.hp = Math.max(0, o.hp - dmg);
-  if (esSombra && push) { for (let i = 0; i < 4; i++) { const nx = o.x + push[0] / 4, ny = o.y + push[1] / 4; if (!pisaBestia(o, nx, ny)) break; o.x = nx; o.y = ny; } o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
+  dmg = PEL.r1(dmg); o.inv = now + 100; o.hp = Math.max(0, PEL.r1(o.hp - dmg));
+  if (esSombra && push) { for (let i = 0; i < 4; i++) { const nx = o.x + push[0] / 4, ny = o.y + push[1] / 4; if (!pisaBestia(o, nx, ny)) break; o.x = nx; o.y = ny; } if (!avisando || quiebra) o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.vuelve) { o.vuelve = 0; o.sigue = p.id; o.persigue = now; o.terco = now + 3500; out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: p.id}}); } // pegarle mientras se retira la hace volver a pelear
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
-  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
+  const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(quiebra && !contra ? {qb: 1} : {}), ...(o.aturde > now ? {at: o.aturde - now} : {}), ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
   if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
   (esSombra ? room.sombras : room.cosas).delete(o.id);
@@ -880,7 +894,7 @@ export function tick(room, now) {
   out.push(...mundoStep(room, now), ...feriaStep(room, now), ...bosqueStep(room, now));
   if (room.golpes.length) {
     const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
-    for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (p && p.map === g.map) out.push(...golpear(room, p, {...g, x: p.x, y: p.y}, now)); }
+    for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (!p || p.map !== g.map) continue; out.push(...(g.esp ? pasoEspecial(room, p, g, now) : g.turno !== undefined && g.turno !== p.turno ? [] : golpear(room, p, {...g, x: p.x, y: p.y}, now))); }
   }
   if (room.poderes?.length) {
     const due = room.poderes.filter((g) => g.at <= now); room.poderes = room.poderes.filter((g) => g.at > now);
@@ -950,6 +964,11 @@ export function kick(room, adminConn, targetId, now) {
   return {target: null, out: []};
 }
 // Evita que alguien mande la misma acción demasiado rápido.
+// El ritmo del arma. Los mensajes no llegan parejos: uno que viene un pelo antes vale igual, pero cuenta desde su hora justa.
+function aDestiempo(p, espera, now) {
+  const toca = (p.lastAct.hit ?? -Infinity) + espera; if (now < toca - 90) return true;
+  p.lastAct.hit = Math.max(now - 200, now < toca ? toca : now); return false;
+}
 function slow(p, what, ms, now) {
   if (now - (p.lastAct[what] || -Infinity) < ms) return true;
   p.lastAct[what] = now; return false;
@@ -968,10 +987,27 @@ function estallido(room, p, now) {
   }
   return [{to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'obsidiana', x: Math.round(p.x), y: Math.round(p.y), hits}}, ...out];
 }
+// Esquive perfecto: te habrían pegado recién empezado el dash. El próximo golpe sale más fuerte y la especial avanza.
+function esquivar(room, p, now) {
+  p.esquivoT = now; p.filoHasta = now + ESQUIVE.filo; const max = espMax(p); p.esp = Math.min(max, (p.esp || 0) + ESQUIVE.carga);
+  return [{to: 'map', map: p.map, msg: {t: 'esquive', id: p.id, ms: ESQUIVE.filo}}, espMsg(room, p)];
+}
+// Rodaste a tiempo, pero el golpe se contó mientras tu aviso venía viajando: se deshace y vale como esquive perfecto.
+function perdonar(room, p, now) {
+  const h = p.herida; p.herida = null;
+  if (!h || now - h.at > PEL.PERDON || p.hp <= 0 || p.hp !== h.queda || now - (p.esquivoT ?? -1e9) < ESQUIVE.cada) return [];
+  p.hp = h.hp; p.lastHit = h.lastHit; p.inv = 0; p.x = h.x; p.y = h.y;
+  return [{to: 'map', map: p.map, msg: {t: 'sinHerida', id: p.id, hp: p.hp}}, ...esquivar(room, p, now)];
+}
 function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   const out = [];
+  const libre = by !== target && !target.abajo && !target.pausa && now >= (target.inv || 0) && now >= (target.prot || 0) && !tranqOn(target, now) && !tranqOn(by, now);
+  if (libre && !forzar && esquivePerfecto(now, target.rodarT ?? -1e9, target.esquivoT ?? -1e9)) return {hit: null, out: esquivar(room, target, now)};
   // rodando, en plena animación de un golpe, recién golpeado o recién aparecido: no recibe daño (un poder legendario sí alcanza al recién golpeado)
   if (now < (target.rodar || 0) || now < (target.amparo || 0) || (!forzar && now < (target.inv || 0)) || now < (target.prot || 0)) return {hit: null, out};
+  if (libre && !forzar && target.guardia && now <= target.guardia) { // la espada en guardia lo devuelve (la respuesta la da su maniobra)
+    target.guardia = 0; target.guardio = 1; target.inv = now + INVULN_GOLPE; return {hit: null, out: [aEl(room, target, {t: 'para', x: Math.round(by.x ?? target.x), y: Math.round(by.y ?? target.y)})]};
+  }
   // con el menú de pausa abierto nadie te toca (y al primer gesto la pausa se suelta sola)
   if (target.abajo || (target.pausa && by !== target)) return {hit: null, out}; // abajo ni sus propias bombas le llegan: no está aquí
   // entre jugadores, quien está tranquilo ni recibe ni hace daño (las bombas de la lluvia sí lo alcanzan: by === target)
@@ -986,7 +1022,8 @@ function damage(room, by, target, dmg, now, push, delay = 0, forzar = false) {
   }
   target.inv = now + INVULN_GOLPE;
   if (dmg <= 0) return {hit: {id: target.id, hp: target.hp, x: target.x, y: target.y, para: 1}, out};
-  target.hp = Math.max(0, hpNow(target, now) - dmg); target.lastHit = now; target.ultDano = now; target.sit = false; if (target.mont) { target.mont = null; out.push(montMsg(target)); }
+  const antes = {at: now, hp: hpNow(target, now), lastHit: target.lastHit, x: target.x, y: target.y};
+  target.hp = Math.max(0, antes.hp - dmg); target.herida = by === target ? null : {...antes, queda: target.hp}; target.lastHit = now; target.ultDano = now; target.sit = false; if (target.mont) { target.mont = null; out.push(montMsg(target)); }
   // el empujón viaja aparte (e): quien lo recibe se corre eso desde donde se ve, no salta a donde lo tenía el servidor
   let e = null;
   if (push) { const [ex, ey] = retroceso(push), nx = target.x + ex, ny = target.y + ey; if ((ex || ey) && walkable(target.map, nx, ny)) { target.x = nx; target.y = ny; e = [ex, ey]; } }
@@ -1230,42 +1267,68 @@ function resolverPoder(room, p, g, now) {
   if (g.k !== 'almas') almasTras(room, p, hits, g.base, now);
   return [{to: 'map', map: p.map, msg: {t: 'poder', id: p.id, k: g.k, a: g.a, x: Math.round(g.x), y: Math.round(g.y), to: toca.map((b) => [Math.round(b.x), Math.round(b.y)]), hits, ...(cura ? {cura} : {})}}, ...out];
 }
-// Golpe cuerpo a cuerpo (corte, estocada o giro) desde g.x, g.y hacia g.a.
+// A quién le puede llegar un golpe tuyo: personas, monstruos, cosas y el pollo, cada uno con su cuerpo (cy: a la altura del pecho).
+function cuerposDe(room, p, now, fx = p.x, fy = p.y) {
+  const j = jefeVivo(room, p.map, now), pj = j && puntoJefe(j, fx, fy);
+  return [...enJuego(room, p.map).filter((o) => o !== p).map((o) => ({o, tipo: 'p', x: o.x, y: o.y, cy: o.y - 8, r: PEL.RADIO.persona})),
+    ...sombrasIn(room, p.map).map((o) => { const esc = (SOMBRAS[o.k].escala || 1) * (o.elite ? 1.4 : 1); return {o, tipo: 'm', x: o.x, y: o.y, cy: o.y - 8 * esc, r: PEL.RADIO.monstruo(esc)}; }),
+    ...cosasIn(room, p.map).map((o) => ({o, tipo: 'c', x: o.x, y: o.y, cy: o.y - 6, r: PEL.RADIO.cosa})),
+    ...(j ? [{o: j, tipo: 'j', x: pj.x, y: pj.y, cy: pj.y, r: 4}] : [])];
+}
+// Un golpe a uno de esos cuerpos. mult: veces lo que pega el arma (a un monstruo). pers: corazones a otra persona (0: no la toca).
+function pegarle(room, p, b, {base, mult, pers, push, peso = 1, aturde = 0, forzar = false, cb = null}, now) {
+  if (b.tipo === 'p') return pers > 0 ? damage(room, p, b.o, pers, now, push, 0, forzar) : {hit: null, out: []};
+  const crit = !!cb && Math.random() < cb.critProb + (p.map === 'tierras' ? 0.08 : 0), d = base * mult * (cb?.dano || 1) * (crit ? cb.critDano : 1);
+  const r = b.tipo === 'j' ? golpeJefe(room, p, PEL.r1(d), now) : golpeMundo(room, p, b.o, d, now, push, forzar, null, {peso, aturde});
+  if (r.hit && crit) { r.hit.crit = 1; r.out.push(...curaPlata(p, now)); }
+  return r;
+}
+// Golpe cuerpo a cuerpo desde g.x, g.y hacia g.a. La forma es la del calabozo (lib/calabozo-combate.mjs): lo que se ve es lo que pega.
+// g.paso: cuál de los momentos del ataque es (planGolpe); g.gracia: el tercero de la serie; g.salida: el que sale de un dash.
 function golpear(room, p, g, now) {
-  const f = FAM[g.fam], cb = combatOf(g.st), out = [], hits = [];
+  const f = FAM[g.fam], w = g.w || {}, es = PEL.estiloDe(w), paso = g.paso || {mult: 1}, geo = PEL.geoPelea(w, g), cb = combatOf(g.st), CB = PEL.combate(w, g.st), out = [], hits = [];
   const x2 = p.cobre > now ? 2 : 1; if (x2 > 1) p.cobre = 0; // cobre completo: el golpe después de rodar pega doble
-  for (const o of enJuego(room, p.map)) {
-    if (o === p) continue;
-    const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
-    if (!toca) continue;
-    const crit = !!cb.crit && Math.random() < cb.crit, dmg = danoPlaza(g.fam, g.st, {crit});
-    const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
-    const r = damage(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
-    if (r.hit && crit) r.hit.crit = 1; // el cliente lo muestra como ¡CRIT!
+  const filo = now < (p.filoHasta || 0) + 150; if (filo) p.filoHasta = 0; // el que sigue a un esquive perfecto
+  const fuerza = (g.gracia ? PEL.FUERZA_GRACIA : g.salida ? PEL.SALIDA.fuerza : g.regreso ? HACHA.fuerza : 1) * (g.relevo ? RELEVO.fuerza : 1) * (filo ? ESQUIVE.fuerza : 1) * paso.mult * x2, peso = PEL.pesoGolpe(g.fam, es, g) * (paso.sin ? 0.3 : 1) * (g.relevo ? RELEVO.peso : 1);
+  for (const b of cuerposDe(room, p, now, g.x, g.y)) {
+    if (!PEL.tocaGolpe(geo, g.x, g.y - 9, g.a, b.x, b.cy, b.r)) continue;
+    const emp = f.empuje * (g.gracia && f.combo ? 1.6 : 1) * (paso.emp || 1), aa = geo.t === 'ruedo' ? Math.atan2(b.y - g.y, b.x - g.x) : g.a;
+    const cp = b.tipo === 'p' && !!cb.crit && Math.random() < cb.crit;
+    const r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult: fuerza, pers: paso.sin ? 0 : danoPlaza(g.fam, g.st, {crit: cp}), push: [Math.cos(aa) * emp, Math.sin(aa) * emp], peso, aturde: w.manos && g.gracia ? HACHA.puños.aturde : f.aturde && b.tipo === 'm' && Math.random() < 0.35 ? f.aturde : 0, cb: CB}, now);
+    if (r.hit && cp) r.hit.crit = 1; // el cliente lo muestra como ¡CRIT!
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
-  for (const o of blancosMundo(room, p.map)) {
-    const toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
-    if (!toca) continue;
-    const crit = Math.random() < critMundo(p, cb), dmg = danoPlaza(g.fam, g.st, {crit}) * x2;
-    const emp = f.empuje * (f.combo && g.combo === f.combo - 1 ? 1.6 : 1);
-    const r = golpeMundo(room, p, o, dmg, now, [Math.cos(g.a) * emp, Math.sin(g.a) * emp]);
-    if (r.hit && crit) { r.hit.crit = 1; out.push(...curaPlata(p, now)); }
-    if (r.hit) hits.push(r.hit); out.push(...r.out);
-  }
-  const j = jefeVivo(room, p.map, now);
-  if (j) {
-    const o = puntoJefe(j, g.x, g.y), toca = f.tipo === 'estocada' ? enLinea(g.x, g.y, g.a, f.alcance, f.ancho, o.x, o.y) : enCono(g.x, g.y, g.a, f.alcance, f.arco, o.x, o.y);
-    if (toca) {
-      const crit = !!cb.crit && Math.random() < cb.crit, r = golpeJefe(room, p, danoPlaza(g.fam, g.st, {crit}) * x2, now);
-      if (r.hit && crit) { r.hit.crit = 1; out.push(...curaPlata(p, now)); }
-      if (r.hit) hits.push(r.hit); out.push(...r.out);
-    }
-  }
-  const w = g.w || {};
-  soltarPoderes(room, p, g.a, danoPlaza(g.fam, g.st), hits, now);
+  if (f.desvia && !paso.sin) golpeParry(p.parry ||= nuevoParry(), now); // el golpe abre la ventana para devolver balas
+  if (!paso.sin) soltarPoderes(room, p, g.a, danoPlaza(g.fam, g.st), hits, now);
   const hr = hits.find((h) => h.hr)?.hr; // le pegó a un recurso: los demás lo ven con el pico o el hacha en la mano
-  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits, ...(hr ? {hr} : {})}}, ...out, ...cargarEsp(room, p, hits)];
+  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a: g.a, fam: g.fam, k: w.k || null, q: w.q ?? 0, set: w.set || null, combo: g.combo || 0, hits, ...(g.gracia ? {g: 1} : {}), ...(g.salida ? {sa: 1} : {}), ...(g.n ? {n: g.n} : {}), ...(paso.sin ? {sin: 1} : {}), ...(filo ? {fi: 1} : {}), ...(hr ? {hr} : {})}}, ...out, ...cargarEsp(room, p, hits)];
+}
+// Con un arma de lejos y alguien pegado: le da con la misma arma, como abajo. No gasta balas ni energía.
+// Relevo: cambiar de arma justo al cerrar un combo hace que el primer golpe de la que entra salga al tiro y pegue más.
+function usaRelevo(p, now) { const si = now < (p.relevoHasta || 0); p.relevoHasta = 0; return si; }
+function culatazo(room, p, a, fam, w, st, now) {
+  const cs = cuerposDe(room, p, now); if (!pegado(p.x, p.y, null, cs.map((b) => ({x: b.x, y: b.y, r: b.r + 8}))) || slow(p, 'culata', CULATA.espera - 60, now)) return []; // 8 px de más: el otro se mueve mientras viaja el aviso
+  const geo = {t: 'cono', alcance: CULATA.alcance, arco: CULATA.arco, grosor: 6}, CB = PEL.combate(w, st), out = [], hits = [], f = FAM[fam];
+  p.sit = false; p.swingA = a; p.swingAt = now; p.turno = (p.turno || 0) + 1; p.amparo = amparoHasta(p.amparo || 0, now, 'golpe');
+  const filo = now < (p.filoHasta || 0) + 150; if (filo) p.filoHasta = 0;
+  const relevo = usaRelevo(p, now), golpe = danoCulata(PEL.danoPelea(w), PEL.esperaPelea(w, {}), f.perdigones || 1) * (relevo ? RELEVO.fuerza : 1);
+  for (const b of cs) if (PEL.tocaGolpe(geo, p.x, p.y - 9, a, b.x, b.cy, b.r)) { const r = pegarle(room, p, b, {base: golpe, mult: filo ? ESQUIVE.fuerza : 1, pers: 1, push: [Math.cos(a) * CULATA.empuje, Math.sin(a) * CULATA.empuje], peso: CULATA.peso, cb: CB}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+  p.cuN = ((p.cuN || 0) + 1) % 2;
+  return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a, fam, cu: 1, k: w?.k || null, q: w?.q ?? 0, set: w?.set || null, combo: p.cuN, hits, ...(filo ? {fi: 1} : {})}}, ...out, ...cargarEsp(room, p, hits)];
+}
+// Lo que pega una maniobra (calabozo-maniobra.mjs) lo calcula el navegador de quien la hace, igual que abajo. Aquí se revisa que
+// le alcance, que no pase del tope y que esté a tiro, y se aplica. l: [[id, golpes, ángulo, empujón, aturde ms, chico]]
+function manoLargo(room, p, l, now) {
+  const w = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, st = statsOf(room, p.owner), CB = PEL.combate(w, st), out = [], hits = [], cs = cuerposDe(room, p, now); let carga = 0;
+  for (const it of l.slice(0, PEL.MANO.lote)) {
+    if (!Array.isArray(it)) continue; const [id, m, a, emp, au, chico] = it, b = cs.find((q) => (q.tipo === 'j' ? 'jefe' : q.o.id) === id), aa = angulo(a);
+    if (!b || aa === null || (b.tipo !== 'p' && !(b.o.hp > 0)) || Math.hypot(b.x - p.x, b.y - p.y) > PEL.MANO.lejos) continue;
+    const mult = PEL.gastaMano(p, Math.min(PEL.MANO.max, Number(m) || 0), now); if (!mult) continue;
+    const e = Math.max(0, Math.min(60, Number(emp) || 0)), r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult, pers: chico ? (mult >= 0.6 ? 1 : 0) : mult >= 2 ? 2 : 1, push: [Math.cos(aa) * e, Math.sin(aa) * e], peso: PEL.pesoGolpe(PEL.famArma(w), PEL.estiloDe(w), {gracia: mult >= 2}) * (chico ? 0.3 : 1), aturde: Math.max(0, Math.min(PEL.MANO.aturde, Number(au) || 0)), forzar: b.tipo !== 'p', cb: CB}, now);
+    if (r.hit) { r.hit.a = Math.round(aa * 100) / 100; hits.push(r.hit); if (!chico) carga++; } out.push(...r.out);
+  }
+  if (!hits.length) return out; p.espDev = 0;
+  return [{to: 'map', map: p.map, msg: {t: 'mh', id: p.id, hits}}, ...out, ...(carga ? cargarEsp(room, p, hits) : [])];
 }
 // Un golpe con el pico o el hacha en la mano: va a lo que tenga más cerca al frente. Trabaja las vetas y los árboles;
 // contra una bestia pega como a mano limpia.
@@ -1285,78 +1348,112 @@ function curaPlata(p, now) {
   return [{to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'plata', hp: p.hp}}];
 }
 // ---------- la habilidad especial del arma ----------
+const ARCO_ABRE = ARCO_JUSTO.abre * 2;
 // Cada golpe que acierta (a otra persona, una sombra, una cosa o el pollo) suma uno; llena, se puede soltar.
 const espMax = (p) => cargaMax(p.weapon?.q ?? 0);
 // Al cambiar de arma cambia cuánto hay que cargar (lo ya cargado se queda, hasta el nuevo tope).
 const espMsg = (room, p) => { const max = espMax(p); p.esp = Math.min(p.esp || 0, max); return aEl(room, p, {t: 'esp', n: p.esp, max}); };
 function cargarEsp(room, p, hits) {
   if (!p.owner || !hits.some((h) => h.id !== p.id)) return [];
-  const max = espMax(p), antes = p.esp || 0; p.esp = Math.min(max, antes + 1);
+  const max = espMax(p), antes = p.esp || 0; p.esp = Math.min(max, antes + Math.max(1, hits.filter((h) => h.id !== p.id && (!h.mundo || h.jefe || room.sombras.has(h.id) || h.hp === 0)).length));
   return p.esp === antes ? [] : [aEl(room, p, {t: 'esp', n: p.esp, max})];
 }
+// Las especiales son las del calabozo (planEspecial): una lista de momentos que se van soltando; room.golpes los guarda.
 function especial(room, p, a, now) {
-  const fam = p.weapon?.fam && FAM[p.weapon.fam] ? p.weapon.fam : 'puño', k = especialArma(p.weapon), e = especialDe(k), w = p.weapon || {}, out = [], hits = [];
+  const w = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, fam = PEL.famArma(w), k = especialArma(w);
   const gratis = p.armEf === 'piedra_lunar' && Math.random() < 0.25; // piedra lunar completa: a veces no gasta la carga
-  p.esp = gratis ? p.esp : 0; p.sit = false;
-  if (gratis) out.push({to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'piedra_lunar'}});
-  if (e.avanza) for (let i = 0; i < e.avanza; i += 2) { const nx = p.x + Math.cos(a) * 2, ny = p.y + Math.sin(a) * 2; if (!walkable(p.map, nx, ny)) break; p.x = Math.round(nx * 10) / 10; p.y = Math.round(ny * 10) / 10; }
+  p.esp = gratis ? p.esp : 0; p.sit = false; p.turno = (p.turno || 0) + 1;
+  const pre = gratis ? [{to: 'map', map: p.map, msg: {t: 'armEf', id: p.id, k: 'piedra_lunar'}}] : [], fin = {to: 'self', msg: {t: 'esp', n: p.esp, max: espMax(p)}};
   p.x = Math.round(p.x); p.y = Math.round(p.y);
-  const z = zonaEspecial(k, p.x, p.y, a), dano = danoEspecial(k);
+  if (k === 'glaciar') return [...glaciar(room, p, a, now), ...pre, fin];
+  const lejos = {arco: 170, baston: 190}[fam], ob = lejos ? cuerposDe(room, p, now).filter((b) => (b.tipo === 'm' || b.tipo === 'j') && Math.hypot(b.x - p.x, b.y - p.y) < lejos).sort((q, r) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(r.x - p.x, r.y - p.y))[0] : null;
+  const plan = PEL.planEspecial(fam, w?.el || null, p.x, p.y, a, ob ? {x: Math.round(ob.x), y: Math.round(ob.y)} : null), out = [];
+  const lista = plan.pasos.map((z, i) => ({esp: 1, i, z, a, fam, w, st: statsOf(room, p.owner), por: p.id, map: p.map, at: now + z.en}));
+  for (const g of lista) if (g.at <= now) out.push(...pasoEspecial(room, p, g, now)); else room.golpes.push(g);
+  return [...pre, {to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam, a, x: p.x, y: p.y, cx: plan.c?.[0] ?? p.x, cy: plan.c?.[1] ?? p.y, ...(plan.pts ? {pts: plan.pts} : {}), ...(w?.el ? {el: w.el} : {}), hits: []}}, ...out, fin];
+}
+// Un momento de la especial: una zona que pega o un puñado de balas.
+function pasoEspecial(room, p, g, now) {
+  const {z, w, fam} = g, out = [], hits = [], base = PEL.baseEspecial(w), CB = PEL.combate(w, g.st);
   if (z.forma === 'balas') {
-    for (const ang of abanicoEspecial(k, a)) {
-      const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w.q ?? 0, set: w.set || null, carga: 1, now, dano}); b.esp = 1;
+    for (const ang of z.angs) {
+      const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang: angulo(ang), fam, q: w?.q ?? 0, set: w?.set || null, carga: 1, now, dano: z.pers}); b.esp = 1; b.mult = z.mult; b.base2 = base; b.CB = CB; b.peso = 2;
+      if (z.luna) Object.assign(b, {luna: 1, radio: 0, atraviesa: true, v: 250, alcance: 375, toca: 16}); else { b.v = z.v || b.v * 1.25; b.alcance *= 1.4; if (z.pasa) b.atraviesa = true; else if (fam !== 'fusil') b.atraviesa = false; }
       room.balas.set(b.id, b);
-      out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: ang, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1, a0: a}});
+      out.push({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, esp: 1, a0: g.a, ...(z.luna ? {luna: 1, el: w?.el || null} : {}), ...(b.atraviesa ? {pasa: 1} : {})}});
     }
-  } else {
-    const emp = (o) => { const d = Math.hypot(o.x - z.cx, o.y - z.cy) || 1; return [(o.x - z.cx) / d * (e.empuje || 10), (o.y - z.cy) / d * (e.empuje || 10)]; };
-    for (const o of enJuego(room, p.map)) if (o !== p && tocaZona(z, o.x, o.y)) { const r = damage(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
-    for (const o of blancosMundo(room, p.map)) if (tocaZona(z, o.x, o.y)) { const r = golpeMundo(room, p, o, dano, now, emp(o)); if (r.hit) hits.push(r.hit); out.push(...r.out); }
-    const j = jefeVivo(room, p.map, now);
-    if (j) { const pt = puntoJefe(j, z.cx, z.cy); if (tocaZona(z, pt.x, pt.y)) { const r = golpeJefe(room, p, dano, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } }
+    return out;
   }
-  // Tajo del Glaciar: la escarcha deja picos de hielo por donde pasó, que revientan (pegan aunque el tajo ya haya pegado)
-  const picos = e.picos ? e.picos.map((d) => [Math.round(p.x + Math.cos(a) * d), Math.round(p.y + Math.sin(a) * d)]) : null;
-  if (picos) for (const [px, py] of picos) {
-    const zp = {forma: 'circulo', cx: px, cy: py, r: e.rPico}, emp = (o) => { const d = Math.hypot(o.x - px, o.y - py) || 1; return [(o.x - px) / d * 6, (o.y - py) / d * 6]; };
-    for (const o of enJuego(room, p.map)) if (o !== p && tocaZona(zp, o.x, o.y)) { const r = damage(room, p, o, e.danoPico, now, emp(o), 0, true); if (r.hit) hits.push(r.hit); out.push(...r.out); }
-    for (const o of blancosMundo(room, p.map)) if (o.hp > 0 && tocaZona(zp, o.x, o.y)) { const r = golpeMundo(room, p, o, e.danoPico, now, emp(o), true); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+  const c = z.mio ? {...z, x: p.x, y: p.y} : z;
+  for (const b of cuerposDe(room, p, now, c.x, c.y)) {
+    const d = Math.hypot(b.x - c.x, b.y - c.y) || 1;
+    if (!PEL.tocaPaso(c, b.x, b.y, b.cy, b.r)) { if (z.atrae && b.tipo === 'm' && d < z.atrae) { const nx = b.o.x - (b.o.x - c.x) / d * 5, ny = b.o.y - (b.o.y - c.y) / d * 5; if (pisaBestia(b.o, nx, ny)) { b.o.x = nx; b.o.y = ny; } } continue; } // el torbellino arrastra a los de cerca
+    const aa = c.a !== undefined ? c.a : Math.atan2(b.y - c.y, b.x - c.x), r = pegarle(room, p, b, {base, mult: z.mult, pers: z.pers, push: [Math.cos(aa) * z.emp, Math.sin(aa) * z.emp], aturde: z.aturde || 0, peso: z.chico ? 0.3 : 3, cb: CB}, now);
+    if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
-  return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam, ...(k === 'glaciar' ? {ulti: k, picos} : {}), a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out, {to: 'self', msg: {t: 'esp', n: 0, max: espMax(p)}}];
+  return hits.length ? [{to: 'map', map: p.map, msg: {t: 'espPega', id: p.id, fam, i: g.i, a: g.a, hits}}, ...out] : out;
+}
+// Tajo del Glaciar (las lunares de Bruni): la escarcha avanza y deja picos de hielo que revientan (pegan aunque el tajo ya haya pegado).
+function glaciar(room, p, a, now) {
+  const e = especialDe('glaciar'), w = p.weapon, z = zonaEspecial('glaciar', p.x, p.y, a), base = PEL.baseEspecial(w), CB = PEL.combate(w, statsOf(room, p.owner)), out = [], hits = [];
+  const picos = e.picos.map((d) => [Math.round(p.x + Math.cos(a) * d), Math.round(p.y + Math.sin(a) * d)]);
+  const pega = (zona, cx, cy, mult, pers, emp, aturde, forzar) => { for (const b of cuerposDe(room, p, now, cx, cy)) if (tocaZona(zona, b.x, b.y) && (b.tipo === 'p' || b.o.hp > 0)) { const d = Math.hypot(b.x - cx, b.y - cy) || 1, r = pegarle(room, p, b, {base, mult, pers, push: [(b.x - cx) / d * emp, (b.y - cy) / d * emp], aturde, peso: 3, forzar, cb: CB}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } };
+  pega(z, z.cx, z.cy, 3, danoEspecial('glaciar'), e.empuje, 650, false);
+  for (const [x, y] of picos) pega({forma: 'circulo', cx: x, cy: y, r: e.rPico}, x, y, 1.2, e.danoPico, 6, 650, true);
+  return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam: PEL.famArma(w), ulti: 'glaciar', picos, a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out];
 }
 // Energía de los bastones: se recupera sola, sin timer (como la vida).
 const energiaMax = (room, p) => combatOf(statsOf(room, p.owner)).energia;
 export const energiaNow = (room, p, now) => { const m = energiaMax(room, p); return p.energia === undefined ? m : Math.min(m, p.energia + Math.max(0, now - (p.energiaT ?? now)) * ENERGIA_REGEN / 1000); };
 
 // Disparos y hechizos: la bala vive en room.balas y avanza en tick().
+export const gastoBaston = Math.round(FAM.baston.energia * 1.4); // lo que gasta un hechizo, como abajo
+// El cargador de las armas de fuego: el navegador lleva la cuenta y la recarga al ritmo; aquí se revisa que no dispare de más.
+function hayBala(p, w, fam, dorada, now) {
+  const C = CARGADOR[fam]; if (!C) return 1;
+  const t = p.tam?.k === w?.k ? p.tam : (p.tam = {k: w?.k, n: C.balas, t: now}); let k = 1;
+  if (t.n <= 0) { const e = now - t.t; if (e < (120 + C.ms * (dorada ? RITMO.desde : 1)) * 0.85) return 0; t.n = C.balas; if (dorada) k = RITMO.fuerza; }
+  t.n--; t.t = now; return k;
+}
 function disparar(room, p, a, fam, w, st, msg, prev, now) {
-  const f = FAM[fam], out = [];
-  if (f.energia) {
+  const f = FAM[fam], out = [], bala = hayBala(p, w, fam, !!msg.r, now);
+  if (!bala) return [];
+  if (fam === 'baston') {
     const e = energiaNow(room, p, now);
-    if (e < f.energia) return [{to: 'self', msg: {t: 'sinEnergia', e: Math.floor(e)}}];
-    p.energia = e - f.energia; p.energiaT = now;
+    if (e < gastoBaston) return [{to: 'self', msg: {t: 'sinEnergia', e: Math.floor(e)}}];
+    p.energia = e - gastoBaston; p.energiaT = now;
     out.push({to: 'self', msg: {t: 'energia', e: Math.floor(p.energia), max: energiaMax(room, p)}});
   }
-  let carga = 0;
+  let carga = 0, justo = false;
   if (f.carga) {
-    const llena = cargaLlena(st);
-    let ms = Number(msg.carga); ms = Number.isFinite(ms) ? Math.max(0, Math.min(llena, ms)) : 0;
-    if (prev !== undefined) ms = Math.min(ms, now - prev);
-    carga = ms / llena;
+    const llena = cargaLlena(st), pide = Number.isFinite(Number(msg.carga)) ? Math.max(0, Number(msg.carga)) : 0;
+    const ms = prev !== undefined ? Math.min(pide, now - prev + 60) : pide;
+    carga = Math.min(1, ms / llena); justo = tiroJusto(ms, llena); // soltar justo cuando se llena: tres flechas
   }
-  const cb = combatOf(st), n = f.perdigones || 1, salen = [];
+  p.serieP = prev !== undefined && now - prev < PEL.esperaPelea(w, st) + 350 ? (p.serieP || 0) + 1 : 1; const relevo = usaRelevo(p, now); if (cierraCombo({lejos: fam !== 'arco', seguidos: p.serieP, lleno: fam === 'arco' && carga >= 1})) p.cierreT = now;
+  const cb = combatOf(st), CB = PEL.combate(w, st), n = justo ? 3 : f.perdigones || 1, abre = justo ? ARCO_ABRE : f.abre, salen = [], lleno = carga >= 1;
+  const filo = now < (p.filoHasta || 0) + 150; if (filo) p.filoHasta = 0;
   for (let i = 0; i < n; i++) { // la escopeta suelta varios perdigones en abanico; las demás, uno
-    const ang = angulo(a + (n > 1 ? (i / (n - 1) - 0.5) * f.abre : 0) + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
-    const crit = Math.random() < critMundo(p, cb), dano = danoPlaza(fam, st, {carga, crit});
+    const ang = angulo(a + (n > 1 ? (i / (n - 1) - 0.5) * abre : 0) + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
+    const crit = Math.random() < (cb.crit || 0), dano = danoPlaza(fam, st, {carga, crit});
     const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
+    b.v *= 1.25; b.alcance *= 1.4; b.CB = CB; b.base2 = fam === 'arco' ? PEL.danoFlecha(w, {lleno, justo}) : PEL.danoPelea(w); b.mult = bala * (filo ? ESQUIVE.fuerza : 1) * (relevo ? RELEVO.fuerza : 1); b.peso = PEL.pesoGolpe(fam, null, {lleno}) * (relevo ? RELEVO.peso : 1);
     if (fam === 'arco' && !i && p.owner) { const nf = prof(room, p)?.nido; if (nf?.fl > 0) { nf.fl--; b.pluma = 1; } } // flecha con pluma del Pollo: pega más, menos a las personas
     room.balas.set(b.id, b); b.base = danoPlaza(fam, st); salen.push(b);
     if (!i) soltarPoderes(room, p, ang, b.base, [], now);
   }
-  out.unshift(...salen.map((b) => ({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, ...(n > 1 ? {a0: a} : {}), ...(b.atraviesa ? {pasa: 1} : {})}})));
+  out.unshift(...salen.map((b) => ({to: 'map', map: p.map, msg: {t: 'bala', id: b.id, por: p.id, x: b.x0, y: b.y0, a: b.a, v: b.v, alcance: b.alcance, fam, q: b.q, set: b.set, radio: b.radio, ...(n > 1 ? {a0: a} : {}), ...(justo ? {justo: 1} : {}), ...(b.atraviesa ? {pasa: 1} : {})}})));
   return out;
 }
 
+// Lo que hace una bala en quien toca: a una persona, lo de siempre (dano); a un monstruo o al pollo, lo que pega abajo.
+function balaPega(room, by, b, o, dano, empuja, now, d = 1e9) {
+  if (!o.jefe && o.max === undefined) return damage(room, by, o, dano, now, empuja);
+  const CB = b.CB || PEL.combate(by.weapon), crit = Math.random() < CB.critProb + (b.map === 'tierras' ? 0.08 : 0), cerca = FAM[b.fam].cerca && d <= FAM[b.fam].cerca ? 2 : 1;
+  const dm = (b.base2 ?? b.dano) * (b.mult || 1) * cerca * (b.pluma ? FLECHA_PLUMA : 1) * CB.dano * (crit ? CB.critDano : 1);
+  const r = o.jefe ? golpeJefe(room, by, PEL.r1(dm), now) : golpeMundo(room, by, o, dm, now, empuja, !!b.esp || FAM[b.fam].perdigones > 1, null, {peso: b.peso || 1}); // los perdigones entran todos
+  if (r.hit && crit) r.hit.crit = 1; return r;
+}
 // Avanza las balas: revisa el tramo recorrido desde la última vez contra los jugadores del mismo mapa.
 function balasStep(room, now) {
   const out = [];
@@ -1368,19 +1465,19 @@ function balasStep(room, now) {
     let fin = cur.fin, impacto = null, desviada = false;
     const hits = [], mas = [];
     const jb = jefeVivo(room, b.map, now), jp = jb ? {id: 'jefe', jefe: 1, ...puntoJefe(jb, ini.x, ini.y)} : null;
-    const cerca = [...enJuego(room, b.map), ...blancosMundo(room, b.map), ...(jp ? [jp] : [])].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, 6))
+    const cerca = [...enJuego(room, b.map), ...blancosMundo(room, b.map), ...(jp ? [jp] : [])].filter((o) => o.id !== b.por && !b.tocados.includes(o.id) && segmentoToca(ini.x, ini.y, cur.x, cur.y, o.x, o.y, b.toca || 6))
       .sort((o1, o2) => Math.hypot(o1.x - ini.x, o1.y - ini.y) - Math.hypot(o2.x - ini.x, o2.y - ini.y));
     for (const o of cerca) {
       const viene = Math.atan2(-b.dy, -b.dx);
-      if (o.weapon?.fam === 'espada' && now - (o.swingAt ?? -Infinity) <= FAM.espada.desvia && Math.abs(angulo(o.swingA - viene)) <= FAM.espada.arco / 2 * Math.PI / 180) {
-        const a2 = angulo(b.a + Math.PI);
+      if (!b.luna && b.fam !== 'fusil' && b.fam !== 'trabuco' && o.weapon?.fam === 'espada' && o.parry && pasoParry(o.parry, now) && Math.abs(angulo(o.swingA - viene)) <= FAM.espada.arco / 2 * Math.PI / 180) {
+        const a2 = angulo(b.a + Math.PI); o.parry.dio = true;
         Object.assign(b, {x0: o.x, y0: o.y, t0: now, dx: Math.cos(a2), dy: Math.sin(a2), a: a2, por: o.id, tocados: [], last: {x: o.x, y: o.y}});
         out.push({to: 'map', map: b.map, msg: {t: 'desvio', id: b.id, por: o.id, x: o.x, y: o.y, a: a2}});
         desviada = true; break;
       }
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
-      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], dano = danoBala(b, Math.hypot(o.x - b.x0, o.y - b.y0)), r = o.jefe ? golpeJefe(room, by, conPluma(b, dano), now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, conPluma(b, dano), now, empuja) : damage(room, by, o, dano, now, empuja);
-      if (r.hit && b.crit) r.hit.crit = 1;
+      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], dano = danoBala(b, Math.hypot(o.x - b.x0, o.y - b.y0)), r = balaPega(room, by, b, o, dano, empuja, now, Math.hypot(o.x - b.x0, o.y - b.y0));
+      if (r.hit && b.crit && !r.hit.mundo) r.hit.crit = 1;
       if (r.hit) { hits.push(r.hit); if (!b.esp && by.owner) mas.push(...cargarEsp(room, by, [r.hit])); } mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
     }
@@ -1397,7 +1494,7 @@ function balasStep(room, now) {
       const d = Math.hypot(o.x - pt.x, o.y - pt.y);
       if (o.id === b.por || d > b.radio) continue;
       const empuja = d > 1 ? [(o.x - pt.x) / d * FAM[b.fam].empuje, (o.y - pt.y) / d * FAM[b.fam].empuje] : [0, 0];
-      const r = o.jefe ? golpeJefe(room, by, conPluma(b), now) : o.max !== undefined ? golpeMundo(room, by, o, conPluma(b), now, empuja) : damage(room, by, o, b.dano, now, empuja);
+      const r = balaPega(room, by, b, o, b.dano, empuja, now);
       if (r.hit) hits.push(r.hit); mas.push(...r.out);
     }
     room.balas.delete(b.id);
@@ -1638,20 +1735,49 @@ export function handle(room, connId, msg, now) {
         if (!p.owner || slow(p, 'pica', esperaHerr(herrDe(prof(room, p))[msg.h]) - 60, now)) return done([]);
         p.sit = false; p.swingA = a; p.swingAt = now; return done(picar(room, p, a, msg.h, now));
       }
-      const w = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, fam = w?.fam && FAM[w.fam] ? w.fam : 'puño', f = FAM[fam], st = statsOf(room, p.owner);
-      const prev = p.lastAct.hit;
-      if (slow(p, 'hit', esperaDe(fam, st), now)) return done([]);
-      p.sit = false; p.swingA = a; p.swingAt = now;
-      const hv = p.map === JEFE.map && p.owner ? huevoAl(room.nid, p, a, f.tipo === 'disparo' || f.tipo === 'hechizo') : null; if (hv !== null) pre.push(...pegaHuevo(room, p, hv, now));
-      if (f.tipo === 'disparo' || f.tipo === 'hechizo') return done(disparar(room, p, a, fam, w, st, msg, prev, now));
-      p.combo = f.combo && prev !== undefined && now - prev < f.espera + 350 ? ((p.combo || 0) + 1) % f.combo : 0;
-      p.amparo = amparoHasta(p.amparo || 0, now, f.combo && p.combo === f.combo - 1 ? 'gracia' : 'golpe', f.prepara || 0);
-      const g = {por: p.id, map: p.map, a, fam, w, st, combo: p.combo, x: p.x, y: p.y};
-      if (f.prepara) {
-        room.golpes.push({...g, at: now + f.prepara});
-        return done([{to: 'map', map: p.map, msg: {t: 'prepara', id: p.id, a, ms: f.prepara, fam}}]);
+      const w0 = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, w = msg.pu && w0?.fam === 'hacha' ? {...w0, fam: 'puño', manos: 1} : w0; // pu: con el hacha lanzada, a puños
+      const fam = PEL.famArma(w), f = FAM[fam], st = statsOf(room, p.owner), cuerpo = !PEL.esDeLejos(fam), espera = PEL.esperaPelea(w, st);
+      if (msg.cu && !cuerpo) return done(culatazo(room, p, a, fam, w, st, now));
+      const prev = p.lastAct.hit, salida = cuerpo && !!msg.sa && haySalida(now, (p.rodarT ?? -1e9) - 60) && p.salidaT !== p.rodarT; // el golpe que sale del dash no espera al anterior
+      const regreso = !!msg.rg && w0?.fam === 'hacha' && !w.manos && !salida && !slow(p, 'regreso', HACHA.espera * 0.8, now); // recién atrapada: sale al tiro y pega más
+      if (salida) { p.salidaT = p.rodarT; p.lastAct.hit = now; p.rodar = 0; } else if (regreso) p.lastAct.hit = now; else if (now < (p.libreT || 0) || aDestiempo(p, espera, now)) return done([]);
+      p.sit = false; p.swingA = a; p.swingAt = now; p.turno = (p.turno || 0) + 1;
+      const hv = p.map === JEFE.map && p.owner ? huevoAl(room.nid, p, a, !cuerpo) : null; if (hv !== null) pre.push(...pegaHuevo(room, p, hv, now));
+      if (!cuerpo) return done(disparar(room, p, a, fam, w, st, msg, prev, now));
+      const seguido = prev !== undefined && now - prev < espera + 350, serie = PEL.serieDe(fam);
+      p.serie = seguido ? ((p.serie || 0) + 1) % serie : 0; p.combo = f.combo ? p.serie : 0; const gracia = p.serie === serie - 1 && !salida, es = PEL.estiloDe(w);
+      p.amparo = amparoHasta(p.amparo || 0, now, gracia ? 'gracia' : 'golpe', PEL.amparoExtra(fam, es));
+      const relevo = usaRelevo(p, now); if (cierraCombo({gracia})) p.cierreT = now;
+      const g = {por: p.id, map: p.map, a, fam, w, st, combo: p.combo, gracia, salida, ...(regreso ? {regreso} : {}), ...(relevo ? {relevo} : {}), turno: p.turno, x: p.x, y: p.y}, out = [];
+      PEL.planGolpe(fam, es, g).forEach((paso, n) => { // cada arma pega en sus momentos; rodar corta lo que falta
+        if (!paso.en) { out.push(...golpear(room, p, {...g, paso, n}, now)); return; }
+        room.golpes.push({...g, paso, n, at: now + paso.en}); if (!n) out.push({to: 'map', map: p.map, msg: {t: 'prepara', id: p.id, a, ms: paso.en, fam, ...(gracia ? {g: 1} : {})}});
+      });
+      return done(out);
+    }
+    case 'mh': { // los golpes de una maniobra (los calcula quien la hace; aquí se revisan)
+      if (isCasa(p.map) || !Array.isArray(msg.h) || slow(p, 'mh', 25, now)) return done([]);
+      if (Number(msg.en) > 0 && p.weapon?.fam === 'baston') { p.energia = Math.max(0, energiaNow(room, p, now) - Math.min(40, Number(msg.en))); p.energiaT = now; } // el rayo sostenido gasta energía
+      return done(manoLargo(room, p, msg.h, now));
+    }
+    case 'ml': { // lleva a uno en una maniobra: dónde va
+      if (!Array.isArray(msg.l) || isCasa(p.map)) return done([]);
+      for (const it of msg.l.slice(0, 4)) {
+        const m = Array.isArray(it) ? room.sombras.get(it[0]) : null, x = Number(it?.[1]), y = Number(it?.[2]);
+        if (!m || m.map !== p.map || !Number.isFinite(x + y) || Math.hypot(x - p.x, y - p.y) > PEL.MANO.lejos || SOMBRAS[m.k].cri || m.elite || PEL.pesado(SOMBRAS[m.k].hp) || (m.preso > now && m.presoDe !== p.id)) continue;
+        if (walkable(m.map, x, y) && !m.noPisa?.(x, y)) { m.x = x; m.y = y; }
+        m.preso = it[3] ? 0 : now + 260; m.presoDe = p.id; m.prep = 0; m.duerme = 0; m.sigue = p.id;
       }
-      return done(golpear(room, p, g, now));
+      return done([]);
+    }
+    case 'mv': { // qué maniobra hace: los demás la ven. La guardia y los saltos valen también aquí
+      const l = (Array.isArray(msg.e) ? msg.e : [msg.e]).slice(0, 4).filter((e) => e && typeof e === 'object'); if (slow(p, 'mv', 25, now) || JSON.stringify(l).length > 700) return done([]);
+      const am = Number(msg.am); if (am > 0 && now - (p.manT ?? -1e9) > 1500) { p.manT = now; p.manAm = now + 1000; }
+      if (am > 0 && now < (p.manAm || 0)) p.amparo = Math.max(p.amparo || 0, now + Math.min(700, am));
+      if (!l.length) return done([]);
+      if (l.some((e) => e.k === 'mn' && e.m === 'guardia') && p.weapon?.fam === 'espada' && now - (p.lastAct.guardia ?? -1e9) >= (p.guardio ? PEL.GUARDIA.premio : PEL.GUARDIA.cada)) { p.lastAct.guardia = now; p.guardio = 0; p.guardia = now + PEL.GUARDIA.ms; }
+      if (l.some((e) => e.k === 'mn')) p.sit = false;
+      return done([{to: 'mapOthers', map: p.map, msg: {t: 'mv', id: p.id, e: l}}]);
     }
     case 'calabozo': { // abre o retoma la partida del descenso o la de la Guarida larga (una de cada por jugador; sobreviven a reconexiones)
       if (!msg.seguir && !msg.nuevo && slow(p, 'calabozo', 1500, now)) return done([]); // seguir y nuevo responden a un menú: van siempre
@@ -1933,7 +2059,8 @@ export function handle(room, connId, msg, now) {
     }
     case 'cambiar': {
       if (slow(p, 'cambiar', 250, now) || !cambiarArmas(room, p.owner)) return done([]);
-      refresh(room, p, now);
+      const falta = (p.lastAct.hit ?? -1e9) + PEL.esperaPelea(p.weapon, statsOf(room, p.owner)); refresh(room, p, now); p.serie = -1; p.serieP = 0; p.guardia = 0;
+      if (now - (p.cierreT ?? -1e9) <= RELEVO.desde + 60) { p.cierreT = -1e9; p.relevoHasta = now + RELEVO.dura + 100; delete p.lastAct.hit; p.libreT = 0; } else p.libreT = falta - 90; // cambiar no te ahorra lo que le faltaba a la otra, salvo en un relevo
       return done([meMsg(room, p), gearMsg(p), espMsg(room, p)]);
     }
     case 'tic': return done(slow(p, 'tic', 80, now) ? [] : []);
@@ -1944,15 +2071,21 @@ export function handle(room, connId, msg, now) {
     case 'viaje': return done(slow(p, 'viaje', 500, now) ? [] : viaje(room, p, Number(msg.i), now));
     case 'especial': {
       const a = angulo(msg.a);
+      if (msg.dev && p.espDev && now - p.espDev < 6000) { p.espDev = 0; p.esp = espMax(p); return done([espMsg(room, p)]); } // el hacha brava no encontró a nadie: no se gasta
       if (a === null || isCasa(p.map) || (p.esp || 0) < espMax(p) || slow(p, 'especial', 400, now)) return done([]);
+      if (msg.lz && p.weapon?.fam === 'hacha') { // la lanza: los golpes los cuenta quien la tiró (mh)
+        p.esp = 0; p.espDev = now; p.sit = false; p.amparo = amparoHasta(p.amparo || 0, now, 'especial');
+        return done([{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam: 'hacha', lz: 1, a, x: Math.round(p.x), y: Math.round(p.y), cx: Math.round(p.x), cy: Math.round(p.y), hits: []}}, espMsg(room, p)]);
+      }
       p.amparo = amparoHasta(p.amparo || 0, now, 'especial');
       return done(especial(room, p, a, now));
     } // latido: hace avanzar golpes preparados y balas
     case 'rodar': {
       if (slow(p, 'rodar', rodarEspera(statsOf(room, p.owner)), now)) return done([]);
       const a = angulo(msg.a) ?? 0;
-      p.rodar = now + RODAR_MS; p.sit = false; if (p.armEf === 'cobre') p.cobre = now + 3000;
-      return done([{to: 'map', map: p.map, msg: {t: 'rodar', id: p.id, a}}]);
+      p.rodar = now + RODAR_MS; p.rodarT = now; p.turno = (p.turno || 0) + 1; p.guardia = 0; p.sit = false; // corta el golpe que aún no sale: siempre puedes salvarte
+      if (p.armEf === 'cobre') p.cobre = now + 3000;
+      return done([{to: 'map', map: p.map, msg: {t: 'rodar', id: p.id, a}}, ...perdonar(room, p, now)]);
     }
     case 'tranquilo': {
       if (slow(p, 'tranquilo', 300, now)) return done([]);
