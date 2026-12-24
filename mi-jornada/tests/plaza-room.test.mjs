@@ -314,3 +314,20 @@ test('el repaso no escribe si no cambió nada, y si el adjunto no cabe se guarda
  const ser=a.serializeAttachment;a.serializeAttachment=function(x){if(x.prof)throw new Error('16 KB');ser.call(this,x);};
  [...room.room.players.values()][0].x=333;await room.repasar();assert.equal(a.att.p.x,333);assert.equal(a.att.prof,undefined);
 });
+test('un grupo que espera quieto no se deshace cuando la sala se duerme',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto'),di=(r,ws,m)=>r.webSocketMessage(ws,JSON.stringify(m)),t0=Date.now;
+ try{
+  await di(room,a,{t:'grupo',a:'crear'});const id=a.last('grupo').g.id;
+  const r2=new PlazaRoom(ctx,{});await r2.ready;Date.now=()=>t0()+30000;
+  await di(r2,b,{t:'grupo',a:'unir',id});assert.equal(b.last('grupo').g?.id,id);assert.equal(b.last('grupo').yo,1);
+  const r3=new PlazaRoom(ctx,{});await r3.ready;Date.now=()=>t0()+60000;
+  await di(r3,a,{t:'grupo',a:'bajar'});assert.equal(b.last('grupo').g.jugando,true);assert.equal(b.last('grupo').g.n0,2);
+  // beto se corta mientras duerme: en partida conserva su puesto dos minutos
+  b.closed=1006;const r4=new PlazaRoom(ctx,{});await r4.ready;assert.ok([...r4.room.grupos.values()][0].m[1].fuera);
+  const b2=await enter(r4,ctx,'beto');assert.equal(b2.last('grupo').yo,1);assert.equal(b2.last('grupo').g.m[1].fuera,false);
+  // todos se van: no queda guardado nada
+  await r4.webSocketClose(a,1000);await r4.webSocketClose(b2,1000);assert.deepEqual(ctx.store.get('grupos'),[]);
+  // y uno viejo que quedó de una sala que se cortó entera no reaparece
+  ctx.store.set('grupos',[{id:'viejo',host:0,jugando:false,seed:0,n0:0,t0:0,m:[{owner:'ana',name:'ana',look:null},null,null,null]}]);const c5=again(ctx),r5=new PlazaRoom(c5,{});await enter(r5,c5,'ana');assert.deepEqual(ctx.store.get('grupos'),[]);
+ }finally{Date.now=t0;}
+});

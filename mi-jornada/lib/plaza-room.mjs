@@ -6,6 +6,7 @@
 import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorld, cleanProfile, WORLD_MSGS} from './plaza-core.mjs';
 import {bagOf} from './plaza-items.mjs';
 import {registrar, isCasa} from './plaza-casas.mjs';
+import {exportGrupos, importGrupos} from './plaza-grupos.mjs';
 
 const MAX_MSG = 1000, MAX_MSG_GRUPO = 16000; // los del grupo llevan los monstruos de la sala
 // Regalos de la administración: un compañero que alguien ganó y no le quedó guardado. Se entrega al entrar, una sola vez.
@@ -22,7 +23,7 @@ const REPASO = 2000, MUNDO_CADA = 5000; // cada cuánto se repasa lo que quedó 
 
 export class PlazaRoom {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map(); this.regalos = REGALOS; this.guardado = new Map(); this.repaso = null;
+    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map(); this.regalos = REGALOS; this.guardado = new Map(); this.repaso = null; this.grupos = null; // grupos: null = aún no se sabe qué hay guardado
     this.sql = ctx.storage?.sql || null;
     if (this.sql) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (uid TEXT PRIMARY KEY, owner TEXT, data TEXT)');
@@ -50,6 +51,7 @@ export class PlazaRoom {
       for (const owner of conectados) { const s = await ctx.storage.get('pl:' + owner); if (s) { const f = cleanProfile(s); this.room.profiles.set(owner, f); this.guardado.set(owner, JSON.stringify(f)); } }
       const bans = (await ctx.storage.get('bans')) || {};
       for (const [owner, until] of Object.entries(bans)) if (until > Date.now()) this.room.bans.set(owner, until);
+      if (conectados.size) { importGrupos(this.room, await ctx.storage.get('grupos'), conectados, Date.now()); this.grupos = JSON.stringify(exportGrupos(this.room)); }
       importWorld(this.room, await ctx.storage.get('world')); // mismos ítems para todos aunque la sala haya dormido
       for (const r of this.sql ? this.sql.exec('SELECT tpl, n FROM serials').toArray() : []) if (r.n > (this.room.serials.get(r.tpl) || 0)) this.room.serials.set(r.tpl, r.n);
     };
@@ -141,11 +143,14 @@ export class PlazaRoom {
     const jefe = R.jefeSucio && Date.now() - (this.jefeT || 0) > MUNDO_CADA;
     if (items || jefe || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) writes.push(this.guardarMundo());
     for (const owner of owners) writes.push(this.guardarPerfil(owner));
+    writes.push(this.guardarGrupos());
     await Promise.all(writes);
   }
 
   guardarMundo() { this.room.jefeSucio = false; this.jefeT = Date.now(); return this.ctx.storage.put('world', exportWorld(this.room)); }
   guardarPerfil(owner) { const f = this.room.profiles.get(owner); this.guardado.set(owner, JSON.stringify(f)); return this.ctx.storage.put('pl:' + owner, f); }
+
+  guardarGrupos() { const l = exportGrupos(this.room), j = JSON.stringify(l); if (j === this.grupos) return null; this.grupos = j; return this.ctx.storage.put('grupos', structuredClone(l)); }
 
   // No todo lo que se gana avisa con un 'me' (un pez, una hoja de Remache, el huevo que metes a incubar): un momento después
   // del último mensaje se guarda lo que haya cambiado. Mientras el repaso está pendiente, la sala no se duerme.
@@ -158,6 +163,7 @@ export class PlazaRoom {
     const R = this.room, writes = [], falta = MUNDO_CADA - (Date.now() - (this.jefeT || 0));
     for (const conn of this.socks.keys()) this.save(conn);
     for (const owner of new Set([...[...R.players.values()].map((p) => p.owner), ...(alSalir ? [alSalir] : [])])) if (R.profiles.has(owner) && JSON.stringify(R.profiles.get(owner)) !== this.guardado.get(owner)) writes.push(this.guardarPerfil(owner));
+    writes.push(this.guardarGrupos());
     if (R.jefeSucio) { if (falta <= 0 || alSalir) writes.push(this.guardarMundo()); else this.agendar(falta); }
     await Promise.all(writes);
   }
