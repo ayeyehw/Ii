@@ -1,21 +1,18 @@
 // La forja de Bruni: calentar el metal, darle forma a martillazos, templarlo y levantarlo. El taller y Bruni se modelaron en
 // Blender (fuentes en art/taller): taller.png trae los cuadros enteros de 256x160 y taller.json su orden y dónde va el metal en cada uno.
 // La nota (0 buena, 1 excelente, 2 rara) la aplica el servidor. La primera vez, Bruni explica cada paso.
+import {CR, COLOR_Q, TONO, pinta, pincel, rombo, romboLleno, cruz, casilla, luzQ, borde, separador, ganchos} from './plaza-cristal.mjs';
 // íconos propios (16×16) de las cosas de las Tierras, en este orden en colado-forja.png
 const FORJA = ['honda', 'espada_palo', 'lanza_cana', 'arco_rama', 'baston_aprendiz', 'hacha_lenador', 'espada_hierro', 'ballesta', 'yelmo_hierro'];
 const HOJA = './plaza/taller.png?v=1', DATOS = './plaza/taller.json?v=1', TIRA = './plaza/colado-forja.png?v=1', TUTO = 'pz-forja-tuto';
-// La interfaz va con el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
-const K = window.PX?.C || {tinta: '#4a3226', crema: '#fff7e2', crema2: '#f6e8c8', labio: '#ecd6aa', luz: '#ffffff', hueco: '#f2e2bf', huecoD: '#dcc394', huecoL: '#fffaea', huecoB: '#b99467',
-  oro: ['#ffe48f', '#f7c548', '#d6962a'], durazno: ['#ffd6c6', '#ffac92', '#de7a64'], menta: ['#d2f4df', '#94d9b3', '#5aa985'], cielo: ['#d8f1fb', '#9dd5ee', '#5aa9cf'], lila: ['#e6defd', '#bdaaf0', '#8b77cf']};
 const PREMIOS = ['Sale como siempre', '+1 a cada estadística', 'Todo al máximo y +1'];
-const CAL = [['Buena', 'oro'], ['Excelente', 'menta'], ['Rara', 'cielo']];
-const TINTA = K.tinta, SUAVE = '#8a6a52';
+const CAL = ['Buena', 'Excelente', 'Rara']; // su color es el de la rareza que le sigue: blanco, verde y azul
 const FUEGO = [0.64, 0.84], FUEGO_C = 0.74, ZONA = [0.30, 0.48], CENTRO = 0.39, GOLPES = 4, CIERRA = 0.8;
 const LECCION = {
-  calentar: ['Primero, el fuego.', 'Mantén apretado y soplo', 'el fuelle. Suelta cuando', 'llegue entre las marcas.'],
-  martillo: ['Ahora, el martillo.', 'Golpea cuando el anillo', 'se cierre. Son cuatro.'],
-  templar: ['Falta el temple.', 'Se enfría solo. Toca', 'cuando esté rojo cereza,', 'entre las marcas.'],
-  fin: ['Mientras mejor la forja,', 'mejor sale la pieza: Buena,', 'Excelente o Rara. El', 'material se gasta igual.'],
+  calentar: ['Primero, el fuego.', 'Mantén apretado y soplo el fuelle. Suelta cuando llegue entre las marcas.'],
+  martillo: ['Ahora, el martillo.', 'Golpea cuando el anillo se cierre. Son cuatro.'],
+  templar: ['Falta el temple.', 'Se enfría solo. Toca cuando esté rojo cereza, entre las marcas.'],
+  fin: ['Mientras mejor la forja, mejor sale la pieza.', 'Buena, Excelente o Rara. El material se gasta igual.'],
 };
 const CAL_STOPS = [[1, [255, 244, 200]], [0.75, [255, 176, 64]], [0.55, [255, 106, 26]], [0.39, [200, 30, 40]], [0.2, [90, 20, 20]], [0, [26, 8, 8]]];
 function calor(h) { for (let i = 0; i < CAL_STOPS.length - 1; i++) { const [a, ca] = CAL_STOPS[i], [b, cb] = CAL_STOPS[i + 1]; if (h <= a && h >= b) { const t = (a - h) / (a - b); return ca.map((v, j) => Math.round(v + (cb[j] - v) * t)); } } return h > 1 ? CAL_STOPS[0][1] : [26, 8, 8]; }
@@ -29,23 +26,14 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, premios = PREM
   if (abierto) return;
   const caja = document.createElement('div'), cv = document.createElement('canvas'), x = document.createElement('button');
   caja.className = 'colado'; caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-label', 'La forja de Bruni');
-  caja.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(8,9,16,.94);display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none';
-  cv.width = 256; cv.height = 160; cv.style.cssText = 'image-rendering:pixelated;width:min(100vw,160vh);height:auto;aspect-ratio:256/160;display:block;cursor:pointer';
-  x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Cerrar');
-  x.style.cssText = 'position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer';
+  caja.style.cssText = 'position:fixed;inset:0;z-index:90;background:#0b0a16;touch-action:none;-webkit-user-select:none;user-select:none';
+  cv.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated;cursor:pointer';
+  x.type = 'button'; x.className = 'cerrar'; x.setAttribute('aria-label', 'Cerrar'); x.style.cssText = 'position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))';
   caja.append(cv, x); document.body.append(caja);
-  if (window.PX) { // el mismo botón de cerrar que el tablón del herrero
-    const b = document.createElement('canvas'), ic = document.createElement('canvas'), U = 4; x.textContent = '';
-    const r = window.PX.pintar(b, 11, 10, {r: 5, relleno: K.durazno[1], rellenoL: K.durazno[0], labio: K.durazno[2], labioAlto: 1, borde: TINTA, alzado: 2, corte: 0.5});
-    b.style.cssText = `position:absolute;left:0;top:0;width:${r.w * U}px;height:${r.H * U}px;image-rendering:pixelated`;
-    const f = window.PX.ICONOS.cerrar; if (f) { ic.width = f[0].length; ic.height = f.length; window.PX.icono(ic.getContext('2d'), 'cerrar', 0, 0); ic.style.cssText = `position:absolute;left:${(11 - f[0].length) / 2 * U}px;top:${(10 - f.length) / 2 * U}px;width:${f[0].length * U}px;height:${f.length * U}px;image-rendering:pixelated`; }
-    x.append(b, ic);
-  } else { x.style.cssText += ';color:#fff7e2;font:28px Pixelify,monospace'; }
-  const g = cv.getContext('2d');
-  // Se dibuja en coordenadas de 256x160, pero el lienzo tiene la resolución real de la pantalla: el pixel art se agranda
-  // en múltiplos enteros (nítido) y el texto se escribe a su tamaño final (limpio, sin borronearse al estirar).
-  let R = 1;
-  const medir = () => { const w = cv.getBoundingClientRect().width || 256, r = Math.max(1, Math.min(8, Math.ceil(w * (window.devicePixelRatio || 1) / 256))); if (r !== R || cv.width !== 256 * r) { R = r; cv.width = 256 * R; cv.height = 160 * R; } };
+  // El lienzo tiene la resolución real de la pantalla: la escena de 256x160 se agranda en múltiplos enteros y la interfaz
+  // se dibuja encima con el mismo punto (U) que las ventanas del juego.
+  const g = cv.getContext('2d'), B = pincel(g); let W = 256, H = 160, U = 2, Z = [1, 2];
+  const medir = () => { const d = Math.min(3, window.devicePixelRatio || 1); W = cv.width = Math.round(innerWidth * d); H = cv.height = Math.round(innerHeight * d); U = Math.max(2, Math.round(15 * d / 11)); Z = [1, 2].map((z) => Math.max(1, Math.round(H * z / 160))); B.usar(g, U); };
   medir(); addEventListener('resize', medir);
   const E = document.createElement('canvas'); E.width = 256; E.height = 160; const s = E.getContext('2d'); // la escena, a su tamaño
   let A = null, D = null, raf = 0, held = false, last = performance.now(), avisado = false;
@@ -150,70 +138,47 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, premios = PREM
   function vapor(x0, y, n) { for (let i = 0; i < n; i++) { const v = 0.6 + Math.random() * 0.7; S.parts.push({x: x0 + (Math.random() - 0.5) * 24, y: y + Math.random() * 3, vx: (Math.random() - 0.5) * 30, vy: -22 - Math.random() * 34, gr: -8, v, v0: v, w: 4 + Math.random() * 6, c: ['#fbf4f4', '#e8dfec', '#cfc4dc'][i % 3], vap: 1}); } }
 
   // ---------- la interfaz ----------
-  // cajas del kit pixel, pintadas una vez y guardadas
-  const cajas = new Map();
-  const ESTILO = {
-    papel: {r: 5, relleno: K.crema, patron: K.crema2, borde: TINTA, luz: K.luz, labio: K.labio, alzado: 2},
-    hueco: {r: 4, relleno: K.hueco, hueco: true, borde: K.huecoB, alzado: 0},
-    ...Object.fromEntries(['oro', 'menta', 'cielo', 'durazno', 'lila'].map((t) => [t, {r: 5, relleno: K[t][1], rellenoL: K[t][0], labio: K[t][2], labioAlto: 1, borde: TINTA, alzado: 2, corte: 0.5}])),
-  };
-  function cajita(x0, y0, w, h, estilo = 'papel') {
-    const k = `${estilo}:${w}x${h}`; let c = cajas.get(k);
-    if (!c) {
-      c = document.createElement('canvas');
-      if (window.PX) { const r = window.PX.pintar(c, w, h, ESTILO[estilo]); c.top = r.top; }
-      else { c.width = w; c.height = h; const x2 = c.getContext('2d'); x2.fillStyle = TINTA; x2.fillRect(0, 0, w, h); x2.fillStyle = ESTILO[estilo].relleno; x2.fillRect(1, 1, w - 2, h - 2); c.top = 0; }
-      cajas.set(k, c);
-    }
-    g.drawImage(c, Math.round(x0), Math.round(y0 - (c.top || 0)));
+  const pista = (t) => { if (tuto) B.cartel(t, W / 2, H - 80 * U); };
+  function mensaje() { if (S.msgT <= 0) return; g.globalAlpha = Math.min(1, S.msgT * 3); B.cartel(S.msg, W / 2, 42 * U - Math.round(Math.min(1, S.msgT) * 3) * U, S.malo ? 'rojo' : 'vivo'); g.globalAlpha = 1; }
+  function contador() { // los cuatro golpes: perfecto en oro, bien en verde, perdido con una cruz
+    const w = GOLPES * 15 + 12, x0 = Math.round((W - w * U) / 2), y0 = 8 * U; B.placa('oscuro', x0, y0, w, 23);
+    for (let i = 0; i < GOLPES; i++) { const p = S.golpes[i], cx = 13 + i * 15; pinta(g, p === undefined ? rombo(cx, 11, 4, CR.linea) : p ? [...romboLleno(cx, 11, p === 2 ? 5 : 4, p === 2 ? CR.oro : '#6fb868'), ...romboLleno(cx - 1, 10, 2, p === 2 ? CR.chispa : '#d8ffc9')] : cruz(cx - 3, 8, CR.mal), x0, y0, U); }
   }
-  function panel(x0, y0, x1, y1, estilo) { cajita(x0, y0, x1 - x0 + 1, y1 - y0 + 1, estilo); }
-  function txt(s, x0, y, col = TINTA, al = 'left') { g.font = '10px Pixelify, monospace'; g.textBaseline = 'top'; g.textAlign = al; g.fillStyle = col; g.fillText(s, x0, y); }
-  function ancho(s) { g.font = '10px Pixelify, monospace'; return Math.ceil(g.measureText(s).width); }
-  function pista(s, y = 141) { if (!tuto) return; const w = ancho(s) + 24, x0 = Math.round(128 - w / 2); panel(x0, y, x0 + w, y + 15); txt(s, 128, y + 2, TINTA, 'center'); }
-  function mensaje() {
-    if (S.msgT <= 0) return; g.globalAlpha = Math.min(1, S.msgT * 3);
-    const malo = S.malo, w = ancho(S.msg) + 16, x0 = Math.round(128 - w / 2);
-    panel(x0, 22, x0 + w, 36, malo ? 'durazno' : 'oro'); txt(S.msg, 128, 24, TINTA, 'center'); g.globalAlpha = 1;
+  // la barra de calor: v 0..1 de izquierda a derecha; lo bueno está entre los ganchos
+  function barra(id, v, z, color) {
+    const w = Math.min(300, Math.floor(W * 0.6 / U)), n = w - 24, x0 = Math.round((W - w * U) / 2), y0 = H - 54 * U, rx = x0 + 12 * U, ry = y0 + 15 * U, dentro = v >= z[0] && v <= z[1], z0 = Math.round(z[0] * n), zw = Math.round((z[1] - z[0]) * n), m = Math.round(v * (n - 1));
+    B.marco(x0, y0, w, 42);
+    B.poner(B.pieza('calor' + id, n, 13, (a, b) => [...Array.from({length: a}, (_, i) => [i, 0, 1, b, `rgb(${color(Math.round(i / a * 26) / 26)})`]), [0, 0, a, 2, 'rgba(255,255,255,.2)'], [0, b - 3, a, 3, 'rgba(10,8,20,.26)']]), rx, ry);
+    g.fillStyle = 'rgba(13,15,27,.72)'; if (m < z0) g.fillRect(rx + m * U, ry, (z0 - m) * U, 13 * U); const r0 = Math.max(m, z0 + zw); g.fillRect(rx + r0 * U, ry, (n - r0) * U, 13 * U);
+    B.poner(B.pieza('borde', n + 2, 15, (a, b) => borde(a, b)), rx - U, ry - U); B.poner(B.pieza('ganchos' + dentro, zw, 21, (a, b) => ganchos(a, b, dentro)), rx + z0 * U, ry - 4 * U);
+    pinta(g, [[m - 1, 0, 3, 13, CR.noche], ...romboLleno(m, -5, 5, CR.noche), ...romboLleno(m, -5, 4, dentro ? CR.bien : CR.oro), ...romboLleno(m, -5, 2, CR.chispa), [m, 0, 1, 13, CR.chispa]], rx, ry, U);
   }
-  function contador(n, lleno, color) { const w = n * 10 + 10, x0 = Math.round(128 - w / 2); panel(x0, 3, x0 + w, 16); for (let i = 0; i < n; i++) rombo(x0 + 10 + i * 10, 9, lleno(i), color(i)); }
-  function rombo(x0, y, on, col) {
-    g.fillStyle = TINTA; g.fillRect(x0 - 1, y - 4, 3, 9); g.fillRect(x0 - 4, y - 1, 9, 3); g.fillRect(x0 - 3, y - 2, 7, 5); g.fillRect(x0 - 2, y - 3, 5, 7);
-    g.fillStyle = on ? col : K.huecoD; g.fillRect(x0 - 1, y - 3, 3, 7); g.fillRect(x0 - 3, y - 1, 7, 3); g.fillRect(x0 - 2, y - 2, 5, 5);
-    if (on) { g.fillStyle = '#fffaea'; g.fillRect(x0 - 1, y - 2, 1, 2); }
+  function anillos(cx, cy, e) { // uno fijo y otro que se cierra: se golpea cuando se juntan
+    const r0 = Math.round(8.5 * e / U), k = S.bt / CIERRA, r = Math.max(r0 - 6, Math.round(r0 + r0 * 2.4 * (1 - k))), listo = Math.abs(S.bt - CIERRA) < 0.1;
+    B.anillo(cx, cy, r0 + 1, 'rgba(13,15,27,.6)'); B.anillo(cx, cy, r0, listo ? CR.chispa : CR.oro); B.anillo(cx, cy, r + 2, 'rgba(13,15,27,.6)'); B.anillo(cx, cy, r, listo ? CR.chispa : CR.claro, 2);
   }
-  function anillo(cx, cy, r, col, gr = 1) { g.fillStyle = col; const n = Math.max(12, Math.round(r * 6.3)); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), gr, gr); } }
-  // la barra de calor: v 0..1 de izquierda a derecha, con las marcas de la zona buena
-  function barra(v, z, color) {
-    panel(52, 136, 204, 153); panel(57, 140, 199, 149, 'hueco');
-    for (let i = 0; i < 137; i++) { const enZ = i / 136 >= z[0] && i / 136 <= z[1]; g.fillStyle = `rgb(${color(i / 136)})`; g.globalAlpha = i / 136 <= v || enZ ? 1 : 0.35; g.fillRect(60 + i, 142, 1, 6); }
-    g.globalAlpha = 1; const z0 = 60 + Math.round(z[0] * 136), z1 = 60 + Math.round(z[1] * 136);
-    g.fillStyle = TINTA; g.fillRect(z0 - 1, 139, 1, 12); g.fillRect(z1 + 1, 139, 1, 12); g.fillStyle = '#fffaea'; g.fillRect(z0, 141, z1 - z0 + 1, 1);
-    const mx = 60 + Math.round(v * 136); g.fillStyle = TINTA; g.fillRect(mx - 3, 132, 7, 3); g.fillRect(mx - 2, 135, 5, 1); g.fillRect(mx - 1, 136, 3, 2); g.fillRect(mx - 1, 138, 3, 13); g.fillStyle = '#fffaea'; g.fillRect(mx - 2, 133, 5, 1); g.fillRect(mx, 134, 1, 16);
+  function carta() { // lo que salió
+    const c = S.cal, q = c + 1, k = 1 - (1 - Math.min(1, S.ft / 0.35)) ** 3, res = [S.fuego[0], `${S.golpes.filter((v) => v > 0).length} de ${GOLPES} golpes`, S.temple[0]].join(' · ');
+    const w = Math.min(290, Math.floor(W / U) - 16), ls = linea ? B.partir(linea, w - 82).slice(0, 2) : [], h = 86 + Math.max(0, ls.length - 1) * 13, x0 = Math.round((W - w * U) / 2), y0 = Math.round(H - (h + 8) * U + (1 - k) * (h + 20) * U), tx = x0 + 68 * U;
+    B.marco(x0, y0, w, h); B.poner(B.pieza('casilla' + q, 46, 46, (a, b) => casilla(a, b, q, true)), x0 + 13 * U, y0 + 14 * U);
+    if (pieza) { const e = Math.max(1, Math.floor(38 * U / Math.max(iw, ih))); g.drawImage(pieza, 0, 0, iw, ih, Math.round(x0 + 36 * U - iw * e / 2), Math.round(y0 + 37 * U - ih * e / 2), iw * e, ih * e); }
+    B.cartel(CAL[c], W / 2, y0 - 9 * U, 'vivo');
+    B.texto(nombre, tx, y0 + 27 * U, {tam: B.ancho(nombre, 't') > w - 82 ? 'n' : 't', col: COLOR_Q[q]}); ls.forEach((l, i) => B.texto(l, tx, y0 + (42 + i * 13) * U, {col: CR.txt2}));
+    B.texto(premios[c], tx, y0 + (h - 30) * U, {col: c ? TONO[q][3] : CR.oro}); B.texto(res, x0 + 14 * U, y0 + (h - 12) * U, {col: CR.txt3});
+    if (S.ft > 0.5) seguir(x0 + (w - 18) * U, y0 + (h - 17) * U);
   }
-  function carta() {
-    const c = S.cal, kk = 1 - Math.pow(1 - Math.min(1, S.ft / 0.35), 3), bien = S.golpes.filter((v) => v > 0).length;
-    const res = [S.fuego[0], bien + '/' + GOLPES + ' golpes', S.temple[0]].join(' · '), nota = CAL[c][0], wn = ancho(nota) + 14;
-    const w = Math.min(250, Math.max(190, ancho(linea) + 56, ancho(nombre) + wn + 66, ancho(premios[c]) + 56, ancho(res) + 18)), x0 = Math.round(128 - w / 2), y = Math.round(162 - kk * 62);
-    panel(x0, y, x0 + w, y + 57);
-    panel(x0 + 7, y + 7, x0 + 40, y + 40, 'hueco'); if (pieza) { const k = Math.max(1, Math.floor(32 / Math.max(iw, ih))); g.drawImage(pieza, 0, 0, iw, ih, Math.round(x0 + 24 - iw * k / 2), Math.round(y + 24 - ih * k / 2), iw * k, ih * k); }
-    txt(nombre, x0 + 47, y + 6); panel(x0 + w - wn - 7, y + 3, x0 + w - 7, y + 16, CAL[c][1]); txt(nota, x0 + w - 7 - wn / 2, y + 5, TINTA, 'center');
-    if (linea) txt(linea, x0 + 47, y + 19, SUAVE);
-    txt(premios[c], x0 + 47, y + 30, K[CAL[c][1]][2]);
-    g.fillStyle = K.labio; g.fillRect(x0 + 6, y + 43, w - 12, 1);
-    txt(res, x0 + w / 2, y + 45, SUAVE, 'center');
-  }
-  function leccion() {
+  const seguir = (x0, y) => pinta(g, romboLleno(2, 2, 2, CR.claro), x0, y + (Math.floor(S.t * 2.5) % 2) * U, U);
+  function leccion() { // Bruni, con la misma ventana de diálogo que Remache
     const L = LECCION[S.leccion]; if (!L) return;
-    g.fillStyle = 'rgba(40,24,18,.45)'; g.fillRect(0, 0, 256, 160);
-    const ret = retrato ? 34 : 0, w = Math.max(...L.map(ancho)) + 30 + ret, x0 = Math.round(128 - w / 2), y0 = S.leccion === 'fin' ? 12 : 36, h = 16 + L.length * 12 + 10;
-    panel(x0, y0, x0 + w, y0 + h);
-    if (retrato) { panel(x0 + 7, y0 + 14, x0 + 34, y0 + 41, 'hueco'); g.drawImage(retrato, x0 + 9, y0 + 15); }
-    const cw = ancho('Bruni') + 16; panel(x0 + 8, y0 - 7, x0 + 8 + cw, y0 + 6, 'oro'); txt('Bruni', x0 + 16, y0 - 5);
-    L.forEach((l, i) => txt(l, x0 + 14 + ret, y0 + 12 + i * 12, i ? SUAVE : TINTA));
-    // flechita que late: toca para seguir
-    const fy = y0 + h - 9 + (Math.floor(S.t * 3) % 2); g.fillStyle = K.oro[2];
-    for (let i = 0; i < 4; i++) g.fillRect(x0 + w - 14 + i, fy + i, 7 - i * 2, 1);
+    g.fillStyle = 'rgba(8,9,20,.5)'; g.fillRect(0, 0, W, H);
+    const w = Math.min(Math.floor(W / U) - 12, 400), x0 = Math.round((W - w * U) / 2), a = retrato ? 70 : 18, ls = B.partir(L[1], w - a - 24), h = Math.max(70, 62 + ls.length * 14), y0 = H - (h + 6) * U, tx = x0 + a * U;
+    B.marco(x0, y0, w, h);
+    if (retrato) {
+      B.poner(B.pieza('bruni', 46, 50, (m, n) => [...luzQ(m, n, 5), ...borde(m, n)]), x0 + 13 * U, y0 + 10 * U); const e = Math.max(1, Math.floor(Math.min(56 * U / retrato.width, 60 * U / retrato.height)));
+      g.save(); g.beginPath(); g.rect(x0 + 14 * U, y0 + 11 * U, 44 * U, 48 * U); g.clip(); g.drawImage(retrato, Math.round(x0 + 36 * U - retrato.width * e / 2), Math.round(y0 + 62 * U - retrato.height * e), retrato.width * e, retrato.height * e); g.restore();
+    }
+    B.texto('Bruni', tx, y0 + 20 * U, {col: CR.claro}); pinta(g, separador(w - a - 16, 'inicio'), tx, y0 + 24 * U, U);
+    B.texto(L[0], tx, y0 + 42 * U, {col: CR.claro}); ls.forEach((l, i) => B.texto(l, tx, y0 + (56 + i * 14) * U)); seguir(x0 + (w - 18) * U, y0 + (h - 15) * U);
   }
 
   // ---------- los pasos ----------
@@ -285,20 +250,16 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, premios = PREM
   function pintar(dt) {
     const F = S.fase; escena(dt);
     const T = CAMARA[F], c = S.cam, q = 1 - Math.exp(-dt * 9); for (let i = 0; i < 3; i++) { c[i] += (T[i] - c[i]) * q; if (Math.abs(T[i] - c[i]) < (i === 2 ? 0.01 : 0.3)) c[i] = T[i]; }
-    const vw = 256 / c[2], vh = 160 / c[2]; let vx = Math.max(0, Math.min(256 - vw, c[0] - vw / 2)), vy = Math.max(0, Math.min(160 - vh, c[1] - vh / 2)); const px = 1 / (R * c[2]); vx = Math.round(vx / px) * px; vy = Math.round(vy / px) * px;
-    const sh = S.shake > 0 ? S.shake : 0, ox = Math.round((Math.random() * 2 - 1) * sh), oy = Math.round((Math.random() * 2 - 1) * sh);
-    g.setTransform(R, 0, 0, R, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#14102a'; g.fillRect(0, 0, 256, 160);
-    g.drawImage(E, vx, vy, vw, vh, ox, oy, 256, 160);
-    const pant = ([x0, y]) => [(x0 - vx) * c[2], (y - vy) * c[2]];
-    if (F === 'calentar') { barra(S.heat, FUEGO, (v) => calor(v)); if (tuto) pista(!S.empezo ? 'Mantén apretado para soplar' : S.heat > FUEGO[0] ? '¡Suelta!' : 'Sigue soplando', 4); }
-    if (F === 'templar') { barra(1 - S.heat, [1 - ZONA[1], 1 - ZONA[0]], (v) => calor(1 - v)); pista('Toca al rojo cereza', 4); }
-    if (F === 'martillo') {
-      const [mx, my] = pant(donde('g0')), k = S.bt / CIERRA;
-      if (S.bt >= 0 && S.golpes.length < GOLPES) { const r = Math.max(9, 11 + 46 * (1 - k)), listo = Math.abs(S.bt - CIERRA) < 0.1; anillo(mx, my, 10, listo ? K.oro[0] : 'rgba(255,247,226,.55)'); anillo(mx, my, r + 1, TINTA, 2); anillo(mx, my, r, listo ? K.oro[0] : K.crema, listo ? 2 : 1); }
-      contador(GOLPES, (i) => i < S.golpes.length, (i) => (S.golpes[i] === 0 ? K.lila[2] : S.golpes[i] === 2 ? K.oro[1] : K.menta[1]));
-    }
-    if (F === 'fin') { carta(); }
-    mensaje(); leccion();
+    const e = Z[0] + (Z[1] - Z[0]) * (c[2] - 1), an = Math.round(256 * e), al = Math.round(160 * e), sh = S.shake > 0 ? S.shake * Z[0] : 0, lado = (m, total, pant) => Math.round((total < pant ? (pant - total) / 2 : Math.max(pant - total, Math.min(0, pant / 2 - m * e))) + (Math.random() * 2 - 1) * sh);
+    const ex = lado(c[0], an, W), ey = lado(c[1], al, H);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#0b0a16'; g.fillRect(0, 0, W, H); g.drawImage(E, ex, ey, an, al);
+    if (an < W) [0.84, 0.62, 0.42, 0.24, 0.1].forEach((v, i) => { const p = Math.round(5 * e); g.fillStyle = `rgba(11,10,22,${v})`; g.fillRect(ex + i * p, 0, p, H); g.fillRect(ex + an - (i + 1) * p, 0, p, H); }); // de lejos, los costados se pierden en la sombra
+    if (S.leccion) { leccion(); return; }
+    if (F === 'calentar') { barra('f', S.heat, FUEGO, (v) => calor(v)); pista(!S.empezo ? 'Mantén apretado para soplar' : S.heat > FUEGO[0] ? '¡Suelta!' : 'Sigue soplando'); }
+    if (F === 'templar') { barra('t', 1 - S.heat, [1 - ZONA[1], 1 - ZONA[0]], (v) => calor(1 - v)); pista('Toca al rojo cereza'); }
+    if (F === 'martillo') { const m = donde('g0'); if (S.bt >= 0 && S.golpes.length < GOLPES) anillos(ex + m[0] * e, ey + m[1] * e, e); contador(); }
+    if (F === 'fin') carta();
+    mensaje();
   }
   function bucle(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; paso(dt); if (!abierto) return; pintar(dt); raf = requestAnimationFrame(bucle); }
 
@@ -326,7 +287,7 @@ export function abrirColado({tpl = '', nombre, linea = '', pieza, premios = PREM
   }
   abierto = {cerrar};
   if (new URLSearchParams(location.search).has('demo')) window.__forja = S; // para las pruebas
-  Promise.all([cargar(HOJA), fetch(DATOS).then((r) => r.json()).catch(() => null), FORJA.includes(tpl) ? cargar(TIRA) : null, document.fonts?.load('10px Pixelify').catch(() => {})]).then(([im, d, tira]) => {
+  Promise.all([cargar(HOJA), fetch(DATOS).then((r) => r.json()).catch(() => null), FORJA.includes(tpl) ? cargar(TIRA) : null, document.fonts?.load('11px Adoquin').catch(() => {})]).then(([im, d, tira]) => {
     if (!abierto) return;
     if (!im || !d) { avisar(0); cerrar(); return; } // sin el arte no se juega: sale con la nota normal
     A = im; D = d;

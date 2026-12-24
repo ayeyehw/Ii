@@ -1,8 +1,51 @@
-/* Inventario: todo el arte se pinta en el canvas (pixel art a escala entera). */
-.inv-cv{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:30;image-rendering:pixelated;touch-action:none}
+/* La Mochila: rejilla de casillas, personaje con su equipo y ficha del objeto (piezas en plaza-cristal.css). */
 .hud-bl{display:flex;gap:6px;align-items:flex-end}
 #bagBtn{width:48px;height:48px;padding:0}
 #bagBtn canvas{width:32px;height:32px}
 @media (max-height:420px){#bagBtn{width:34px;height:34px}#bagBtn canvas{width:22px;height:22px}}
-body.inv-abierto .hud{opacity:0!important;pointer-events:none}
-body.inv-abierto .hud>*{pointer-events:none!important}
+.pest.iconos .pes{padding:0 calc(var(--p)*5)}.pest.iconos canvas{display:block;width:calc(var(--e)*26);height:calc(var(--e)*26);filter:grayscale(.85) brightness(.8);opacity:.7}.pest.iconos .sel canvas{filter:none;opacity:1}
+.mo{--ic:calc(var(--e)*32);--sl:calc(var(--e)*44);--sg:clamp(34px,calc((100dvh - 118px)/6.35),var(--sl));grid-template-columns:minmax(0,1fr) auto;gap:calc(var(--p)*6);align-items:stretch}
+.mo>*{grid-row:1;min-width:0}.mo .tapado{visibility:hidden}
+.mo-izq{grid-column:1;display:flex;flex-direction:column;gap:calc(var(--p)*4)}.mo-izq .rueda{flex:1 1 0;min-height:0}
+.mo-grid{display:grid;grid-template-columns:repeat(auto-fill,var(--sl));gap:calc(var(--p)*2);justify-content:space-between}
+.ca{position:relative;display:grid;place-items:center;width:var(--sl);height:var(--sl);padding:0;font:inherit;color:#fff;cursor:pointer;border:calc(var(--p)*2) solid transparent;border-image:var(--cr-borde) 2/calc(var(--p)*2) stretch;background:var(--bq,var(--cr-q0)) 0 100%/calc(var(--p)*4) calc(var(--p)*24) repeat-x padding-box,var(--sq,var(--s-0)) padding-box;transition:filter .1s}
+.ca canvas{width:var(--ic);height:var(--ic)}
+.ca.vacia{cursor:default;background:rgba(10,12,24,.5) padding-box;opacity:.6}.ca.vacia canvas{filter:brightness(0) invert(.55) sepia(.4) hue-rotate(195deg);opacity:.55}
+.ca .n{position:absolute;right:var(--p);bottom:0;line-height:1;pointer-events:none;text-shadow:var(--p) 0 #10121f,calc(var(--p)*-1) 0 #10121f,0 var(--p) #10121f,0 calc(var(--p)*-1) #10121f}.ca .fo{color:var(--c-claro)}
+.ca .mano{position:absolute;left:0;top:0;width:calc(var(--p)*5);height:calc(var(--p)*5);background:var(--cr-rombo) 0 0/100% 100%}
+.ca.sel{border-image-source:var(--cr-borde-vivo);filter:brightness(1.2)}
+.ca.sel::after{content:"";position:absolute;left:50%;top:calc(var(--p)*-4);margin-left:calc(var(--p)*-2.5);width:calc(var(--p)*5);height:calc(var(--p)*5);background:var(--cr-rombo) 0 0/100% 100%}
+.ca.oro{animation:caOro 1.6s steps(6) infinite}.ca.azul{animation:caAzul 2s steps(6) infinite}
+@keyframes caOro{50%{box-shadow:inset 0 0 0 calc(var(--p)*2) rgba(255,214,120,.45)}}@keyframes caAzul{50%{box-shadow:inset 0 0 0 calc(var(--p)*2) rgba(143,211,255,.35)}}
+@media(hover:hover){.ca:not(.vacia):hover{filter:brightness(1.15)}}
+.mo-yo{grid-column:2;display:grid;grid-template-columns:auto calc(var(--sg)*4 + var(--p)*6) auto auto;grid-template-rows:auto auto;gap:calc(var(--p)*2) calc(var(--p)*4);align-content:center}.mo-yo .ca{width:var(--sg);height:var(--sg)}
+.mo-lado{display:flex;flex-direction:column;gap:calc(var(--p)*2)}.mo-armas{grid-column:2;display:flex;gap:calc(var(--p)*2)}
+.mo-centro{display:flex;flex-direction:column;align-items:center;text-align:center;min-height:0}.mo-centro canvas{flex:1 1 0;min-height:0;width:100%}#moNivel{color:var(--c-claro);white-space:nowrap}.mo-centro .enc-barra{width:70%}
+.mo-stats{grid-column:4;grid-row:1/3;display:flex;flex-direction:column;justify-content:space-between;padding-left:calc(var(--p)*6);border-left:var(--p) solid rgba(180,154,108,.25)}
+.mo-stats button{display:flex;align-items:center;gap:calc(var(--p)*4);min-width:calc(var(--tn)*4);padding:0;font:inherit;color:var(--c-txt);background:none;border:0;cursor:pointer;flex:1}.mo-stats canvas{width:calc(var(--p)*9);height:calc(var(--p)*9);opacity:.85}
+.mo-ficha{grid-column:2;z-index:2;width:0;min-width:100%!important;display:flex;flex-direction:column;min-height:0;border:calc(var(--p)*4) solid transparent;border-image:var(--cr-btn-oscuro) 4/calc(var(--p)*4) stretch;background:rgba(13,15,29,.94) padding-box;animation:fiEntra .16s ease-out}.mo-ficha.izq{grid-column:1}
+@keyframes fiEntra{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.fi-cab{flex:none;display:flex;align-items:center;gap:calc(var(--p)*4);padding:calc(var(--p)*3) calc(var(--p)*4) calc(var(--p)*4) calc(var(--p)*6);cursor:pointer;background:var(--bq) 0 100%/calc(var(--p)*4) calc(var(--p)*24) repeat-x,var(--sq)}
+.fi-cab div{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--p)*2)}.fi-cab b{font-size:var(--tt);line-height:1.05;color:#fff;text-shadow:0 var(--p) 0 rgba(10,10,24,.55)}.fi-cab small{font-size:var(--tn);line-height:1.1;color:#fff;opacity:.92;text-shadow:0 var(--p) 0 rgba(10,10,24,.55)}
+.fi-cab>canvas{flex:none;width:calc(var(--e)*64);height:calc(var(--e)*64);filter:drop-shadow(0 calc(var(--p)*2) 0 rgba(8,8,20,.4))}
+.fi-cuerpo{flex:1 1 auto;min-height:0;padding:calc(var(--p)*5) calc(var(--p)*6) calc(var(--p)*5);-webkit-mask:linear-gradient(#000 calc(100% - var(--p)*7),transparent);mask:linear-gradient(#000 calc(100% - var(--p)*7),transparent)}.fi-cuerpo p{margin:0 0 calc(var(--p)*4);line-height:1.2}
+.fi-cuerpo .baja{color:var(--c-txt2)}.fi-cuerpo .cita{color:var(--c-oro)}.fi-cuerpo .set{color:var(--c-agua)}.bien{color:var(--c-bien)}.mal{color:var(--c-mal)}
+.fi-st{list-style:none;margin:0 0 calc(var(--p)*5);padding:0}.fi-st li{display:flex;align-items:center;gap:calc(var(--p)*5);line-height:1.3}.fi-st canvas{width:calc(var(--p)*9);height:calc(var(--p)*9);opacity:.85}.fi-st span{flex:1}.fi-st i{font-style:normal;min-width:calc(var(--tn)*1.6);text-align:right}
+.fi-pie{flex:none;display:flex;flex-wrap:wrap;gap:calc(var(--p)*3);padding:calc(var(--p)*4)}.fi-pie .px-btn{flex:1 1 auto}
+/* la pesca (álbum, cañas y el puesto de La del velo): las mismas casillas y una ficha fija con su retrato bajo el agua */
+.pe{grid-template-columns:minmax(0,1fr) calc(var(--tn)*17)}
+.pe .mo-ficha{width:auto;min-width:0!important;animation:none}.pe .fi-cab{cursor:default}
+.pe-foto{flex:none;display:block;width:100%;height:calc(var(--p)*48);border-bottom:var(--p) solid var(--c-linea)}
+.ca.falta{background:rgba(10,12,24,.55) padding-box}.ca.falta canvas:not(.pica){filter:brightness(0) invert(.55) sepia(.4) hue-rotate(195deg);opacity:.5}
+.ca .pica{position:absolute;left:0;top:0;width:calc(var(--p)*9);height:calc(var(--p)*11);animation:picaBoya .9s steps(2) infinite}@keyframes picaBoya{50%{transform:translateY(var(--p))}}
+.pe-fam{flex-wrap:wrap;gap:0;margin-top:calc(var(--p)*-4)}.pe-fam .pes{padding-inline:calc(var(--p)*5)}
+.pe-vars{display:flex;gap:calc(var(--p)*2);margin-bottom:calc(var(--p)*4)}
+.pe-canas{--ic:calc(var(--e)*40);--sl:calc(var(--e)*62)}.pe-canas .n{right:0;left:0;text-align:center}
+.pe-med{list-style:none;margin:0 0 calc(var(--p)*5);padding:0}.pe-med li{display:grid;grid-template-columns:calc(var(--tn)*3.6) 1fr;align-items:center;gap:calc(var(--p)*4);line-height:1.3}
+.pe-med .enc-barra{position:relative}.pe-med .menos{filter:saturate(.35) brightness(.8)}.pe-med u{position:absolute;top:calc(var(--p)*-1);bottom:calc(var(--p)*-1);width:var(--p);background:#fff}
+.pe .dice{flex:none;margin:0;min-height:calc(var(--e)*52)}.pe .dice canvas{width:calc(var(--e)*52);height:calc(var(--e)*48)}.pe .dice p{margin:0;line-height:1.2}
+.pe-pie .muted{display:flex;align-items:center;gap:calc(var(--p)*3)}.pe-pie{white-space:nowrap;flex:none;display:flex;align-items:center;justify-content:space-between;gap:calc(var(--p)*4)}
+.pe-kg{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--p)*3);color:var(--c-claro);line-height:1;text-shadow:0 var(--p) 0 rgba(10,10,24,.55)}
+/* en pantallas grandes, los objetos al doble */
+@media (min-width:1160px) and (min-height:620px){:is(#mochila,#pesca) .vent{width:1120px}.mo{--ic:calc(var(--e)*64);--sl:calc(var(--e)*70)}.mo-stats{padding-left:calc(var(--p)*8)}.pe{grid-template-columns:minmax(0,1fr) calc(var(--tn)*18)}.pe-canas{--ic:calc(var(--e)*80);--sl:calc(var(--e)*96)}.pe-foto{height:calc(var(--p)*92)}}
+@media (prefers-reduced-motion:reduce){.mo-ficha,.ca.oro,.ca.azul,.ca .pica{animation:none}}

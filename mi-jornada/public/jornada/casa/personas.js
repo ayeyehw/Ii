@@ -27,10 +27,10 @@ export function pastel(g) {
 }
 
 // Los nombres y los globos van en pixel nítido, como el globo del Maestro Tito: el marco se pinta con el kit pixel de la
-// interfaz (un pixel del marco = una unidad) y la letra Pixelify se dibuja a R pixeles de textura por unidad, así no se
+// interfaz (un pixel del marco = una unidad) y la letra Adoquin se dibuja a R pixeles de textura por unidad, así no se
 // agranda borrosa. userData.ancho y alto siguen en unidades, así miden lo mismo en la pieza.
 const R = 8;
-const LETRA = (px) => `500 ${px}px Pixelify, monospace`;
+const LETRA = (px) => `500 ${px}px Adoquin, monospace`;
 let medidor = null;
 const anchoTexto = (t, px) => { medidor ||= document.createElement('canvas').getContext('2d'); medidor.font = LETRA(px * R); return medidor.measureText(t).width / R; };
 function lienzo(w, h) {
@@ -97,7 +97,7 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
   const sombraTex = TX.sombraSuave();
   async function agregar(p) {
     quitar(p.id);
-    const [img] = await Promise.all([cargarAtlas(), document.fonts?.load('8px Pixelify').catch(() => {})]), c = Math.max(0, p.look?.c ?? 0);
+    const [img] = await Promise.all([cargarAtlas(), document.fonts?.load('8px Adoquin').catch(() => {})]), c = Math.max(0, p.look?.c ?? 0);
     const hoja = document.createElement('canvas'); hoja.width = HOJA_W; hoja.height = HOJA_H;
     const gh = hoja.getContext('2d'); gh.drawImage(img, (c % 6) * HOJA_W, Math.floor(c / 6) * HOJA_H, HOJA_W, HOJA_H, 0, 0, HOJA_W, HOJA_H);
     pastel(gh);

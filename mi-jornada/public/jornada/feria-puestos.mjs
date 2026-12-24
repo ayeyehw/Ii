@@ -32,7 +32,7 @@ export function lugaresFeria(h, noche) {
 }
 
 export function crearFeria(d) {
-  const {S, $, T, color, STNOM, send, toast, sonar, trozos, floatText, addFx, meP, ahora, rehacer, dibujoDe, iconoDe, drawFrame, charCanvas, pixelText, pixelBox, drawIcon, noche, luz} = d;
+  const {S, $, T, plata, STNOM, send, toast, sonar, trozos, floatText, addFx, meP, ahora, rehacer, dibujoDe, iconoDe, drawFrame, charCanvas, pixelText, globo, drawIcon, noche, luz} = d;
   let ver = null, eraNoche = null; // ver: qué muestra la hoja {i, modo, uid, n, p}
   const abierta = () => !$('feria').hidden, enHoja = (i) => S.fe && Math.floor(i / POR_FILA) === hojaDe(S.fe), nom = (it, n = it.n || 1) => T[it.tpl].name + (it.fo ? ` +${it.fo}` : '') + (n > 1 ? ` ×${n}` : '');
 
@@ -74,34 +74,34 @@ export function crearFeria(d) {
     const fs = Math.max(11 * dpr, zoom * 6), u = Math.max(1, Math.round(zoom * 0.8));
     PUESTOS.forEach(([x, y], n) => {
       const q = h.l.find((o) => o.i === hojaDe(h) * POR_FILA + n); if (!q) return;
-      if (q.mio && q.caja) { const b = Math.round(Math.abs(Math.sin(t / 260)) * 2) * u, w = 13 * u, X = SX(x) - w / 2, Y = SY(y - 74) - 15 * u - b; pixelBox(ctx, X, Y, w, 13 * u, u); drawIcon(ctx, 'moneda', X + 2 * u, Y + 2 * u, u); }
+      if (q.mio && q.caja) { const b = Math.round(Math.abs(Math.sin(t / 260)) * 2) * u, w = 13 * u, X = SX(x) - w / 2, Y = SY(y - 74) - 15 * u - b; globo(X, Y, w, 13 * u, u); drawIcon(ctx, 'moneda', X + 2 * u, Y + 2 * u, u); }
       if (Math.hypot(me.x - x, me.y - y) < 58) pixelText(ctx, q.mio ? 'Tu puesto' : q.name, SX(x), SY(y - 74), fs, {fill: q.mio ? '#ffe08a' : '#bfe3ff', px: Math.max(1, zoom / 2.5)});
     });
   }
 
   // ---- la hoja ----
   const el = (k, cls, txt) => { const e = document.createElement(k); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  const boton = (txt, fn, off, cls = 'primary') => { const b = el('button', 'px-btn ' + cls, txt); b.type = 'button'; b.disabled = !!off; b.onclick = fn; return b; };
+  const boton = (txt, fn, off, cls = 'primary') => { const b = el('button', 'px-btn ' + cls); b.append(...[txt].flat()); b.type = 'button'; b.disabled = !!off; b.onclick = fn; return b; };
   const pideAlgo = (m) => { sonar('click'); send(m); };
   const monedas = (n) => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
   const detalle = (it) => Object.entries(it.st || {}).map(([k, v]) => `+${v} ${STNOM[k]}`).join(', ') || T[it.tpl].txt || '';
   function fila(it, titulo, txt, ...btn) {
-    const li = el('li', 'arma-fila' + ((T[it.tpl]?.q ?? 1) >= 5 ? ' leg' : '')), v = el('div'), b = el('b', '', titulo), acc = el('span', 'fe-acc'); if (it.tpl && (T[it.tpl].q ?? 1) >= 2) b.style.color = color(T[it.tpl].q);
+    const li = el('li', 'arma-fila'), v = el('div'), b = el('b', '', titulo), acc = el('span', 'fe-acc'); li.dataset.q = T[it.tpl]?.q ?? 1;
     v.append(b, el('small', '', txt)); acc.append(...btn); li.append(it.tpl ? dibujoDe(it.tpl) : dibujoDe('cofre_viejo'), v, acc); return li;
   }
   const paso1 = (nombre, val, min, max, saltos, pon) => { const r = el('div', 'fe-paso'), c = el('b', '', String(val)); r.append(el('span', '', nombre));
     const mas = (s) => boton((s > 0 ? '+' : '−') + Math.abs(s), () => { sonar('click'); pon(Math.max(min, Math.min(max, val + s))); }, s > 0 ? val >= max : val <= min, ''); r.append(...saltos.filter((s) => s < 0).map(mas), c, ...saltos.filter((s) => s > 0).map(mas)); return r; };
   function pintar() {
     const tit = $('feNom'), cara = $('feCara'), dice = $('feDice'), lista = $('feLista'), pie = $('fePie'); if (!ver) return;
-    cara.replaceChildren(); pie.replaceChildren(); const arriba = lista.scrollTop; lista.replaceChildren(); $('feBolsa').textContent = `Tienes ${monedas(S.coins ?? 0)}`;
+    cara.replaceChildren(); pie.replaceChildren(); const arriba = lista.scrollTop; lista.replaceChildren();
     if (ver.modo === 'noche') return pintarNoche(tit, dice, lista);
     const q = S.fe?.l.find((o) => o.i === ver.i), mio = !q || q.mio, bag = (S.bag || []).filter((x) => vendible({...x, liga_a: x.ligado}));
     if (q && !q.mio) {
       tit.textContent = `Puesto de ${q.name}`; if (Number.isInteger(q.look)) cara.append(charCanvas(q.look, {size: 48}));
       dice.textContent = q.ej.some(Boolean) ? 'Dejas las monedas en la caja y listo.' : 'Se vendió todo.';
       q.ej.forEach((e, s) => { if (!e) return; const n = e.it.n || 1, m = {t: 'feria', k: 'compra', i: ver.i, s, uid: e.it.uid, p: e.p}, pobre = (S.coins ?? 0) < e.p;
-        const b = boton(String(e.p), () => pideAlgo({...m, n: 1}), pobre); b.setAttribute('aria-label', `Comprar ${T[e.it.tpl].name} por ${monedas(e.p)}`);
-        lista.append(fila(e.it, nom(e.it), detalle(e.it), ...(n > 1 ? [boton(`Todo ${n * e.p}`, () => pideAlgo({...m, n}), (S.coins ?? 0) < n * e.p, '')] : []), b)); });
+        const b = boton(plata(e.p), () => pideAlgo({...m, n: 1}), pobre); b.setAttribute('aria-label', `Comprar ${T[e.it.tpl].name} por ${monedas(e.p)}`);
+        lista.append(fila(e.it, nom(e.it), detalle(e.it), ...(n > 1 ? [boton(['Todo', plata(n * e.p)], () => pideAlgo({...m, n}), (S.coins ?? 0) < n * e.p, '')] : []), b)); });
       return;
     }
     if (ver.modo === 'precio') {
@@ -109,7 +109,7 @@ export function crearFeria(d) {
       ver.n = Math.min(ver.n, it.n || 1); tit.textContent = nom(it, 1); dice.textContent = `Desmontarlo da ${monedas(T[it.tpl].precio || 0)}.`; cara.append(dibujoDe(it.tpl));
       if ((it.n || 1) > 1) lista.append(paso1('Cuántos', ver.n, 1, it.n, [-10, -1, 1, 10], (v) => { ver.n = v; pintar(); }));
       lista.append(paso1(ver.n > 1 ? 'Cada uno' : 'Precio', ver.p, 1, PRECIO_MAX, [-10, -1, 1, 10], (v) => { ver.p = v; pintar(); }));
-      pie.append(boton('Volver', () => { sonar('click'); ver.modo = 'elegir'; pintar(); }, false, ''), boton(ver.n > 1 ? `Vender por ${ver.n * ver.p}` : 'Poner a la venta', () => pideAlgo({t: 'feria', k: 'pon', i: ver.i, uid: it.uid, n: ver.n, p: ver.p}))); return;
+      pie.append(boton('Volver', () => { sonar('click'); ver.modo = 'elegir'; pintar(); }, false, ''), boton(ver.n > 1 ? ['Vender por', plata(ver.n * ver.p)] : 'Poner a la venta', () => pideAlgo({t: 'feria', k: 'pon', i: ver.i, uid: it.uid, n: ver.n, p: ver.p}))); return;
     }
     if (ver.modo === 'elegir') {
       tit.textContent = 'Poner a la venta'; dice.textContent = bag.length ? 'Lo que llevas puesto no aparece.' : 'No llevas nada que se pueda vender.';
@@ -119,8 +119,8 @@ export function crearFeria(d) {
     tit.textContent = mio && q ? 'Tu puesto' : 'Puesto libre'; if (q && Number.isInteger(q.look)) cara.append(charCanvas(q.look, {size: 48}));
     const hay = q?.ej.filter(Boolean).length || 0; dice.textContent = !q ? 'Pon algo y queda a tu nombre. Vende aunque no estés.' : hay ? `${hay} de ${EJ} lugares. De noche la barcaza compra lo que está barato.` : 'El mostrador está vacío.';
     q?.ej.forEach((e, s) => e && lista.append(fila(e.it, nom(e.it), (e.it.n || 1) > 1 ? `${monedas(e.p)} cada uno` : monedas(e.p), boton('Quitar', () => pideAlgo({t: 'feria', k: 'saca', i: ver.i, s, uid: e.it.uid, p: e.p, n: e.it.n || 1}), false, ''))));
-    if (q?.ven.length) { lista.append(el('li', 'fe-tit', 'Lo último que vendiste')); for (const v of q.ven) lista.append(el('li', 'fe-ven', `${v.de === null ? 'La barcaza' : v.de}: ${T[v.tpl].name}${v.n > 1 ? ` ×${v.n}` : ''}, ${v.n * v.p}`)); }
-    if (q?.caja) pie.append(boton(`Cobrar ${q.caja}`, () => pideAlgo({t: 'feria', k: 'cobra', i: ver.i})));
+    if (q?.ven.length) { lista.append(el('li', 'tit', 'Lo último que vendiste')); for (const v of q.ven) lista.append(el('li', 'fe-ven', `${v.de === null ? 'La barcaza' : v.de}: ${T[v.tpl].name}${v.n > 1 ? ` ×${v.n}` : ''}, ${v.n * v.p}`)); }
+    if (q?.caja) pie.append(boton(['Cobrar', plata(q.caja)], () => pideAlgo({t: 'feria', k: 'cobra', i: ver.i})));
     pie.append(boton('Poner algo', () => { sonar('click'); ver.modo = 'elegir'; pintar(); lista.scrollTop = 0; }, hay >= EJ, q?.caja ? '' : 'primary')); lista.scrollTop = arriba;
   }
   function pintarNoche(tit, dice, lista) {
@@ -128,7 +128,7 @@ export function crearFeria(d) {
     if (m.cerrado) { dice.textContent = 'La boca está cerrada. Por dentro se oye que ordenan.'; return; }
     dice.textContent = `Alguien cuenta monedas ahí adentro y no levanta la vista. Cierra en ${Math.max(1, Math.ceil(m.f / 3600000))} h.`;
     m.l.forEach((o, i) => { const it = {tpl: o.tpl}, txt = o.k === 'paquete' ? 'Suena a arma. Puede ser cualquiera.' : o.ya ? 'Ya compraste el de hoy.' : detalle(it) || 'De día no se consigue aquí.';
-      lista.append(fila(it, o.k === 'paquete' ? 'Paquete mojado' : T[o.tpl].name + (o.n > 1 ? ` ×${o.n}` : ''), txt, boton(o.ya ? 'Listo' : String(o.precio), () => pideAlgo({t: 'barcaza', i}), o.ya || (S.coins ?? 0) < o.precio))); });
+      lista.append(fila(it, o.k === 'paquete' ? 'Paquete mojado' : T[o.tpl].name + (o.n > 1 ? ` ×${o.n}` : ''), txt, boton(o.ya ? 'Listo' : plata(o.precio), () => pideAlgo({t: 'barcaza', i}), o.ya || (S.coins ?? 0) < o.precio))); });
   }
   const barcaza = (m) => { S.barcaza = m; if (abierta() && ver?.modo === 'noche') pintar(); };
   function tocar(it) {

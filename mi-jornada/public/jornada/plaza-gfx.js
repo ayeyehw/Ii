@@ -1,10 +1,10 @@
 // Gráficos de la Plaza: atlas del paquete Pixel Plains, íconos pixel dibujados a mano y letra pixelada.
-export const FONT = '"Pixelify", ui-monospace, monospace';
+export const FONT = '"Adoquin", ui-monospace, monospace';
 const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
 export const G = {atlas: null, A: null, ground: {}, obj: null, objMap: null, itemArt: null};
 const SUELO_V = {fragua: 7}; // suelos que cambiaron después (para que no se quede el viejo guardado)
 export async function loadArt(maps) {
-  const font = new FontFace('Pixelify', 'url(./plaza/pixelify.woff2?v=1)');
+  const font = new FontFace('Adoquin', 'url(./plaza/adoquin.woff2?v=1)');
   [G.A, G.atlas, G.obj, G.objMap] = await Promise.all([fetch('./plaza/atlas.json?v=2').then((r) => r.json()), img('./plaza/atlas.png?v=3'), img('./plaza/objetos.png?v=15'), fetch('./plaza/objetos.json?v=15').then((r) => r.json()), font.load().then((f) => document.fonts.add(f)).catch(() => {})]);
   await Promise.all(maps.map(async (m) => { G.ground[m] = await img(`./plaza/suelo-${m}.png?v=${SUELO_V[m] || 6}`); }));
 }
@@ -101,7 +101,7 @@ export function charCanvas(c, {col = 0, locked = false, size = CELL} = {}) {
   const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   drawChar(g, c, 0, col, size / 2, size, false, size / CELL);
-  if (locked) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#2a1c28'; g.fillRect(0, 0, size, size); }
+  if (locked) { g.globalCompositeOperation = 'source-in'; g.fillStyle = locked === true ? '#3a4068' : locked; g.fillRect(0, 0, size, size); }
   return cv;
 }
 export function frameCanvas(key, scale = 1) {
@@ -158,9 +158,12 @@ export function iconCanvas(name, s = 3) {
   cv.width = w * s; cv.height = h * s; drawIcon(cv.getContext('2d'), name, 0, 0, s); return cv;
 }
 
+// La letra está dibujada en una cuadrícula de 11 puntos de alto: en múltiplos de 11 cada punto cae justo en los píxeles
+// de la pantalla y el texto sale nítido. Esta función da el tamaño bueno más cercano al que se pide.
+export const letra = (px) => (px < 16 ? 1 : Math.max(2, Math.round(px / 11))) * 11;
 // Texto pixel con borde oscuro (en coordenadas de pantalla). px = tamaño de un "píxel" del mundo en pantalla.
 export function pixelText(ctx, text, x, y, size, {fill = '#fff8e6', stroke = '#2a1c28', align = 'center', px = 1, weight = 600} = {}) {
-  text = String(text).replace(/f(?=[il])/g, 'f\u200c'); // la fuente junta «fi» y «fl» en un dibujo que se lee como una A
+  text = String(text); size = letra(size);
   ctx.font = `${weight} ${Math.round(size)}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   const o = Math.max(1, Math.round(px));
   if (stroke) { ctx.fillStyle = stroke; for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o], [0, 2 * o]]) ctx.fillText(text, Math.round(x + dx), Math.round(y + dy)); }

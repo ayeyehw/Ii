@@ -1,10 +1,10 @@
 /* La casa: la pieza 3D a pantalla completa y, encima, la interfaz pixel blanda de la demo (crema, café y caramelo).
    Guía de sensación: Animal Crossing y Pokopia (formas blandas, rebotes, globo con nombre); nada copiado de su aspecto. */
-@font-face{font-family:Pixelify;src:url(./plaza/pixelify.woff2?v=1) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Adoquin;src:url(./plaza/adoquin.woff2?v=1) format("woff2");font-weight:400 700;font-display:swap}
 :root{color-scheme:dark;--u:3px;--tinta:#4a3226;--crema:#fff7e2;--oro:#f7c548;--bg:#1a1418}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent}
-body{font:700 16px/1.25 Pixelify,ui-monospace,monospace;color:var(--tinta);-webkit-user-select:none;user-select:none}
+body{font:700 16px/1.25 Adoquin,ui-monospace,monospace;color:var(--tinta);-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}
 #pieza{position:fixed;inset:0;width:100vw;height:100vh;touch-action:none;display:block}
 .pxfondo{position:absolute;left:0;top:0;z-index:-1;image-rendering:pixelated;pointer-events:none}

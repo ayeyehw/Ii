@@ -1,9 +1,10 @@
 // El taller de Remache en las Tierras (oeste de Las Afueras): el piso, sus cosas, el cable, la guirnalda de luces,
 // el robot y su impresora animados, las hojas del plano tiradas por el mapa y la conversación con él.
-// La conversación va en una caja negra de borde blanco, letra por letra y con un pitido por letra (como en Undertale),
-// con su cara a la izquierda y las respuestas con un corazón que marca la elegida. Arte: art/armero/ (empacar.py).
+// La conversación va en una ventana de cristal abajo, letra por letra y con un pitido por letra, con su cara a la
+// izquierda y las respuestas con un corazón que marca la elegida. Arte: art/armero/ (empacar.py).
 import {PISO, REMACHE, IMPRESORA, CABLE, GUIRNALDA, HOJAS, ENTREGA, RECETAS_REMACHE, DICE, falta} from './plaza-remache.mjs';
 import {TEMPLATES} from './plaza-catalog.mjs';
+import {CR, pinta, ventana, fila, boton, borde, separador, romboLleno, luzQ, letra} from './plaza-cristal.mjs';
 
 let dep = null; // {S, send, sonar, toast, alCambiar, drawFrame}
 const A = {img: null, fr: null};
@@ -102,7 +103,7 @@ export function lugares() {
 // ---------- la conversación ----------
 // pasos: [{txt, cara: true|false}] y al final, opcional, respuestas [{txt, fn}] o el menú de impresión
 const habla = {abierto: false, pasos: [], i: 0, letras: 0, t0: 0, ops: null, sel: 0, menu: null};
-let cv = null, g = null, U = 3, raf = 0, fuente = false;
+let cv = null, g = null, U = 3, raf = 0; // U: píxeles de pantalla por punto de la interfaz
 const rot = {conocer: 0, buscando: 0, despues: 0};
 const siguiente = (k) => { const l = DICE[k], s = l[rot[k] % l.length]; rot[k]++; return s; };
 const NOMBRE = {calamina: 'calamina', cobre: 'cobre', cristal: 'cristal callado', sanguina: 'sanguina', vidrio_grieta: 'vidrio de grieta', mineral: 'hierro', plata: 'plata'};
@@ -155,7 +156,6 @@ export function mensaje(m) {
 
 // ---------- el lienzo de la conversación ----------
 function abrirLienzo() {
-  if (!fuente && typeof FontFace !== 'undefined' && document.fonts) { fuente = true; new FontFace('RemachePx', 'url(./plaza/pixelify.woff2?v=1)').load().then((f) => document.fonts.add(f)).catch(() => {}); }
   if (!cv) {
     cv = document.createElement('canvas'); cv.className = 'remache-ui';
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:61;touch-action:none;-webkit-user-select:none;user-select:none';
@@ -173,7 +173,7 @@ function abrirLienzo() {
 }
 function medir() {
   const d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
-  U = Math.max(2, Math.min(5, Math.floor(Math.min(cv.height / 150, cv.width / 300))));
+  U = Math.max(2, Math.round(Math.min(cv.height / 245, cv.width / 430)));
 }
 export function cerrar() { habla.abierto = false; cancelAnimationFrame(raf); cv?.remove(); }
 const paso = () => habla.pasos[habla.i];
@@ -204,7 +204,11 @@ function lineas(txt, ancho) {
 // el corazón de Undertale, de 7x6 en bloques de U
 const CORAZON = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
 function corazon(x, y) { g.fillStyle = '#ff2a3a'; CORAZON.forEach((f, j) => { for (let i = 0; i < 7; i++) if (f[i] === '#') g.fillRect(x + i * U, y + j * U, U, U); }); }
-function caja(x, y, w, h) { g.fillStyle = '#000'; g.fillRect(x, y, w, h); g.fillStyle = '#fff'; g.fillRect(x, y, w, 3 * U); g.fillRect(x, y + h - 3 * U, w, 3 * U); g.fillRect(x, y, 3 * U, h); g.fillRect(x + w - 3 * U, y, 3 * U, h); }
+// una ventana de cristal en el lienzo (x, y en píxeles; w, h en puntos), con la luz que entra por arriba
+function caja(x, y, w, h) {
+  pinta(g, ventana(w, h, {fondo: 'rgba(15,17,33,.92)'}), x, y, U);
+  pinta(g, [[6, 4, w - 12, 6, 'rgba(122,132,186,.14)'], [6, 10, w - 12, 7, 'rgba(122,132,186,.07)']], x, y, U);
+}
 let ultimoPip = 0;
 function cuadro(now) {
   if (!habla.abierto) return;
@@ -215,40 +219,37 @@ function cuadro(now) {
     const antes = habla.letras; habla.letras = Math.min(p.txt.length, Math.floor((now - habla.t0) / 36));
     if (habla.letras > antes && habla.letras % 2 === 0 && p.txt[habla.letras - 1] !== ' ' && now - ultimoPip > 50) { ultimoPip = now; dep.sonar('click', {vol: p.cara ? 0.12 : 0.07, rate: p.cara ? 2.4 + ((habla.letras * 7) % 5) * 0.12 : 1.5}); }
   }
-  g.clearRect(0, 0, W, H); g.imageSmoothingEnabled = false;
-  // la caja crece hacia arriba si el texto y las respuestas no caben
-  const bw = Math.min(W - 16 * U, 300 * U), bx = Math.round((W - bw) / 2), tx = bx + (p.cara && A.img ? 10 * U + 48 * U + 8 * U : 12 * U);
-  g.font = `${9 * U}px RemachePx, monospace`; g.textBaseline = 'top';
-  const ancho = bx + bw - 12 * U - tx - 10 * U, ls = lineas(p.txt, ancho), o0 = opciones(), enFila = o0 && !habla.menu;
-  const bh = Math.max(62 * U, 11 * U + ls.length * 12 * U + (enFila ? 22 * U : 10 * U)), by = H - bh - 8 * U;
-  caja(bx, by, bw, bh);
-  if (p.cara && A.img) { // su cara: el robot grande, y la antena que prende mientras habla
-    const f = A.fr['robot_' + (completo() ? 0 : Math.floor(now / 120) % 2)], s = 2 * U;
-    g.drawImage(A.img, f[0], f[1], f[2], f[3], bx + 10 * U, by + 7 * U, f[2] * s, f[3] * s);
+  g.clearRect(0, 0, W, H); g.imageSmoothingEnabled = false; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; zonas = [];
+  const F = `${11 * U}px Adoquin, monospace`, chica = Math.min(11 * U, letra(11 * Math.max(1, Math.round(W / innerWidth)))), F2 = `${chica}px Adoquin, monospace`, cara = p.cara && !!A.img;
+  // la ventana crece hacia arriba si el texto y las respuestas no caben
+  const an = Math.min(Math.floor(W / U) - 12, 400), bx = Math.round((W - an * U) / 2), tx = bx + (cara ? 70 : 18) * U, der = bx + (an - 16) * U;
+  g.font = F;
+  const ls = lineas(p.txt, der - tx), o = opciones(), enFila = o && !habla.menu, y0 = cara ? 41 : 21;
+  const al = Math.max(cara ? 70 : 40, y0 + (ls.length - 1) * 14 + (enFila ? 38 : 15)), by = H - (al + 6) * U;
+  caja(bx, by, an, al);
+  if (cara) { // su cara en una baldosa, y la antena que prende mientras habla; al lado, su nombre
+    pinta(g, [...luzQ(46, 50, 3), ...borde(46, 50)], bx + 13 * U, by + 10 * U, U);
+    const f = A.fr['robot_' + (completo() ? 0 : Math.floor(now / 120) % 2)], e = Math.max(U, Math.floor(Math.min(42 * U / f[2], 44 * U / f[3])));
+    g.save(); g.beginPath(); g.rect(bx + 14 * U, by + 11 * U, 44 * U, 48 * U); g.clip(); g.drawImage(A.img, f[0], f[1], f[2], f[3], Math.round(bx + 36 * U - f[2] * e / 2), Math.round(by + 58 * U - f[3] * e), f[2] * e, f[3] * e); g.restore();
+    g.fillStyle = CR.claro; g.fillText('Remache', tx, by + 20 * U); pinta(g, separador(Math.round((der - tx) / U), 'inicio'), tx, by + 24 * U, U);
   }
-  g.fillStyle = '#fff';
-  let resta = habla.letras, y = by + 11 * U;
-  ls.forEach((l, i) => { if (resta <= 0) return; const s = l.slice(0, resta); resta -= l.length + 1; g.fillText((i ? '  ' : '* ') + s, tx, y); y += 12 * U; });
-  zonas = [];
-  const o = opciones();
-  if (o) { // las respuestas: en fila si son dos, en una caja arriba si es el menú de impresión
-    g.font = `${8 * U}px RemachePx, monospace`;
-    if (habla.menu) {
-      const mh = o.length * 18 * U + 14 * U, my = by - mh - 4 * U; caja(bx, my, bw, mh);
-      o.forEach((op, i) => {
-        const oy = my + 9 * U + i * 18 * U; zonas.push([bx, oy - 2 * U, bw, 18 * U, i]);
-        if (i === habla.sel) corazon(bx + 12 * U, oy + U);
-        g.fillStyle = i === habla.sel ? '#ffe08a' : '#fff'; g.fillText(op.txt, bx + 24 * U, oy);
-        if (op.sub) { g.font = `${6 * U}px RemachePx, monospace`; g.fillStyle = op.mal ? '#ff7080' : '#9aa0b2'; g.fillText(op.sub, bx + 24 * U, oy + 9 * U); g.font = `${8 * U}px RemachePx, monospace`; }
-      });
-    } else {
-      const oy = by + bh - 20 * U, paso2 = (bw - tx + bx - 12 * U) / o.length;
-      o.forEach((op, i) => {
-        const ox = tx + i * paso2; zonas.push([ox - 4 * U, oy - 4 * U, paso2, 16 * U, i]);
-        if (i === habla.sel) corazon(ox, oy + U);
-        g.fillStyle = i === habla.sel ? '#ffe08a' : '#fff'; g.fillText(op.txt, ox + 11 * U, oy);
-      });
-    }
-  } else if (completo() && Math.floor(now / 400) % 2) { g.fillStyle = '#fff'; g.fillRect(bx + bw - 16 * U, by + bh - 14 * U, 4 * U, 4 * U); } // sigue
+  g.fillStyle = CR.txt; let resta = habla.letras;
+  ls.forEach((l, i) => { if (resta <= 0) return; g.fillText(l.slice(0, resta), tx, by + (y0 + i * 14) * U); resta -= l.length + 1; });
+  if (enFila) { // las respuestas, una al lado de la otra
+    let x = tx; const oy = by + (al - 31) * U;
+    o.forEach((op, i) => {
+      const w = Math.ceil(g.measureText(op.txt).width / U) + 30, sel = i === habla.sel; zonas.push([x, oy - 3 * U, w * U, 28 * U, i]);
+      pinta(g, boton(w, 22, sel ? 'claro' : 'oscuro'), x, oy, U); if (sel) corazon(x + 9 * U, oy + 8 * U);
+      g.fillStyle = sel ? CR.tinta : CR.txt; g.fillText(op.txt, x + 21 * U, oy + 15 * U); x += (w + 5) * U;
+    });
+  } else if (o) { // el menú de impresión: un renglón por arma, con lo que pide
+    const fh = 24, mh = o.length * fh + 18, my = by - (mh + 3) * U; caja(bx, my, an, mh);
+    o.forEach((op, i) => {
+      const oy = my + (9 + i * fh) * U, sel = i === habla.sel; zonas.push([bx, oy, an * U, fh * U, i]);
+      pinta(g, fila(an - 22, fh - 2, sel ? 'viva' : 'normal'), bx + 11 * U, oy, U); if (sel) corazon(bx + 19 * U, oy + 8 * U);
+      g.font = F; g.fillStyle = sel ? CR.chispa : CR.txt; g.fillText(op.txt, bx + 32 * U, oy + 15 * U);
+      if (op.sub) { g.font = F2; g.textAlign = 'right'; g.fillStyle = op.mal ? CR.mal : CR.txt2; g.fillText(op.sub, bx + (an - 18) * U, oy + 15 * U); g.textAlign = 'left'; }
+    });
+  } else if (completo()) pinta(g, romboLleno(2, 2, 2, CR.claro), bx + (an - 18) * U, by + (al - 15 + (Math.floor(now / 400) % 2)) * U, U); // sigue
 }
 export {avanzar as _avanzar, elegir as _elegir}; // para las capturas de prueba (art/armero)

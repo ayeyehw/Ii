@@ -1,9 +1,12 @@
 // La Fragua del Portón: el dibujo de la zona (adornos con profundidad, fuego, humo, faroles, el estanque que respira y
 // los espíritus que nadan en él) y la pesca, que se juega como en Fisch: lanzar (mantener y soltar), agitar (tocar los
 // botones) y recoger (la barra). Arte de prototipo: jardín nocturno de CrossCode, como el claro de las adopciones.
-// La interfaz usa el kit pixel de La Plaza (window.PX): papel crema, borde tinta, labio abajo y sombra corta.
+// La interfaz está hecha con las piezas de plaza-cristal.mjs; el álbum, las cañas y el puesto viven en plaza-pesca-libro.js.
 import {DECOR, FAROLES, HORNO, CHIMENEA, ESTANQUE, MUELLE_RECT, TORII} from './plaza-fragua.mjs?v=6';
-import {ESPIRITUS, ESPIRITU, RAREZAS, VARIANTES, CANAS, CANA, MUELLE, PESCADERA, CESTA, PESCA_DIA as PESCA_DIA_C, TAMANO, costoTasar, tamanoDe, precioKg, pista, boyaDe, ahora, pica, FAMILIAS, largoDe} from './plaza-pesca.mjs?v=8';
+import {ESPIRITUS, ESPIRITU, CANAS, CANA, MUELLE, PESCADERA, CESTA, boyaDe, ahora, pica, largoDe} from './plaza-pesca.mjs?v=8';
+import * as cr from './plaza-cristal.mjs';
+import {crearLibro, kgT, rasgos} from './plaza-pesca-libro.js?v=1';
+const {CR, pinta} = cr;
 
 let dep = null; // {S, send, Audio, sonar, toast, meP, aPantalla, dpr}
 const G = {fr: null, frM: null, pe: null, peM: null};
@@ -19,13 +22,12 @@ export function init(d) {
       cargar('./plaza/canas-fx.png?v=1').then((w) => { G.cf = w; }); fetch('./plaza/canas-fx.json?v=1').then((r) => r.json()).then((j) => { G.cfM = j; }).catch(() => {});
       if (c) { // las siluetas (para los que faltan en el álbum): el mismo pliego, todo en tinta
         const s = document.createElement('canvas'); s.width = c.width; s.height = c.height; const x = s.getContext('2d');
-        x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#4a3226'; x.fillRect(0, 0, s.width, s.height); G.sil = s;
+        x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0c1230'; x.fillRect(0, 0, s.width, s.height); G.sil = s;
       }
     });
   return listo;
 }
 const azar = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const TONO = {crema: ['#fff7e2', '#ecd6aa', '#b99467'], menta: ['#d2f4df', '#94d9b3', '#5aa985'], cielo: ['#d8f1fb', '#9dd5ee', '#5aa9cf'], lila: ['#e6defd', '#bdaaf0', '#8b77cf'], oro: ['#ffe48f', '#f7c548', '#d6962a'], durazno: ['#ffd6c6', '#ffac92', '#de7a64']};
 // el color con que brilla cada espíritu bajo el agua (el tono medio de su dibujo)
 const BRILLO = {pez_farol: '170,190,255', carpa_niebla: '210,220,255', renacuajo_alma: '120,230,240', guppy_eco: '255,160,210', koi_ceniza: '230,210,200',
   anguila_tinta: '150,140,255', pez_campana: '255,210,120', medusa_te: '255,200,150', pez_moneda: '255,220,90', polilla_agua: '210,210,255', koi_luna: '200,220,255',
@@ -412,9 +414,8 @@ export function cana(ctx, p, t) {
 // La pesca en pantalla (encima del juego): lanzar, agitar, recoger y la captura; más el álbum y las cañas.
 // =====================================================================================================================
 const P = {dir: 0, boya: null, abierto: false, fase: 'listo', t0: 0, fuerza: 0, sube: true, dif: null, r: 0, espera: 0, botones: [], hechos: 0,
-  barra: 0.4, velB: 0, pez: 0.5, pezV: 0, pezObj: 0.5, pezCambio: 0, prog: 0.25, carta: null, aviso: null, avisoT: 0, panel: null, sel: null, datos: null, apretado: false};
+  barra: 0.4, velB: 0, pez: 0.5, pezV: 0, pezObj: 0.5, pezCambio: 0, prog: 0.25, carta: null, aviso: null, avisoT: 0, datos: null, apretado: false};
 let cv = null, g = null, U = 3, raf = 0;
-const K = () => window.PX?.C || {tinta: '#4a3226', crema: '#fff7e2', crema2: '#f6e8c8', labio: '#ecd6aa', hueco: '#f2e2bf', huecoD: '#dcc394', huecoL: '#fffaea', huecoB: '#b99467', oro: TONO.oro, durazno: TONO.durazno, menta: TONO.menta, cielo: TONO.cielo, lila: TONO.lila};
 export const abierto = () => P.abierto;
 // Para la mochila (pestaña Peces): lo que pescaste, pedirlo al servidor y dibujar uno.
 export const peces = () => P.datos;
@@ -422,14 +423,14 @@ export function pedirPeces() { dep?.send({t: 'pesca', a: 'album'}); }
 export function dibujaPez(c, k, v, x, y, lado) { const q = celda(k); if (!q) return; const e = lado / Math.max(q[1], q[2] * 1.2); espiritu(c, k, v, 0, x, y, {esc: e >= 1 ? Math.floor(e) : e}); }
 export function abrir() {
   if (P.abierto || !dep) return;
-  P.abierto = true; P.fase = 'listo'; P.panel = null; P.carta = null; P.solo = false; document.body.classList.add('pescando');
+  P.abierto = true; P.fase = 'listo'; P.carta = null; document.body.classList.add('pescando');
   if (!cv) {
     cv = document.createElement('canvas'); cv.className = 'pesca-ui';
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:60;touch-action:none;-webkit-user-select:none;user-select:none';
     cv.addEventListener('pointerdown', (e) => { e.preventDefault(); apuntar(e.clientX); apretar(e.clientX, e.clientY); });
     cv.addEventListener('pointermove', (e) => { mouseX = e.clientX; if (P.fase === 'cargando') apuntar(e.clientX); });
     addEventListener('pointerup', () => soltar()); addEventListener('pointercancel', () => soltar());
-    addEventListener('keydown', (e) => { if (!P.abierto) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) apretar(null, null); } else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); if (P.panel && P.panel !== 'tienda') cerrarPanel(); else cerrar(); } }, true);
+    addEventListener('keydown', (e) => { if (!P.abierto || conHoja()) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) apretar(null, null); } else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); } }, true);
     addEventListener('keyup', (e) => { if (P.abierto && (e.key === ' ' || e.key === 'Enter')) soltar(); }, true);
     g = cv.getContext('2d');
   }
@@ -438,36 +439,31 @@ export function abrir() {
   dep.sonar('abrir', {vol: 0.5});
   cancelAnimationFrame(raf); raf = requestAnimationFrame(cuadro);
 }
-// Abrir directo el puesto de la pescadera (o la cesta, desde cualquier parte).
-export function abrirTienda() { abrir(); P.solo = true; P.panel = 'tienda'; P.sel = null; P.dice = decir(ahora(Date.now()).luna ? 'luna' : 'hola'); P.diceT = performance.now(); }
-export function abrirLibro(hoja = 'peces') { if (P.abierto) { P.panel = hoja; return; } abrir(); P.solo = true; P.panel = hoja; P.sel = null; } // el libro solo, desde cualquier parte
+// Las ventanas: el puesto de La del velo y el libro (álbum y cañas). Con una abierta, lo de pescar se esconde detrás.
+const conHoja = () => !!document.querySelector('.sheet:not([hidden])');
+let libro = null;
+const LB = () => (libro ||= crearLibro({datos: () => P.datos, send: dep.send, sonar: dep.sonar, toast: dep.toast, plata: dep.plata, abrir: dep.hoja, retrato: retratoEn, cana: canaEn, ella: dibujarRetrato, icono: iconoPez, iconoCana: (k) => { const o = iconoCana(k), c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').drawImage(o, 0, 0); return c; }}));
+export function abrirTienda() { pedirPeces(); LB().abrir('tienda'); }
+export function abrirLibro(hoja = 'album') { pedirPeces(); LB().abrir(hoja); }
 export function cerrar() {
   if (!P.abierto) return;
   if (['esperando', 'agitar', 'recoger', 'lanzando'].includes(P.fase)) dep.send({t: 'pesca', a: 'soltar'});
-  BOYAS.delete(dep.S.me); P.abierto = false; P.panel = null; document.body.classList.remove('pescando'); cv?.remove(); cancelAnimationFrame(raf); dep.sonar('cerrar', {vol: 0.5});
+  BOYAS.delete(dep.S.me); P.abierto = false; document.body.classList.remove('pescando'); cv?.remove(); cancelAnimationFrame(raf); dep.sonar('cerrar', {vol: 0.5});
 }
+const nitido = () => Math.min(3, window.devicePixelRatio || 1);
 function medir() {
-  const d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
-  U = Math.max(2, Math.min(6, Math.round(Math.min(cv.height / 185, cv.width / 235))));
+  const d = nitido(); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); U = Math.max(2, Math.round(15 * d / 11)); // el mismo punto de las ventanas
 }
 addEventListener('resize', () => { if (P.abierto) medir(); });
 
 // mensajes del servidor
 export function mensaje(m) {
   if (m.album) P.datos = {album: m.album || {}, canas: m.canas || ['bambu'], cana: m.cana || 'bambu', total: m.total || 0, cesta: m.cesta || [], mano: m.mano ?? null, hoy: m.hoy ?? P.datos?.hoy ?? 0};
+  if (m.a === 'vendido' || m.a === 'tasado') { LB().llego(m); return; }
+  if (libro?.abierto()) libro.pintar();
   if (m.a === 'album' || m.a === 'cesta') return;
-  if (m.a === 'cana') { dep.sonar('brillo'); avisar('Ahora pescas con la ' + CANA[m.cana].n.toLowerCase() + '.'); return; }
-  if (m.a === 'vendido') {
-    P.sel = null; const caro = m.vendidos && Math.max(0, ...(P.vendiendo || []).map((c) => ESPIRITU[c.k]?.r || 0));
-    P.dice = decir(!m.vendidos ? (m.tope ? 'tope' : 'nada') : caro >= 4 ? 'mitico' : caro >= 2 ? 'raro' : m.tope ? 'tope' : 'vendido');
-    P.diceT = performance.now(); if (m.monedas) { dep.sonar('moneda', {vol: 0.7}); avisar(`+${m.monedas} monedas`); } return;
-  }
-  if (m.a === 'lejos') { avisar('Acércate al puesto de la pescadera.'); return; }
-  if (m.a === 'tasado') {
-    P.tasado = {...m, t0: performance.now()}; P.sel = m.id; dep.sonar('brillo', {vol: 0.5});
-    const d = m.despues.valor - m.antes.valor; P.dice = decir(d > 0 ? 'mejor' : d < 0 ? 'peor' : 'igual'); P.diceT = performance.now() + 900;
-    setTimeout(() => dep.sonar(d > 0 ? (ESPIRITU[m.k]?.r >= 2 ? 'epico' : 'raro') : d < 0 ? 'error' : 'comun', {vol: 0.5}), 900); return;
-  }
+  if (m.a === 'cana') { dep.sonar('brillo'); if (libro?.abierto()) dep.toast(`Ahora pescas con la ${CANA[m.cana].n.toLowerCase()}.`); else avisar(`Ahora pescas con la ${CANA[m.cana].n.toLowerCase()}.`); return; }
+  if (m.a === 'lejos') { dep.toast('Acércate al puesto de la pescadera.'); return; }
   if (!P.abierto) return;
   if (m.a === 'nada') { P.fase = 'listo'; BOYAS.delete(dep.S.me); avisar('Acércate a la punta del muelle.'); return; }
   if (m.a === 'lanzado' && m.cebo) dep?.toast?.(m.cebo > 1 ? `Va con carnada. Quedan ${m.cebo - 1}.` : 'Va con la última carnada.');
@@ -497,7 +493,6 @@ function apretar(cx, cy) {
   P.apretado = true;
   const t = performance.now(), x = cx == null ? null : cx * (cv.width / innerWidth), y = cy == null ? null : cy * (cv.height / innerHeight);
   if (x != null) for (const b of zonas) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.fn(); return; }
-  if (P.panel || P.solo) return; // con el álbum o las cañas abiertos, tocar afuera no lanza
   if (P.fase === 'listo') { const me = dep.meP(); if (!me || Math.hypot(me.x - MUELLE.x, me.y - MUELLE.y) > MUELLE.r) { avisar('Acércate a la punta del muelle.'); return; } if (x == null) { if (mouseX != null) apuntar(mouseX); else P.dir = Math.random() * 1.6 - 0.8; } P.fase = 'cargando'; P.fuerza = 0; P.sube = true; P.t0 = t; me.flip = P.dir <= 0.15; return; }
   if (P.fase === 'agitar') {
     const b = P.botones[0]; if (!b) return;
@@ -569,361 +564,162 @@ function paso(t) {
 function chapuzonBoya() { const b = P.boya || boyaDe(P.fuerza, P.dir); ONDAS.push({x: b[0], y: b[1], t0: performance.now(), r: 8}); chapuzon(b[0], b[1], 6); }
 function fallar(txt) { dep.send({t: 'pesca', a: 'soltar'}); P.fase = 'escapo'; P.t0 = performance.now(); P.escapo = ''; avisar(txt); BOYAS.delete(dep.S.me); dep.sonar('error', {vol: 0.4}); }
 function nuevoBoton(i) {
-  const W = cv.width, H = cv.height, r = 15 * U;
+  const W = cv.width, H = cv.height, r = 22 * U;
   return {x: W * (0.22 + Math.random() * 0.56), y: H * (0.22 + Math.random() * 0.42), r, t0: 0, dura: Math.max(900, 1700 - P.r * 160 - i * 60)};
 }
 
-// ----- dibujo -----
+// ----- dibujo: piezas de cristal medidas en puntos (U = píxeles de pantalla por punto) -----
 let zonas = [];
-const pint = new Map();
-function caja(w, h, o = {}) { // una caja del kit pintada en un lienzo chico (se guarda por tamaño y estilo)
-  const key = w + 'x' + h + JSON.stringify(o); let c = pint.get(key);
-  if (!c) { c = document.createElement('canvas'); if (window.PX) window.PX.pintar(c, w, h, {r: 5, ...o}); else { c.width = w; c.height = h + 2; const x = c.getContext('2d'); x.fillStyle = K().tinta; x.fillRect(0, 0, w, h); x.fillStyle = o.relleno || K().crema; x.fillRect(1, 1, w - 2, h - 2); } pint.set(key, c); }
-  return c;
-}
-function dibujarCaja(x, y, w, h, o) { const c = caja(w, h, o); g.drawImage(c, Math.round(x), Math.round(y), c.width * U, c.height * U); return {x, y, w: w * U, h: h * U}; }
-function texto(s, x, y, {tam = 8, col = K().tinta, al = 'left', base = 'top', peso = ''} = {}) {
-  g.font = `${peso} ${tam * U}px Pixelify, monospace`; g.textAlign = al; g.textBaseline = base; g.fillStyle = col; g.fillText(s, Math.round(x), Math.round(y));
-  return g.measureText(s).width;
-}
-function ancho(s, tam = 8) { g.font = `${tam * U}px Pixelify, monospace`; return g.measureText(s).width; }
-function pastilla(s, cx, y, tono = 'crema', tam = 7) {
-  const T = tono === 'crema' ? [K().crema, K().labio] : [K()[tono][1], K()[tono][2]];
-  const w = Math.ceil(ancho(s, tam) / U) + 10, h = tam + 7;
-  dibujarCaja(cx - w * U / 2, y, w, h, {relleno: T[0], labio: T[1], r: 4});
-  texto(s, cx, y + 2.5 * U, {tam, al: 'center'});
-  return w * U;
-}
-function boton(s, x, y, tono, fn, tam = 7) {
-  const T = [K()[tono][1], K()[tono][2], K()[tono][0]];
-  const w = Math.ceil(ancho(s, tam) / U) + 12, h = tam + 8;
-  const r = dibujarCaja(x, y, w, h, {relleno: T[0], rellenoL: T[2], labio: T[1], r: 5});
-  texto(s, x + w * U / 2, y + 2.5 * U, {tam, al: 'center'});
-  zonas.push({x: r.x, y: r.y, w: r.w, h: r.h + 2 * U, fn});
-  return r;
-}
+const B = cr.pincel(), {pieza, poner, marco, placa, texto, ancho, partir, cartel, redondo} = B;
+function boton(s, x, y, fn, tono = 'oscuro') { const w = B.boton(s, x, y, tono); zonas.push({x: x - U, y: y - 4 * U, w: (w + 2) * U, h: 32 * U, fn}); return w; }
+const guia = (s) => cartel(s, cv.width / 2, cv.height - 64 * U);
 function cuadro(t) {
   if (!P.abierto) return;
   raf = requestAnimationFrame(cuadro);
-  if (!P.solo) paso(t);
+  const tapa = conHoja(); cv.style.visibility = tapa ? 'hidden' : ''; if (tapa) { P.apretado = false; ultimo = t; return; }
+  paso(t); B.usar(g, U);
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; zonas = [];
-  const W = cv.width, H = cv.height;
-  if (!P.panel) {
-    if (P.fase !== 'captura') boton('×', W - 24 * U, 8 * U, 'durazno', cerrar, 9);
-    if (P.fase === 'listo') {
-      const d = P.datos || {cesta: [], album: {}}, y = H - 23 * U; let x = 8 * U;
-      for (const [k, s, tono] of [['peces', `Mis peces ${d.cesta?.length || 0}/${CESTA}`, 'cielo'], ['album', `Álbum ${Object.keys(d.album || {}).length}/${ESPIRITUS.length}`, 'menta'], ['canas', 'Cañas', 'oro']]) x += boton(s, x, y, tono, () => irA(k)).w + 4 * U;
-      const me = dep.meP(), cerca = me && Math.hypot(me.x - MUELLE.x, me.y - MUELLE.y) <= MUELLE.r;
-      if (!cerca) guia('Camina hasta la punta del muelle'); else if ((d.total || 0) < 3) guia('Mantén apretado y suelta para lanzar');
-    }
-    if (P.fase === 'cargando') barraFuerza(t);
-    if (P.fase === 'esperando' && (P.datos?.total || 0) < 3) guia('Espera a que pique…');
-    if (P.fase === 'agitar') dibujarAgitar(t);
-    if (P.fase === 'recoger' || P.fase === 'subiendo') dibujarRecoger(t);
-    if (P.fase === 'captura' && P.carta) dibujarCarta(t);
-    if (P.fase === 'escapo') dibujarEscapo(t);
+  const W = cv.width, H = cv.height, m = 10 * nitido();
+  if (P.fase !== 'captura') { const x = W - m - 26 * U; placa('oscuro', x, m, 25, 25); pinta(g, cr.cruz(9, 9), x, m, U); zonas.push({x: x - 4 * U, y: 0, w: W - x + 4 * U, h: m + 31 * U, fn: cerrar}); }
+  if (P.fase === 'listo') {
+    const d = P.datos || {cesta: [], album: {}}, y = H - m - 24 * U; let x = m;
+    for (const [s, fn] of [[`Peces ${d.cesta?.length || 0}/${CESTA}`, () => dep.mochila()], [`Álbum ${Object.keys(d.album || {}).length}/${ESPIRITUS.length}`, () => abrirLibro('album')], ['Cañas', () => abrirLibro('canas')]]) x += (boton(s, x, y, fn) + 5) * U;
+    const me = dep.meP(), cerca = me && Math.hypot(me.x - MUELLE.x, me.y - MUELLE.y) <= MUELLE.r;
+    if (!cerca) guia('Camina hasta la punta del muelle'); else if ((d.total || 0) < 3) guia('Mantén apretado y suelta para lanzar');
   }
-  if (P.panel === 'tienda') dibujarTienda(t); else if (P.panel) dibujarLibro(t);
-  if (P.aviso && t - P.avisoT < 2200 && P.fase !== 'escapo') { g.globalAlpha = Math.min(1, (2200 - (t - P.avisoT)) / 300); pastilla(P.aviso, W / 2, 26 * U - Math.max(0, 1 - (t - P.avisoT) / 160) * 8 * U, 'oro', 8); g.globalAlpha = 1; }
+  if (P.fase === 'cargando') barraFuerza(t);
+  if (P.fase === 'esperando' && (P.datos?.total || 0) < 3) guia('Espera a que pique…');
+  if (P.fase === 'agitar') dibujarAgitar(t);
+  if (P.fase === 'recoger' || P.fase === 'subiendo') dibujarRecoger(t);
+  if (P.fase === 'captura' && P.carta) dibujarCarta(t);
+  if (P.fase === 'escapo') dibujarEscapo(t);
+  if (P.aviso && t - P.avisoT < 2200 && P.fase !== 'escapo') { g.globalAlpha = Math.min(1, (2200 - (t - P.avisoT)) / 300); cartel(P.aviso, W / 2, m - Math.max(0, 1 - (t - P.avisoT) / 160) * 8 * U, 'vivo'); g.globalAlpha = 1; }
   // chispitas de los botones de agitar
-  for (let i = CHISPAS.length - 1; i >= 0; i--) { const c = CHISPAS[i], k = (t - c.t0) / 420; if (k > 1) { CHISPAS.splice(i, 1); continue; } g.fillStyle = k < 0.5 ? K().oro[0] : K().oro[2]; const l = k < 0.6 ? 2 * U : U; g.fillRect(Math.round(c.x + c.vx * k * 14), Math.round(c.y + c.vy * k * 14), l, l); }
-}
-const irA = (k) => { P.panel = k; P.confirma = null; dep.sonar('abrir', {vol: 0.4}); };
-const cerrarPanel = () => { if (P.solo) return cerrar(); P.panel = null; dep.sonar('cerrar', {vol: 0.4}); };
-function guia(s) { pastilla(s, cv.width / 2, cv.height - 44 * U, 'crema', 7); }
-const kgT = (n) => (n < 1 ? `${Math.max(1, Math.round(n * 1000))} g` : `${String(Math.round(n * 100) / 100).replace('.', ',')} kg`); // 0,05 kg no dice nada; 50 g sí
-const SUAVE = '#8a6a52', TONO_R = ['crema', 'menta', 'cielo', 'lila', 'oro'], TONO_T = {diminuto: 'cielo', pequeno: 'cielo', normal: 'crema', grande: 'menta', gigante: 'durazno', colosal: 'oro'}, TONO_V = {brillante: 'cielo', sombria: 'lila', lunar: 'durazno', dorada: 'oro'};
-const PARTE = {diminuto: 0.5, pequeno: 0.65, normal: 0.8, grande: 0.9, gigante: 1, colosal: 1.12}; // cuánto del espacio llena, para que el tamaño se note en los cuadros
-// Un espíritu dentro de un espacio: tan grande como quepa, en píxeles enteros (o achicado con cuidado si no cabe). Devuelve lo que ocupa.
-function pezEn(k, v, fr, cx, cy, mw, mh, {sil = false, alfa = 1} = {}) {
-  const r = recorte(k), q = celda(k); if (!r) return [0, 0];
-  const e = Math.min(mw / r[2], mh / r[3]); g.save(); g.globalAlpha *= alfa;
-  let w, h;
-  if (e >= 2) { const z = Math.floor(e * 2) / 2 >= 4 ? Math.floor(e * 2) / 2 : Math.floor(e); w = r[2] * z; h = r[3] * z; espiritu(g, k, v, fr, cx - (r[0] + r[2] / 2 - q[1] / 2) * z, cy - (r[1] + r[3] / 2 - q[2] / 2) * z, {esc: z, silueta: sil}); }
-  else { const c = chico(k, v, fr, Math.max(4, Math.round(r[2] * e)), sil); w = c.width; h = c.height; g.drawImage(c, Math.round(cx - w / 2), Math.round(cy - h / 2)); }
-  g.restore(); return [w, h];
-}
-function placaT(s, x, y, tono, tam = 6, aire = 8) { // una etiqueta chica pegada a la izquierda; devuelve su ancho
-  const w = Math.ceil(ancho(s, tam) / U) + aire, T = tono === 'crema' ? [K().crema2, K().labio] : [K()[tono][1], K()[tono][2]]; dibujarCaja(x, y, w, Math.ceil(tam) + 5, {relleno: T[0], labio: T[1], r: 3}); texto(s, x + w * U / 2, y + 1.6 * U, {tam, al: 'center'}); return w * U;
-}
-function etiquetas(l, x, y, max) { let cx = x, cy = y; for (const [s, tono] of l) { const w = (Math.ceil(ancho(s, 6) / U) + 8) * U; if (cx > x && cx + w > x + max) { cx = x; cy += 13 * U; } placaT(s, cx, cy, tono); cx += w + 2 * U; } return cy + 13 * U; }
-const etqPez = (c) => { const e = ESPIRITU[c.k]; return [[RAREZAS[e.r].n, TONO_R[e.r]], ...(c.tam && c.tam !== 'normal' ? [[TAMANO[c.tam].n, TONO_T[c.tam]]] : []), ...(c.v ? [[VARIANTES[c.v].n, TONO_V[c.v]]] : [])]; };
-function cabe(s, max, tam) { while (tam > 5 && ancho(s, tam) > max) tam -= 0.5; return tam; }
-// Una ventana al agua: el fondo azul donde se muestra un espíritu (con rayos si es especial).
-function ventana(x, y, w, h, t, tono = null) {
-  dibujarCaja(x, y, w, h, {relleno: '#24507e', labio: '#173556', r: 4});
-  const X0 = x + 2 * U, Y0 = y + 2 * U, w2 = (w - 4) * U, h2 = (h - 4) * U; g.save(); g.beginPath(); g.rect(X0, Y0, w2, h2); g.clip();
-  g.fillStyle = '#1c4069'; g.fillRect(X0, Y0 + h2 * 0.62, w2, h2); g.fillStyle = '#2f6496'; g.fillRect(X0, Y0, w2, h2 * 0.2);
-  if (tono) { g.save(); g.translate(x + w * U / 2, y + h * U / 2); g.rotate(t / 4000); g.fillStyle = `rgba(${tono},.2)`; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.beginPath(); g.moveTo(0, 0); g.lineTo(-w * U * 0.1, -w * U); g.lineTo(w * U * 0.1, -w * U); g.fill(); } g.restore(); }
-  for (let i = 0; i < 7; i++) { const k = (t / (2600 + i * 420) + azar(i + 11)) % 1; g.fillStyle = `rgba(190,230,255,${0.45 * (1 - k)})`; const l = i % 3 ? U : 2 * U; g.fillRect(Math.round(X0 + azar(i + 5) * w2 + Math.sin(t / 600 + i) * 2 * U), Math.round(Y0 + h2 * (1 - k)), l, l); }
-  g.restore();
-}
-// Un pez dentro de su ventana, del porte que le toca y con sus efectos alrededor.
-function retratoPez(c, x, y, w, h, t, o = {}) {
-  const e = ESPIRITU[c.k], tono = c.v ? HALO[c.v] : e.r >= 3 || c.tam === 'colosal' ? BRILLO[c.k] : null; ventana(x, y, w, h, t, o.sil ? null : tono);
-  const cx = x + w * U / 2, cy = y + h * U / 2 + Math.sin(t / 420) * U, f = o.sil ? 0.8 : c.kg ? Math.max(0.24, Math.min(1, largoDe(c.k, c.kg) / 42)) : Math.min(1, PARTE[c.tam] || 0.8), r = recorte(c.k); if (!r) return;
-  const mw = (w - 22) * U * f, mh = (h - 12) * U * f, z = Math.min(mw / r[2], mh / r[3]), m = {k: c.k, v: c.v, tam: c.tam}, esc = Math.max(1, Math.round(U * 0.7));
-  g.save(); g.beginPath(); g.rect(x + 2 * U, y + 2 * U, (w - 4) * U, (h - 4) * U); g.clip();
-  const ax = (t2) => aura(g, m, cx, cy, r[2] * z, r[3] * z, t, t2, {esc, mini: true}); if (!o.sil) ax(true);
-  pezEn(c.k, c.v, Math.floor(t / 150), cx, cy, mw, mh, {sil: o.sil, alfa: o.sil ? 0.75 : 1}); if (!o.sil) ax(false);
-  g.restore();
-}
-// Una casilla con un pez: el borde de abajo dice su rareza, el puntito su variante y la manito cuál llevas.
-function casillaPez(c, x, y, sl, sel, t, enMano) {
-  const C = K(), e = c && ESPIRITU[c.k];
-  dibujarCaja(x, y, sl, sl, {relleno: sel ? '#fff1c4' : C.hueco, labio: e && e.r ? C[TONO_R[e.r]][2] : C.huecoD, r: 3, ...(sel ? {borde: C.oro[2]} : {})});
-  if (!c) return;
-  const p = PARTE[c.tam] || 0.8; pezEn(c.k, c.v, sel ? Math.floor(t / 150) : 0, x + sl * U / 2, y + (sl / 2 - 2.5) * U, (sl - 4) * U * p, (sl - 11) * U * p);
-  texto(kgT(c.kg), x + sl * U / 2, y + (sl - 7.5) * U, {tam: 5, col: SUAVE, al: 'center'});
-  if (c.v) { const T = C[TONO_V[c.v]]; g.fillStyle = C.tinta; g.fillRect(x + (sl - 7) * U, y + 2 * U, 4 * U, 4 * U); g.fillStyle = T[1]; g.fillRect(x + (sl - 6) * U, y + 3 * U, 2 * U, 2 * U); }
-  if (enMano) { g.fillStyle = C.tinta; g.fillRect(x + 2 * U, y + 2 * U, 5 * U, 5 * U); g.fillStyle = '#f4d2b4'; g.fillRect(x + 3 * U, y + 3 * U, 3 * U, 3 * U); g.fillStyle = '#fff1e2'; g.fillRect(x + 3 * U, y + 3 * U, U, U); }
+  for (let i = CHISPAS.length - 1; i >= 0; i--) { const c = CHISPAS[i], k = (t - c.t0) / 420; if (k > 1) { CHISPAS.splice(i, 1); continue; } g.fillStyle = k < 0.5 ? CR.chispa : CR.oro; const l = k < 0.6 ? 2 * U : U; g.fillRect(Math.round(c.x + c.vx * k * 14), Math.round(c.y + c.vy * k * 14), l, l); }
 }
 
+// ----- un espíritu en su retrato -----
+const PARTE = {diminuto: 0.5, pequeno: 0.65, normal: 0.8, grande: 0.9, gigante: 1, colosal: 1.12}; // cuánto del espacio llena, para que el tamaño se note en las casillas
+// Un espíritu dentro de un espacio: tan grande como quepa, en píxeles enteros (o achicado con cuidado si no cabe).
+function pezEn(k, v, fr, cx, cy, mw, mh, {sil = false, alfa = 1} = {}) {
+  const r = recorte(k), q = celda(k); if (!r) return;
+  const e = Math.min(mw / r[2], mh / r[3]); g.save(); g.globalAlpha *= alfa;
+  if (e >= 2) { const z = Math.floor(e); espiritu(g, k, v, fr, cx - (r[0] + r[2] / 2 - q[1] / 2) * z, cy - (r[1] + r[3] / 2 - q[2] / 2) * z, {esc: z, silueta: sil}); }
+  else { const c = chico(k, v, fr, Math.max(4, Math.round(r[2] * e)), sil); g.drawImage(c, Math.round(cx - c.width / 2), Math.round(cy - c.height / 2)); }
+  g.restore();
+}
+const AGUA = [[0, '#2b5d90', 4], [0.2, '#214c7c', 6], [0.55, '#193d68', 5], [0.82, '#132f54', 0]];
+const aguaP = (w, h) => { // el agua en franjas, cada una más honda, con un punteado donde se juntan
+  const o = []; AGUA.forEach(([k, c]) => o.push([0, Math.round(h * k), w, h - Math.round(h * k), c]));
+  AGUA.slice(1).forEach(([k, c]) => { const y = Math.round(h * k); for (let i = 0; i < w; i += 2) { o.push([i, y - 1, 1, 1, c]); if (i % 4 === 0) o.push([i + 1, y - 2, 1, 1, c]); } }); return o;
+};
+// Una ventana al agua (w y h en puntos), con burbujas y una luz detrás si el que se muestra es especial.
+function agua(x, y, w, h, t, tono, borde) {
+  poner(pieza('agua', w, h, aguaP), x, y); const cx = x + Math.floor(w / 2) * U, cy = y + Math.floor(h / 2) * U;
+  if (tono) for (const [r, a] of [[0.95, 0.09], [0.68, 0.12], [0.44, 0.16]]) redondo(cx, cy, Math.round(h * r + Math.sin(t / 700) * 1.5), `rgba(${tono},${a})`);
+  for (let i = 0; i < 8; i++) { const k = (t / (2600 + i * 420) + azar(i + 11)) % 1; g.fillStyle = `rgba(190,230,255,${0.5 * (1 - k)})`; const l = i % 3 ? U : 2 * U; g.fillRect(Math.round(x / U + 3 + azar(i + 5) * (w - 8) + Math.sin(t / 600 + i) * 2) * U, Math.round(y / U + h * (1 - k)) * U, l, l); }
+  if (borde) poner(pieza('borde', w, h, (a, b) => cr.borde(a, b)), x, y);
+}
+function retratoPez(c, x, y, w, h, t, {sil = false, borde = true} = {}) { // del porte que le toca y con sus efectos alrededor
+  g.save(); g.beginPath(); g.rect(x, y, w * U, h * U); g.clip();
+  const e = c && ESPIRITU[c.k], r = c && recorte(c.k); agua(x, y, w, h, t, e && !sil ? (c.v ? HALO[c.v] : e.r >= 3 || c.tam === 'colosal' ? BRILLO[c.k] : null) : null, borde);
+  if (r) {
+    const cx = x + w * U / 2, cy = y + h * U / 2 + Math.round(Math.sin(t / 420)) * U, f = sil ? 0.8 : c.kg ? Math.max(0.24, Math.min(1, largoDe(c.k, c.kg) / 42)) : Math.min(1, PARTE[c.tam] || 0.8);
+    const mw = (w - 26) * U * f, mh = (h - 12) * U * f, z = Math.min(mw / r[2], mh / r[3]), m = {k: c.k, v: c.v, tam: c.tam}, aur = (atras) => aura(g, m, cx, cy, r[2] * z, r[3] * z, t, atras, {esc: U, mini: true});
+    if (!sil) aur(true); pezEn(c.k, c.v, Math.floor(t / 150), cx, cy, mw, mh, {sil, alfa: sil ? 0.8 : 1}); if (!sil) aur(false);
+  }
+  g.restore();
+}
+// Lo que piden las ventanas del libro: sus lienzos se dibujan con las mismas funciones.
+function enLienzo(c, u, fn) { const g0 = g, U0 = U; g = c.getContext('2d'); U = u; B.usar(g, U); try { g.imageSmoothingEnabled = false; fn(); } finally { g = g0; U = U0; B.usar(g, U); } }
+function enFoto(c, fn) { // ajusta el lienzo a lo que mide en pantalla
+  const d = nitido(), u = Math.max(2, Math.round(15 * d / 11)), W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d); if (!W || !H) return;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } enLienzo(c, u, () => fn(Math.ceil(W / u), Math.ceil(H / u)));
+}
+const retratoEn = (c, pez, t, o) => enFoto(c, (w, h) => retratoPez(pez, 0, 0, w, h, t, {...o, borde: false}));
+const canaEn = (c, k, t) => enFoto(c, (w, h) => { agua(0, 0, w, h, t); if (!G.ci) return; const n = h >= 80 ? 80 : 40, x = Math.round((w - n) / 2) * U, y = Math.round((h - n) / 2) * U; if (n === 80) g.drawImage(G.ci, colCana(k) * 80, 0, 80, 80, x, y, 80 * U, 80 * U); else poner(iconoCana(k), x, y); });
+const colCana = (k) => Math.max(0, (G.cfM?.orden || CANAS.map((z) => z.k)).indexOf(k)), CHICAS = {};
+function iconoPez(k, v, tam = 'grande') { const c = document.createElement('canvas'); c.width = c.height = 32; enLienzo(c, 1, () => pezEn(k, v, 0, 16, 16, 31 * Math.min(1, PARTE[tam] || 0.8), 28 * Math.min(1, PARTE[tam] || 0.8))); return c; }
+function iconoCana(k) { // la caña a la mitad, promediando de a cuatro píxeles y sin bordes borrosos
+  let c = CHICAS[k]; if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = 40; if (!G.ci) return c; const x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(G.ci, colCana(k) * 80, 0, 80, 80, 0, 0, 40, 40); const im = x.getImageData(0, 0, 40, 40); for (let i = 3; i < im.data.length; i += 4) im.data[i] = im.data[i] > 95 ? 255 : 0; x.putImageData(im, 0, 0); CHICAS[k] = c;
+  }
+  return c;
+}
+function dibujarRetrato(c, t) { const x = c.getContext('2d'); x.clearRect(0, 0, 26, 24); x.imageSmoothingEnabled = false; x.save(); x.translate(-(PESCADERA.x - 14), -(PESCADERA.y - 39)); pescadera(x, t); x.restore(); } // La del velo, como se ve en su puesto
+
 // ----- lanzar, agitar y recoger -----
-function barraFuerza(t) { // un tubito de papel junto al personaje: se llena, y arriba está lo verde
-  const me = dep.meP(); if (!me) return;
-  const [sx, sy] = dep.aPantalla(me.x + 14, me.y - 40), w = 12, h = 50, x = Math.round(sx), y = Math.round(sy), C = K(), bien = P.fuerza > 0.93;
-  dibujarCaja(x, y, w, h, {r: 4}); const ix = x + 3 * U, iy = y + 3 * U, iw = 6 * U, ih = (h - 6) * U;
-  g.fillStyle = C.huecoB; g.fillRect(ix, iy, iw, ih); g.fillStyle = '#e6d2a6'; g.fillRect(ix + U, iy + U, iw - U, ih - U);
-  g.fillStyle = C.menta[1]; g.fillRect(ix + U, iy + U, iw - U, 4 * U); g.fillStyle = C.menta[0]; g.fillRect(ix + U, iy + U, iw - U, U);
-  const n = 11, alto = (ih - U) / n, ll = P.fuerza * n; // por escalones, como los demás medidores del juego
-  for (let i = 0; i < n; i++) { const a = Math.min(1, ll - i); if (a <= 0) break; const T = i >= n - 1 ? C.menta : i > n * 0.55 ? C.oro : C.durazno, hh = (alto - U) * a, yy = iy + ih - (i + 1) * alto + (alto - U) * (1 - a) + U * 0; g.fillStyle = T[2]; g.fillRect(ix + U, yy, iw - 2 * U, hh); g.fillStyle = T[1]; g.fillRect(ix + U, yy, iw - 2 * U, Math.max(0, hh - U)); }
-  if (bien) { g.globalAlpha = 0.5 + 0.5 * Math.sin(t / 45); g.strokeStyle = C.menta[1]; g.lineWidth = 2 * U; g.strokeRect(x - 2 * U, y - 2 * U, (w + 4) * U, (h + 4) * U); g.globalAlpha = 1; }
-}
-function dibujarAgitar(t) { // un botón redondo del juego, que se va gastando
-  const b = P.botones[0]; if (!b) return; const C = K();
-  const k = Math.min(1, (t - b.t0) / b.dura), pop = Math.min(1, (t - b.t0) / 130), salta = 1 - Math.pow(1 - pop, 3), d = 36, x = b.x - d * U / 2, y = b.y - d * U / 2 + (1 - salta) * 8 * U + (k > 0.65 ? Math.sin(t / 25) * U * 0.8 : 0), T = k > 0.65 ? C.durazno : C.oro;
-  g.globalAlpha = salta; dibujarCaja(x, y, d, d, {relleno: T[1], rellenoL: T[0], labio: T[2], r: 14});
-  texto('¡AGITA!', b.x, y + 10.5 * U, {tam: 8, al: 'center'});
-  const w = 22 * U; g.fillStyle = C.tinta; g.fillRect(b.x - w / 2, y + 22 * U, w, 4 * U); g.fillStyle = C.crema; g.fillRect(b.x - w / 2 + U, y + 23 * U, Math.round((w - 2 * U) * (1 - k)), 2 * U);
-  g.globalAlpha = 1;
-  if (P.garra) pastilla(P.garra > 1 ? '¡Algo colosal!' : '¡Es de los grandes!', cv.width / 2, 26 * U + Math.sin(t / 40) * U * 0.5, P.garra > 1 ? 'oro' : 'durazno', 8);
-}
-// La silueta del que está peleando: no dice cuál es, solo su rareza (el color) y si es de los grandes.
-const PECECITO = ['.....xx.......', '....xxxx....x.', '..xxxxxxxx.xx.', '.xxoxxxxxxxxx.', '.xxxxxxxxxxxx.', '..xxxxxxxx.xx.', '....xxxx....x.', '.....x........'];
-function pececito(cx, cy, col, esc, flip) {
-  const w = 14, h = 8, x0 = Math.round(cx - w * esc / 2), y0 = Math.round(cy - h * esc / 2), hay = (i, j) => (PECECITO[j]?.[i] || '.') !== '.';
-  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-    const c = hay(i, j), borde = !c && (hay(i - 1, j) || hay(i + 1, j) || hay(i, j - 1) || hay(i, j + 1)); if (!c && !borde) continue;
-    g.fillStyle = borde || PECECITO[j][i] === 'o' ? K().tinta : j < 3 ? col[0] : j < 5 ? col[1] : col[2]; g.fillRect(x0 + (flip ? w - 1 - i : i) * esc, y0 + j * esc, esc, esc);
+function barraFuerza(t) { // un tubo de vidrio junto al personaje: se llena por escalones y el de más arriba es el lanzamiento perfecto
+  const me = dep.meP(); if (!me) return; const [x, y] = dep.aPantalla(me.x + 14, me.y - 40), bien = P.fuerza > 0.93, n = 11;
+  placa(bien && Math.floor(t / 60) % 2 ? 'vivo' : 'oscuro', x, y, 14, 62);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, Math.min(1, P.fuerza * n - i)), yy = y + (54 - i * 5) * U, col = i === n - 1 ? ['#d8ffc9', CR.bien] : i > 5 ? [CR.chispa, '#e2bd72'] : ['#c4ecff', '#6fb2e0'];
+    g.fillStyle = i === n - 1 ? 'rgba(147,217,138,.3)' : 'rgba(122,132,186,.16)'; g.fillRect(x + 4 * U, yy, 6 * U, 4 * U);
+    if (a > 0) { const h = Math.max(1, Math.round(4 * a)); g.fillStyle = col[1]; g.fillRect(x + 4 * U, yy + (4 - h) * U, 6 * U, h * U); g.fillStyle = col[0]; g.fillRect(x + 4 * U, yy + (4 - h) * U, 6 * U, U); }
   }
 }
-function dibujarRecoger(t) { // el estanque en una caja: tu red verde, el que pelea y, abajo, cuánto falta para subirlo
-  const W = cv.width, H = cv.height, d = P.dif || {ancho: 0.25}, C = K(), gr = P.garra || 0;
-  const bw = Math.floor(Math.min(W * 0.86 / U, 250)), tiembla = gr ? Math.round(Math.sin(t / 28) * gr * 0.5) * U : 0, x = Math.round(W / 2 - bw * U / 2) + tiembla, y = Math.round(H - 58 * U);
-  dibujarCaja(x, y, bw, 40, {r: 6});
-  const ix = x + 6 * U, iy = y + 7 * U, iw = (bw - 12) * U, ih = 16 * U;
-  g.fillStyle = C.tinta; g.fillRect(ix - U, iy - U, iw + 2 * U, ih + 2 * U); g.fillStyle = '#2f6496'; g.fillRect(ix, iy, iw, ih); g.fillStyle = '#24507e'; g.fillRect(ix, iy + ih * 0.55, iw, ih * 0.45);
-  g.fillStyle = 'rgba(200,235,255,.4)'; for (let i = 0; i < 14; i++) { const px = ((azar(i) + t / 26000 * (1 + azar(i + 9))) % 1) * (iw - 7 * U); g.fillRect(Math.round(ix + px), Math.round(iy + (2 + Math.floor(azar(i + 30) * 12)) * U), (3 + i % 4) * U, U); }
-  // tu franja
-  const dentro = P.pez >= P.barra && P.pez <= P.barra + d.ancho, fx0 = Math.round(ix + P.barra * iw), fw = Math.round(d.ancho * iw), T = dentro ? C.menta : C.crema2 ? [C.crema, C.crema2, C.huecoB] : C.oro;
-  g.fillStyle = C.tinta; g.fillRect(fx0 - U, iy - 2 * U, fw + 2 * U, ih + 4 * U); g.globalAlpha = 1; g.fillStyle = T[2]; g.fillRect(fx0, iy - U, fw, ih + 2 * U); g.fillStyle = T[1]; g.fillRect(fx0, iy - U, fw, ih); g.fillStyle = T[0]; g.fillRect(fx0, iy - U, fw, 2 * U);
-  g.fillStyle = T[2]; for (const s of [3, fw / U - 5]) g.fillRect(Math.round(fx0 + s * U), iy + 4 * U, 2 * U, ih - 8 * U);
-  // el que pelea
-  const col = P.r ? C[TONO_R[P.r]] : ['#e4eaf2', '#b4c2d6', '#8292ae'], izq = P.pezObj < P.pez; if (Math.abs(P.pezObj - P.pez) > 0.02) P.mira = izq;
-  pececito(ix + P.pez * iw + Math.sin(t / 60) * U * 0.6, iy + ih / 2, col, Math.max(1, Math.round(U * [0.8, 1.15, 1.5][gr])), !P.mira);
-  // cuánto falta
-  const py = y + 28 * U, pw = iw; g.fillStyle = C.tinta; g.fillRect(ix - U, py - U, pw + 2 * U, 6 * U); g.fillStyle = '#e6d2a6'; g.fillRect(ix, py, pw, 4 * U);
-  const Tp = P.prog > 0.66 ? C.menta : P.prog > 0.25 ? C.oro : C.durazno, lw = Math.round(pw * P.prog); g.fillStyle = Tp[2]; g.fillRect(ix, py, lw, 4 * U); g.fillStyle = Tp[1]; g.fillRect(ix, py, lw, 3 * U); g.fillStyle = Tp[0]; g.fillRect(ix, py, lw, U);
-  if (P.fase === 'subiendo') pastilla('¡Ya sube!', W / 2, y - 19 * U, 'menta', 8);
-  else if (gr && t - P.t0 < 2600) pastilla(gr > 1 ? '¡Es colosal! No lo sueltes' : '¡Es gigante! Aguanta', W / 2, y - 19 * U, gr > 1 ? 'oro' : 'durazno', 8);
-  else if ((P.datos?.total || 0) < 3 && t - P.t0 < 3600) pastilla('Mantén: derecha · Suelta: izquierda', W / 2, y - 19 * U, 'crema', 7);
+const ARO = (() => { // el borde del botón de agitar, punto por punto y en el orden del reloj
+  const r = 28, o = []; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j); if (d <= r + 0.3 && d > r - 2.6) o.push([(Math.atan2(i, -j) + Math.PI * 2) % (Math.PI * 2), i, j]); }
+  return o.sort((a, b) => a[0] - b[0]);
+})();
+function dibujarAgitar(t) { // un botón redondo como los de la pantalla de juego; su aro se va gastando
+  const b = P.botones[0]; if (!b) return;
+  const k = Math.min(1, (t - b.t0) / b.dura), pop = Math.min(1, (t - b.t0) / 130), apura = k > 0.65, cx = Math.round(b.x), cy = Math.round(b.y + (1 - pop) ** 3 * 8 * U + (apura ? Math.round(Math.sin(t / 25)) * U : 0));
+  g.globalAlpha = 1 - (1 - pop) ** 3; redondo(cx, cy, 29, 'rgba(10,11,20,.5)'); redondo(cx, cy, 26, 'rgba(24,24,38,.86)'); redondo(cx, cy - 5 * U, 17, 'rgba(90,98,150,.12)');
+  const hay = Math.round(ARO.length * (1 - k)), c1 = apura ? CR.mal : CR.claro; ARO.forEach(([, i, j], n) => { g.fillStyle = n < hay ? c1 : 'rgba(180,154,108,.28)'; g.fillRect(cx + i * U, cy + j * U, U, U); });
+  texto('¡Agita!', cx, cy + 4 * U, {al: 'center', col: apura ? '#ffd2cd' : CR.claro}); g.globalAlpha = 1;
+  if (P.garra) cartel(P.garra > 1 ? '¡Algo colosal!' : '¡Es de los grandes!', cv.width / 2, 10 * nitido(), 'vivo');
+}
+// La silueta del que está peleando: no dice cuál es, solo su rareza (el color) y si es de los grandes (el porte).
+const SILUETAS = [[17, 9], [24, 13], [32, 17]].map(([w, h]) => {
+  const cx = w * 0.38, cy = (h - 1) / 2, hay = (i, j) => { const k = (i - w * 0.68) / (w * 0.32), a = Math.abs(j - cy) / (h / 2); return ((i + 0.5 - cx) / (w * 0.38)) ** 2 + a * a <= 1 || (k >= 0 && k <= 1 && a <= 0.12 + 0.88 * k && !(k > 0.65 && a < 0.35)); };
+  const o = []; for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) { const si = i >= 0 && j >= 0 && i < w && j < h && hay(i, j); if (si) o.push([i, j, j < h * 0.36 ? 0 : j < h * 0.66 ? 1 : 2]); else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => i + a >= 0 && j + b >= 0 && i + a < w && j + b < h && hay(i + a, j + b))) o.push([i, j, 3]); }
+  const ex = Math.round(w * 0.17), ey = Math.round(cy - h * 0.14); o.push([ex, ey, 3]); if (h > 12) o.push([ex + 1, ey, 3], [ex, ey + 1, 3], [ex + 1, ey + 1, 3]); return {w, h, o};
+});
+function pececito(cx, cy, r, gr, flip) {
+  const {w, h, o} = SILUETAS[gr] || SILUETAS[0], [, b, c, d] = cr.TONO[r + 1], col = [d, c, b, CR.noche];
+  poner(pieza(`pez${r}${gr}${flip ? 'r' : ''}`, w + 2, h + 2, () => o.map(([i, j, k]) => [(flip ? w - 1 - i : i) + 1, j + 1, 1, 1, col[k]])), Math.round(cx / U - w / 2 - 1) * U, Math.round(cy / U - h / 2 - 1) * U);
+}
+function dibujarRecoger(t) { // el estanque en una ventana: tu red, el que pelea y, abajo, cuánto falta para subirlo
+  const W = cv.width, H = cv.height, d = P.dif || {ancho: 0.25}, gr = P.garra || 0, bw = Math.min(Math.floor(W * 0.74 / U), 320), x = Math.round((W - bw * U) / 2) + (gr ? Math.round(Math.sin(t / 28) * gr * 0.6) * U : 0), y = H - 66 * U;
+  marco(x, y, bw, 52); const ix = x + 11 * U, iy = y + 11 * U, w = bw - 22; poner(pieza('riel', w, 20, aguaP), ix, iy);
+  g.fillStyle = 'rgba(200,235,255,.3)'; for (let i = 0; i < 14; i++) { const k = (azar(i) + t / 26000 * (1 + azar(i + 9))) % 1; g.fillRect(ix + Math.floor(k * (w - 7)) * U, iy + (2 + Math.floor(azar(i + 30) * 15)) * U, (3 + i % 4) * U, U); }
+  poner(pieza('borde', w, 20, (a, b) => cr.borde(a, b)), ix, iy);
+  const dentro = P.pez >= P.barra && P.pez <= P.barra + d.ancho, fw = Math.max(8, Math.round(d.ancho * w)), fx0 = ix + Math.round(P.barra * w) * U; // tu red
+  g.fillStyle = dentro ? 'rgba(147,217,138,.34)' : 'rgba(240,223,174,.2)'; g.fillRect(fx0, iy - 2 * U, fw * U, 24 * U); poner(pieza('red' + (dentro ? 1 : 0), fw, 24, (a, b) => cr.ganchos(a, b, dentro)), fx0, iy - 2 * U);
+  if (Math.abs(P.pezObj - P.pez) > 0.02) P.mira = P.pezObj < P.pez; pececito(ix + P.pez * w * U + Math.sin(t / 60) * U * 0.6, iy + 10 * U, P.r || 0, gr, !P.mira);
+  pinta(g, cr.barra(w, 7, P.prog, P.prog > 0.66 ? ['#d8ffc9', '#6fb868'] : P.prog > 0.25 ? undefined : ['#ff9a8c', '#c8434c']), ix, y + 36 * U, U);
+  const arriba = y - 25 * U;
+  if (P.fase === 'subiendo') cartel('¡Ya sube!', W / 2, arriba, 'vivo');
+  else if (gr && t - P.t0 < 2600) cartel(gr > 1 ? '¡Es colosal! No lo sueltes' : '¡Es gigante! Aguanta', W / 2, arriba, 'vivo');
+  else if ((P.datos?.total || 0) < 3 && t - P.t0 < 3600) cartel('Mantén: derecha · Suelta: izquierda', W / 2, arriba);
   if (gr && P.fase === 'recoger' && Math.random() < 0.05 * gr) chapuzonBoya(); // en el estanque también se nota
 }
 function dibujarEscapo(t) {
-  const k = Math.min(1, (t - P.t0) / 220), e = ESPIRITU[P.escapo], W = cv.width, H = cv.height, s = e ? (e.r >= 2 ? 'Se fue… y brillaba raro.' : 'Se fue…') : P.aviso || 'Se fue…', w = Math.max(96, Math.ceil(ancho(s, 8) / U) + 24);
-  g.globalAlpha = k; const x = W / 2 - w * U / 2, y = H * 0.36 + (1 - k) * 8 * U; dibujarCaja(x, y, w, e ? 62 : 24, {r: 5});
-  if (e) retratoPez({k: e.k, tam: 'normal'}, x + 6 * U, y + 6 * U, w - 12, 36, t, {sil: true});
-  texto(s, W / 2, y + (e ? 46 : 7) * U, {tam: 8, al: 'center'}); g.globalAlpha = 1; if (t - P.t0 > 2200) P.fase = 'listo';
+  const k = Math.min(1, (t - P.t0) / 220), e = ESPIRITU[P.escapo], W = cv.width, s = e ? (e.r >= 2 ? 'Se fue… y brillaba raro.' : 'Se fue…') : P.aviso || 'Se fue…', w = Math.max(120, ancho(s) + 34), y = Math.round(cv.height * 0.3 + (1 - k) * 8 * U), x = Math.round((W - w * U) / 2);
+  g.globalAlpha = k;
+  if (e) { marco(x, y, w, 80); retratoPez({k: e.k, tam: 'normal'}, x + 9 * U, y + 9 * U, w - 18, 44, t, {sil: true}); texto(s, W / 2, y + 67 * U, {al: 'center'}); } else cartel(s, W / 2, y);
+  g.globalAlpha = 1; if (t - P.t0 > 2200) P.fase = 'listo';
 }
 // ----- la captura: su ficha -----
 function dibujarCarta(t) {
   const m = P.carta, e = ESPIRITU[m.k]; if (!e) return;
-  const W = cv.width, H = cv.height, U0 = U, k = Math.min(1, (t - P.t0) / 380), sube = 1 - Math.pow(1 - k, 3), C = K(), pw = 176;
-  const frase = partir(e.txt, (pw - 20) * U, 6).slice(0, 2), ph = 134 + frase.length * 8; U = Math.max(2, Math.min(U0, Math.floor((H - 8 * U0) / ph), Math.floor((W - 8 * U0) / pw)));
-  const x = Math.round(W / 2 - pw * U / 2), y = Math.round(H / 2 - ph * U / 2 + (1 - sube) * 26 * U), especial = e.r >= 2 || m.v || m.tam === 'gigante' || m.tam === 'colosal';
-  g.fillStyle = `rgba(20,12,24,${0.42 * k})`; g.fillRect(0, 0, W, H);
-  if (especial && G.px) { const f = Math.floor((t - P.t0) / 75); if (f < 8) fx(g, 'estallido', f, W / 2, y + 40 * U, {esc: Math.round(U * 4.2)}); }
-  g.globalAlpha = Math.min(1, k * 2); dibujarCaja(x, y, pw, ph, {r: 6});
-  retratoPez({k: m.k, v: m.v, tam: m.tam, kg: m.kg}, x + 7 * U, y + 7 * U, pw - 14, 66, t);
-  if (m.nuevo || m.varNueva || m.record) pastilla(m.nuevo ? `¡Nuevo! ${m.n} de ${m.de}` : m.varNueva ? '¡Variante nueva!' : '¡Tu récord!', x + pw * U / 2, y - 7 * U + Math.sin(t / 260) * U, m.nuevo ? 'menta' : 'oro', 7);
-  texto(e.n, x + 9 * U, y + 78 * U, {tam: cabe(e.n, (pw - 66) * U, 10)}); texto(kgT(m.kg), x + (pw - 9) * U, y + 78 * U, {tam: 10, al: 'right', col: '#5aa985'});
-  etiquetas(etqPez(m), x + 9 * U, y + 91 * U, (pw - 60) * U); texto(m.lleno ? '' : `vale ${m.valor}`, x + (pw - 9) * U, y + 92.5 * U, {tam: 7, al: 'right', col: SUAVE});
-  frase.forEach((l, i) => texto(l, x + 9 * U, y + (106 + i * 8) * U, {tam: 6, col: SUAVE}));
-  if (m.lleno) texto('No te caben más: volvió al agua', x + 9 * U, y + (ph - 14) * U, {tam: 6, col: C.durazno[2]});
+  const W = cv.width, H = cv.height, k = Math.min(1, (t - P.t0) / 380), pw = Math.min(248, Math.floor(W / U) - 12), q = e.r + 1, frase = m.lleno ? ['No te caben más: volvió al agua.'] : partir(e.txt, pw - 30).slice(0, 2);
+  const foto = Math.min(92, Math.floor(H / U) - 118 - frase.length * 13), ph = foto + 88 + frase.length * 13, x = Math.round((W - pw * U) / 2), y = Math.round((H - ph * U) / 2 + 4 * U + (1 - k) ** 3 * 24 * U);
+  g.fillStyle = `rgba(8,9,20,${0.55 * k})`; g.fillRect(0, 0, W, H);
+  if ((q >= 3 || m.v || m.tam === 'gigante' || m.tam === 'colosal') && G.px) { const f = Math.floor((t - P.t0) / 75); if (f < 8) fx(g, 'estallido', f, W / 2, y + foto * U / 2, {esc: U * 4}); }
+  g.globalAlpha = Math.min(1, k * 2); marco(x, y, pw, ph); retratoPez({k: m.k, v: m.v, tam: m.tam, kg: m.kg}, x + 10 * U, y + 10 * U, pw - 20, foto, t);
+  if (m.nuevo || m.varNueva || m.record) cartel(m.nuevo ? `¡Nuevo! ${m.n} de ${m.de}` : m.varNueva ? '¡Variante nueva!' : '¡Tu récord!', W / 2, y - 9 * U, 'vivo');
+  const ty = y + (foto + 27) * U, kg = kgT(m.kg); texto(e.n, x + 13 * U, ty, {tam: ancho(e.n, 't') + ancho(kg, 't') + 40 > pw ? 'n' : 't', col: cr.COLOR_Q[q]}); texto(kg, x + (pw - 13) * U, ty, {tam: 't', al: 'right', col: CR.claro});
+  let sx = x + 13 * U; for (let i = 0; i < q; i++) { pinta(g, cr.estrella(0, 0), sx, ty + 8 * U, U); sx += 8 * U; } texto(rasgos(m), sx + 4 * U, ty + 15 * U, {col: CR.txt2}); if (!m.lleno) texto(`vale ${m.valor}`, x + (pw - 13) * U, ty + 15 * U, {al: 'right', col: CR.txt2});
+  frase.forEach((l, i) => texto(l, x + 13 * U, ty + (30 + i * 13) * U, {col: m.lleno ? CR.mal : CR.oro}));
   if (k >= 1) {
-    const by = y + (ph - 21) * U, seg = () => { P.fase = 'listo'; P.carta = null; dep.sonar('click', {vol: 0.4}); };
-    const w2 = (Math.ceil(ancho('Seguir', 7) / U) + 12) * U; boton('Seguir', x + (pw - 8) * U - w2, by, 'menta', seg);
-    if (m.enCesta) boton('Sostenerlo', x + 8 * U, by, 'cielo', () => { dep.send({t: 'pesca', a: 'sostener', id: m.id}); P.carta = null; P.fase = 'listo'; cerrar(); });
+    const by = y + (ph - 34) * U, w = ancho('Seguir') + 20; boton('Seguir', x + (pw - 11 - w) * U, by, () => { P.fase = 'listo'; P.carta = null; dep.sonar('click', {vol: 0.4}); }, 'claro');
+    if (m.enCesta) boton('Sostenerlo', x + 11 * U, by, () => { dep.send({t: 'pesca', a: 'sostener', id: m.id}); P.carta = null; P.fase = 'listo'; cerrar(); });
     zonas.push({x, y, w: pw * U, h: ph * U, fn: () => {}}); // tocar la ficha no la cierra; tocar afuera, sí
   }
-  g.globalAlpha = 1; U = U0;
-}
-// La del velo: la pescadera. Nunca se le ve la cara; compra espíritus "para devolverlos a donde iban".
-const PESCADERA_NOMBRE = 'La del velo';
-const DICE = {
-  hola: ['Tráeme lo que el agua no quiere devolver.', 'Los espíritus pesan más de lo que marca la balanza. Yo pago la balanza.', 'No me mires la cara. A ellos tampoco les gusta.',
-    'Llegas tarde. O temprano. Aquí cuesta saberlo.', 'Dejaste algo en el agua. No, no un pez.'],
-  luna: ['Esta noche la luna sangra. Pago lo mismo. Cobro distinto.'],
-  nada: ['Una cesta vacía también pesa. Vuelve cuando no.', 'No traes nada. Y aun así viniste. Eso me gusta.'],
-  vendido: ['Hecho. Este va a donde iba.', 'Contado. No preguntes a dónde.', 'Gracias. Él también te las da, a su manera.'],
-  raro: ['Ese… a ese lo estaba esperando alguien.', 'Hace años que no veía uno así. Hace años que no veía.'],
-  mitico: ['No le digas a nadie que me lo vendiste.', 'Ahora te debo algo. O tú a mí. Ya veremos.'],
-  tope: ['Por hoy no me quedan monedas. Lo demás, mañana.', 'La balanza ya se cansó. Vuelve mañana.'],
-  mejor: ['La balanza te quiere hoy.', 'Ahora sí. Ahora pesa lo que debía.', 'Mira eso. Se estaba guardando.'],
-  peor: ['A veces el agua cobra.', 'No me mires así. Yo solo lo miré.', 'Se encogió de vergüenza. Pasa.'],
-  igual: ['Pesa lo mismo. Ya decidió quién es.'],
-};
-const decir = (k) => { const l = DICE[k]; return l[Math.floor(Math.random() * l.length)]; };
-// El puesto de La del velo, en el papel del juego: su retrato detrás del mostrador, lo que dice y tu pecera para vender.
-let retrato = null;
-function dibujarRetrato(x, y, esc, t) { // el mismo dibujo del puesto, recortado alrededor de ella
-  retrato ||= document.createElement('canvas'); retrato.width = 26; retrato.height = 24;
-  const c = retrato.getContext('2d'); c.clearRect(0, 0, 26, 24); c.imageSmoothingEnabled = false;
-  c.save(); c.translate(-(PESCADERA.x - 14), -(PESCADERA.y - 39)); pescadera(c, t); c.restore();
-  g.drawImage(retrato, 0, 0, 26, 24, Math.round(x), Math.round(y), 26 * esc, 24 * esc);
-}
-function dibujarTienda(t) {
-  const W = cv.width, H = cv.height, d = P.datos || {cesta: [], mano: null}, cesta = d.cesta || [], C = K();
-  g.fillStyle = 'rgba(20,12,24,.55)'; g.fillRect(0, 0, W, H);
-  const U0 = U, sl = 24, gap = 2, cols = W / H > 1.2 ? 8 : 6, pw = 16 + cols * (sl + gap) - gap, filas = Math.ceil(CESTA / cols), ph0 = 66 + filas * (sl + gap) + 30;
-  U = Math.max(2, Math.min(U0 + 1, Math.floor(H / (ph0 + 10)), Math.floor(W / (pw + 10)))); // su propio tamaño: que quepa entera
-  const ph = Math.min(Math.floor(H / U) - 4, ph0), x = Math.round(W / 2 - pw * U / 2), y = Math.round(H / 2 - ph * U / 2);
-  dibujarCaja(x, y, pw, ph, {r: 6});
-  // arriba: ella y lo que dice
-  dibujarCaja(x + 8 * U, y + 8 * U, 54, 50, {relleno: '#2a1c30', labio: '#160e1c', r: 4});
-  dibujarRetrato(x + 9 * U, y + 9 * U, 2 * U, t);
-  const nx = x + 68 * U; pastilla(PESCADERA_NOMBRE, nx + (ancho(PESCADERA_NOMBRE, 7) / U + 10) * U / 2, y + 8 * U, 'lila', 7);
-  const linea = P.dice || DICE.hola[0], n = Math.max(0, Math.floor((performance.now() - (P.diceT || 0)) / 28));
-  partir(linea.slice(0, n), (pw - 77) * U, 7).slice(0, 3).forEach((l, i) => texto(l, nx, y + (24 + i * 9) * U, {tam: 7}));
-  texto(`${cesta.length}/${CESTA}`, x + (pw - 9) * U, y + 55 * U, {tam: 6, col: C.huecoB, al: 'right'});
-  // la pecera
-  const gx = x + 8 * U, gy = y + 64 * U, pie = 30;
-  for (let i = 0; i < CESTA; i++) {
-    const sx = gx + (i % cols) * (sl + gap) * U, sy = gy + Math.floor(i / cols) * (sl + gap) * U; if (sy + sl * U > y + (ph - pie) * U) break;
-    const c = cesta[i], sel = c && P.sel === c.id;
-    casillaPez(c, sx, sy, sl, sel, t, c && d.mano === c.id); if (!c) continue;
-    zonas.push({x: sx, y: sy, w: sl * U, h: sl * U, fn: () => { P.sel = P.sel === c.id ? null : c.id; dep.sonar('click', {vol: 0.4}); }});
-  }
-  if (!cesta.length) texto('No traes nada para vender.', x + pw * U / 2, gy + 9 * U, {tam: 7, col: C.huecoB, al: 'center'});
-  // abajo: el elegido y los botones
-  const py = y + (ph - pie + 4) * U, c = cesta.find((z) => z.id === P.sel), e = c && ESPIRITU[c.k];
-  if (c && e) {
-    const w = ((Math.ceil(ancho(`Vender · ${c.valor}`, 7) / U) + Math.ceil(ancho(`Tasar · ${costoTasar(e)}`, 7) / U)) + 38) * U; texto(e.n, x + 9 * U, py, {tam: cabe(e.n, pw * U - w - 6 * U, 7)}); texto(`${kgT(c.kg)} · vale ${c.valor}`, x + 9 * U, py + 9 * U, {tam: 6, col: C.huecoB});
-  } else { const queda = Math.max(0, PESCA_DIA_C - (d.hoy || 0)); texto(`Hoy le quedan ${queda} monedas`, x + 9 * U, py + 4 * U, {tam: 6, col: C.huecoB}); }
-  let bx = x + (pw - 8) * U; const by = py + 2 * U, der = (s2, tono, fn) => { const w = (Math.ceil(ancho(s2, 7) / U) + 12) * U; bx -= w; boton(s2, bx, by, tono, fn); bx -= 3 * U; };
-  const total = cesta.reduce((k, z) => k + z.valor, 0), queda = Math.max(0, PESCA_DIA_C - (d.hoy || 0));
-  if (c) { der(`Vender · ${c.valor}`, 'oro', () => { P.vendiendo = [c]; dep.send({t: 'pesca', a: 'vender', ids: [c.id]}); }); der(`Tasar · ${costoTasar(e)}`, 'lila', () => { if (P.tasado && performance.now() - P.tasado.t0 < 1500) return; dep.send({t: 'pesca', a: 'tasar', id: c.id}); }); }
-  else if (cesta.length) der(`Vender todo · ${Math.min(total, queda)}`, 'oro', () => { P.vendiendo = [...cesta]; dep.send({t: 'pesca', a: 'vender', todo: true}); });
-  boton('×', x + (pw - 14) * U, y - 7 * U, 'durazno', cerrar, 9);
-  dibujarTasacion(t, x, y, pw * U, ph * U);
-  U = U0;
-}
-// La tasación: el espíritu tiembla detrás del velo un momento y después se ve qué cambió.
-function dibujarTasacion(t, x, y, pw, ph) {
-  const z = P.tasado; if (!z) return; const e = ESPIRITU[z.k]; if (!e) return;
-  const k = (performance.now() - z.t0) / 1000; if (k > 4.2) { P.tasado = null; return; }
-  const w = 170, h = 100, bx = Math.round(x + pw / 2 - w * U / 2), by = Math.round(y + ph / 2 - h * U / 2), cx = bx + w * U / 2, revela = k > 0.9, C = K();
-  g.globalAlpha = Math.max(0, Math.min(1, k * 4, (4.2 - k) * 2)); dibujarCaja(bx, by, w, h, {r: 6, labio: C.lila[2]});
-  if (!revela) { const n = Math.floor(k * 12) % 2 ? z.antes : z.despues; ventana(bx + 7 * U, by + 7 * U, w - 14, 52, t, HALO.sombria); pezEn(z.k, n.v, Math.floor(t / 90), cx + Math.sin(k * 60) * 2 * U, by + 33 * U, 70 * U, 38 * U, {sil: Math.floor(k * 9) % 2 === 0}); texto('La del velo lo está mirando…', cx, by + 70 * U, {tam: 7, al: 'center', col: C.lila[2]}); }
-  else {
-    const mejor = z.despues.valor > z.antes.valor, peor = z.despues.valor < z.antes.valor, tono = mejor ? 'menta' : peor ? 'durazno' : 'crema'; retratoPez({k: z.k, v: z.despues.v, tam: z.despues.tam, kg: z.despues.kg}, bx + 7 * U, by + 7 * U, w - 14, 52, t);
-    pastilla(z.record ? '¡Tu récord!' : mejor ? 'Salió mejor' : peor ? 'Salió peor' : 'Quedó igual', cx, by - 7 * U, z.record ? 'oro' : tono, 7);
-    texto(`${kgT(z.antes.kg)} > ${kgT(z.despues.kg)}`, bx + 9 * U, by + 64 * U, {tam: 8}); texto(`vale ${z.despues.valor}`, bx + (w - 9) * U, by + 64 * U, {tam: 8, al: 'right', col: C.oro[2]}); etiquetas(etqPez({k: z.k, ...z.despues}), bx + 9 * U, by + 77 * U, (w - 18) * U);
-  }
   g.globalAlpha = 1;
-}
-function partir(s, max, tam) { const p = s.split(' '), out = []; let l = ''; for (const w of p) { const c = l ? l + ' ' + w : w; if (ancho(c, tam) > max && l) { out.push(l); l = w; } else l = c; } if (l) out.push(l); return out; }
-// ----- el libro de pesca: lo que llevas, el álbum y las cañas, en tres pestañas -----
-const HOJAS = [['peces', 'Mis peces', 'cielo'], ['album', 'Álbum', 'menta'], ['canas', 'Cañas', 'oro']];
-const CORTO = {estanque: 'Estanque', fragua: 'Fragua', lluvia: 'Lluvia', suenos: 'Sueños', luna: 'Luna'};
-function dibujarLibro(t) {
-  const W = cv.width, H = cv.height, U0 = U, C = K(), vert = W < H, d = P.datos || {album: {}, cesta: [], canas: ['bambu'], cana: 'bambu', mano: null}; if (P.panel === 'cesta') P.panel = 'peces';
-  const iz = 156, der = 122, cab = 18, alto = 104, pw = vert ? iz + 16 : iz + der + 24, ph = vert ? cab + alto + 148 : cab + alto + 30;
-  U = Math.max(2, Math.min(U0 + 1, Math.floor(H / (ph + 26)), Math.floor(W / (pw + (vert ? 4 : 14)))));
-  const x = Math.round(W / 2 - pw * U / 2), y = Math.round(H / 2 - ph * U / 2 + 8 * U);
-  g.fillStyle = 'rgba(20,12,24,.55)'; g.fillRect(0, 0, W, H);
-  let px = x + 8 * U; const pest = HOJAS.map(([k, n, tono]) => { const w = Math.ceil(ancho(n, 8) / U) + 14, q = {k, n, tono, x: px, w}; px += (w + 2) * U; return q; });
-  const pinta = (q) => { const on = P.panel === q.k; dibujarCaja(q.x, y - (on ? 15 : 12) * U, q.w, on ? 16 : 13, {relleno: on ? C.crema : C[q.tono][1], rellenoL: on ? C.crema : C[q.tono][0], labio: on ? C.crema : C[q.tono][2], r: 5}); texto(q.n, q.x + q.w * U / 2, y - (on ? 11 : 9) * U, {tam: 8, al: 'center'}); };
-  pest.filter((q) => q.k !== P.panel).forEach(pinta); dibujarCaja(x, y, pw, ph, {r: 6});
-  const on = pest.find((q) => q.k === P.panel); pinta(on); g.fillStyle = C.crema; g.fillRect(on.x + U, y - 2 * U, (on.w - 2) * U, 5 * U); // la pestaña abierta se une a la hoja
-  for (const q of pest) zonas.push({x: q.x, y: y - 16 * U, w: q.w * U, h: 16 * U, fn: () => { if (P.panel !== q.k) { P.panel = q.k; P.confirma = null; dep.sonar('click', {vol: 0.4}); } }});
-  const ax = x + 8 * U, ay = y + 8 * U, gy = y + cab * U, bx = vert ? ax : x + (iz + 16) * U, by = vert ? gy + (alto + 12) * U : ay, bw = vert ? iz : der, bh = vert ? 128 : ph - 16;
-  if (!vert) { g.fillStyle = C.labio; g.fillRect(x + (iz + 11.5) * U, y + 9 * U, U, (ph - 18) * U); }
-  (P.panel === 'album' ? hojaAlbum : P.panel === 'canas' ? hojaCanas : hojaPeces)(t, d, {ax, ay, gy, iz, alto, bx, by, bw, bh});
-  boton('×', x + (pw - 14) * U, y - 7 * U, 'durazno', cerrarPanel, 9);
-  U = U0;
-}
-const ORDEN = {nuevo: ['Los nuevos primero', (a, b) => b.id - a.id], peso: ['Los pesados primero', (a, b) => b.kg - a.kg], valor: ['Los valiosos primero', (a, b) => b.valor - a.valor]};
-function hojaPeces(t, d, q) {
-  const C = K(), lista = [...(d.cesta || [])].sort((ORDEN[P.orden] || ORDEN.nuevo)[1]), c = lista.find((z) => z.id === P.sel) || lista.find((z) => z.id === d.mano) || lista[0], cel = 26;
-  texto(`Llevas ${lista.length} de ${CESTA}`, q.ax, q.ay - U, {tam: 7});
-  if (lista.length > 1) { const s = (ORDEN[P.orden] || ORDEN.nuevo)[0], w = (Math.ceil(ancho(s, 6) / U) + 8) * U, xx = q.ax + q.iz * U - w; placaT(s, xx, q.ay - 2.5 * U, 'oro'); zonas.push({x: xx, y: q.ay - 4 * U, w, h: 14 * U, fn: () => { const l = Object.keys(ORDEN); P.orden = l[(l.indexOf(P.orden || 'nuevo') + 1) % l.length]; dep.sonar('click', {vol: 0.4}); }}); }
-  for (let i = 0; i < CESTA; i++) {
-    const z = lista[i], sx = q.ax + (i % 6) * cel * U, sy = q.gy + Math.floor(i / 6) * cel * U; casillaPez(z, sx, sy, cel - 2, z && z === c, t, z && z.id === d.mano);
-    if (z) zonas.push({x: sx, y: sy, w: cel * U, h: cel * U, fn: () => { P.sel = z.id; P.confirma = null; dep.sonar('click', {vol: 0.4}); }});
-  }
-  if (!c) { ventana(q.bx, q.by, q.bw, 52, t); ['Todavía no llevas ninguno.', 'Lánzate al muelle del estanque.'].forEach((l, i) => texto(l, q.bx, q.by + (60 + i * 9) * U, {tam: 7, col: SUAVE})); return; }
-  const e = ESPIRITU[c.k]; retratoPez(c, q.bx, q.by, q.bw, 50, t);
-  texto(e.n, q.bx, q.by + 55 * U, {tam: cabe(e.n, q.bw * U, 9)});
-  let y = etiquetas(etqPez(c), q.bx, q.by + 67 * U, q.bw * U) + U;
-  texto(kgT(c.kg), q.bx, y, {tam: 8, col: '#5aa985'}); texto(`vale ${c.valor}`, q.bx + q.bw * U, y, {tam: 8, al: 'right', col: C.oro[2]}); y += 11 * U;
-  const fin = q.by + (q.bh - 18) * U; partir(e.txt, q.bw * U, 6).forEach((l, i) => { if (y + (i + 1) * 8 * U <= fin) texto(l, q.bx, y + i * 8 * U, {tam: 6, col: SUAVE}); });
-  const mia = d.mano === c.id, b = boton(mia ? 'Guardar' : 'Sostener', q.bx, fin, mia ? 'oro' : 'menta', () => { dep.send({t: 'pesca', a: 'sostener', id: mia ? null : c.id}); dep.sonar('click', {vol: 0.4}); });
-  const s = P.confirma === c.id ? '¿Seguro?' : 'Al agua', w = (Math.ceil(ancho(s, 7) / U) + 12) * U; boton(s, Math.max(b.x + b.w + 3 * U, q.bx + q.bw * U - w), fin, 'durazno', () => { if (P.confirma !== c.id) { P.confirma = c.id; return; } P.confirma = null; P.sel = null; dep.send({t: 'pesca', a: 'devolver', id: c.id}); dep.sonar('cuerda', {vol: 0.3}); });
-}
-function hojaAlbum(t, d, q) {
-  const C = K(), c0 = ahora(Date.now()), fam = FAMILIAS.find((f) => f.k === P.fam) || FAMILIAS[0], lista = ESPIRITUS.filter((e) => e.fam === fam.k), cel = 26;
-  let fx0 = q.ax, fy = q.ay - 2.5 * U; // las familias, con cuántos llevas de cada una
-  for (const f of FAMILIAS) {
-    const l = ESPIRITUS.filter((e) => e.fam === f.k), n = l.filter((e) => d.album[e.k]).length, on = f === fam, s = on ? `${CORTO[f.k]} ${n}/${l.length}` : CORTO[f.k], w = (Math.ceil(ancho(s, 5.5) / U) + 6) * U; if (fx0 + w > q.ax + q.iz * U + U) { fx0 = q.ax; fy += 13 * U; }
-    placaT(s, fx0, fy, on ? 'menta' : 'crema', 5.5, 6); zonas.push({x: fx0, y: fy - U, w, h: 13 * U, fn: () => { P.fam = f.k; P.selE = null; dep.sonar('click', {vol: 0.4}); }}); fx0 += w + U;
-  }
-  const e = lista.find((z) => z.k === P.selE) || lista.find((z) => d.album[z.k]) || lista[0];
-  lista.forEach((z, i) => {
-    const sx = q.ax + (i % 6) * cel * U, sy = q.gy + Math.floor(i / 6) * cel * U, a = d.album[z.k], sel = z === e, s = cel - 2, n = (d.cesta || []).filter((k) => k.k === z.k).length;
-    dibujarCaja(sx, sy, s, s, {relleno: sel ? '#fff1c4' : a ? C.hueco : '#e6d5b0', labio: a && z.r ? C[TONO_R[z.r]][2] : C.huecoD, r: 3, ...(sel ? {borde: C.oro[2]} : {})});
-    pezEn(z.k, '', a && sel ? Math.floor(t / 150) : 0, sx + s * U / 2, sy + s * U / 2, (s - 5) * U, (s - 7) * U, {sil: !a, alfa: a ? 1 : 0.42});
-    if (n) { g.fillStyle = C.tinta; g.fillRect(sx + (s - 10) * U, sy + (s - 9) * U, 9 * U, 7 * U); texto('x' + n, sx + (s - 5.5) * U, sy + (s - 8.6) * U, {tam: 5, al: 'center', col: '#fff7e2'}); }
-    if (pica(z, c0)) boyita(sx + 5 * U, sy + 5 * U, t + i * 130);
-    zonas.push({x: sx, y: sy, w: cel * U, h: cel * U, fn: () => { P.selE = z.k; dep.sonar('click', {vol: 0.4}); }});
-  });
-  const ly = q.gy + (Math.ceil(lista.length / 6) * cel + 2) * U; boyita(q.ax + 4 * U, ly + 4 * U, t); texto('pica ahora', q.ax + 9 * U, ly + 0.5 * U, {tam: 6, col: SUAVE}); g.fillStyle = C.tinta; g.fillRect(q.ax + 52 * U, ly + U, 9 * U, 7 * U); texto('x2', q.ax + 56.5 * U, ly + 1.4 * U, {tam: 5, al: 'center', col: '#fff7e2'}); texto('los que llevas', q.ax + 64 * U, ly + 0.5 * U, {tam: 6, col: SUAVE});
-  // el elegido
-  const a = d.album[e.k], llevas = (d.cesta || []).filter((k) => k.k === e.k), v = a?.v?.includes(P.verV) ? P.verV : '';
-  retratoPez({k: e.k, v, tam: 'normal'}, q.bx, q.by, q.bw, 46, t, {sil: !a});
-  const nom = a ? e.n : '¿Quién será?'; texto(nom, q.bx, q.by + 51 * U, {tam: cabe(nom, q.bw * U, 9)});
-  let y = etiquetas([[RAREZAS[e.r].n, TONO_R[e.r]], ...(pica(e, c0) ? [['Pica ahora', 'menta']] : [])], q.bx, q.by + 63 * U, q.bw * U) + U;
-  const L = a ? [`Atrapados: ${a.n}`, `Récord: ${kgT(a.max)}${tamanoDe(e, a.max) !== 'normal' ? ' · ' + TAMANO[tamanoDe(e, a.max)].n.toLowerCase() : ''}`] : []; for (const l of L) { texto(l, q.bx, y, {tam: 6.5}); y += 8.5 * U; }
-  for (const l of partir(pista(e), q.bw * U, 6).slice(0, 2)) { texto(l, q.bx, y, {tam: 6, col: SUAVE}); y += 8 * U; }
-  if (a) { // sus variantes: las que tienes se tocan para verlas arriba
-    const vs = Object.keys(VARIANTES), s = 19, vy = q.by + (q.bh - s - 9) * U; vs.forEach((k, i) => {
-      const sx = q.bx + i * (s + 3) * U, si = a.v?.includes(k); dibujarCaja(sx, vy, s, s, {relleno: v === k ? '#fff1c4' : si ? C[TONO_V[k]][0] : '#e6d5b0', labio: si ? C[TONO_V[k]][2] : C.huecoD, r: 3});
-      pezEn(e.k, k, 0, sx + s * U / 2, vy + s * U / 2, (s - 5) * U, (s - 6) * U, {sil: !si, alfa: si ? 1 : 0.25}); if (si) zonas.push({x: sx, y: vy, w: (s + 2) * U, h: (s + 8) * U, fn: () => { P.verV = v === k ? '' : k; dep.sonar('click', {vol: 0.4}); }});
-      texto(VARIANTES[k].n, sx + s * U / 2, vy + (s + 2) * U, {tam: 4.6, al: 'center', col: si ? C.tinta : C.huecoB});
-    });
-    if (llevas.length) { const w = (Math.ceil(ancho('Ver', 6) / U) + 8) * U, xx = q.bx + q.bw * U - w; placaT('Ver', xx, vy + 4 * U, 'cielo'); zonas.push({x: xx - 2 * U, y: vy, w: w + 4 * U, h: s * U, fn: () => { P.panel = 'peces'; P.sel = llevas[0].id; dep.sonar('click', {vol: 0.4}); }}); }
-  }
-}
-function boyita(x, y, t) { const b = Math.round(Math.sin(t / 300)) * U * 0.5; g.fillStyle = K().tinta; g.fillRect(x - 2.5 * U, y - 2.5 * U + b, 5 * U, 6 * U); g.fillStyle = '#fff7e2'; g.fillRect(x - 1.5 * U, y - 1.5 * U + b, 3 * U, 2 * U); g.fillStyle = '#e8604a'; g.fillRect(x - 1.5 * U, y + 0.5 * U + b, 3 * U, 2 * U); }
-function iconoC(k, x, y, lado, alfa = 1) { if (!G.ci) return; const j = Math.max(0, (G.cfM?.orden || CANAS.map((c) => c.k)).indexOf(k)), l = 80 * Math.max(1, Math.floor(lado / 80)), r = lado < 80 ? lado : l; g.save(); g.globalAlpha *= alfa; g.drawImage(G.ci, j * 80, 0, 80, 80, Math.round(x + (lado - r) / 2), Math.round(y + (lado - r) / 2), r, r); g.restore(); }
-function hojaCanas(t, d, q) { // las diez cañas de Bruni, y qué hace mejor cada una
-  const C = K(), cel = 31, c = CANA[P.selCana] || CANA[d.cana] || CANAS[0], usa = d.cana === c.k, tiene = d.canas.includes(c.k);
-  texto(`Tienes ${d.canas.length} de ${CANAS.length}`, q.ax, q.ay - U, {tam: 7});
-  CANAS.forEach((z, i) => {
-    const sx = q.ax + (i % 5) * cel * U, sy = q.gy + Math.floor(i / 5) * cel * U, s = cel - 2, mia = d.canas.includes(z.k);
-    dibujarCaja(sx, sy, s, s, {relleno: z === c ? '#fff1c4' : mia ? C.hueco : '#e6d5b0', labio: d.cana === z.k ? C.menta[2] : C.huecoD, r: 3, ...(z === c ? {borde: C.oro[2]} : {})});
-    iconoC(z.k, sx + U, sy + U, (s - 2) * U, mia ? 1 : 0.6); if (!mia) texto(String(z.precio), sx + s * U / 2, sy + (s - 8) * U, {tam: 5.5, al: 'center'});
-    if (d.cana === z.k) { g.fillStyle = C.tinta; g.fillRect(sx + 2 * U, sy + 2 * U, 5 * U, 5 * U); g.fillStyle = C.menta[1]; g.fillRect(sx + 3 * U, sy + 3 * U, 3 * U, 3 * U); }
-    zonas.push({x: sx, y: sy, w: cel * U, h: cel * U, fn: () => { P.selCana = z.k; dep.sonar('click', {vol: 0.4}); }});
-  });
-  const M = {ancho: Math.max(...CANAS.map((z) => z.ancho)), suerte: Math.max(...CANAS.map((z) => z.suerte || 0))}, act = CANA[d.cana] || CANAS[0]; // medidores: la rayita oscura es la caña que usas
-  [['Red ancha', c.ancho / M.ancho, act.ancho / M.ancho], ['Suerte', (c.suerte || 0) / M.suerte, (act.suerte || 0) / M.suerte]].forEach(([n, v, w], i) => { const yy = q.gy + (2 * cel + 7 + i * 13) * U, xx = q.ax + 46 * U, ww = (q.iz - 48) * U; texto(n, q.ax, yy, {tam: 7}); g.fillStyle = C.tinta; g.fillRect(xx - U, yy, ww + 2 * U, 8 * U); g.fillStyle = '#e6d2a6'; g.fillRect(xx, yy + U, ww, 6 * U); const T = v >= w ? C.menta : C.durazno; g.fillStyle = T[2]; g.fillRect(xx, yy + U, Math.round(ww * v), 6 * U); g.fillStyle = T[1]; g.fillRect(xx, yy + U, Math.round(ww * v), 4 * U); if (!usa) { g.fillStyle = C.tinta; g.fillRect(Math.round(xx + ww * w) - U, yy, U, 8 * U); } });
-  ventana(q.bx, q.by, q.bw, 50, t); iconoC(c.k, q.bx + (q.bw / 2 - 23) * U, q.by + 2 * U, 46 * U);
-  texto(c.n, q.bx, q.by + 55 * U, {tam: cabe(c.n, q.bw * U, 9)});
-  const extra = [c.fam ? [`Atrae: ${CORTO[c.fam]}`, 'cielo'] : null, c.var ? ['Doble de variantes', 'oro'] : null, c.lento ? ['Va más lento', 'menta'] : null].filter(Boolean); let y = extra.length ? etiquetas(extra, q.bx, q.by + 67 * U, q.bw * U) + U : q.by + 68 * U;
-  partir(c.txt, q.bw * U, 6.5).slice(0, 4).forEach((l) => { texto(l, q.bx, y, {tam: 6.5, col: SUAVE}); y += 8.5 * U; });
-  const by = q.by + (q.bh - 18) * U; if (usa) placaT('La estás usando', q.bx, by + 2 * U, 'menta', 7); else boton(tiene ? 'Usar' : `Comprar · ${c.precio}`, q.bx, by, tiene ? 'cielo' : 'oro', () => dep.send({t: 'pesca', a: 'cana', k: c.k}));
 }
 // para las capturas de prueba (sin navegador)
 export const _prueba = {P, cuadro: (t) => cuadro(t), medir: () => medir(), cv: () => cv, boya: (c, t0) => { BOYAS.set(dep.S.me, {b: boyaDe(P.fuerza), c, t0, cayo: 1}); }};

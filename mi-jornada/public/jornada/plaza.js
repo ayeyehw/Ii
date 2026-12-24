@@ -10,8 +10,9 @@ import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, A
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=37';
-import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=29';
+import {G, FONT, letra, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=30';
 import {TEMPLATES} from './plaza-catalog.mjs';
+import {CR, COLOR_Q, pinta, filigrana, cristal, casilla, boton as piezaBoton, barra as piezaBarra, rombo, romboLleno, separador} from './plaza-cristal.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
 import {cuerpoQuieto, soltarCuerpo, tintineo} from './plaza-cliente.mjs';
@@ -22,10 +23,10 @@ import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=166';
-import {abrirAntesala} from './antesala.js?v=9';
-import {abrirColado} from './plaza-colado.js?v=8';
-import * as FR from './plaza-fragua.js?v=16'; // la Fragua del Portón: zona, luz, estanque y pesca
-import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
+import {abrirAntesala} from './antesala.js?v=10';
+import {abrirColado} from './plaza-colado.js?v=9';
+import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
+import * as RM from './plaza-remache.js?v=3'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
 import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=6';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
@@ -700,6 +701,24 @@ function onJefeCae(m, t) {
   S.flash = {start: t, dur: 320, color: '#fff3a0'}; shake(8, 500); trozos(m.x, m.y - 30, ['#f6d23a', '#fff2a0', '#d8342c', '#f08a2c'], 40, 1.5);
   floatText('¡K.O.!', m.x, m.y - 92, '#fff3a0', true); sonar('legendario');
 }
+// ---------- piezas de las ventanas ----------
+const nodo = (tag, cls, ...hijos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...hijos.filter((x) => x !== null && x !== undefined && x !== '')); return e; };
+const botonPx = (cls, fn, off, ...hijos) => { const b = nodo('button', ('px-btn ' + cls).trim(), ...hijos); b.type = 'button'; b.disabled = !!off; b.onclick = fn; return b; };
+function dibujito(k) { // 16x16: la moneda, el cristal o cualquier objeto
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (k === 'cristal') pinta(g, cristal(3, 2), 0, 0, 1); else if (G.A) drawFrame(g, 'item_' + k, 0, 0); return c;
+}
+const plata = (n, k = 'moneda') => { const e = nodo('span', 'mon', dibujito(k), String(n)); e.setAttribute('aria-label', `${n} ${k === 'cristal' ? 'cristales' : 'monedas'}`); return e; };
+const estrellas = (n) => { const e = nodo('span', 'est'); e.style.setProperty('--n', n); return e; };
+function pintaBolsas() { for (const el of document.querySelectorAll('[data-bolsa]')) el.replaceChildren(plata(S.coins ?? 0), ...(el.dataset.bolsa === 'c' ? [plata(S.cristales || 0, 'cristal')] : [])); }
+// lo que pide una receta: el dibujo y cuánto llevas de lo que hace falta
+const pideDe = (l) => nodo('div', 'pide', ...l.map(([k, hay, n]) => { const e = nodo('span', hay < n ? 'falta' : '', dibujito(k), k === 'moneda' ? String(n) : `${Math.min(hay, n)}/${n}`); e.title = k === 'moneda' ? 'monedas' : k === 'cristal' ? 'cristales' : TEMPLATES[k]?.name || k; return e; }));
+// Tamaños: --p es un punto de la interfaz y --e un píxel de los dibujos, siempre en píxeles enteros de la pantalla.
+function medirLetra() {
+  const d = devicePixelRatio || 1, k = Math.max(2, Math.round(15 * d / 11)), r = document.documentElement.style;
+  for (const [n, v] of [['--p', k / d], ['--e', Math.max(1, Math.round(d)) / d], ['--tc', 11 * Math.max(1, Math.round(d)) / d], ['--tn', 11 * k / d], ['--tt', 11 * (k + 1) / d]]) r.setProperty(n, v + 'px');
+}
+medirLetra(); addEventListener('resize', medirLetra);
 // tiempo de una partida: 4:07
 const reloj = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let recTab = 'hondo', recFam = 'espada';
@@ -707,23 +726,18 @@ const pisoTxt = (p) => { const E = etapaDe(p); return `${E.etapa + 1}-${E.n}`; }
 function renderRecords() {
   const m = S.records, tabs = $('recTabs'), list = $('recLista'); tabs.replaceChildren(); list.replaceChildren();
   for (const [k, nom] of [['hondo', 'Más hondo'], ['tiempo', 'Más rápido'], ['patio', 'Patio']]) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recTab ? ' sel' : ''); b.textContent = nom;
+    const b = nodo('button', 'pes' + (k === recTab ? ' sel' : ''), nom); b.type = 'button';
     b.onclick = () => { recTab = k; sonar('click'); renderRecords(); }; tabs.append(b);
   }
-  const pat = recTab === 'patio', l = (pat ? m?.patio?.[recFam] : m?.[recTab]) || [], fams = $('recFams'); fams.hidden = !pat; fams.replaceChildren(); $('recSem').hidden = pat;
+  const pat = recTab === 'patio', l = (pat ? m?.patio?.[recFam] : m?.[recTab]) || [], fams = $('recFams'); fams.hidden = !pat; fams.replaceChildren();
   if (pat) for (const k of FAMS_PATIO) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (k === recFam ? ' sel' : ''); b.title = PATIO[k].nom; b.setAttribute('aria-label', PATIO[k].nom); b.append(dibujoDe(PATIO[k].arma));
-    b.onclick = () => { recFam = k; sonar('click'); renderRecords(); }; fams.append(b);
+    const b = botonPx(k === recFam ? 'sel' : '', () => { recFam = k; sonar('click'); renderRecords(); }, false, dibujoDe(PATIO[k].arma)); b.title = PATIO[k].nom; b.setAttribute('aria-label', PATIO[k].nom); fams.append(b);
   }
-  l.forEach((d, i) => {
-    const li = document.createElement('li'), n = document.createElement('b'), c = document.createElement('span'), pu = document.createElement('span');
-    li.className = 'rec-fila p' + (i + 1); pu.className = 'rec-n'; pu.textContent = i + 1; n.textContent = d.name; c.className = 'rec-t'; c.textContent = pat ? d.d : recTab === 'hondo' ? pisoTxt(d.piso) : reloj(d.ms);
-    li.append(pu, charCanvas(d.look?.c ?? 0, {size: 32}), n, c); list.append(li);
-  });
+  l.forEach((d, i) => list.append(nodo('li', 'rec-fila p' + (i + 1), nodo('span', 'rec-n', String(i + 1)), charCanvas(d.look?.c ?? 0, {size: 32}), nodo('b', '', d.name), nodo('span', 'rec-t', String(pat ? d.d : recTab === 'hondo' ? pisoTxt(d.piso) : reloj(d.ms))))));
   $('recVacio').hidden = !!l.length; $('recVacio').textContent = m ? (pat ? `Nadie ha firmado con ${PATIO[recFam].nom.toLowerCase()} todavía.` : recTab === 'hondo' ? 'Nadie ha bajado esta semana.' : 'Nadie ha ganado esta semana.') : '…';
-  if (pat) { const d = m?.mio?.[recFam] || 0, md = medallaDe(recFam, d); $('recFin').textContent = !m ? '' : d ? `Tu marca con ${PATIO[recFam].nom.toLowerCase()}: ${d}${md ? `, medalla de ${MEDALLAS[md - 1].toLowerCase()}` : ''}. Estos nombres no se borran.` : 'Estos nombres no se borran.'; return; }
+  if (pat) { const d = m?.mio?.[recFam] || 0, md = medallaDe(recFam, d); $('recFin').textContent = m && d ? `Tu marca con ${PATIO[recFam].nom.toLowerCase()}: ${d}${md ? `, medalla de ${MEDALLAS[md - 1].toLowerCase()}` : ''}.` : ''; return; }
   const dias = m ? Math.max(1, Math.ceil(m.fin / 86400000)) : 0;
-  $('recFin').textContent = m ? `Se borra el lunes (${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}).` : '';
+  $('recFin').textContent = m ? `Se borra el lunes: ${dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}.` : '';
 }
 function renderSemana() {
   const m = S.semana, box = $('semPodio'), ahora = $('semAhora'); box.replaceChildren(); ahora.replaceChildren();
@@ -788,7 +802,7 @@ function renderNivel() {
 function fiestaNivel(n, t) {
   S.nivelFx = {n, t0: t}; S.flash = {start: t, dur: 300, color: '#fff3a0'}; shake(5, 400);
   sonar('victoria'); setTimeout(() => sonar('legendario', {vol: 0.6}), 250);
-  const cols = ['#f7c548', '#e0464f', '#63d46b', '#5fb0e6', '#c48bff', '#fff8e6'];
+  const cols = ['#ffd877', '#f0dfae', '#9fe0ff', '#fff6d8', '#d3a64f'];
   for (let i = 0; i < 90; i++) S.confeti.push({x: Math.random(), y: -0.05 - Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.25, vy: 0.25 + Math.random() * 0.35, col: cols[i % cols.length], g: Math.random() * 6, t0: t});
   $('nivelBox')?.classList.remove('sube'); void $('nivelBox')?.offsetWidth; $('nivelBox')?.classList.add('sube');
 }
@@ -800,8 +814,8 @@ function drawFiesta(t, dt) {
   const e = t - f.t0; if (e > 2600) { S.nivelFx = null; return; }
   const pop = e < 220 ? 0.4 + (e / 220) * 0.8 : e < 340 ? 1.2 - ((e - 220) / 120) * 0.2 : 1, a = e > 2200 ? (2600 - e) / 400 : 1, cx = cv.width / 2, cy = cv.height * 0.36;
   ctx.globalAlpha = a;
-  pixelText(ctx, '¡NIVEL ' + f.n + '!', cx, cy, u * 14 * pop, {fill: colRacha(25, cx, u * 30, t), stroke: '#10141a', px: Math.max(1, u * 0.8)});
-  pixelText(ctx, 'Subiste de nivel', cx, cy + u * 9, u * 5, {fill: '#fff8e6', stroke: '#10141a', px: Math.max(1, u * 0.5)});
+  pixelText(ctx, '¡NIVEL ' + f.n + '!', cx, cy, u * 14 * pop, {fill: '#ffe9a8', stroke: '#12142a', px: Math.max(1, u * 0.8)});
+  pixelText(ctx, 'Subiste de nivel', cx, cy + u * 9, u * 5, {fill: CR.txt, stroke: '#12142a', px: Math.max(1, u * 0.5)});
   ctx.globalAlpha = 1;
 }
 // Vecinos: personajes fijos de la plaza que dan encargos. "!" dorado si tienes algo para cobrarle.
@@ -838,18 +852,16 @@ const dibujoDe = (k) => { const q = TEMPLATES[k]; return q?.icon ? iconoObj(q.ic
 function renderPuesto() {
   const v = perdido(S.puesto), box = $('puLista'); if (!v || !box) return; box.replaceChildren();
   $('puNom').textContent = v.nombre; $('puCara').replaceChildren(charCanvas(v.look, {size: 48})); $('puDice').textContent = v.saludo;
-  const fila = (k, nom, txt, boton, off, i) => {
-    const li = document.createElement('li'), d = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button');
-    li.className = 'arma-fila'; n.textContent = nom; s.textContent = txt; d.append(n, s); b.type = 'button'; b.className = 'px-btn primary'; b.textContent = boton; b.disabled = off;
-    b.onclick = () => { sonar('click'); flushMove(now0(), true); send({t: 'puesto', v: v.id, i}); };
-    li.append(dibujoDe(k), d, b); box.append(li);
-  };
   const nom = (k) => TEMPLATES[k]?.name || k;
-  if (v.id === 'chatarra') { $('puPide').textContent = v.da; CAMBIOS.forEach(([a, n, b, m], i) => { const hay = cuantosDe([a]); fila(b, `${m} de ${nom(b)}`, `Entregas ${n} de ${nom(a)}. Tienes ${hay}.`, 'Cambiar', hay < n, i); }); return; }
+  const fila = (k, tit, txt, boton, off, i, pide = null) => {
+    const li = nodo('li', 'arma-fila', dibujoDe(k), nodo('div', '', nodo('b', '', tit), txt ? nodo('small', '', txt) : null, pide), botonPx('primary', () => { sonar('click'); flushMove(now0(), true); send({t: 'puesto', v: v.id, i}); }, off, boton));
+    li.dataset.q = TEMPLATES[k]?.q ?? 1; box.append(li);
+  };
+  if (v.id === 'chatarra') { $('puPide').textContent = v.da; CAMBIOS.forEach(([a, n, b, m], i) => { const hay = cuantosDe([a]); fila(b, `${nom(b)} ×${m}`, '', 'Cambiar', hay < n, i, pideDe([[a, hay, n]])); }); return; }
   const [acepta, n] = v.pide, hay = cuantosDe(acepta), pide = acepta.map(nom).join(' o ');
   if (v.id === 'llaves') { $('puPide').textContent = `Pide ${pide}. Tienes ${hay}.`; (S.cof || []).forEach((k, i) => fila(k, nom(k), TEMPLATES[k].txt || 'Venía en el fondo del cofre.', 'Elegir', hay < n, i)); return; }
-  const ya = (S.vian || []).includes(v.id); $('puPide').textContent = `Pide ${n} de ${pide}. Tienes ${hay}.`;
-  fila(acepta[0], v.nom, v.da, ya ? 'Listo' : 'Pedir', ya || hay < n);
+  const ya = (S.vian || []).includes(v.id); $('puPide').textContent = '';
+  fila(acepta[0], v.nom, v.da, ya ? 'Listo' : 'Pedir', ya || hay < n, undefined, ya ? null : nodo('div', 'pide', ...acepta.map((k) => dibujito(k)), nodo('span', hay < n ? 'falta' : '', `${Math.min(hay, n)}/${n}`)));
 }
 function drawMercader(t) {
   if (!S.mercAqui) return; // la olla queda; Panchito anda de viaje
@@ -863,8 +875,8 @@ function drawNpcTags(t, SX, SY) {
     pixelText(ctx, nombre, SX(x), SY(y - 25) - zoom, fs, {fill: '#bfe3ff', px: Math.max(1, zoom / 2.5)});
     if (!marca) return;
     const b = Math.round(Math.abs(Math.sin(t / 220)) * 3) * u, bx = SX(x) - 2.5 * u, by = SY(y - 25) - fs - zoom * 3 - 9 * u - b;
-    pixelBox(ctx, bx - u, by - u, 7 * u, 10 * u, u);
-    ctx.fillStyle = marca === 'listo' ? '#e6a83a' : '#5a4a5a'; ctx.fillRect(bx + 2 * u, by + u, u * 1, u * 5); ctx.fillRect(bx + 2 * u, by + 7 * u, u, u);
+    vidrio(bx - 2 * u, by - 2 * u, 9 * u, 12 * u, u, SX(x), marca === 'listo' ? 'vivo' : 'oscuro');
+    ctx.fillStyle = marca === 'listo' ? '#ffd877' : CR.txt2; ctx.fillRect(bx + 2 * u, by + u, u * 1, u * 5); ctx.fillRect(bx + 2 * u, by + 7 * u, u, u);
   };
   for (const v of VECINOS) { const e = encargoDe(v.id); tag(v.nombre, v.x, v.y, e && !e.cob ? (e.h >= e.n ? 'listo' : 'pide') : null); }
   if (S.mercAqui) tag(MERCADER.nombre, MERCADER.x + 22, MERCADER.y, null);
@@ -916,22 +928,15 @@ function renderEncargos() {
   const me = meP();
   for (const v of VECINOS) {
     const e = encargoDe(v.id); if (!e) continue;
-    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small'), barra = document.createElement('span'), lleno = document.createElement('i');
-    li.className = 'arma-fila enc' + (e.cob ? ' cobrado' : e.h >= e.n ? ' listo' : '') + (S.saludo?.v === v.id ? ' habla' : '');
-    n.textContent = v.nombre; d.textContent = e.txt; barra.className = 'enc-barra'; lleno.style.width = Math.round(Math.min(1, e.h / e.n) * 100) + '%'; barra.append(lleno);
-    const cuenta = document.createElement('small'); cuenta.className = 'enc-cuenta'; cuenta.textContent = e.cob ? 'Cobrado' : `${e.h} / ${e.n}`;
-    txt.append(n, d, barra, cuenta);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary';
-    const cerca = me && S.map === BARRIO && Math.hypot(me.x - v.x, me.y - v.y) < 56;
-    b.textContent = e.cob ? 'Hecho' : `+${premioEncargo(PREMIO_ENCARGO, S.pueblo.nivel).monedas}`; b.disabled = e.cob || e.h < e.n || !cerca;
-    if (!e.cob && e.h >= e.n && !cerca) b.title = `Ve donde ${v.nombre} para cobrar`;
-    b.onclick = () => { sonar('click'); flushMove(now0(), true); send({t: 'encargo', v: v.id}); };
-    li.append(charCanvas(v.look, {size: 48}), txt, b); box.append(li);
+    const lleno = nodo('i'); lleno.style.width = Math.round(Math.min(1, e.h / e.n) * 100) + '%';
+    const cerca = me && S.map === BARRIO && Math.hypot(me.x - v.x, me.y - v.y) < 56, listo = !e.cob && e.h >= e.n;
+    const b = botonPx('primary', () => { sonar('click'); flushMove(now0(), true); send({t: 'encargo', v: v.id}); }, e.cob || e.h < e.n || !cerca, e.cob ? 'Cobrado' : plata(premioEncargo(PREMIO_ENCARGO, S.pueblo.nivel).monedas));
+    if (listo && !cerca) b.title = `Ve donde ${v.nombre} para cobrar`;
+    box.append(nodo('li', 'arma-fila enc' + (e.cob ? ' cobrado' : listo ? ' listo' : '') + (S.saludo?.v === v.id ? ' habla' : ''), charCanvas(v.look, {size: 40}),
+      nodo('div', '', nodo('b', '', v.nombre), nodo('small', '', e.txt), nodo('div', 'enc-linea', nodo('span', 'enc-barra', lleno), nodo('small', '', listo && !cerca ? 'Cóbralo en su casa' : `${Math.min(e.h, e.n)}/${e.n}`))), b));
   }
-  const listos = S.encargos.filter((e) => !e.cob && e.h >= e.n).length, hechos = S.encargos.filter((e) => e.cob).length;
   const sal = $('encSaludo'), quien = S.saludo && VECINOS.find((x) => x.id === S.saludo.v);
-  sal.hidden = !quien; if (quien) { const b = document.createElement('b'); b.textContent = quien.nombre + ': '; sal.replaceChildren(b, S.saludo.txt); }
-  $('encResumen').textContent = hechos === 3 ? '¡Terminaste los encargos de hoy! Mañana hay nuevos.' : listos ? 'Tienes premios para cobrar: ve donde el vecino.' : 'Cada vecino te pide algo distinto. Cambian cada día.';
+  sal.hidden = !quien; if (quien) sal.replaceChildren(charCanvas(quien.look, {size: 48}), nodo('span', '', S.saludo.txt));
 }
 // ---------- el pueblo que se mejora entre todos ----------
 function onPueblo(m) {
@@ -943,28 +948,14 @@ function onPueblo(m) {
 }
 function renderPueblo() {
   const pb = S.pueblo, ul = $('pbMejoras'); ul.replaceChildren();
-  $('pbBolsa').textContent = `${S.coins ?? 0} monedas`;
   const lleno = !pb.meta, k = lleno ? 1 : Math.min(1, (pb.fondo - pb.desde) / (pb.meta - pb.desde));
   $('pbBarra').style.width = Math.round(k * 100) + '%';
-  $('pbCuenta').textContent = lleno ? `${pb.fondo} monedas. ¡El Mercadillo está completo!` : `${pb.fondo} / ${pb.meta} monedas`;
-  MEJORAS.forEach((mj, i) => {
-    const li = document.createElement('li'), n = document.createElement('b'), d = document.createElement('small'), e = document.createElement('span');
-    li.className = 'pb-mejora' + (i < pb.nivel ? ' hecha' : i === pb.nivel ? ' sigue' : '');
-    n.textContent = mj.nombre; d.textContent = mj.txt; e.className = 'pb-estado'; e.textContent = i < pb.nivel ? 'Listo' : `${mj.meta}`;
-    const txt = document.createElement('div'); txt.append(n, d); li.append(txt, e); ul.append(li);
-  });
-  const bs = $('pbDones'); bs.replaceChildren();
+  $('pbCuenta').textContent = lleno ? 'Completo' : `${pb.fondo} / ${pb.meta}`;
+  MEJORAS.forEach((mj, i) => ul.append(nodo('li', 'pb-mejora' + (i < pb.nivel ? ' hecha' : i === pb.nivel ? ' sigue' : ''), nodo('div', '', nodo('b', '', mj.nombre), nodo('small', '', mj.txt)), i < pb.nivel ? nodo('span', 'pb-estado', 'Listo') : plata(mj.meta))));
   const me = meP(), cerca = me && S.map === OBRA.map && Math.hypot(me.x - OBRA.x, me.y - OBRA.y) < 40;
-  for (const n of DONES) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn primary'; b.textContent = `Dar ${n}`;
-    b.disabled = lleno || !cerca || (S.coins ?? 0) < n;
-    b.onclick = () => { sonar('click'); flushMove(now0(), true); send({t: 'donar', n}); };
-    bs.append(b);
-  }
-  $('pbNota').textContent = lleno ? 'Gracias a todos, el Mercadillo quedó precioso.' : !cerca ? 'Ve al letrero de obra del Mercadillo para dar monedas.' : 'Lo que das es para todos: cuando se llena la barra, el Mercadillo mejora.';
-  const top = $('pbTop'); top.replaceChildren();
+  $('pbDones').replaceChildren(...(lleno ? [] : !cerca ? [nodo('span', 'muted', 'Las monedas se dejan en el letrero de la obra.')] : DONES.map((n) => botonPx('primary', () => { sonar('click'); flushMove(now0(), true); send({t: 'donar', n}); }, (S.coins ?? 0) < n, 'Dar', plata(n)))));
   $('pbTopTit').hidden = !pb.top.length;
-  pb.top.forEach((d, i) => { const li = document.createElement('li'), n = document.createElement('span'), c = document.createElement('b'); n.textContent = `${i + 1}. ${d.name}`; c.textContent = d.n; li.append(n, c); top.append(li); });
+  $('pbTop').replaceChildren(...pb.top.map((d, i) => nodo('li', '', nodo('span', '', `${i + 1}. ${d.name}`), nodo('b', '', String(d.n)))));
 }
 function fiestaPueblo() {
   const t = now0(), cols = ['#ff6b8a', '#f7c548', '#63d46b', '#5fb0e6', '#c07ef0', '#fff8e6'];
@@ -973,41 +964,34 @@ function fiestaPueblo() {
 // Sala de espera del portal: bajar solo, armar un grupo o unirse a uno que espera (hasta 4).
 function renderGrupo() {
   const acc = $('grupoAcc'), box = $('grupoLista'); if (!acc || !box) return; acc.replaceChildren(); box.replaceChildren();
-  const boton = (txt, fn, clase = 'px-btn') => { const b = document.createElement('button'); b.type = 'button'; b.className = clase; b.textContent = txt; b.onclick = () => { sonar('click'); fn(); }; return b; };
-  const fila = (look, nombre, detalle, btn, yo) => {
-    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
-    li.className = 'arma-fila' + (yo ? ' yo' : ''); n.textContent = nombre; d.textContent = detalle; txt.append(n, d);
-    li.append(look ? charCanvas(look.c ?? 0, {size: 40}) : document.createElement('span'), txt); if (btn) li.append(btn); box.append(li);
-  };
+  const boton = (txt, fn, clase = '') => botonPx(clase, () => { sonar('click'); fn(); }, false, txt);
+  const fila = (look, nombre, detalle, btn, yo) => box.append(nodo('li', 'arma-fila' + (yo ? ' yo' : ''), charCanvas(look?.c ?? 0, {size: 40, locked: !look}), nodo('div', '', nodo('b', '', nombre), detalle ? nodo('small', '', detalle) : null), btn));
   const G0 = S.grupo?.g;
   if (G0) {
     const host = G0.host === S.grupo.yo, n = G0.m.filter(Boolean).length;
     $('grupoSub').textContent = `grupo de ${n}`;
-    if (host) acc.append(boton(n > 1 ? `Bajar los ${n}` : 'Bajar', () => send({t: 'grupo', a: 'bajar'}), 'px-btn primary'));
     acc.append(boton('Salir del grupo', () => send({t: 'grupo', a: 'salir'})));
+    if (host) acc.append(boton(n > 1 ? `Bajar los ${n}` : 'Bajar', () => send({t: 'grupo', a: 'bajar'}), 'primary'));
     G0.m.forEach((x, i) => { if (x) fila(x.look, x.name || 'Alguien', i === G0.host ? 'Anfitrión' : i === S.grupo.yo ? 'Tú' : 'Listo', null, i === S.grupo.yo); });
     for (let i = n; i < 4; i++) fila(null, 'Libre', '', null, false);
     return;
   }
-  $('grupoSub').textContent = 'solo o en grupo';
-  acc.append(boton('Bajar solo', () => { closeSheets(); abrirCalabozo(); }, 'px-btn primary'), boton('Crear grupo', () => send({t: 'grupo', a: 'crear'})));
+  $('grupoSub').textContent = '';
+  acc.append(boton('Crear grupo', () => send({t: 'grupo', a: 'crear'})), boton('Bajar solo', () => { closeSheets(); abrirCalabozo(); }, 'primary'));
   const lista = S.grupos || [];
-  if (!lista.length) { const p = document.createElement('p'); p.className = 'muted tiny'; p.textContent = 'Nadie está armando grupo ahora.'; box.append(p); return; }
-  for (const g of lista) fila(null, `Grupo de ${g.name}`, `${g.n} de 4`, boton('Unirse', () => send({t: 'grupo', a: 'unir', id: g.id}), 'px-btn primary'), false);
+  if (!lista.length) { box.append(nodo('p', 'muted', 'Nadie está armando grupo ahora.')); return; }
+  for (const g of lista) fila(null, `Grupo de ${g.name}`, `${g.n} de 4`, boton('Unirse', () => send({t: 'grupo', a: 'unir', id: g.id}), 'primary'), false);
 }
 function renderMercader() {
   const box = $('mercLista'); if (!box) return; box.replaceChildren();
-  const m = S.mercOf;
-  $('mercBolsa').textContent = `${S.coins ?? 0} monedas`;
-  if (!m || m.fuera) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = m?.fuera ? `Panchito anda de viaje. Vuelve en ${Math.ceil(m.vuelve / 60000)} min.` : '…'; box.append(p); return; }
-  $('mercHasta').textContent = `Se va en ${Math.max(1, Math.ceil((m.hasta - (now0() - m.at)) / 60000))} min.`;
+  const m = S.mercOf; $('mercHasta').textContent = '';
+  if (!m || m.fuera) { box.append(nodo('p', 'muted', m?.fuera ? `Panchito anda de viaje. Vuelve en ${Math.ceil(m.vuelve / 60000)} min.` : '…')); return; }
+  $('mercHasta').textContent = `se va en ${Math.max(1, Math.ceil((m.hasta - (now0() - m.at)) / 60000))} min`;
   m.ofertas.forEach((o, i) => {
     const t = TEMPLATES[o.tpl]; if (!t) return;
-    const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small'), b = document.createElement('button');
-    li.className = 'arma-fila' + (t.q >= 4 ? ' leg' : ''); n.textContent = t.name; n.style.color = QCOLOR[t.q ?? 1]; d.textContent = o.quedan ? `Quedan ${o.quedan}` : 'Agotado'; txt.append(n, d);
-    b.type = 'button'; b.className = 'px-btn primary'; b.textContent = o.precio; b.disabled = !o.quedan || (S.coins ?? 0) < o.precio;
-    b.onclick = () => { sonar('click'); flushMove(now0(), true); send({t: 'comprarMerc', i}); };
-    li.append(t.icon ? iconoObj(t.icon) : frameCanvas(t.atlas || 'item_' + o.tpl, 2), txt, b); box.append(li);
+    const li = nodo('li', 'arma-fila', t.icon ? iconoObj(t.icon) : frameCanvas(t.atlas || 'item_' + o.tpl, 2), nodo('div', '', nodo('b', '', t.name), nodo('small', '', o.quedan ? `Quedan ${o.quedan}` : 'Agotado')),
+      botonPx('primary', () => { sonar('click'); flushMove(now0(), true); send({t: 'comprarMerc', i}); }, !o.quedan || (S.coins ?? 0) < o.precio, plata(o.precio)));
+    li.dataset.q = t.q ?? 1; box.append(li);
   });
 }
 
@@ -1225,8 +1209,8 @@ function drawMago(t) {
 function drawShout(t, SX, SY) {
   const m = S.mago; if (!m || m.x === undefined) return;
   const e = t - m.start; if (e < 600 || e > 3000) return;
-  const text = '¡AYY SE ME PAROOO!', size = Math.max(18 * dpr, zoom * 10), pop = Math.min(1, (e - 600) / 150);
-  ctx.font = `700 ${Math.round(size)}px ${FONT}`;
+  const text = '¡AYY SE ME PAROOO!', size = letra(Math.max(18 * dpr, zoom * 10)), pop = Math.min(1, (e - 600) / 150);
+  ctx.font = `${size}px ${FONT}`;
   const w = ctx.measureText(text).width, x0 = Math.max(8, Math.min(cv.width - w - 8, SX(m.x) - w / 2)), y0 = Math.max(size * 1.3, SY(m.y) - zoom * 4);
   let x = x0;
   for (let i = 0; i < text.length; i++) {
@@ -1236,18 +1220,23 @@ function drawShout(t, SX, SY) {
     x += cw;
   }
 }
+// el hueco que dejan los botones de arriba (en píxeles del lienzo), para que un cartel no los pise
+let hueco = [0, 0, -1e9];
+function huecoArriba(t) {
+  if (t - hueco[2] > 1000) { const a = document.querySelector('.hud-tl')?.getBoundingClientRect(), b = document.querySelector('.hud-tr')?.getBoundingClientRect(); hueco = [(a?.right || 0) * dpr, (b?.width ? b.left : cv.width / dpr) * dpr, t]; }
+  return hueco;
+}
+const punto = () => Math.max(2, Math.round(15 * dpr / 11)); // el mismo punto de las ventanas (--p), en píxeles del lienzo
 function drawEvBanner(t) {
-  const s = Math.max(2, Math.round(dpr * 1.5)), cx = cv.width / 2; let top = 8 * dpr; // arriba al centro, entre los botones; se apilan
+  const u = punto(), f2 = 11 * Math.max(2, u - 1), [izq, der] = huecoArriba(t); let top = 8 * dpr; // arriba, entre los botones; se apilan
+  const ancho = (l, f) => { ctx.font = `${f}px ${FONT}`; return ctx.measureText(l).width; };
   const box = (lines, gold, barra = null) => {
-    const fs = [14 * dpr, 11 * dpr], bh = barra === null ? 0 : 8 * dpr; ctx.font = `700 ${fs[0]}px ${FONT}`;
-    const w = Math.max(barra === null ? 0 : 180 * dpr, ...lines.map((l, i) => { ctx.font = `700 ${fs[Math.min(i, 1)]}px ${FONT}`; return ctx.measureText(l).width; })) + 20 * dpr, h = 8 * dpr + fs[0] * 1.1 + (lines.length - 1) * fs[1] * 1.3 + bh;
-    pixelBox(ctx, cx - w / 2, top, w, h, s, gold ? {fill: '#5a3a10', line: '#2a1c28', shade: '#3d2408'} : {fill: '#2a1c28', line: '#f7c548', shade: null});
-    lines.forEach((l, i) => pixelText(ctx, l, cx, top + 4 * dpr + fs[0] + (i ? i * fs[1] * 1.3 + bh : 0), fs[Math.min(i, 1)], {fill: i ? '#fff8e6' : '#f7c548', px: dpr, weight: 700}));
-    if (barra !== null) { // barra de vida (pixeles enteros)
-      const bw = Math.round(w - 24 * dpr), bx = Math.round(cx - bw / 2), by = Math.round(top + 6 * dpr + fs[0] * 1.1), u = Math.max(1, Math.round(dpr));
-      ctx.fillStyle = '#5a4a5a'; ctx.fillRect(bx, by, bw, 4 * u); ctx.fillStyle = barra <= 0.5 ? '#e0464f' : '#f6d23a'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, barra)), 4 * u);
-      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, barra)), u);
-    }
+    const w = Math.max(barra === null ? 0 : 110 * u, ...lines.map((l, i) => ancho(l, i ? f2 : 11 * u))) + 18 * u, h = 17 * u + (barra === null ? 0 : 8 * u) + (lines.length - 1) * (f2 + u);
+    const cx = Math.round(Math.max(izq + 6 * dpr + w / 2, Math.min(der - 6 * dpr - w / 2, cv.width / 2)));
+    vidrio(cx - w / 2, top, w, h, u, null, gold ? 'vivo' : 'oscuro');
+    let y = top + 12 * u; pixelText(ctx, lines[0], cx, y, 11 * u, {fill: CR.claro, stroke: null});
+    if (barra !== null) { const bw = Math.round(w / u) - 14; pinta(ctx, piezaBarra(bw, 5, barra, barra <= 0.5 ? ['#ff9a8c', '#c8434c'] : undefined), Math.round(cx - bw * u / 2), y + 4 * u, u); y += 8 * u; }
+    for (const l of lines.slice(1)) { y += f2 + u; pixelText(ctx, l, cx, y, f2, {fill: CR.txt, stroke: null}); }
     top += h + 4 * dpr;
   };
   jefeBanner(t, box);
@@ -1321,8 +1310,8 @@ function drawRace(t) {
   if (!G.A) return;
   const u = Math.max(2, Math.round(Math.min(cv.width / 320, cv.height / 200))), W = Math.min(cv.width - 24 * dpr, 300 * u), laneH = 18 * u, H = laneH * 4 + 26 * u;
   const x0 = (cv.width - W) / 2, y0 = cv.height * 0.5 - H / 2;
-  pixelBox(ctx, x0, y0, W, H, u, {fill: '#3b7d4f', line: '#2a1c28', shade: '#2f6a42'});
-  pixelText(ctx, end ? `¡GANÓ ${RACE_NAMES[end.winner].toUpperCase()}!` : 'CARRERA DE GALLINAS', x0 + W / 2, y0 + 15 * u, 9 * u, {fill: '#f7c548', px: u, weight: 700});
+  vidrio(x0, y0, W, H, u);
+  pixelText(ctx, end ? `¡GANÓ ${RACE_NAMES[end.winner].toUpperCase()}!` : 'CARRERA DE GALLINAS', x0 + W / 2, y0 + 15 * u, 9 * u, {fill: CR.claro, stroke: null});
   const tx0 = x0 + 34 * u, tx1 = x0 + W - 14 * u, ty0 = y0 + 22 * u;
   // meta a cuadros
   for (let j = 0; j < laneH * 4 / (2 * u); j++) for (let i = 0; i < 2; i++) { ctx.fillStyle = (i + j) % 2 ? '#2a1c28' : '#fff8e6'; ctx.fillRect(tx1 + i * 2 * u, ty0 + j * 2 * u, 2 * u, 2 * u); }
@@ -1345,18 +1334,14 @@ function drawRace(t) {
 function renderRace() {
   const r = S.race, box = $('racePick'); box.replaceChildren();
   for (let c = 0; c < 4; c++) {
-    const b = document.createElement('button'); b.type = 'button'; if (S.pick.c === c) b.className = 'sel';
-    const cv2 = frameCanvas((c === 3 ? 'gallinaOro' : 'gallina') + '0', 3), bib = document.createElement('span'), n = document.createElement('b'), pot = document.createElement('small');
-    bib.className = 'bib'; bib.style.background = RACE_COL[c]; bib.textContent = c + 1; n.textContent = RACE_NAMES[c]; pot.textContent = r ? `${r.pot?.[c] || 0} apostado` : 'paga ×' + RACE_PAY;
-    b.append(bib, cv2, n, pot); b.onclick = () => { S.pick.c = c; sonar('click'); renderRace(); }; box.append(b);
+    const bib = nodo('span', 'bib', String(c + 1)); bib.style.background = RACE_COL[c];
+    const b = nodo('button', S.pick.c === c ? 'sel' : '', bib, frameCanvas((c === 3 ? 'gallinaOro' : 'gallina') + '0', 3), nodo('b', '', RACE_NAMES[c]), nodo('small', '', r ? `${r.pot?.[c] || 0} apostado` : 'paga ×' + RACE_PAY));
+    b.type = 'button'; b.onclick = () => { S.pick.c = c; sonar('click'); renderRace(); }; box.append(b);
   }
-  const am = $('raceAmt'); am.replaceChildren();
-  for (const a of RACE_AMOUNTS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (S.pick.amt === a ? ' sel' : ''); b.textContent = a + ' monedas'; b.onclick = () => { S.pick.amt = a; sonar('click'); renderRace(); }; am.append(b); }
+  $('raceAmt').replaceChildren(...RACE_AMOUNTS.map((a) => botonPx(S.pick.amt === a ? 'sel' : '', () => { S.pick.amt = a; sonar('click'); renderRace(); }, false, plata(a))));
   const run = r?.phase === 'run';
-  $('raceStatus').textContent = run ? 'La carrera ya partió. ¡Mírala!' : r ? `Las apuestas cierran en ${Math.max(0, Math.ceil((r.end - now0()) / 1000))} s · ${r.n} apuesta${r.n === 1 ? '' : 's'}.` : 'Elige una gallina y cuánto apuestas. Si gana, cobras el triple. Tu apuesta abre la carrera para todos (parte en 20 s).';
-  const can = !run && S.coins >= S.pick.amt;
-  $('raceBtn').disabled = !can; $('raceBtn').textContent = run ? 'Ya partió' : S.coins < S.pick.amt ? 'Te faltan monedas' : S.myBet ? `Cambiar a ${RACE_NAMES[S.pick.c]} (${S.pick.amt})` : `Apostar ${S.pick.amt} a ${RACE_NAMES[S.pick.c]}`;
-  $('raceTip').textContent = SIGNS.tablon[Math.floor(now0() / 60000) % SIGNS.tablon.length];
+  $('raceStatus').textContent = run ? 'La carrera ya partió. ¡Mírala!' : r ? `Las apuestas cierran en ${Math.max(0, Math.ceil((r.end - now0()) / 1000))} s. Van ${r.n}.` : SIGNS.tablon[Math.floor(now0() / 60000) % SIGNS.tablon.length];
+  $('raceBtn').disabled = run || S.coins < S.pick.amt; $('raceBtn').textContent = run ? 'Ya partió' : S.coins < S.pick.amt ? 'Te faltan monedas' : S.myBet ? `Cambiar a ${RACE_NAMES[S.pick.c]}` : `Apostar a ${RACE_NAMES[S.pick.c]}`;
 }
 $('raceBtn').onclick = () => send({t: 'carrera', c: S.pick.c, amt: S.pick.amt});
 
@@ -1413,8 +1398,9 @@ function drawEggs(t, ground) {
   }
 }
 function renderEggSheet() {
-  const wait = !S.eg && now0() < (S.egReadyAt || 0);
   $('eggBtn').disabled = !!S.eg; $('eggBtn').textContent = S.eg ? '¡Ya están cayendo!' : '¡Que caigan!';
+  const huevo = (col, n) => { const c = dibujito('huevo'); if (col) { const g = c.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.55; g.fillStyle = col; g.fillRect(0, 0, 16, 16); } return nodo('span', '', c, n); };
+  $('eggVale').replaceChildren(huevo(null, '+1'), huevo('#f7c548', '+3'), huevo('#5f9e3a', '−2'), nodo('span', '', 'Gana', plata(30)));
   $('eggTip').textContent = SIGNS.letrero[0];
 }
 $('eggBtn').onclick = () => send({t: 'huevos'});
@@ -1712,14 +1698,14 @@ function interactables(map) {
 }
 function imgArma(k) { const m = TEMPLATES[k]?.propia && frManoPropia(k), o = G.objMap?.[TEMPLATES[k]?.icon]; return m ? {img: MANO_ARMAS, fr: m, mano: 1} : o ? {img: G.obj, fr: o} : null; }
 function esDeNoche() { return DEMO ? nightLevel(skyCache.h ?? 12) > 0.6 : abreNoche(Date.now()); }
-const PA = crearParcela({S, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, pixelBox, drawIcon, dibujoDe,
+const PA = crearParcela({S, plata: (...a) => plata(...a), send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, globo, drawIcon, dibujoDe,
   rehacer: () => { INTER.huerto = interactables('huerto'); lastAct = ''; }, abrirHoja: () => openSheet('siembra'), cerrarHoja: () => closeSheets(),
   armaImg: imgArma});
 const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante', cri: 'Crítico', vel: 'Velocidad', def: 'Defensa', dcr: 'Daño crítico'};
 const LUZ_PUESTO = {};
-const PF = crearFeria({S, $, T: TEMPLATES, color: (q) => QCOLOR[q], STNOM, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, pixelBox, drawIcon, dibujoDe, drawFrame, charCanvas, noche: () => esDeNoche(),
+const PF = crearFeria({S, $, T: TEMPLATES, plata: (...a) => plata(...a), STNOM, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, globo, drawIcon, dibujoDe, drawFrame, charCanvas, noche: () => esDeNoche(),
   rehacer: () => { INTER.mercadillo = interactables('mercadillo'); lastAct = ''; }, abrirHoja: () => openSheet('feria'), luz: (n, si) => { const e = ESC.mercadillo, k = 'puesto' + n; if (e) { if (si) e.json.luces[k] = LUZ_PUESTO[k]; else delete e.json.luces[k]; } }, iconoDe: (k) => { const o = G.objMap?.[TEMPLATES[k]?.icon]; return o && {img: G.obj, fr: o}; }});
-const CO = crearCocina({S, $, T: TEMPLATES, color: (q) => QCOLOR[q], send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, dibujoDe, abrirHoja: () => openSheet('cocina')});
+const CO = crearCocina({S, $, T: TEMPLATES, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, dibujoDe, abrirHoja: () => openSheet('cocina')});
 const NR = crearNido({S, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, shake, meP, pixelText, noche: () => esDeNoche(), nombreDe: (k) => TEMPLATES[k]?.name || k, escena: () => ESC[JEFE.map], rehacer: () => { INTER[JEFE.map] = interactables(JEFE.map); lastAct = ''; }});
 const BR = crearRastros({S, $, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, meP, pixelText, rehacer: () => { INTER.bosque = interactables('bosque'); lastAct = ''; }, abrirHoja: () => openSheet('rastros'), escena: () => ESC.bosque});
 const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m);
@@ -1947,7 +1933,7 @@ function render(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const SX = (x) => ox + x * zoom, SY = (y) => oy + y * zoom;
   drawCombate(t, SX, SY);
-  drawTags(t, SX, SY);
+  if (S.mode !== 'menu') drawTags(t, SX, SY); // con el menú encima, los nombres y globos solo ensucian
   drawNpcTags(t, SX, SY);
   if (S.map === JEFE.map) NR.encima(ctx, t, SX, SY, zoom, dpr);
   if (S.map === 'bosque') BR.encima(ctx, t, SX, SY, zoom, dpr);
@@ -1957,7 +1943,7 @@ function render(t) {
   drawShout(t, SX, SY);
   if (S.mode === 'game') { drawEvBanner(t); drawRace(t); }
   S.floats = S.floats.filter((f) => t < f.until);
-  for (const f of S.floats) {
+  for (const f of S.mode === 'menu' ? [] : S.floats) {
     const k = (t - f.start) / (f.until - f.start);
     if (f.susurro) { // palabras sueltas de la pradera: aparecen y se van, bajitas
       ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; const tam = Math.min(zoom * 5.5, cv.height * 0.03);
@@ -2071,11 +2057,9 @@ const QCOLOR = ['#8f98b5', '#3a3346', '#3f943e', '#3f6fb0', '#7a4b9c', '#d9721f'
 const ELNOM = {fuego: 'Fuego', hielo: 'Hielo', luz: 'Luz', sombra: 'Sombra', arcano: 'Arcano', veneno: 'Veneno', rosa: 'Rosa', agua: 'Agua'};
 const FAMNOM = {espada: 'Espada', hacha: 'Hacha', martillo: 'Martillo', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón', pistola: 'Pistola', escopeta: 'Escopeta', fusil: 'Fusil', trabuco: 'Trabuco'};
 function filaArma(tpl, nombre, sub, boton, icono = null) {
-  const t = TEMPLATES[tpl], li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('b'), d = document.createElement('small');
-  li.className = 'arma-fila' + (t?.q >= 5 ? ' leg' : ''); n.textContent = nombre; n.style.color = QCOLOR[t?.q ?? 0]; d.textContent = sub;
-  txt.append(n, d);
-  if (t?.poder && t.txt) { const p = document.createElement('small'); p.className = 'poder'; p.textContent = t.txt.split(':')[0]; p.title = t.txt; txt.append(p); }
-  li.append(icono || iconoObj(t?.icon), txt, boton); return li;
+  const t = TEMPLATES[tpl], txt = nodo('div', '', nodo('b', '', nombre), typeof sub === 'string' ? nodo('small', '', sub) : sub);
+  if (t?.poder && t.txt) { const p = nodo('small', 'poder', t.txt.split(':')[0]); p.title = t.txt; txt.append(p); }
+  const li = nodo('li', 'arma-fila', icono || iconoObj(t?.icon), txt, boton); li.dataset.q = t?.q ?? 0; return li;
 }
 // El ícono a su tamaño, sin escalar (para el colado).
 function iconoNativo(icon) {
@@ -2083,117 +2067,81 @@ function iconoNativo(icon) {
   const c = document.createElement('canvas'); c.width = o[2]; c.height = o[3]; c.getContext('2d').drawImage(G.obj, o[0], o[1], o[2], o[3], 0, 0, o[2], o[3]);
   return c;
 }
-let herreroListo = false;
-// Viste la hoja del herrero con el kit pixel (el mismo tablón aprobado de las novedades).
-function vestirHerrero() {
-  const PX = window.PX; if (!PX) return;
-  const C = PX.C, box = $('herLista');
-  if (!herreroListo) {
-    herreroListo = true;
-    const t = document.querySelector('#herrero .tablon');
-    PX.fondo(t, {r: 9, relleno: C.crema, patron: C.crema2, borde: C.tinta, luz: C.luz, labio: C.labio, alzado: 3});
-    PX.fondo(t.querySelector('.cinta'), boton('oro', 2));
-    const x = t.querySelector('.cerrarNov'), cv = x.querySelector('canvas'); PX.fondo(x, boton('durazno', 2));
-    const f = PX.ICONOS.cerrar; cv.width = f[0].length; cv.height = f.length; PX.icono(cv.getContext('2d'), 'cerrar', 0, 0);
-    for (const b of t.querySelectorAll('[data-tab]')) PX.fondo(b, () => (b.dataset.tab === S.herTab ? boton('oro', 1) : boton('cielo', 2))());
-  }
-  for (const b of document.querySelectorAll('#herrero [data-tab]')) b.__pintar?.();
-  for (const li of box.querySelectorAll('.arma-fila')) {
-    const top = li.classList.contains('f10') || li.classList.contains('leg');
-    PX.fondo(li, top ? {r: 6, relleno: '#fff1c4', rellenoL: '#fffaea', labio: C.oro[2], borde: C.tinta, alzado: 1, corte: 0.5} : li.classList.contains('f5') ? {r: 6, relleno: C.cielo[0], hueco: true, borde: C.cielo[2], alzado: 0} : {r: 6, relleno: C.hueco, hueco: true, borde: C.huecoB, alzado: 0});
-  }
-  for (const b of box.querySelectorAll('.her-btn')) { const s2 = document.createElement('span'); s2.textContent = b.textContent; b.replaceChildren(s2); PX.fondo(b, b.disabled ? {r: 5, relleno: C.huecoD, borde: C.huecoB, alzado: 0} : boton('menta', 2)()); }
-}
 // Picos y hachas: van primero en el Taller y en la Forja. Cada fila muestra los seis niveles (los que ya tuviste, el que sigue y los que faltan)
 // y se hacen en la forja de Bruni como cualquier otra pieza. El botón siempre responde: si falta algo, dice qué.
 const MAT_CRI = {bronce_campana: 'bronce de campana', lana_prado: 'lana de pasto'}; // lo que sueltan las criaturas
 const MAT_HERR = {mineral: 'hierro', madera: 'madera', cobre: 'cobre', plata: 'plata', obsidiana: 'obsidiana', piedra_lunar: 'piedra lunar'};
-const tituloFila = (txt) => { const li = document.createElement('li'); li.className = 'her-tit'; li.textContent = txt; return li; };
+const tituloFila = (txt) => nodo('li', 'tit', txt);
 function filasHerr(box, bag) {
   box.append(tituloFila('Picos y hachas'));
   for (const tipo of ['pico', 'hacha']) {
-    const ya = S.herr?.[tipo] || 0, sig = ya + 1, r = RECETAS_HERR[sig], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
+    const ya = S.herr?.[tipo] || 0, sig = ya + 1, r = RECETAS_HERR[sig], b = botonPx('primary', null, !r, r ? 'Forjar' : 'Máx.');
     const falta = r ? Object.entries(r).map(([k, n]) => [k, n - cuantoHay(bag, k)]).filter(([, n]) => n > 0) : [];
-    if (!r) { b.textContent = 'Máx.'; b.disabled = true; }
-    else {
-      b.textContent = 'Forjar'; if (falta.length) b.classList.add('falta');
-      b.onclick = () => {
-        if (falta.length) { sonar('error'); toast('Te falta ' + falta.map(([k, n]) => `${n} de ${MAT_HERR[k]}`).join(' y ') + '.'); return; }
-        const pri = MAT_HERR[Object.keys(r)[0]]; sonar('click');
-        abrirColado({tpl: '', nombre: NOMBRE_HERR[tipo][sig], linea: TXT_HERR[tipo][sig], pieza: iconoHerr(tipo, sig), premios: ['Sale como siempre', `Sobró 1 de ${pri}`, `Sobraron 3 de ${pri}`], retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'herr', tipo, cal, nivel: sig})});
-      };
-    }
-    const pide = r ? Object.entries(r).map(([k, n]) => `${Math.min(n, cuantoHay(bag, k))}/${n} ${MAT_HERR[k]}`).join(' · ') : TXT_HERR[tipo][ya];
-    const fila = filaArma(null, NOMBRE_HERR[tipo][r ? sig : ya], pide, b, iconoHerr(tipo, r ? sig : ya)), tira = document.createElement('div'); tira.className = 'herr-tira';
+    if (falta.length) b.classList.add('falta');
+    if (r) b.onclick = () => {
+      if (falta.length) { sonar('error'); toast('Te falta ' + falta.map(([k, n]) => `${n} de ${MAT_HERR[k]}`).join(' y ') + '.'); return; }
+      const pri = MAT_HERR[Object.keys(r)[0]]; sonar('click');
+      abrirColado({tpl: '', nombre: NOMBRE_HERR[tipo][sig], linea: TXT_HERR[tipo][sig], pieza: iconoHerr(tipo, sig), premios: ['Sale como siempre', `Sobró 1 de ${pri}`, `Sobraron 3 de ${pri}`], retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'herr', tipo, cal, nivel: sig})});
+    };
+    const fila = filaArma(null, NOMBRE_HERR[tipo][r ? sig : ya], r ? pideDe(Object.entries(r).map(([k, n]) => [k, cuantoHay(bag, k), n])) : TXT_HERR[tipo][ya], b, iconoHerr(tipo, r ? sig : ya)), tira = nodo('div', 'herr-tira');
     for (let n = 0; n < NIVELES_HERR.length; n++) { const c = iconoHerr(tipo, n); c.classList.add(n <= ya ? 'ya' : n === sig ? 'sig' : 'no'); c.title = NOMBRE_HERR[tipo][n]; tira.append(c); }
-    fila.classList.add('fila-herr'); fila.children[1].append(tira);
+    fila.classList.add('fila-herr'); fila.dataset.q = Math.min(5, r ? sig : ya); fila.children[1].append(tira);
     if (S.tallerFx?.tpl === 'herr_' + tipo && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
     box.append(fila);
   }
   box.append(tituloFila(S.herTab === 'taller' ? 'Armas y otras cosas' : 'Tu equipo'));
 }
 function renderHerrero() {
-  const box = $('herLista'); if (!box) return; box.replaceChildren();
-  queueMicrotask(vestirHerrero);
-  $('herBolsa').textContent = `${S.coins ?? 0} monedas · ${S.cristales || 0} cristales`;
+  const box = $('herLista'); if (!box) return; box.replaceChildren(); pintaBolsas();
   for (const b of document.querySelectorAll('#herrero [data-tab]')) b.classList.toggle('sel', b.dataset.tab === S.herTab);
   if (S.herTab === 'armeria') {
     for (const {tpl, precio} of S.armeria?.armas || []) {
-      const t = TEMPLATES[tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = precio; b.disabled = (S.coins ?? 0) < precio;
-      b.onclick = () => { sonar('click'); send({t: 'comprarArma', tpl}); };
-      const st = Object.keys(t.st || {}).map((k) => STNOM[k]).join(', ');
-      box.append(filaArma(tpl, t.name, [FAMNOM[t.fam], ELNOM[t.el], st].filter(Boolean).join(' · '), b));
+      const t = TEMPLATES[tpl], st = Object.keys(t.st || {}).map((k) => STNOM[k]).join(', ');
+      box.append(filaArma(tpl, t.name, [FAMNOM[t.fam], ELNOM[t.el], st].filter(Boolean).join(' · '), botonPx('primary', () => { sonar('click'); send({t: 'comprarArma', tpl}); }, (S.coins ?? 0) < precio, plata(precio))));
     }
-    if (!S.armeria) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = '…'; box.append(p); }
+    if (!S.armeria) box.append(nodo('p', 'muted', '…'));
     return;
   }
+  const bag = S.bag || [], monedas = S.coins ?? 0;
+  filasHerr(box, bag);
   if (S.herTab === 'taller') {
-    const bag = S.bag || [], hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)]));
-    $('herBolsa').textContent = [`${S.coins ?? 0} monedas`, `${hay.madera} madera`, `${hay.hierba} hierba${hay.hierba === 1 ? '' : 's'}`, ...Object.keys(MINERALES).filter((m) => hay[m]).map((m) => `${hay[m]} ${MINERALES[m].nombre.toLowerCase()}`), ...Object.entries(MAT_CRI).filter(([m]) => hay[m]).map(([m, n]) => `${hay[m]} ${n}`)].join(' · ');
-    filasHerr(box, bag);
+    const hay = Object.fromEntries(MATERIALES.map(([k, tpl]) => [k, cuantoHay(bag, tpl)])), tplDe = Object.fromEntries(MATERIALES);
     for (const r of RECETAS) {
-      const t = TEMPLATES[r.tpl], b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn'; b.textContent = 'Hacer';
-      b.disabled = MATERIALES.some(([k]) => hay[k] < r[k]) || (S.coins ?? 0) < r.monedas;
-      b.onclick = () => {
+      const t = TEMPLATES[r.tpl], b = botonPx('primary', () => {
         if (!cabe(r.tpl)) { sonar('error'); toast('Tu mochila está llena: haz un espacio antes de forjar.'); return; }
         sonar('click');
         // las cosas con estadísticas salen del colado; la nota del colado las mejora (las pociones se hacen al tiro)
         if (!Object.keys(t.st || {}).length) { send({t: 'fabricar', tpl: r.tpl}); return; }
         abrirColado({tpl: r.tpl, nombre: t.name, linea: t.txt || '', pieza: iconoNativo(t.icon), retrato: charCanvas(HERRERO_LOOK), sonido: Audio.sfxOn, onFin: (cal) => send({t: 'fabricar', tpl: r.tpl, cal})});
-      };
-      const pide = [r.madera && `${r.madera} madera`, ...Object.keys(MINERALES).map((m) => r[m] && `${r[m]} ${MINERALES[m].nombre.toLowerCase()}`), ...Object.entries(MAT_CRI).map(([m, n]) => r[m] && `${r[m]} ${n}`), r.hierba && `${r.hierba} hierba${r.hierba > 1 ? 's' : ''}`, `${r.monedas} moneda${r.monedas > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-      const fila = filaArma(r.tpl, t.name, pide, b);
+      }, MATERIALES.some(([k]) => hay[k] < r[k]) || monedas < r.monedas, 'Hacer');
+      const fila = filaArma(r.tpl, t.name, pideDe([...MATERIALES.filter(([k]) => r[k]).map(([k]) => [tplDe[k], hay[k], r[k]]), ['moneda', monedas, r.monedas]]), b);
       if (S.tallerFx?.tpl === r.tpl && now0() - S.tallerFx.t0 < 900) fila.classList.add('golpe');
       box.append(fila);
     }
     return;
   }
-  filasHerr(box, S.bag || []);
-  const armas = (S.bag || []).filter((it) => TEMPLATES[it.tpl]?.slot === 'arma' && !TEMPLATES[it.tpl].unico).sort((a, b) => (b.lugar === 'equipo:arma') - (a.lugar === 'equipo:arma') || (b.fo || 0) - (a.fo || 0) || b.q - a.q);
+  const armas = bag.filter((it) => TEMPLATES[it.tpl]?.slot === 'arma' && !TEMPLATES[it.tpl].unico).sort((a, b) => (b.lugar === 'equipo:arma') - (a.lugar === 'equipo:arma') || (b.fo || 0) - (a.fo || 0) || b.q - a.q);
   for (const it of armas) {
-    const t = TEMPLATES[it.tpl], fo = it.fo || 0, c = costoForja(t.q, fo), b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
-    if (!c) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = `+${fo + 1}`; b.disabled = (S.coins ?? 0) < c.monedas || (S.cristales || 0) < c.cristales; }
-    b.onclick = () => { sonar('click'); send({t: 'forjar', uid: it.uid}); };
-    const costo = c ? `${c.monedas} monedas${c.cristales ? ` · ${c.cristales} cristal${c.cristales > 1 ? 'es' : ''}` : ''}` : `+${MAX_FORJA}`;
-    const fila = filaArma(it.tpl, t.name + (fo ? ` +${fo}` : ''), (it.lugar === 'equipo:arma' ? 'En la mano · ' : '') + costo, b);
+    const t = TEMPLATES[it.tpl], fo = it.fo || 0, c = costoForja(t.q, fo);
+    const b = botonPx('primary', () => { sonar('click'); send({t: 'forjar', uid: it.uid}); }, !c || monedas < c.monedas || (S.cristales || 0) < c.cristales, c ? `Forjar +${fo + 1}` : 'Máx.');
+    const fila = filaArma(it.tpl, t.name + (fo ? ` +${fo}` : ''), c ? pideDe([['moneda', monedas, c.monedas], ...(c.cristales ? [['cristal', S.cristales || 0, c.cristales]] : [])]) : `+${MAX_FORJA}`, b);
+    if (it.lugar === 'equipo:arma') fila.classList.add('yo');
     if (fo >= 10) fila.classList.add('f10'); else if (fo >= 5) fila.classList.add('f5');
     if (S.forjaFx?.uid === it.uid && now0() - S.forjaFx.t0 < 900) fila.classList.add('golpe');
     box.append(fila);
   }
   // armaduras de minerales: templar sube de tosca a templada y a maestra
-  const bagT = S.bag || [], arms = bagT.filter((it) => TEMPLATES[it.tpl]?.arm).sort((a, b) => b.lugar.startsWith('equipo:') - a.lugar.startsWith('equipo:') || (b.nv || 0) - (a.nv || 0));
+  const arms = bag.filter((it) => TEMPLATES[it.tpl]?.arm).sort((a, b) => b.lugar.startsWith('equipo:') - a.lugar.startsWith('equipo:') || (b.nv || 0) - (a.nv || 0));
   for (const it of arms) {
-    const t = TEMPLATES[it.tpl], nv = it.nv || 0, c = costoTemple(it), b = document.createElement('button'); b.type = 'button'; b.className = 'her-btn';
-    const mats = c ? Object.entries(c).filter(([k]) => k !== 'monedas') : [];
-    if (!c) { b.textContent = 'Máx.'; b.disabled = true; } else { b.textContent = 'Templar'; b.disabled = (S.coins ?? 0) < c.monedas || mats.some(([k, n]) => cuantoHay(bagT, k) < n); }
-    b.onclick = () => { sonar('click'); send({t: 'templar', uid: it.uid}); };
-    const costo = c ? [...mats.map(([k, n]) => `${n} ${MINERALES[k].nombre.toLowerCase()}`), `${c.monedas} monedas`].join(' · ') : 'Maestra';
-    const fila = filaArma(it.tpl, `${t.name} ${NIVELES[nv]}`, (it.lugar.startsWith('equipo:') ? 'Puesta · ' : '') + costo, b);
+    const t = TEMPLATES[it.tpl], nv = it.nv || 0, c = costoTemple(it), mats = c ? Object.entries(c).filter(([k]) => k !== 'monedas') : [];
+    const b = botonPx('primary', () => { sonar('click'); send({t: 'templar', uid: it.uid}); }, !c || monedas < c.monedas || mats.some(([k, n]) => cuantoHay(bag, k) < n), c ? 'Templar' : 'Máx.');
+    const fila = filaArma(it.tpl, `${t.name} ${NIVELES[nv]}`, c ? pideDe([...mats.map(([k, n]) => [k, cuantoHay(bag, k), n]), ['moneda', monedas, c.monedas]]) : 'Maestra', b);
+    if (it.lugar.startsWith('equipo:')) fila.classList.add('yo');
     if (nv >= 2) fila.classList.add('f10'); else if (nv >= 1) fila.classList.add('f5');
     if (S.forjaFx?.uid === it.uid && now0() - S.forjaFx.t0 < 900) fila.classList.add('golpe');
     box.append(fila);
   }
-  if (!armas.length && !arms.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No traes armas.'; box.append(p); }
+  if (!armas.length && !arms.length) box.append(nodo('p', 'muted', 'No traes armas.'));
 }
 for (const b of document.querySelectorAll('#herrero [data-tab]')) b.onclick = () => { S.herTab = b.dataset.tab; sonar('click'); renderHerrero(); };
 const sonidosAbajo = {}; // ya se pidieron los sonidos del calabozo
@@ -2556,11 +2504,18 @@ function drawFx(f, t) {
     }
   }
 }
+// Globo de vidrio sobre el mundo: noche translúcida, línea dorada y un piquito hacia quien habla (en `cola`).
+function vidrio(x, y, w, h, u, cola = null, tono = 'oscuro') {
+  x = Math.round(x); y = Math.round(y); const pw = Math.max(6, Math.round(w / u)), ph = Math.max(6, Math.round(h / u)); pinta(ctx, piezaBoton(pw, ph, tono), x, y, u);
+  if (cola === null) return;
+  const c = Math.max(4, Math.min(pw - 5, Math.round((cola - x) / u))), F = 'rgba(20,22,36,.8)', L = '#9c8660';
+  pinta(ctx, [[c - 2, ph - 2, 5, 1, F], [c - 3, ph - 2, 1, 1, L], [c + 3, ph - 2, 1, 1, L], [c - 2, ph - 1, 1, 1, L], [c - 1, ph - 1, 3, 1, F], [c + 2, ph - 1, 1, 1, L], [c - 1, ph, 1, 1, L], [c, ph, 1, 1, F], [c + 1, ph, 1, 1, L], [c, ph + 1, 1, 1, '#e6d3a3']], x, y, u);
+}
+function globo(x, y, w, h, u) { vidrio(x, y, w, h, u, x + w / 2); }
 function emoteBubble(name, x, bottom, age) {
   const [w, h] = iconSize(name), s = Math.max(2, Math.round(zoom * 0.9)), pop = age < 160 ? age / 160 : 1;
   const bw = (w + 4) * s * pop, bh = (h + 4) * s * pop, bx = x - bw / 2, by = bottom - bh - s * 3;
-  pixelBox(ctx, bx, by, bw, bh, s);
-  ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + bh - s), 3 * s, s * 2); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x), Math.round(by + bh - s), s, s);
+  vidrio(bx, by, bw, bh, s, x);
   if (pop === 1) drawIcon(ctx, name, bx + 2 * s, by + 2 * s + (name === 'baile' ? Math.round(Math.sin(age / 120)) * s : 0), s);
 }
 // Carteles sobre cada jugador: el nombre y, encima, corona, vida y gesto. Si dos carteles se tapan, el de atrás
@@ -2573,9 +2528,9 @@ const cercaDeNpc = (p) => {
   return false;
 };
 function drawTags(t, SX, SY) {
-  const nameSize = Math.max(11 * dpr, zoom * 6), o = Math.max(1, Math.round(zoom / 2.5));
+  const nameSize = letra(Math.max(11 * dpr, zoom * 6)), o = Math.max(1, Math.round(zoom / 2.5));
   const cs = Math.max(2, Math.round(zoom * 0.7)), es = Math.max(2, Math.round(zoom * 0.9));
-  ctx.font = `600 ${Math.round(nameSize)}px ${FONT}`;
+  ctx.font = `${nameSize}px ${FONT}`;
   const m = ctx.measureText('ÁÑgjy'), asc = m.actualBoundingBoxAscent + o, desc = m.actualBoundingBoxDescent + 2 * o;
   const tags = [];
   for (const p of scenePlayers().values()) {
@@ -2620,8 +2575,8 @@ function drawTags(t, SX, SY) {
   for (const g of tags) if (g.p.say && t < g.p.sayUntil && g.x > -10 && g.x < cv.width + 10 && g.top > 0 && g.top < cv.height + 10) speech(g.p, g.x, g.bottom, t);
 }
 function speech(p, x, bottom, t) {
-  const fs = Math.max(12 * dpr, zoom * 6.5), shown = Math.floor((t - p.sayAt) / 28);
-  ctx.font = `600 ${fs}px ${FONT}`;
+  const fs = 11 * Math.max(1, Math.ceil(Math.max(12 * dpr, zoom * 6.5) / 11)), shown = Math.floor((t - p.sayAt) / 28);
+  ctx.font = `${fs}px ${FONT}`;
   const maxW = Math.min(cv.width * 0.4, zoom * 110), words = p.say.split(' '), lines = []; let line = '';
   for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; }
   if (line) lines.push(line);
@@ -2632,9 +2587,8 @@ function speech(p, x, bottom, t) {
   // si choca con otro globo o con un cartel, sube por encima
   const by = subirHastaLibre({x: bx, y: bottom - h - zoom * 3, w, h}, placed, gap);
   placed.push({x: bx, y: by, w, h});
-  pixelBox(ctx, bx, by, w, h, s);
-  ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - 2 * s), Math.round(by + h - s), 4 * s, 2 * s); ctx.fillStyle = '#fff8e6'; ctx.fillRect(Math.round(x - s), Math.round(by + h - s), 2 * s, s); ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(x - s), Math.round(by + h + s), 2 * s, s);
-  ctx.fillStyle = '#2a1c28'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  vidrio(bx, by, w, h, s, x);
+  ctx.fillStyle = CR.txt; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   visible.forEach((l, i) => ctx.fillText(l, Math.round(bx + pad), Math.round(by + pad * 0.5 + (i + 1) * lh - fs * 0.15)));
 }
 
@@ -2648,45 +2602,38 @@ function menuItems() {
     {id: 'opciones', label: 'Opciones'},
   ];
 }
+// El título (art/ui/titulo.py) y las opciones van en una columna de noche a la izquierda; la Plaza se ve a la derecha.
+const TITULO = new Image(); TITULO.src = './plaza/titulo.png?v=1';
 function drawMenu(t) {
-  const W = cv.width, H = cv.height, u = Math.max(2, Math.round(Math.min(W / 220, H / 130)));
-  const grd = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.1, W / 2, H / 2, Math.max(W, H) * 0.75);
-  grd.addColorStop(0, 'rgba(20,14,24,.15)'); grd.addColorStop(1, 'rgba(20,14,24,.78)');
-  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
-  // pétalos
-  if (S.petals.length < 40) S.petals.push({x: Math.random() * W, y: -10, v: 0.4 + Math.random() * 0.8, ph: Math.random() * 6, c: Math.random() < 0.7 ? '#f28fb5' : '#fff3a0'});
-  for (const p of S.petals) { p.y += p.v * u * 0.5; p.x += Math.sin(t / 700 + p.ph) * u * 0.3; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), u, u); if (Math.sin(t / 300 + p.ph) > 0) ctx.fillRect(Math.round(p.x + u), Math.round(p.y), u, u); }
-  S.petals = S.petals.filter((p) => p.y < H + 10);
-  // título con letras que bailan
-  const title = 'LA PLAZA', ts = u * 22, ty = H * 0.3;
-  ctx.font = `700 ${ts}px ${FONT}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const widths = [...title].map((ch) => ctx.measureText(ch).width), total = widths.reduce((a, b) => a + b, 0);
-  let x = W / 2 - total / 2;
-  [...title].forEach((ch, i) => {
-    const dy = Math.round(Math.sin(t / 300 + i * 0.6) * u * 2);
-    ctx.fillStyle = '#2a1c28'; for (const [ax, ay] of [[-u, 0], [u, 0], [0, -u], [0, u], [u, u], [-u, u], [u * 2, u * 2], [0, u * 3], [u, u * 3]]) ctx.fillText(ch, Math.round(x + ax), Math.round(ty + dy + ay));
-    const g = ctx.createLinearGradient(0, ty + dy - ts * 0.75, 0, ty + dy); g.addColorStop(0, '#fff3a0'); g.addColorStop(0.55, '#f7c548'); g.addColorStop(1, '#e07b39');
-    ctx.fillStyle = g; ctx.fillText(ch, Math.round(x), Math.round(ty + dy));
-    x += widths[i];
-  });
-  pixelText(ctx, 'Chicken Love You · Mi Jornada', W / 2, ty + u * 9, u * 6, {fill: '#fff8e6', px: u / 2});
-  if (S.look) drawChar(ctx, S.look.c, 0, Math.floor(t / 125) % 8, W / 2 - total / 2 - u * 18, ty + u * 2, false, Math.round(u * 1.6));
-  if (S.sub === 'press') {
-    if (Math.floor(t / 600) % 2 === 0) pixelText(ctx, 'Toca para empezar', W / 2, H * 0.66, u * 8, {px: u / 2});
+  const W = cv.width, H = cv.height;
+  const u = Math.max(2, Math.round(Math.min(W / 440, H / 230))), f2 = 11 * Math.max(1, u - 1), z = Math.max(2, Math.round(Math.min(W * 0.36 / 145, H * 0.24 / 36)));
+  const g = ctx.createLinearGradient(0, 0, W * 0.72, 0);
+  for (const [k, a] of [[0, 0.9], [0.45, 0.72], [1, 0.12]]) g.addColorStop(k, `rgba(11,12,26,${a})`);
+  ctx.fillStyle = 'rgba(11,12,26,.22)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // motas de luz que suben despacio
+  if (S.petals.length < 26) S.petals.push({x: Math.random() * W, y: H * (0.3 + Math.random() * 0.8), v: 0.15 + Math.random() * 0.35, ph: Math.random() * 6, t0: t, dura: 4000 + Math.random() * 5000, c: Math.random() < 0.6 ? '#f0dfae' : '#9fe0ff'});
+  for (const p of S.petals) { const k = (t - p.t0) / p.dura; p.y -= p.v * u * 0.35; p.x += Math.sin(t / 1400 + p.ph) * u * 0.08; ctx.globalAlpha = Math.max(0, Math.min(1, k * 5, (1 - k) * 3)) * (0.5 + 0.4 * Math.sin(t / 260 + p.ph)); ctx.fillStyle = p.c; const l = p.ph > 4.6 ? u : Math.max(1, u >> 1); ctx.fillRect(Math.round(p.x), Math.round(p.y), l, l); }
+  ctx.globalAlpha = 1; S.petals = S.petals.filter((p) => t - p.t0 < p.dura);
+  const items = S.sub === 'press' ? [] : menuItems(), bw = 112, bh = 24, gap = 4, lista = (items.length ? items.length * (bh + gap) - gap : 22) * u;
+  const tw = 145 * z, th = 36 * z, bloque = th + 26 * u + lista, x0 = Math.round(Math.max(18 * dpr, W * 0.07)), y0 = Math.round(Math.max(8 * u, (H - bloque) * 0.46));
+  if (TITULO.complete && TITULO.width) { ctx.imageSmoothingEnabled = false; ctx.drawImage(TITULO, x0, y0, TITULO.width * z, TITULO.height * z); }
+  // la línea dorada con su rombo y, debajo, de quién es
+  const ly = y0 + th + 3 * u; pinta(ctx, separador(Math.round(tw / u), 'inicio'), x0, ly, u);
+  pixelText(ctx, 'Chicken Love You • Mi Jornada', x0 + 9 * u, ly + 17 * u, f2, {align: 'left', fill: CR.txt2, stroke: 'rgba(10,11,24,.7)', px: Math.max(1, Math.round(dpr / 2))});
+  const oy = ly + 24 * u;
+  if (!items.length) {
+    const a = 0.55 + 0.45 * Math.sin(t / 420); ctx.globalAlpha = a; pinta(ctx, rombo(2, 2, 2, CR.claro, CR.chispa), x0 + 2 * u, oy + 6 * u, u); ctx.globalAlpha = 1;
+    pixelText(ctx, 'Toca para empezar', x0 + 13 * u, oy + 12 * u, 11 * u, {align: 'left', fill: CR.chispa, stroke: '#12142a', px: u});
     S.menuButtons = [];
-  } else {
-    const items = menuItems(), bw = u * 62, bh = u * 12, gap = u * 4, y0 = H * 0.47;
-    S.menuButtons = items.map((it, i) => {
-      const sel = i === S.menuSel, bx = W / 2 - bw / 2, by = y0 + i * (bh + gap) + (sel ? -u : 0);
-      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(Math.round(bx + u), Math.round(by + u * 2), Math.round(bw), Math.round(bh));
-      pixelBox(ctx, bx, by, bw, bh, u, sel ? {fill: '#f7c548', shade: '#d98a2b'} : {fill: '#fff8e6', shade: '#d9bf8c'});
-      pixelText(ctx, it.label, W / 2, by + bh * 0.7, u * 6, {fill: '#2a1c28', stroke: null});
-      if (it.id === 'novedades' && hayNovedades()) { const pu = Math.sin(t / 260) > 0 ? u * 3 : u * 2.5; ctx.fillStyle = '#2a1c28'; ctx.fillRect(Math.round(bx + bw - u * 7 - u), Math.round(by + u * 2 - u), Math.round(pu + u * 2), Math.round(pu + u * 2)); ctx.fillStyle = '#e0464f'; ctx.fillRect(Math.round(bx + bw - u * 7), Math.round(by + u * 2), Math.round(pu), Math.round(pu)); }
-      if (sel) drawIcon(ctx, 'flecha', bx - u * 8 + Math.round(Math.sin(t / 150) * u), by + bh / 2 - u * 3.5, u);
-      return {id: it.id, x: bx / dpr, y: by / dpr, w: bw / dpr, h: bh / dpr};
-    });
-  }
-  pixelText(ctx, 'Arte: Pixel Plains por SnowHex', W / 2, H - u * 4, u * 4, {fill: '#d9bf8c', px: u / 3});
+  } else S.menuButtons = items.map((it, i) => {
+    const sel = i === S.menuSel, bx = x0, by = oy + i * (bh + gap) * u;
+    pinta(ctx, piezaBoton(bw, bh, sel ? 'claro' : 'oscuro'), bx, by, u);
+    pinta(ctx, sel ? rombo(2, 2, 2, '#8a6f42', '#5a4730') : romboLleno(1, 1, 1, CR.linea), bx + (sel ? 8 : 9) * u, by + (sel ? 10 : 11) * u, u);
+    pixelText(ctx, it.label, bx + 18 * u, by + 16 * u, 11 * u, {align: 'left', fill: sel ? CR.tinta : CR.txt, stroke: null});
+    if (it.id === 'novedades' && hayNovedades()) { const k = Math.sin(t / 260) > 0 ? 2 : 1; pinta(ctx, romboLleno(3, 3, k + 1, '#e0464f'), bx + (bw - 14) * u, by + 9 * u, u); }
+    return {id: it.id, x: bx / dpr, y: by / dpr, w: bw * u / dpr, h: bh * u / dpr};
+  });
+  pixelText(ctx, 'Arte: Pixel Plains por SnowHex', W - 10 * dpr, H - 9 * dpr, f2, {align: 'right', fill: 'rgba(214,206,190,.6)', stroke: null});
 }
 function menuAction(id) {
   sonar('abrir');
@@ -2732,7 +2679,7 @@ function abrirCalabozo(maz, grupo = null, practica = false) {
   };
   go();
 }
-function openMenu() { if (S.entered) send({t: 'pausa', on: 1}); S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
+function openMenu() { if (S.entered) { send({t: 'pausa', on: 1}); guardarAvisos(); } S.mode = 'menu'; S.sub = 'main'; S.menuSel = 0; document.body.classList.replace('en-juego', 'en-menu'); closePop(); Audio.setLevel(0.55); S.keys.clear(); S.joy = null; }
 function connect() { if (net) return; net = DEMO ? demoNet() : wsNet(); if (DEMO) netState('ok'); }
 function startFromPress() { Audio.unlock(); S.sub = 'main'; sonar('abrir'); if (S.logged) connect(); }
 
@@ -2808,29 +2755,35 @@ function drawGacha(t) {
   }
   ctx.restore();
 }
+// una casilla ya pintada, para no repetir sus puntos en cada cuadro
+const casillas = new Map();
+function casillaCv(n, q, viva, u) {
+  const k = [n, q, viva, u].join(); let c = casillas.get(k);
+  if (!c) { c = document.createElement('canvas'); c.width = c.height = n * u; pinta(c.getContext('2d'), casilla(n, n, q, viva), 0, 0, u); casillas.set(k, c); }
+  return c;
+}
 // Tiro de 10: las cartas salen una a una; la mejor brilla.
 function drawGachaDiez(g, t, e, u, W, H, cx) {
-  const n = g.lista.length, cols = 5, filas = Math.ceil(n / cols), best = g.lista.findIndex((x) => x.c === g.c && x.rarity === g.rarity);
-  const cs = Math.floor(Math.min(W * 0.9 / cols, H * 0.5 / filas)), sc = Math.max(1, Math.floor((cs - u * 6) / 24)), gap = Math.max(2, u);
+  const q = Math.max(2, letra(u * 6) / 11), cols = 5, filas = Math.ceil(g.lista.length / cols), best = g.lista.findIndex((x) => x.c === g.c && x.rarity === g.rarity);
+  const cs = Math.floor(Math.min(W * 0.9 / cols, H * 0.5 / filas) / q) * q, sc = Math.max(1, Math.floor((cs - u * 6) / 24)), gap = Math.max(2, u);
   const x0 = cx - (cols * cs + (cols - 1) * gap) / 2, y0 = H * 0.27;
   const nuevos = g.lista.filter((x) => !x.dup).length, vuelta = g.lista.reduce((a, x) => a + (x.refund || 0), 0);
   pixelText(ctx, g.rarity >= 2 ? '¡' + RARITY_NAMES[g.rarity] + '!' : RARITY_NAMES[g.rarity], cx, y0 - u * 9, u * 9, {fill: RCOL[g.rarity], px: u / 2});
   g.lista.forEach((x, i) => {
     const te = e - i * GACHA_PASO; if (te < 0) return;
     const k = Math.min(1, te / 160), x1 = x0 + (i % cols) * (cs + gap), y1 = y0 + Math.floor(i / cols) * (cs + gap), pop = (1 - k) * u * 4;
-    ctx.globalAlpha = 0.85 * k; ctx.fillStyle = '#1d2235'; ctx.fillRect(x1 - pop, y1 - pop, cs + pop * 2, cs + pop * 2);
-    ctx.fillStyle = RCOL[x.rarity]; ctx.globalAlpha = (x.rarity >= 2 ? 0.55 + 0.25 * Math.abs(Math.sin(t / 300 + i)) : 0.35) * k; ctx.fillRect(x1 + u, y1 + u, cs - u * 2, cs - u * 2); ctx.globalAlpha = 1;
-    if (i === best && x.rarity >= 2) { ctx.strokeStyle = RCOL[x.rarity]; ctx.lineWidth = u; ctx.strokeRect(x1 - u / 2, y1 - u / 2, cs + u, cs + u); }
+    ctx.globalAlpha = k; const n = Math.round(cs / q), viva = i === best && x.rarity >= 2, c = casillaCv(n, x.rarity + 2, viva, q); ctx.drawImage(c, Math.round(x1 - pop), Math.round(y1 - pop), cs + pop * 2, cs + pop * 2); ctx.globalAlpha = 1;
+    if (x.rarity >= 2) { ctx.globalAlpha = 0.1 + 0.12 * Math.abs(Math.sin(t / 300 + i)); ctx.fillStyle = RCOL[x.rarity]; ctx.fillRect(x1 + 2 * q, y1 + 2 * q, cs - 4 * q, cs - 4 * q); ctx.globalAlpha = 1; }
     if (k >= 1) drawChar(ctx, x.c, 0, x.rarity >= 2 ? Math.floor(t / 125) % 8 : 0, x1 + cs / 2, y1 + cs - u * 4, false, sc);
     if (te < 300 && x.rarity >= 2) for (let j = 0; j < 4; j++) drawFrame(ctx, 'chispa' + Math.min(15, Math.floor(te / 20)), x1 + cs / 2 - 12 * u + Math.cos(j * 1.57) * cs * 0.4, y1 + cs / 2 - 14 * u + Math.sin(j * 1.57) * cs * 0.4, false, u);
     if (k >= 1) pixelText(ctx, x.dup ? `+${x.refund}` : 'NUEVO', x1 + cs / 2, y1 + cs - u * 2, u * 5, {fill: x.dup ? '#d9bf8c' : '#f7c548', px: u / 2});
   });
-  if (e > n * GACHA_PASO) pixelText(ctx, `${nuevos} nuevo${nuevos === 1 ? '' : 's'}${vuelta ? ` · +${vuelta} monedas` : ''}`, cx, y0 + filas * (cs + gap) + u * 6, u * 7, {px: u / 2});
+  if (e > g.lista.length * GACHA_PASO) pixelText(ctx, `${nuevos} nuevo${nuevos === 1 ? '' : 's'}${vuelta ? ` · +${vuelta} monedas` : ''}`, cx, y0 + filas * (cs + gap) + u * 6, u * 7, {px: u / 2});
 }
 
 // ---------- movimiento e interacción ----------
 // Algo tapa el juego (mochila o una hoja abierta): no se camina ni se ataca debajo.
-const tapadoMover = () => document.body.classList.contains('inv-abierto') || !!document.querySelector('.sheet:not([hidden])');
+const tapadoMover = () => !!document.querySelector('.sheet:not([hidden])');
 const tapado = () => tapadoMover() || FR.abierto();
 const MOVER = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'];
 // Lo que tu mascota puede oler en las Tierras: cofres escondidos que no abriste hoy, secretos que no hallaste y
@@ -3410,15 +3363,24 @@ addEventListener('blur', () => { S.keys.clear(); S.carga = null; S.mantiene = fa
 const AVISOS_MAX = 4;
 const iconoDe = (tpl) => { const t = TEMPLATES[tpl]; return t ? (t.icon ? iconoObj(t.icon, 32) : frameCanvas(t.atlas || 'item_' + tpl, 2)) : null; };
 const monedaIcono = () => frameCanvas('item_moneda', 2);
+// Con una ventana o el menú abierto solo salen los avisos de lo que acabas de tocar; los demás esperan a que la cierres.
+const avisosEnEspera = [], conVentana = () => (S.mode === 'menu' && !!S.entered) || !!document.querySelector('.sheet:not([hidden])');
+let tocoVentana = -9e9;
+addEventListener('pointerdown', () => { if (conVentana()) tocoVentana = performance.now(); }, true);
+function soltarAvisos() { if (avisosEnEspera.length && !conVentana()) for (const a of avisosEnEspera.splice(0).slice(-AVISOS_MAX)) toast(...a); }
+function guardarAvisos() { // al abrir: lo que ya se leyó se va y lo recién salido espera
+  for (const el of $('toasts').children) { if (performance.now() - el._n < 1500 && !el.classList.contains('sale')) avisosEnEspera.push(el._a); el._n = -9e9; quitarAviso(el); }
+}
 function toast(text, gold = false, extra = '', o = {}) {
   const box = $('toasts'); if (!box) return null;
+  if (conVentana() && performance.now() - tocoVentana > 2500) { avisosEnEspera.push([text, gold, extra, o]); return null; }
   const vida = (el) => { clearTimeout(el._t); el._t = setTimeout(() => quitarAviso(el), Math.min(6500, 2600 + text.length * 40)); };
   for (const el of box.children) if (el.dataset.t === text && !el.classList.contains('sale')) {
     const n = (+el.dataset.n || 1) + 1; el.dataset.n = n; el.querySelector('i').textContent = '×' + n;
     el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso'); vida(el); return el;
   }
   const el = document.createElement('div'), sp = document.createElement('span'), n = document.createElement('i'), q = o.q ?? (gold ? 4 : -1);
-  el.className = 'aviso' + (gold ? ' gold' : '') + (extra ? ' ' + extra : ''); el.dataset.t = text; sp.textContent = text;
+  el.className = 'aviso' + (gold ? ' gold' : '') + (extra ? ' ' + extra : ''); el.dataset.t = text; sp.textContent = text; el._n = performance.now(); el._a = [text, gold, extra, o];
   if (o.rotulo) { el.dataset.r = o.rotulo; const r = document.createElement('small'); r.className = 'rotulo'; r.textContent = o.rotulo; el.append(r); }
   const ic = document.createElement('b'); ic.className = 'ic' + (o.icono ? ' q' + Math.max(0, q) : ' punto q' + Math.max(0, q)); if (o.icono) ic.append(o.icono);
   el.append(ic, sp, n); box.append(el); vida(el);
@@ -3440,7 +3402,7 @@ function renderHearts() {
   box.replaceChildren(...Array.from({length: maxOf(me)}, (_, i) => CORAZONES.complete && CORAZONES.naturalWidth ? corazonRojo(i < hp) : iconCanvas(i < hp ? 'corazon' : 'corazonVacio', 2)));
 }
 function renderHud() {
-  $('coins').textContent = S.coins;
+  $('coins').textContent = S.coins; pintaBolsas();
   if (G.A) { const g = $('coinIcon').getContext('2d'); g.clearRect(0, 0, 16, 16); drawFrame(g, 'item_moneda', 0, 0); }
   renderHearts();
   const box = $('inv'); box.replaceChildren();
@@ -3489,7 +3451,7 @@ function endAim() { S.aim = null; S.aimHold = null; $('aim').hidden = true; rend
 $('aimCancel').onclick = endAim;
 
 function openSheet(id, op = {}) {
-  closeSheets(); sonar('abrir'); S.keys.clear(); S.joy = null;
+  closeSheets(); guardarAvisos(); sonar('abrir'); S.keys.clear(); S.joy = null; pintaBolsas();
   if (id === 'coleccion') renderCollection();
   if (id === 'fuente') { CO.cerrar(); $('fuente').hidden = false; renderWish(); CO.pintarFrascos(); }
   if (id === 'cocina') { $('cocina').hidden = false; CO.pintar(); }
@@ -3515,52 +3477,12 @@ function openSheet(id, op = {}) {
 // ---------- tablón de novedades ----------
 const NOV_VISTO = 'pz-novedades';
 const conEnfasis = (el, txt) => txt.split('*').forEach((t, k) => { if (!t) return; const n = k % 2 ? document.createElement('b') : document.createTextNode(t); if (k % 2) n.textContent = t; el.append(n); });
-const ETQ = {nuevo: ['Nuevo', 'menta'], mejora: ['Mejora', 'cielo'], arreglo: ['Arreglo', 'durazno']};
-const pxIcono = (nombre, w = 7) => { const f = window.PX.ICONOS[nombre], c = document.createElement('canvas'); c.width = f[0].length; c.height = f.length; window.PX.icono(c.getContext('2d'), nombre, 0, 0); return c; };
-const boton = (tono, alz = 2) => () => { const C = window.PX.C, t = C[tono]; return {r: 5, relleno: t[1], rellenoL: t[0], labio: t[2], labioAlto: 1, borde: C.tinta, alzado: alz, corte: 0.5}; };
-function notasDe(n) {
-  const PX = window.PX, caja = document.createElement('div'), ul = document.createElement('ul');
-  caja.className = 'nov-caja'; ul.className = 'nov-notas'; caja.append(ul);
-  for (const [t, txt] of n.notas) {
-    const li = document.createElement('li'), e = document.createElement('span'), p = document.createElement('span');
-    e.className = 'etq'; e.textContent = ETQ[t][0]; conEnfasis(p, txt); li.append(e, p); ul.append(li);
-    PX.fondo(e, boton(ETQ[t][1], 1));
-  }
-  PX.fondo(caja, {r: 6, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0});
-  return caja;
-}
-let tablonListo = false;
-function renderNovedades() {
-  const PX = window.PX, C = PX.C, caja = $('novLista'); caja.textContent = '';
-  if (!tablonListo) {
-    tablonListo = true;
-    const t = document.querySelector('#novedades .tablon');
-    PX.fondo(t, {r: 9, relleno: C.crema, patron: C.crema2, borde: C.tinta, luz: C.luz, labio: C.labio, alzado: 3});
-    PX.fondo(t.querySelector('.cinta'), boton('cielo', 2));
-    const x = t.querySelector('.cerrarNov'), cv = x.querySelector('canvas'); PX.fondo(x, () => ({r: 7, relleno: C.durazno[1], rellenoL: C.durazno[0], labio: C.durazno[2], labioAlto: 1, borde: C.tinta, alzado: 2, corte: 0.5}));
-    const f = PX.ICONOS.cerrar; cv.width = f[0].length; cv.height = f.length; PX.icono(cv.getContext('2d'), 'cerrar', 0, 0);
-    PX.fondo(t.querySelector('.jugarNov'), boton('menta', 2));
-  }
-  const [hoy, ...antes] = NOTICIAS, d = document.createElement('div');
-  d.className = 'nov-destacada';
-  d.innerHTML = '<div class="linea"><span class="ver"></span><span class="fecha"></span></div><h3></h3><p></p>';
-  d.querySelector('.ver').textContent = 'v' + hoy.v; d.querySelector('.fecha').textContent = hoy.fecha;
-  d.querySelector('h3').textContent = hoy.titulo; d.querySelector('p').textContent = hoy.resumen;
-  const b = pxIcono('brillo'); b.className = 'brillo'; d.append(b);
-  caja.append(d, notasDe(hoy));
-  PX.fondo(d, {r: 7, relleno: '#ffd45e', labio: C.oro[2], borde: C.tinta, luz: '#fff1b8', alzado: 2});
-  PX.fondo(d.querySelector('.ver'), {r: 4, relleno: C.tinta, borde: C.tinta, alzado: 0});
-  if (antes.length) {
-    const a = document.createElement('div'); a.className = 'nov-antes';
-    for (const n of antes) {
-      const det = document.createElement('details'), sum = document.createElement('summary'), f = document.createElement('small'), p = document.createElement('p');
-      sum.append(pxIcono('puntero'), `v${n.v} · ${n.titulo}`); f.textContent = n.fecha; sum.append(f); p.textContent = n.resumen;
-      det.append(sum, p, notasDe(n)); a.append(det);
-      det.addEventListener('toggle', () => sonar(det.open ? 'abrir' : 'cerrar'));
-      PX.fondo(det, {r: 6, relleno: C.crema2, rellenoL: '#fffaea', labio: C.labio, labioAlto: 1, borde: C.tinta, alzado: 1, corte: 0.5});
-    }
-    caja.append(a);
-  }
+const ETQ = {nuevo: 'Nuevo', mejora: 'Mejora', arreglo: 'Arreglo'};
+function renderNovedades(i = 0) {
+  $('novLista').replaceChildren(...NOTICIAS.map((n, k) => { const b = nodo('button', 'nov-item' + (k === i ? ' sel' : ''), n.titulo, nodo('small', '', n.fecha)); b.type = 'button'; b.onclick = () => { const y = $('novLista').scrollTop; sonar('click'); renderNovedades(k); $('novLista').scrollTop = y; }; return b; }));
+  const n = NOTICIAS[i], ul = nodo('ul', 'nov-notas');
+  for (const [t, txt] of n.notas) { const p = nodo('span', '', nodo('i', '', ETQ[t] + '. ')); conEnfasis(p, txt); ul.append(nodo('li', t, p)); }
+  $('novTexto').replaceChildren(nodo('h3', '', n.titulo), nodo('p', 'muted', n.resumen), ul); $('novTexto').scrollTop = 0;
   try { localStorage.setItem(NOV_VISTO, ULTIMA); } catch {}
   novedadesAlEntrar();
 }
@@ -3573,47 +3495,50 @@ function closeSheets() { for (const s of document.querySelectorAll('.sheet')) s.
 for (const s of document.querySelectorAll('.sheet')) s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) { s.hidden = true; sonar('cerrar'); } });
 
 function renderCollection() {
-  const grid = $('colGrid'); grid.replaceChildren();
-  $('colCount').textContent = S.joined ? `${S.own.length}/${CHARACTER_COUNT}` : 'cargando…';
-  const order = Array.from({length: CHARACTER_COUNT}, (_, i) => i).sort((a, b) => RARITY[a] - RARITY[b] || a - b);
+  const grid = $('colGrid'), y = grid.scrollTop; grid.replaceChildren();
+  $('colCount').textContent = S.joined ? `${S.own.length} de ${CHARACTER_COUNT}` : '…';
+  const order = Array.from({length: CHARACTER_COUNT}, (_, i) => i).sort((a, b) => S.own.includes(b) - S.own.includes(a) || RARITY[b] - RARITY[a] || a - b);
   for (const c of order) {
-    const owned = S.own.includes(c), b = document.createElement('button');
-    b.type = 'button'; b.className = `r${RARITY[c]}` + (owned ? '' : ' locked') + (S.look?.c === c ? ' sel' : '');
-    b.append(charCanvas(c, {locked: !owned, size: 48}));
-    const s = document.createElement('span'); s.textContent = owned ? RARITY_NAMES[RARITY[c]] : '???'; b.append(s);
+    const owned = S.own.includes(c), b = nodo('button', (owned ? '' : 'locked') + (S.look?.c === c ? ' sel' : ''), charCanvas(c, {locked: !owned, size: 48}));
+    b.type = 'button'; b.dataset.q = RARITY[c] + 2;
     b.setAttribute('aria-label', owned ? `Personaje ${c + 1}, ${RARITY_NAMES[RARITY[c]]}` : 'Bloqueado');
     if (owned) b.onclick = () => { if (S.look?.c === c) return; send({t: 'look', c}); sonar('brillo'); S.look = {c}; if (!DEMO) try { localStorage.setItem('pz-look', String(c)); } catch {} renderCollection(); };
     grid.append(b);
   }
+  grid.scrollTop = y; $('colEst').style.setProperty('--n', S.look ? RARITY[S.look.c] + 1 : 0);
 }
+// tu personaje en la Colección y la fuente en su hoja: se mueven mientras la ventana está abierta
+function animaHojas(t) {
+  if (!$('coleccion').hidden && S.look) { const g = $('colCv').getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 60, 60); g.fillStyle = 'rgba(8,9,18,.5)'; g.fillRect(18, 51, 24, 3); g.fillRect(21, 50, 18, 5); drawChar(g, S.look.c, 0, Math.floor(t / 125) % 8, 30, 53, false, 2); }
+  if (!$('fuente').hidden) {
+    const g = $('fueCv').getContext('2d'), e = ESC.plaza, f = e?.spr?.fuente; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 124, 114); pinta(g, FILI_FUENTE, 10, 0, 1);
+    if (f) { const [x, y] = f.f[Math.floor(t / 110) % f.f.length]; g.drawImage(e.cosas, x, y, f.w, f.h, 7, 3, f.w, f.h); } else if (G.A) drawFrame(g, 'fuente' + (Math.floor(t / 120) % 8), 14, -14, false, 2);
+    for (let i = 0; i < 9; i++) { const k = (t / 2600 + i * 0.37) % 1, x = 14 + (i * 53) % 98, y = 96 - k * 92; g.fillStyle = i % 3 ? '#bff2ff' : '#ffe9a8'; g.globalAlpha = Math.min(1, (1 - k) * 2) * Math.min(1, k * 5); g.fillRect(Math.round(x + Math.sin(t / 500 + i) * 3), Math.round(y), 1, 1); if (i % 4 === 0) { g.fillRect(Math.round(x + Math.sin(t / 500 + i) * 3) - 1, Math.round(y), 3, 1); g.fillRect(Math.round(x + Math.sin(t / 500 + i) * 3), Math.round(y) - 1, 1, 3); } }
+    g.globalAlpha = 1;
+  }
+}
+const FILI_FUENTE = filigrana(52, 0.4);
 function renderWish() {
-  $('odds').replaceChildren(...RARITY_ODDS.map((o, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); li.style.background = RCOL[i]; a.textContent = RARITY_NAMES[i]; b.textContent = (o < 0.01 ? (o * 100).toFixed(1).replace('.', ',') : Math.round(o * 100)) + ' %'; li.append(a, b); return li; }).reverse());
-  const pl = S.pityL ?? PITY_LEG;
-  $('pity').textContent = `Épico o mejor en ${S.pity} deseo${S.pity === 1 ? '' : 's'} como máximo · legendario en ${pl}. Tienes ${S.coins} monedas.`;
-  const can = S.coins >= WISH_COST; $('wishBtn').disabled = !can; $('wishBtn').textContent = can ? `1 deseo (${WISH_COST})` : `Te faltan ${WISH_COST - S.coins}`;
-  const can10 = S.coins >= WISH10_COST; $('wish10Btn').disabled = !can10; $('wish10Btn').textContent = can10 ? `10 deseos (${WISH10_COST})` : `10 deseos: faltan ${WISH10_COST - S.coins}`;
-  const can2 = S.coins >= EV_COST && !S.ev; $('lluviaBtn').disabled = !can2; $('lluviaBtn').textContent = S.ev ? '¡Ya está lloviendo!' : can2 ? `Echar ${EV_COST} monedas…` : `Te faltan ${EV_COST - S.coins} monedas`;
+  $('odds').replaceChildren(...RARITY_ODDS.map((o, i) => { const li = nodo('li', '', estrellas(i + 1), nodo('b', '', (o < 0.01 ? (o * 100).toFixed(1).replace('.', ',') : Math.round(o * 100)) + ' %'), nodo('span', '', RARITY_NAMES[i])); li.dataset.q = i + 2; return li; }));
+  const pl = S.pityL ?? PITY_LEG; $('pity').textContent = `Épico seguro en ${S.pity} deseo${S.pity === 1 ? '' : 's'}, legendario en ${pl}.`;
+  const cada = (id, n, costo) => { $(id).disabled = S.coins < costo; $(id).replaceChildren(n === 1 ? '1 deseo' : `${n} deseos`, plata(costo)); };
+  cada('wishBtn', 1, WISH_COST); cada('wish10Btn', 10, WISH10_COST);
+  $('lluviaBtn').disabled = S.coins < EV_COST || !!S.ev; $('lluviaBtn').replaceChildren(...(S.ev ? ['¡Ya llueve!'] : ['Echar', plata(EV_COST)]));
 }
 $('lluviaBtn').onclick = () => { if (S.coins >= EV_COST && !S.ev) send({t: 'lluvia'}); };
 $('wishBtn').onclick = () => { if (S.coins >= WISH_COST) send({t: 'wish'}); };
 $('wish10Btn').onclick = () => { if (S.coins >= WISH10_COST) send({t: 'wish', n: 10}); };
 function renderOnline() {
-  const ul = $('onlineList'); ul.replaceChildren();
-  for (const r of S.roster) {
-    const li = document.createElement('li'), name = document.createElement('b');
-    name.textContent = r.name + (r.id === S.me ? ' (tú)' : ''); li.append(name);
-    if (r.rosas > 0 && G.A) { const ro = document.createElement('span'); ro.className = 'rosas'; ro.append(frameCanvas('item_rosa', 1), String(r.rosas)); li.append(ro); }
-    if (S.admin && r.id !== S.me) {
-      const k = document.createElement('button'); k.type = 'button'; k.className = 'px-btn'; k.textContent = 'Sacar 10 min';
-      k.onclick = () => { if (confirm(`¿Sacar a ${r.name} de la plaza por 10 minutos?`)) send({t: 'kick', id: r.id}); };
-      li.append(k);
-    }
-    ul.append(li);
-  }
+  $('onlineList').replaceChildren(...S.roster.map((r) => {
+    const li = nodo('li', '', nodo('b', '', r.name + (r.id === S.me ? ' (tú)' : '')));
+    if (r.rosas > 0 && G.A) li.append(nodo('span', 'rosas', dibujito('rosa'), String(r.rosas)));
+    if (S.admin && r.id !== S.me) li.append(botonPx('danger', () => { if (confirm(`¿Sacar a ${r.name} de la plaza por 10 minutos?`)) send({t: 'kick', id: r.id}); }, false, 'Sacar 10 min'));
+    return li;
+  }));
 }
 function renderOptions() {
-  $('optMusic').replaceChildren(iconCanvas(Audio.musicOn ? 'musica' : 'silencio', 2), document.createTextNode(Audio.musicOn ? ' Música: sí' : ' Música: no'));
-  $('optSfx').replaceChildren(iconCanvas(Audio.sfxOn ? 'sonido' : 'silencio', 2), document.createTextNode(Audio.sfxOn ? ' Sonidos: sí' : ' Sonidos: no'));
+  $('optMusic').replaceChildren(iconCanvas(Audio.musicOn ? 'musica' : 'silencio', 2), Audio.musicOn ? 'Música: sí' : 'Música: no');
+  $('optSfx').replaceChildren(iconCanvas(Audio.sfxOn ? 'sonido' : 'silencio', 2), Audio.sfxOn ? 'Sonidos: sí' : 'Sonidos: no');
 }
 $('optMusic').onclick = () => { Audio.toggleMusic(); renderOptions(); sonar('click'); };
 $('optSfx').onclick = () => { Audio.toggleSfx(); renderOptions(); sonar('click'); };
@@ -3663,16 +3588,16 @@ function frame(t) {
   const parado = t < S.stopUntil;
   { const k = Math.round(Math.max(0, Math.min(1, (t - (S.rodarUntil - 250)) / 1000)) * 20) / 20, b = $('rodarBtn'); if (b.dataset.k !== String(k)) { b.dataset.k = k; b.style.setProperty('--carga', k); b.classList.toggle('listo', k >= 1); } }
   FR.musica(Audio, S.map, S.mode === 'game' && $('herrero').hidden && !S.tz.musLuna, M_PLAZA); // la Fragua del Portón tiene su propia música
-  try { mantenerAtaque(); if (!parado) step(dt, t); updateCamera(dt, t); if (!S.cal) render(parado ? S.stopT : t); else callarArriba(); /* con el calabozo abierto (lienzo opaco encima) la plaza no se dibuja */ if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
+  try { mantenerAtaque(); animaHojas(t); soltarAvisos(); if (!parado) step(dt, t); updateCamera(dt, t); if (!S.cal) render(parado ? S.stopT : t); else callarArriba(); /* con el calabozo abierto (lienzo opaco encima) la plaza no se dibuja */ if (S.mode === 'game' && Math.floor(t / 1000) !== Math.floor((t - dt * 1000) / 1000)) renderHearts(); if (!$('energia').hidden) { const max = S.energia?.max || S.combat?.energia || 100; $('energiaBar').style.width = Math.round(energiaAhora(t) / max * 100) + '%'; } } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=41').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=43').then((m) => { invMod = m; m.initInv({S, send, toast, sonar, plata, abrir: () => openSheet('mochila'), enJuego: () => S.mode === 'game' && !S.cal && !S.adopcion && !S.gacha, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
-  FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
+  FR.init({S, send, Audio, sonar, toast, meP, plata, hoja: (id) => openSheet(id), mochila: () => invMod?.openInv('peces'), drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
   RM.init({S, send, sonar, toast, drawFrame, alCambiar: () => { INTER.tierras = interactables('tierras'); }});
   try { await loadArt(Object.keys(MAPS).filter((m) => !MAPS[m].mundo && (!(m in NUEVAS) || m === 'bosque'))); for (const m in NUEVAS) cargarEscena(m); } // el suelo viejo del bosque lo usa la antesala
   catch { toast('No cargó el arte. Revisa tu conexión.'); }

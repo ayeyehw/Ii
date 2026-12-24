@@ -24,7 +24,7 @@ const enTiempo = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Mat
 const REGAR = 1150, BROTA = 90;
 
 export function crearParcela(d) {
-  const {S, send, toast, sonar, trozos, floatText, addFx, meP, ahora, rehacer, dibujoDe, armaImg, pixelText, pixelBox, drawIcon} = d;
+  const {S, send, toast, sonar, trozos, floatText, addFx, meP, ahora, rehacer, dibujoDe, armaImg, pixelText, globo, drawIcon} = d;
   const anim = new Map(); let firma = '', avisado = null, pedido = 0, elegido = 0;
 
   function poner(m, t = ahora()) {
@@ -112,7 +112,7 @@ export function crearParcela(d) {
     CAJONES.forEach(([X, Y], n) => {
       const q = h.l.find((o) => o.i === hj * POR_HOJA + n); if (!q) return;
       const c = q.c, e = c && estado(c, t), cerca = Math.hypot(me.x - X, me.y - Y) < 52, b = Math.round(Math.abs(Math.sin(t / 260 + n)) * 2) * u, arr = e?.ya && c.gig ? 56 : 48;
-      if (c && !e.ya && c.riega) { const w = 11 * u, x = SX(X + 23) - w / 2, y = SY(Y - 39) - 6 * u - b; pixelBox(ctx, x, y, w, 13 * u, u); drawIcon(ctx, 'gota', x + 2 * u, y + 2 * u, u); }
+      if (c && !e.ya && c.riega) { const w = 11 * u, x = SX(X + 23) - w / 2, y = SY(Y - 39) - 6 * u - b; globo(x, y, w, 13 * u, u); drawIcon(ctx, 'gota', x + 2 * u, y + 2 * u, u); }
       if (cerca) pixelText(ctx, q.mio ? 'Tu parcela' : q.name, SX(X), SY(Y - arr), fs, {fill: q.mio ? '#ffe08a' : '#bfe3ff', px: Math.max(1, zoom / 2.5)});
     });
   }
@@ -129,8 +129,8 @@ export function crearParcela(d) {
     lista.replaceChildren();
     for (const k of IDS_CULTIVO) {
       const c = CULTIVOS[k], li = document.createElement('li'), v = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button');
-      li.className = 'arma-fila'; n.textContent = c.nom; s.textContent = `Listo en ${enTiempo(c.ms)}. Salen ${BASE} o más.`; if (k === 'zanahoria') s.textContent = s.textContent.replace('Listo', 'Lista'); v.append(n, s);
-      b.type = 'button'; b.className = 'px-btn primary'; b.textContent = `${c.precio} ${c.precio === 1 ? 'moneda' : 'monedas'}`; b.disabled = (S.coins || 0) < c.precio;
+      li.className = 'arma-fila'; n.textContent = c.nom; s.textContent = `${enTiempo(c.ms)} · salen ${BASE} o más`; v.append(n, s);
+      b.type = 'button'; b.className = 'px-btn primary'; b.append(d.plata(c.precio)); b.disabled = (S.coins || 0) < c.precio;
       b.onclick = () => { d.cerrarHoja(); send({t: 'huerto', k: 'siembra', i: elegido, c: k}); };
       li.append(dibujoDe(k), v, b); lista.append(li);
     }

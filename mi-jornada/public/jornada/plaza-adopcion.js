@@ -208,7 +208,7 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
     const lobo = bichos.find((b) => b.id === 'lobo');
     if (elegida !== 'lobo') for (let i = 0; i < 3; i++) {
       const p = (t * .5 + i / 3) % 1; ctx.fillStyle = `rgba(210,220,255,${Math.sin(p * Math.PI) * .9})`;
-      ctx.font = `${6 + p * 4 | 0}px Pixelify, monospace`; ctx.fillText('z', lobo.x + 7 + p * 9, lobo.y - 22 - p * 14);
+      ctx.font = `${6 + p * 4 | 0}px Adoquin, monospace`; ctx.fillText('z', lobo.x + 7 + p * 9, lobo.y - 22 - p * 14);
     }
     for (let i = corazones.length; i--;) {
       const c = corazones[i]; c.y -= 14 * dt; c.v -= dt * .8; if (c.v <= 0) { corazones.splice(i, 1); continue; }

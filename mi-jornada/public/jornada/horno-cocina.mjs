@@ -6,7 +6,7 @@ const NADA = ['«Eso no era comida. Toma.»', '«Lo probé. No.»', '«Tengo la 
 const HOLA = ['«Pon algo adentro. Yo no me voy a mover.»', '«Llevo aquí desde antes que el Huerto.»', '«Todo se puede hornear. No todo se debería.»'];
 
 export function crearCocina(d) {
-  const {S, $, T, color, send, toast, sonar, trozos, floatText, addFx, meP, ahora, dibujoDe, abrirHoja} = d;
+  const {S, $, T, send, toast, sonar, trozos, floatText, addFx, meP, ahora, dibujoDe, abrirHoja} = d;
   let olla = [], dice = '', espera = 0, frasco = null, vaho = 0;
   const el = (k, cls, txt) => { const e = document.createElement(k); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const boton = (cls, fn, off, ...hijos) => { const b = el('button', 'px-btn ' + cls); b.type = 'button'; b.disabled = !!off; b.onclick = fn; b.append(...hijos); return b; };
@@ -26,10 +26,10 @@ export function crearCocina(d) {
     $('coVacio').hidden = ing.length > 0;
     const falta = PLATOS.filter((r) => !sabe(r.tpl)); $('coFalta').hidden = !falta.length; $('coFalta').replaceChildren(...falta.map((r) => sombra(r.tpl)));
     $('coLista').replaceChildren(...PLATOS.filter((r) => sabe(r.tpl)).map((r) => {
-      const li = el('li', 'arma-fila'), v = el('div');
-      const l = Object.entries(r.pide).flatMap(([k, n]) => Array(n).fill(k)), b = el('b', '', T[r.tpl].name), ti = el('span', 'co-tira'); b.style.color = color(T[r.tpl].q);
+      const li = el('li', 'arma-fila'), v = el('div'); li.dataset.q = T[r.tpl].q ?? 1;
+      const l = Object.entries(r.pide).flatMap(([k, n]) => Array(n).fill(k)), b = el('b', '', T[r.tpl].name), ti = el('span', 'pide');
       for (const [k, n] of Object.entries(r.pide)) { const o = el('span', hay(k) < n ? 'falta' : ''); o.title = T[k].name; o.append(dibujoDe(k), `${Math.min(hay(k), 99)}/${n}`); ti.append(o); }
-      v.append(b, el('small', '', r.hace), ti); li.append(dibujoDe(r.tpl), v, boton('primary', () => { sonar('click'); olla = l; pintar(); $('cocina').querySelector('.sheet-box').scrollTop = 0; }, Object.entries(r.pide).some(([k, n]) => hay(k) < n), 'Poner')); return li;
+      v.append(b, el('small', '', r.hace), ti); li.append(dibujoDe(r.tpl), v, boton('primary', () => { sonar('click'); olla = l; pintar(); $('cocina').querySelector('.cuerpo').scrollTop = 0; }, Object.entries(r.pide).some(([k, n]) => hay(k) < n), 'Poner')); return li;
     }));
   }
   // lo que pasa en la boca del horno, para todos los que estén mirando
