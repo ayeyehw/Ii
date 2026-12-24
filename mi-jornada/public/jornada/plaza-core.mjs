@@ -818,6 +818,7 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null, {peso 
   dmg = PEL.r1(dmg); if (!gota) o.inv = now + 100; o.hp = Math.max(0, PEL.r1(o.hp - dmg));
   if (esSombra && push) { for (let i = 0; i < 4; i++) { const nx = o.x + push[0] / 4, ny = o.y + push[1] / 4; if (!pisaBestia(o, nx, ny)) break; o.x = nx; o.y = ny; } if (!avisando || quiebra) o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.vuelve) { o.vuelve = 0; o.sigue = p.id; o.persigue = now; o.terco = now + 3500; out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: p.id}}); } // pegarle mientras se retira la hace volver a pelear
+  if (esSombra && o.persigue) o.persigue = now; // mientras le pegas no se aburre: antes, una pelea larga la mandaba a su casa a curarse
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(quiebra && !contra ? {qb: 1} : {}), ...(o.aturde > now ? {at: o.aturde - now} : {}), ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
   if (p.owner && !gota) out.push(...progreso(room, p, 'golpes', 1, now));
