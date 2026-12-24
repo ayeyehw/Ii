@@ -568,7 +568,7 @@ export function iniciarCalabozo(dep) {
   const kMon = () => (MAZMORRAS[maz]?.monedas ?? 1) * (CAMINOS[camino]?.monedas ?? 1) * plato.monedas(), rachaDur = () => (rel.reloj ? 7000 : 3500); // cripta: fondo pintado por sala y adornos que estorban (sarcófagos, braseros)
   const rotasDe = new Map(); let trampas = {rotas: new Set(), pisa: new Map(), tiro: new Map()};
   const rotosLejos = new Map(); // en grupo: golpes a jarrones de salas donde no estás (sala:índice → golpes)
-  const limpias = new Set(), visitadas = new Set(), jarrosDe = new Map(), abiertas = new Set(), golpesMuro = new Map();
+  const limpias = new Set(), visitadas = new Set(), jarrosDe = new Map(), itemsDe = new Map(), abiertas = new Set(), golpesMuro = new Map();
   const OPUESTA = {n: 's', s: 'n', e: 'o', o: 'e'};
   const salaAct = () => mapa?.salas[salaId];
   const enCocina = () => COCINA && maz !== 'catedral' && !!A.coc?.sala && salaAct()?.tipo !== 'jefe';
@@ -581,11 +581,11 @@ export function iniciarCalabozo(dep) {
   const salidas = () => { const ps = puertasDe(mapa, salaAct()); for (const [d, id] of Object.entries(ps)) if ((mapa.salas[id].tipo === 'secreta' || salaAct().tipo === 'secreta') && !abierta(id)) delete ps[d]; return ps; };
   const secretaJunto = () => { const ps = puertasDe(mapa, salaAct()); return Object.entries(ps).filter(([, id]) => mapa.salas[id].tipo === 'secreta' && !abierta(id)); };
   function entrarSala(id, por) {
-    if (salaId >= 0) jarrosDe.set(salaId, jarrones);
+    if (salaId >= 0) { jarrosDe.set(salaId, jarrones); itemsDe.set(salaId, items.filter((it) => !it.tomado)); } // lo que dejaste en el suelo te espera
     salaId = id; visitadas.add(id); const sa = salaAct(); ponerGeo(sa); camSnap = true;
     guardarHacha(); man.limpiar(); for (const g of amigos.values()) g.hacha = g.man = null; // la puerta no se la queda
     olaT = 0; if (!rotasDe.has(id)) rotasDe.set(id, new Set()); trampas = {rotas: rotasDe.get(id), pisa: new Map(), tiro: new Map((sa.troneras || []).map((x, i) => [x, Infinity])), carril: new Map()}; bolasT = []; sobreTele = 0;
-    PILARES = sa.pilares; caidas = []; caeSin.clear(); caeT0 = 0; rocasT.clear(); yo.seguro = null; hielos = []; lluviaT = clock + 1800; ene = []; balas = []; diferidos = []; restos = []; manchas = []; quedan = []; agarre = null; marcas = []; ondas = []; items = []; spawnCola = []; jefe = null;
+    PILARES = sa.pilares; caidas = []; caeSin.clear(); caeT0 = 0; rocasT.clear(); yo.seguro = null; hielos = []; lluviaT = clock + 1800; ene = []; balas = []; diferidos = []; restos = []; manchas = []; quedan = []; agarre = null; marcas = []; ondas = []; items = itemsDe.get(id) || []; spawnCola = []; jefe = null;
     jarrones = jarrosDe.get(id) || sa.jarrones.filter(([x, y]) => maz !== 'infierno' || !CHARCOS.some((c) => x > c.x && x < c.x + 58 && y > c.y && y < c.y + 57)).map(([x, y, t], i) => { const tipo = t || (maz === 'cripta' && !COCINA ? 'jarron' : tipoProp(x, y, id)), g = rotosLejos.get(id + ':' + i) || 0; return {x, y, i, tipo, hp: Math.max(0, (tipo === 'caja' ? 2 : 1) - g), brillo: Math.random() * 5000}; });
     if (sa.hecha === 'bodega') bodega = jarrones;
     if (!limpias.has(id)) { if (sa.hecha === 'podrido') recuerdo.tablas = rotasDe.get(id); if (sa.hecha === 'puentes') recuerdo.a = 0; if (sa.hecha === 'duermen') recuerdo.w = 0; if (sa.hecha === 'ritual') recuerdo.z = 0; }
@@ -699,7 +699,7 @@ export function iniciarCalabozo(dep) {
     if (camino) { const K = CAMINOS[camino]; aplicarCamino(mapa, camino, semillaPiso(seed, p)); ESC.hp *= K.hp || 1; ESC.dano += K.dano || 0; }
     if (COCINA && maz !== 'catedral') for (const sa of mapa.salas) if (sa.monstruos) sa.monstruos = sa.monstruos.map((k) => A_COCINA[k] || 'z');
     salaId = -1; portal = null; cofre = null; jefeFin = false; pedestal = null; puestos = []; fogataPrendida = false; abatidos.clear();
-    for (const c of [limpias, visitadas, abiertas, jarrosDe, rotasDe, golpesMuro, rotosLejos, llaves]) c.clear();
+    for (const c of [limpias, visitadas, abiertas, jarrosDe, itemsDe, rotasDe, golpesMuro, rotosLejos, llaves]) c.clear();
     ofertaPiso = ofertaCofre(seed, p); fase = 'abriendo'; faseT = clock;
     decir(camino ? CAMINOS[camino].nom : `Etapa ${E.etapa + 1} - Piso ${E.n}`, 1800);
   }
