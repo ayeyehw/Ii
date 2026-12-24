@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MANIOBRA, CARGADA, CARGADOR, RITMO, ARCO_JUSTO, tiroJusto, tocaRecarga, nivelCarga, enGuardia, enfoque, cadena, rebote, nudo, enFrente} from '../lib/calabozo-maniobras.mjs';
 import {FAM} from '../lib/plaza-armas.mjs';
-import {poseManiobra, GLIFOS} from '../public/jornada/calabozo-maniobra.mjs';
+import {poseManiobra} from '../public/jornada/calabozo-maniobra.mjs';
+import {SIGNOS, LADO_SIGNO} from '../public/jornada/calabozo-signos.mjs';
 test('cada familia tiene su maniobra y su dibujo en el botón (el hacha trae la suya)', () => {
-  for (const f of Object.keys(FAM)) if (f !== 'hacha') { assert.ok(MANIOBRA[f], f); assert.equal(GLIFOS[f].length, 9, f); assert.ok(GLIFOS[f].every((l) => l.length === 9), f); }
+  for (const f of Object.keys(FAM)) if (f !== 'hacha') { assert.ok(MANIOBRA[f], f); assert.ok(SIGNOS[f], f); }
+  for (const [k, q] of Object.entries(SIGNOS)) { const l = q.split('/'); assert.equal(l.length, LADO_SIGNO, k); assert.ok(l.every((r) => r.length === LADO_SIGNO), k); }
   assert.equal(new Set(Object.values(MANIOBRA).map((m) => m.nombre)).size, Object.keys(MANIOBRA).length);
 });
 test('espada y fusil: solo cuenta dentro de su ventana', () => {

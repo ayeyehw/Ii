@@ -1,5 +1,6 @@
 // El patio de práctica por dentro: la sala, los muñecos, el gong, el estante de armas y la prueba de 20 segundos.
 // El combate es el del calabozo (calabozo.js); aquí va solo lo que cambia. Las reglas están en plaza-patio.mjs.
+import {pinta, barra, fila, relleno} from './plaza-cristal.mjs';
 import {PATIO, FAMS_PATIO, PATIO_MS, BLANCOS, MEDALLAS, medallaDe, esFamPatio} from './plaza-patio.mjs';
 import {momento} from './plaza/nueva/escena.js?v=4';
 
@@ -15,7 +16,7 @@ const alguno = (l) => l[Math.floor(Math.random() * l.length)];
 const HOLA = ['Volviste. Yo sigo aquí, por la estaca.', 'Hoy me cambiaron la paja. Se nota poco.', 'El pollo dice que no te tiene miedo. Yo no dije nada.', 'Pasa. Total, me van a coser igual.'];
 
 export function crearPatio(d) {
-  const {ctx, cv, S, G, TEMPLATES, pixelText, pixelBox, send, j} = d;
+  const {ctx, cv, S, G, TEMPLATES, pixelText, Z, send, j} = d;
   const im = {}, carga = (k, u) => { const i = new Image(); i.onload = () => { im[k] = i; }; i.src = u; };
   carga('fondo', './plaza/nueva/patio.png?v=1'); carga('cosas', './plaza/nueva/cosas.png?v=4');
   let jp = null, jc = null; fetch('./plaza/nueva/patio.json?v=1').then((r) => r.json()).then((q) => { jp = q.spr; }).catch(() => {}); fetch('./plaza/nueva/cosas.json?v=4').then((r) => r.json()).then((q) => { jc = q.spr; }).catch(() => {});
@@ -113,14 +114,14 @@ export function crearPatio(d) {
     if (M.luces > 0.02) { ctx.globalCompositeOperation = 'lighter'; for (const [x, y, r, a] of [...ANTORCHAS.map(([x, y], i) => [x, y - 30, 118 + Math.sin(t / 90 + i * 2) * 5, 0.27]), [TAB.x, 40, 100, 0.12]]) { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, `rgba(255,190,110,${a * M.luces})`); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); } }
     ctx.restore();
   }
-  function placa(cx, y, w, h, u) { const p = Math.max(2, Math.round(u * 0.5)); pixelBox(ctx, Math.round(cx - w / 2), Math.round(y), Math.round(w), Math.round(h), p, {fill: '#3a2030', line: '#c28c66', shade: '#28152e'}); return p; }
+  function placa(cx, y, w, h, u) { Z.marco(cx - w / 2, y, Math.ceil(w / Z.U), Math.ceil(h / Z.U)); return Math.max(2, Math.round(u * 0.5)); }
   function hud(u) {
     const t = j.clock(), cx = cv.width / 2, T = (s, x, y, z, fill = '#fff6e4', align = 'center', stroke = '#1a1030') => pixelText(ctx, s, x, y, z, {fill, stroke, px: Math.max(1, z / 12), align}), y0 = u * 3;
     if (prueba?.st === 'cuenta') { const e = t - prueba.t0, n = Math.max(1, Math.ceil((CUENTA - e) / 700)), k = (e % 700) / 700; T(String(n), cx, cv.height * 0.42, u * (26 - 8 * Math.min(1, k * 4)), '#f6c448'); return; }
     if (prueba) {
       const e = t - prueba.t0, q = Math.max(0, 1 - e / PATIO_MS), w = Math.min(cv.width * 0.52, u * 74), p = placa(cx, y0, w, u * 17, u), pop = t - (prueba.pop ?? -1e9) < 110 ? 1.14 : 1, apura = q < 0.25, s = Math.ceil(q * PATIO_MS / 1000);
       T(num(prueba.total).split(',')[0], cx, y0 + u * 9.6, u * 8.4 * pop, prueba.total > mio() && mio() ? '#fff3a0' : '#fff6e4'); T(`${s} s`, cx + w / 2 - p * 4, y0 + u * 9, u * 4.4, apura ? '#ff8a7a' : '#d9c08a', 'right'); if (mio()) T(String(mio()), cx - w / 2 + p * 4, y0 + u * 9, u * 4.4, '#d9c08a', 'left');
-      const bw = w - p * 8, by = Math.round(y0 + u * 12.2), bh = Math.max(p, Math.round(u * 1.8)); ctx.fillStyle = '#1a1030'; ctx.fillRect(Math.round(cx - bw / 2), by, Math.round(bw), bh); ctx.fillStyle = apura ? '#e8706e' : '#f6c448'; ctx.fillRect(Math.round(cx - bw / 2), by, Math.round(bw * q), bh); return;
+      const bw = Math.floor(w / Z.U) - 26; pinta(ctx, barra(bw, 5, q, apura ? ['#ff9a8c', '#c8434c'] : undefined), Math.round(cx - bw / 2 * Z.U), Math.round(y0 + u * 11.8), Z.U); return;
     }
     if (fin) { const e = t - fin.t0; if (e > 5200) { fin = null; return; }
       const a = Math.min(1, e / 700), n = Math.round(fin.d * (1 - (1 - a) ** 3)), sale = e > 4800 ? (e - 4800) / 400 : 0, l = [fin.med ? `Medalla de ${MEDALLAS[fin.med - 1].toLowerCase()}` : null, fin.mejor && fin.d ? (fin.puesto === 1 ? 'Tu nombre va primero en la madera' : fin.antes ? `Récord tuyo: antes ${fin.antes}` : 'Tu primera marca') : `Tu récord: ${fin.antes}`, fin.coins ? `+${fin.coins} monedas` : null].filter(Boolean), h = u * (18 + l.length * 5.2), w = Math.min(cv.width * 0.8, u * 82), y = y0 + u * 2 - sale * (h + u * 8);
@@ -130,13 +131,12 @@ export function crearPatio(d) {
     if (golpes.length) { const s = golpes.reduce((q, [, n]) => q + n, 0) / Math.max(1, Math.min(VENTANA, t - golpes[0][0]) / 1000), w = u * 44; placa(cx, y0, w, u * 9, u); T(`${num(s)} por segundo`, cx, y0 + u * 6, u * 3.9); }
   }
   function grilla(u, el, ent) { // el estante: cada familia con su arma, tus medallas y tu marca
-    ctx.fillStyle = `rgba(18,9,24,${0.6 * ent})`; ctx.fillRect(0, 0, cv.width, cv.height);
-    const n = el.cartas.length, parado = cv.height > cv.width, cols = el.cols = parado ? 3 : 6, filas = Math.ceil(n / cols), gap = u * 2.2, T = (s, x, y, z, fill = '#fff6e4', align = 'center') => pixelText(ctx, s, x, y, z, {fill, stroke: '#1a1030', px: Math.max(1, z / 12), align});
+        const n = el.cartas.length, parado = cv.height > cv.width, cols = el.cols = parado ? 3 : 6, filas = Math.ceil(n / cols), gap = u * 2.2, T = (s, x, y, z, fill = '#fff6e4', align = 'center') => pixelText(ctx, s, x, y, z, {fill, stroke: '#1a1030', px: Math.max(1, z / 12), align});
     const cw = Math.min((cv.width * 0.92 - gap * (cols - 1)) / cols, u * 25), ch = Math.min(cw * 1.02, (cv.height * 0.66 - gap * (filas - 1)) / filas), y0 = cv.height * (parado ? 0.17 : 0.18) + (1 - ent) * u * 8, p = Math.max(2, Math.round(u * 0.4));
     T(el.titulo, cv.width / 2, y0 - u * 5, u * 5.4, '#f6c448'); el.cajas = [];
     el.cartas.forEach((c, i) => {
       const f = Math.floor(i / cols), enF = Math.min(cols, n - f * cols), x = Math.round(cv.width / 2 - (enF * cw + (enF - 1) * gap) / 2 + (i % cols) * (cw + gap)), y = Math.round(y0 + f * (ch + gap)), sel = i === el.sel, d2 = mio(c.fam), md = medallaDe(c.fam, d2);
-      el.cajas.push({x, y, w: cw, h: ch}); pixelBox(ctx, x, y, Math.round(cw), Math.round(ch), p, {fill: sel ? '#5a3448' : '#341c36', line: sel ? '#f6c448' : '#774a4a', shade: '#1e0f28'});
+      el.cajas.push({x, y, w: cw, h: ch}); Z.poner(Z.pieza('estante' + sel, Math.round(cw / Z.U), Math.round(ch / Z.U), (a, b) => [...relleno(a, b, 1, 'rgba(17,19,35,.96)'), ...fila(a, b, sel ? 'viva' : 'normal')]), x, y);
       const fr = G.objMap?.[TEMPLATES[PATIO[c.fam].arma]?.icon]; if (fr && G.obj) { const z = Math.max(1, Math.floor(ch * 0.5 / Math.max(fr[2], fr[3]))); ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(x + cw / 2 - fr[2] * z / 2), Math.round(y + ch * 0.36 - fr[3] * z / 2 - (sel ? Math.round(Math.abs(Math.sin(performance.now() / 260)) * p) : 0)), fr[2] * z, fr[3] * z); }
       const z = Math.max(1, Math.round(ch / 52)); for (let q = 0; q < 3; q++) medalla(x + p * 3 + z * 3.5 + q * z * 8, y + ch - p * 3 - z * 3.5, z, q < md ? q + 1 : 0); if (d2) T(String(d2), x + cw - p * 3, y + ch - p * 3, Math.min(u * 3.8, ch * 0.2), '#f2e6d0', 'right');
     });

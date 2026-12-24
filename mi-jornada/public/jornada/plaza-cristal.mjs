@@ -35,11 +35,11 @@ export function relleno(w, h, n, c) {
 const esquinas = (w, h, f) => [[f, f], [w - 1 - f, f], [f, h - 1 - f], [w - 1 - f, h - 1 - f]];
 
 /** Ventana: filo de vidrio por fuera, línea dorada con un rombo en cada punta y una segunda línea tenue por dentro. */
-export function ventana(w, h, {fondo = null} = {}) {
+export function ventana(w, h, {fondo = null, tono = CR.linea} = {}) {
   const o = fondo ? relleno(w, h, 2, fondo) : [];
   o.push([2, 0, w - 4, 1, 'rgba(120,132,190,.55)'], [2, h - 1, w - 4, 1, 'rgba(6,7,14,.8)'], [0, 2, 1, h - 4, 'rgba(84,94,146,.42)'], [w - 1, 2, 1, h - 4, 'rgba(84,94,146,.42)']);
   for (const [x, y] of [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]]) o.push([x, y, 1, 1, y < h / 2 ? 'rgba(120,132,190,.55)' : 'rgba(20,22,40,.8)']);
-  o.push(...linea(w, h, 3, 8, CR.linea), ...linea(w, h, 5, 9, 'rgba(180,154,108,.26)'));
+  o.push(...linea(w, h, 3, 8, tono), ...linea(w, h, 5, 9, 'rgba(180,154,108,.26)'));
   for (const [x, y] of esquinas(w, h, 4)) {
     o.push(...rombo(x, y, 2, CR.claro, CR.chispa));
     const sx = x < w / 2 ? 1 : -1, sy = y < h / 2 ? 1 : -1;
@@ -77,7 +77,7 @@ export function boton(w, h, tono = 'oscuro') {
 }
 /** Luz del fondo de una baldosa: cuatro franjas de color que se mezclan con un punteado. */
 export function luzQ(w, h, q) {
-  const [a, b, c, d] = TONO[q], o = [], n = h, cortes = [[0, a], [0.36, b], [0.74, c]];
+  const [a, b, c, d] = Array.isArray(q) ? q : TONO[q], o = [], n = h, cortes = [[0, a], [0.36, b], [0.74, c]];
   const col = (j) => { let k = a; for (const [p, v] of cortes) if (j / n >= p) k = v; return k; };
   for (let j = 0; j < h; j++) o.push([0, j, w, 1, col(j)]);
   for (const [p, v] of cortes.slice(1)) { const y = Math.ceil(p * n); for (let i = 0; i < w; i += 2) { o.push([i, y - 1, 1, 1, v]); if (y - 3 >= 0 && i % 4 === 0) o.push([i + 1, y - 2, 1, 1, v]); } }
@@ -128,6 +128,11 @@ export function filigrana(r, a = 0.1) {
   return o;
 }
 
+/** Corre una pieza de lugar. */
+export const mover = (piezas, dx, dy) => piezas.map(([x, y, w, h, c]) => [x + dx, y + dy, w, h, c]);
+/** Los cuatro tonos de una baldosa a partir de un color suelto. */
+export const tonoDe = (col) => { const n = parseInt(col.slice(1), 16), m = (k) => `rgb(${[16, 8, 0].map((d, i) => Math.round(((n >> d) & 255) * k + [13, 15, 27][i] * (1 - k)))})`; return [m(0.16), m(0.3), m(0.5), col]; };
+
 /** Dibuja una pieza en un lienzo: esquina en (x, y) píxeles y `u` píxeles por punto. */
 export function pinta(ctx, piezas, x, y, u) { for (const [a, b, w, h, c] of piezas) if (w > 0 && h > 0) { ctx.fillStyle = c; ctx.fillRect(x + a * u, y + b * u, w * u, h * u); } }
 
@@ -154,7 +159,7 @@ export function pincel(ctx = null, u = 2) {
       g.fillText(s, Math.round(al === 'center' ? x - w / 2 : al === 'right' ? x - w : x), Math.round(y));
     },
     ancho(s, tam = 'n') { P.letra(tam); return Math.ceil(P.g.measureText(s).width / P.U); },
-    partir(s, max, tam = 'n') { const out = []; let l = ''; for (const w of s.split(' ')) { const c = l ? l + ' ' + w : w; if (P.ancho(c, tam) > max && l) { out.push(l); l = w; } else l = c; } if (l) out.push(l); return out; },
+    partir(s, max, tam = 'n') { const out = []; let l = ''; for (const w of s.split(/ (?!%)/)) { const c = l ? l + ' ' + w : w; if (P.ancho(c, tam) > max && l) { out.push(l); l = w; } else l = c; } if (l) out.push(l); return out; },
     cartel(s, cx, y, tono = 'oscuro') { const w = P.ancho(s) + 22; P.placa(tono, cx - w * P.U / 2, y, w, 21); P.texto(s, cx, y + 14 * P.U, {al: 'center', col: tono === 'vivo' ? CR.claro : tono === 'rojo' ? '#ffd2cd' : CR.txt}); },
     boton(s, x, y, tono = 'oscuro') { const w = P.ancho(s) + 20; P.placa(tono, x, y, w, 24); P.texto(s, x + w * P.U / 2, y + 16 * P.U, {al: 'center', col: tono === 'claro' ? CR.tinta : CR.txt}); return w; },
     redondo(cx, cy, r, col) { const {g, U} = P; g.fillStyle = col; for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r - j * j + r * 0.6)); g.fillRect(Math.round(cx) - w * U, Math.round(cy) + j * U, (2 * w + 1) * U, U); } },

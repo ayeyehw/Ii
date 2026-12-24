@@ -1,7 +1,8 @@
 // Presentación del jefe: franjas de cine, la sala se oscurece en tramado alrededor del jefe, el nombre cae
 // letra por letra, una línea con rombos se desenvaina desde el centro y abajo aparece su apodo.
 // Todo se dibuja sobre la grilla de píxeles del juego (P = tamaño de un píxel del mundo en pantalla).
-// Después, la barra de vida del jefe se llena de golpe con su marco pixel.
+// Después, la barra de vida del jefe se llena de golpe con el mismo marco de cristal del resto de la pantalla.
+import {CR, relleno, rombo as romboHueco, romboLleno, letra} from './plaza-cristal.mjs';
 
 export const INTRO = {barras: 300, oscuro: 420, nombre: 620, letra: 50, apodo: 220, tecla: 22, sale: 3300, fin: 3650};
 
@@ -67,9 +68,9 @@ export function capaIntro(ctx, o) {
     ctx.fillStyle = '#231c30'; ctx.fillRect(0, bh - P, W, P); ctx.fillRect(0, H - bb, W, P);
   }
   // 3. el nombre cae letra por letra
-  const size = snap(Math.min(H * 0.085, W / Math.max(8, nombre.length) * 1.3), P), font = (s) => `600 ${Math.round(s)}px ${o.font}`;
+  const size = letra(Math.min(H * 0.085, W / Math.max(8, nombre.length) * 1.3)), font = (s) => `600 ${Math.round(s)}px ${o.font}`;
   ctx.font = font(size); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const ancho = ctx.measureText(nombre).width, x0 = Math.round(W / 2 - ancho / 2), s2 = snap(H * 0.038, P), base = snap(H * 0.76 + (H * 0.24 - (size + P * 5 + s2)) / 2 + size * 0.85, P); // el bloque del título centrado en la franja
+  const ancho = ctx.measureText(nombre).width, x0 = Math.round(W / 2 - ancho / 2), s2 = letra(H * 0.038), base = snap(H * 0.76 + (H * 0.24 - (size + P * 5 + s2)) / 2 + size * 0.85, P); // el bloque del título centrado en la franja
   const fuera = t > INTRO.sale ? pasos((t - INTRO.sale) / 300, 3) : 0;
   if (fuera < 1) {
     ctx.globalAlpha = 1 - fuera;
@@ -79,7 +80,7 @@ export function capaIntro(ctx, o) {
       const a = t - (INTRO.nombre + i * INTRO.letra), k = pasos(a / 110, 3), s = 1 + (1 - k) * 0.9;
       const xi = x0 + ctx.measureText(nombre.slice(0, i)).width, wi = ctx.measureText(ch).width;
       const yy = base - snap((1 - k) * P * 7, P) + snap(fuera * P * 4, P);
-      ctx.font = font(size * s); const dx = Math.round(xi + wi / 2 - ctx.measureText(ch).width / 2);
+      ctx.font = font(letra(size * s)); const dx = Math.round(xi + wi / 2 - ctx.measureText(ch).width / 2);
       const o2 = Math.max(1, Math.round(P * 0.75));
       ctx.fillStyle = C.sombra; // sombra dura y borde grueso
       ctx.fillText(ch, dx + P, yy + P * 1.5);
@@ -117,39 +118,27 @@ export function capaIntro(ctx, o) {
   ctx.restore();
 }
 
-// Barra de vida del jefe: marco pixel con puntas, raya de la fase 2 a la mitad, vida que se va quedando atrás en claro.
-// o: {x, y, w, P, frac, fantasma, f2, aparece (0..1 marco), llena (0..1 relleno), nombre, maz, font}
-export function barraJefe(ctx, o) {
-  const {P, maz} = o, C = TINTA[maz] || TINTA.fortaleza;
-  const w = snap(o.w * pasos(o.aparece, 6), P), x = snap(o.x + (o.w - w) / 2, P), y = snap(o.y, P), h = P * 5;
-  if (w <= 0) return;
-  ctx.save(); ctx.imageSmoothingEnabled = false;
-  // marco: contorno oscuro con puntas de flecha a los lados
-  ctx.fillStyle = '#10141a';
-  ctx.fillRect(x - P, y - P, w + 2 * P, h + 2 * P);
-  for (let i = 1; i <= 2; i++) { ctx.fillRect(x - P - i * P, y - P + i * P, P, h + 2 * P - 2 * i * P); ctx.fillRect(x + w + i * P, y - P + i * P, P, h + 2 * P - 2 * i * P); }
-  ctx.fillStyle = C.acento; ctx.fillRect(x - 3 * P, y + h / 2 - P / 2, P, P); ctx.fillRect(x + w + 2 * P, y + h / 2 - P / 2, P, P);
-  ctx.fillStyle = '#2a1730'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = '#1c0f22'; ctx.fillRect(x, y, w, P);
+// Barra de vida del jefe: vidrio con línea dorada y un rombo en cada punta, otro rombo a la mitad (la fase 2) y la vida
+// que se pierde quedando atrás en claro.
+// o: {Z (pincel), cx, y (píxeles), w (puntos), frac, fantasma (0..1), f2, aparece (0..1), llena (0..1), nombre, maz}
+const ALTO = 13;
+export function barraJefe(o) {
+  const {Z} = o, {g, U} = Z, C = TINTA[o.maz] || TINTA.fortaleza, w = 2 * Math.round(o.w * pasos(o.aparece, 6) / 2) + 1, x = Math.round(o.cx - w * U / 2), y = Math.round(o.y);
+  if (w < 24) return;
+  g.save(); g.imageSmoothingEnabled = false;
+  Z.poner(Z.pieza('jefe', w, ALTO, (a, h) => [...relleno(a - 8, h - 4, 2, 'rgba(8,9,18,.88)').map(([p, q, r, t, c]) => [p + 4, q + 2, r, t, c]), [9, 2, a - 18, 1, CR.linea], [9, h - 3, a - 18, 1, CR.linea], [9, 4, a - 18, 1, 'rgba(0,0,0,.4)']]), x, y);
   if (o.aparece >= 1) {
-    const vis = Math.min(o.frac, o.llena), fw = snap(w * Math.max(0, vis), P), gw = snap(w * Math.max(0, Math.min(o.llena, o.fantasma)), P);
-    if (gw > fw) { ctx.fillStyle = '#fff1d6'; ctx.fillRect(x + fw, y, gw - fw, h); }
-    if (fw > 0) {
-      ctx.fillStyle = o.f2 ? '#ff4a3a' : '#e0384e'; ctx.fillRect(x, y, fw, h);
-      ctx.fillStyle = o.f2 ? '#ffb08a' : '#ff8a8a'; ctx.fillRect(x, y, fw, P);
-      ctx.fillStyle = '#9c1f3a'; ctx.fillRect(x, y + h - P, fw, P);
-      if (o.llena < 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + fw - P * 2, y, P * 2, h); }
+    const L = w - 18, vis = Math.round(L * Math.max(0, Math.min(o.frac, o.llena))), fan = Math.round(L * Math.max(0, Math.min(o.fantasma, o.llena))), x0 = x + 9 * U, y0 = y + 4 * U, [a, b, c] = o.f2 ? ['#ffc38e', '#f2603c', '#a8302c'] : ['#ffa596', '#de4759', '#94243f'];
+    if (fan > vis) { g.fillStyle = CR.chispa; g.fillRect(x0 + vis * U, y0, (fan - vis) * U, 5 * U); }
+    if (vis > 0) {
+      g.fillStyle = b; g.fillRect(x0, y0, vis * U, 5 * U); g.fillStyle = a; g.fillRect(x0, y0, vis * U, U); g.fillStyle = c; g.fillRect(x0, y0 + 4 * U, vis * U, U);
+      if (o.llena < 1) { g.fillStyle = '#ffffff'; g.fillRect(x0 + Math.max(0, vis - 2) * U, y0, 2 * U, 5 * U); }
     }
-    // raya de la fase 2
-    const mx = snap(x + w / 2, P); ctx.fillStyle = '#10141a'; ctx.fillRect(mx, y - 2 * P, P, h + 4 * P);
-    ctx.fillStyle = C.acento; ctx.fillRect(mx, y - 2 * P, P, P); ctx.fillRect(mx, y + h + P, P, P);
   }
-  // nombre chico encima, a la izquierda, con el color del jefe
-  if (o.nombre && o.aparece >= 1) {
-    const s = snap(P * 7, P); ctx.font = `600 ${s}px ${o.font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    const ny = y - 3 * P;
-    ctx.fillStyle = '#10141a'; for (const [ex, ey] of [[-P / 2, 0], [P / 2, 0], [0, -P / 2], [0, P]]) ctx.fillText(o.nombre, x + ex, ny + ey);
-    ctx.fillStyle = C.tinta; ctx.fillText(o.nombre, x, ny);
+  Z.poner(Z.pieza('jefep', w, ALTO, (a, h) => { const m = (h - 1) / 2; return [...romboLleno(6, m, 5, CR.noche), ...romboHueco(6, m, 5, CR.oro), ...romboLleno(6, m, 2, CR.claro), ...romboLleno(a - 7, m, 5, CR.noche), ...romboHueco(a - 7, m, 5, CR.oro), ...romboLleno(a - 7, m, 2, CR.claro)]; }), x, y);
+  if (o.aparece >= 1) {
+    Z.poner(Z.pieza('jefem' + !!o.f2, 7, 7, () => [...romboLleno(3, 3, 3, CR.noche), ...romboHueco(3, 3, 2, o.f2 ? CR.linea2 : CR.oro, o.f2 ? null : CR.chispa)]), x + ((w - 1) / 2 - 3) * U, y - U);
+    if (o.nombre) { const n = (dx, dy, col) => Z.texto(o.nombre, o.cx + dx * U, y - (5 - dy) * U, {al: 'center', col}); for (const [ex, ey] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) n(ex, ey, C.sombra); n(0, 0, C.tinta); }
   }
-  ctx.restore();
+  g.restore();
 }

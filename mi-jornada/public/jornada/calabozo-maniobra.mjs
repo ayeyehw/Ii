@@ -61,21 +61,6 @@ const BARRIL = ['...kkkkkk...', '..kppoonnk..', '.kpoooonnmk.', '.khiiiihhhk.', 
 const hoja = (filas) => { let c = null; return () => { if (!c) { c = document.createElement('canvas'); c.width = filas[0].length; c.height = filas.length; const g = c.getContext('2d'); filas.forEach((f, y) => [...f].forEach((q, x) => { if (PAL[q]) { g.fillStyle = PAL[q]; g.fillRect(x, y, 1, 1); } })); } return c; }; };
 const losaIm = hoja(LOSA), barrilIm = hoja(BARRIL);
 
-// Dibujitos del botón, 9 x 9. o: borde, y: claro, m: detalle.
-export const GLIFOS = {
-  espada: ['......ooo', '.....oyyo', '.o..oyyo.', 'omooyyo..', '.omoyo...', '.oomoo...', 'omoomo...', 'oo..oo...', '.........'],
-  lanza: ['...ooo...', '..oyyyo..', '.oyo.oyo.', 'oyo...oyo', 'oo.o.ooyo', '..omo.oyo', '..omooyyy', '..omo.oyo', '..ooo..o.'],
-  martillo: ['.ooooooo.', '.oyyyyyo.', '.oyyymyo.', '.oyymyyo.', '.oyyymyo.', '.oyyyyyo.', 'ooyyyyyoo', 'ommmmmmmo', 'ooooooooo'],
-  arco: ['.......oo', '......oyo', 'oo...oyo.', 'oyo.oyo..', '.oyooo...', '..oyo.m..', '.oyo.m.m.', 'oyo.m..m.', 'oo...mm..'],
-  tirador: ['......ooo', '.....oyyo', '.....oyyo', 'm..m..ooo', '.m.mm..m.', '..m..m.m.', '..m...m..', '.......m.', '.........'],
-  baston: ['...o.o...', '.o.....o.', '...ooo...', 'o.oyyyo.o', '..oymyo..', 'o.oyyyo.o', '...ooo...', '.o.....o.', '...o.o...'],
-  pistola: ['...ooo...', '..oyyyo..', '.oyymyyo.', '.oymmyyo.', '.oyymyyo.', '.oyymyyo.', '.oymmmyo.', '..oyyyo..', '...ooo...'],
-  escopeta: ['.......o.', 'o.....oyo', '.o...oyyo', '..o.oyyyo', 'mmmoyyyyo', '..o.oyyyo', '.o...oyyo', 'o.....oyo', '.......o.'],
-  fusil: ['...ooo...', '..oyyyo..', '.oy.m.yo.', 'oy..m..yo', 'oymmommyo', 'oy..m..yo', '.oy.m.yo.', '..oyyyo..', '...ooo...'],
-  trabuco: ['...oo..m.', '..oyyomm.', '.oyyyyo..', 'ommmmmmo.', 'oyyyyyyo.', 'oyyyyyyo.', 'ommmmmmo.', '.oyyyyo..', '..oooo...'],
-  'puño': ['...oooo..', '..oyoyoo.', '.oyyoyyoo', 'ooyyyyyyo', 'oyoyyyyyo', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '..ommmo..'],
-};
-
 export function crearManiobras(J) {
   let act = null, cosas = [], anclas = new Map(), listaT = -1e9, total = 1, pide = -1e9, tiene = null;
   const pon = (k, a, mas = {}) => { act = {k, a, t: J.clock(), ...mas}; const y = J.yo(); y.a = a; y.flip = Math.cos(a) < 0; return act; };

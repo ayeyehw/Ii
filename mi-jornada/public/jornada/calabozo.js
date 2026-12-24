@@ -1,6 +1,7 @@
 // Calabozo: zona de batalla bajo el castillo. 5 oleadas y el guardián de piedra.
 // La partida corre entera en el navegador; el servidor abre la partida (t:'calabozo') y la paga una vez (t:'calabozoFin').
 // Arte: Dungeon Gathering y zombis de SnowHex; la gárgola y el guardián se pintan en código con la misma paleta.
+import * as cr from './plaza-cristal.mjs'; // las piezas de la interfaz, las mismas de la Plaza
 import {CAL_MONEDA_PISO, CAL_MONEDA_JEFE, MAZMORRAS} from './plaza-calabozo.mjs?v=c22';
 import {RANGO_Q} from './plaza-botin.mjs?v=c13';
 import {pixelCalabozo, fogonazo, propsCalabozo} from './calabozo-pixel.js?v=3';
@@ -24,7 +25,7 @@ import * as SK from './plaza-sk.js?v=4'; // las armas de fuego: en la mano, bala
 import {NUEVOS, CLASICOS, pensar, devuelve, dibujarNuevo, dibujarQueda, dibujarPrisa, PRISA, cubierto} from './calabozo-enemigos.mjs?v=2';
 import {JEFES, CUADROS, pensar as pensarJefe, tiron, dibujarJefe as dibujarPropio, caraDe, barajar, focos, memoriaRey, aturdirRey, SITIOS_BARRIL, REY, dejarHueso, dibujarTumba, dibujarPalma, TORRE, celdasDe, lugar, salidaDe, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-jefes.mjs?v=4'; // el Rey Huesardo, el Cabo Torreón y el Chef Tizón
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
-import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=3';
+import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=4';
 import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujarGolpe} from './calabozo-golpe.mjs?v=6';
 import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS} from './calabozo-combate.mjs?v=2';
 import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha, presaHacha, saltarHacha} from './calabozo-hacha.mjs?v=2'; // el hacha que se lanza y vuelve
@@ -32,11 +33,12 @@ import {BENDICIONES, COMBOS, FAMILIAS, familiasDe, combosDe, pactosDe, ofrecerBe
 import {MONTURAS} from './plaza-monturas.mjs';
 import * as MASC from './plaza-mascotas.js?v=11';
 import {MASCOTA, nuevaMascota, seguir as seguirMasc} from './plaza-mascotas.mjs?v=6';
-import {crearManiobras, poseManiobra, poseArma, GLIFOS} from './calabozo-maniobra.mjs?v=1'; // lo que hace cada familia con el botón de la especial
+import {SIGNOS, LADO_SIGNO} from './calabozo-signos.mjs'; // los dibujos de los botones
+import {crearManiobras, poseManiobra, poseArma} from './calabozo-maniobra.mjs?v=2'; // lo que hace cada familia con el botón de la especial
 import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=1';
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
-import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs'; // el patio de práctica
+import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs?v=2'; // el patio de práctica
 import {crearTienda, BAZAR, cajaBazar} from './calabozo-tienda.mjs?v=1'; // el bazar de Panchito
 import {PUESTA_DE, puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=2'; // las bendiciones se te ven encima
 // Catedral: arte propio (art/catedral). Un fondo por tipo de sala, lo suelto, y Kiki en una hoja de 72×64 con los pies en (36, 50)
@@ -209,7 +211,7 @@ for (const n of Object.keys(SFX)) { const m = n.match(/^(.*\D)\d$/); if (m) (VAR
 export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; for (const [n, url] of Object.entries(SFX)) if (Audio.files['cal:' + n] === undefined) { Audio.files['cal:' + n] = 0; Audio.loadFile('cal:' + n, url); } return true; };
 
 export function iniciarCalabozo(dep) {
-  const {S, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
+  const {S, Audio, G, drawChar, pixelText, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
   const dibujarVestido = crearVestidor({G, drawChar}), brazo = crearBrazo({G});
   // en grupo: puesto propio, anfitrión (calcula los monstruos), miembros y con cuántos se bajó (sube la vida de los monstruos)
   const GR = dep.grupo ? {yo: dep.grupo.yo, host: dep.grupo.g.host, m: dep.grupo.g.m, n0: Math.max(1, dep.grupo.g.n0 || 1)} : null;
@@ -230,8 +232,8 @@ export function iniciarCalabozo(dep) {
   Object.assign(cv.style, {position: 'fixed', inset: '0', width: '100vw', height: '100vh', zIndex: 900, touchAction: 'none', background: '#120f1c'});
   document.body.append(cv);
   const ctx = cv.getContext('2d');
-  let dpr = 1, sc = 2, ox = 0, oy = 0;
-  function medir() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; sc = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / W0), Math.ceil(cv.height / H0)); camSnap = true; } // el zoom no cambia con la medida de la pieza
+  let dpr = 1, sc = 2, ox = 0, oy = 0; const Z = cr.pincel(ctx), CZ = cr.CR; // Z pinta ventanas, placas y textos; Z.U son los píxeles que mide un punto
+  function medir() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; Z.usar(ctx, Math.max(2, Math.round(15 * dpr / 11))); sc = Math.max(1, Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / W0), Math.ceil(cv.height / H0)); camSnap = true; } // el zoom no cambia con la medida de la pieza
   // cámara como la de la plaza: zoom entero que llena la pantalla y sigue al personaje con suavidad
   let camX = 0, camY = 0, camSnap = true, camT = 0;
   const vista = {x0: 0, y0: 0, x1: 1e4, y1: 1e4}; // lo que se ve del mundo en este cuadro: lo de afuera no se pinta (las piezas largas son varias pantallas)
@@ -267,11 +269,6 @@ export function iniciarCalabozo(dep) {
     d.data.set(o); g.putImageData(d, 0, 0); return c;
   }
   const ui = (n, x, y, k) => { const r = UI[n]; ctx.drawImage(A.ui, r[0], r[1], r[2], r[3], Math.round(x), Math.round(y), r[2] * k, r[3] * k); };
-  function caja9(n, x, y, w, h, k, b = 5) { // estira la caja sin deformar las esquinas
-    const [sx, sy, sw, sh] = UI[n], d = b * k; x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
-    const cs = [[0, b, 0, d], [b, sw - 2 * b, d, w - 2 * d], [sw - b, b, w - d, d]], fs = [[0, b, 0, d], [b, sh - 2 * b, d, h - 2 * d], [sh - b, b, h - d, d]];
-    for (const [cx0, cw, dx, dw] of cs) for (const [cy0, ch, dy, dh] of fs) ctx.drawImage(A.ui, sx + cx0, sy + cy0, cw, ch, x + dx, y + dy, dw, dh);
-  }
   function ponerCursor(img) {
     const k = 3, [sx, sy, sw, sh] = UI.cursor, c = document.createElement('canvas'); c.width = sw * k; c.height = sh * k;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
@@ -674,14 +671,12 @@ export function iniciarCalabozo(dep) {
   // lo que dice: su cara en un cuadro y el texto letra por letra, donde no tapa ni la jaula ni los botones
   function dibujarHabla() {
     const h = habla; if (!h) return; const t = clock - h.t0; if (t > h.dur) { habla = null; return; }
-    const fs = Math.max(12, Math.round(Math.min(cv.height * 0.042, cv.width * 0.038))), px = Math.max(2, Math.round(fs / 7)), cara = Math.max(2, Math.round(fs * 3.1 / 24)) * 24; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.font = `600 ${fs}px ${FONT}`;
-    const parado = cv.height > cv.width, tope = Math.min(cv.width * (parado ? 0.92 : 0.5), fs * 34) - cara - fs * 2.4, l = ['']; for (const w of h.txt.split(' ')) { const j = l.at(-1) ? l.at(-1) + ' ' + w : w; if (ctx.measureText(j).width > tope) l.push(w); else l[l.length - 1] = j; }
-    const an = Math.max(...l.map((x) => ctx.measureText(x).width), ctx.measureText(h.v.nombre).width), bw = Math.round(an + cara + fs * 2.4), bh = Math.round(Math.max(cara + fs * 0.6, fs * (2.3 + l.length * 1.3)));
-    const e = Math.floor(clamp(Math.min(t, h.dur - t) / 200, 0, 1) * 4) / 4, x = Math.round((cv.width - bw) / 2), y = Math.round(parado ? cv.height * 0.15 - (1 - e) * (bh + cv.height * 0.15) : cv.height * 0.96 - bh + (1 - e) * (bh + cv.height * 0.04)); // acostado va abajo, entre la palanca y los botones
-    pixelBox(ctx, x, y, bw, bh, px, {fill: '#1b1428', line: '#d9c08a', shade: '#120d20'});
-    let n = Math.floor(Math.max(0, t - 220) / 32); const todo = h.txt.length; ctx.save(); ctx.beginPath(); ctx.rect(x + fs * 0.5, y + px * 2, cara, bh - px * 4); ctx.clip(); if (h.v.cara) h.v.cara(x + fs * 0.5 + cara / 2, y + bh / 2 + cara / 2, cara); else drawChar(ctx, h.v.look, 0, n < todo ? Math.floor(t / 90) % 8 : 0, x + fs * 0.5 + cara / 2, y + bh / 2 + cara / 2, false, cara / 24); ctx.restore();
-    const tx = x + cara + fs * 1.2; pixelText(ctx, h.v.nombre, tx, y + fs * 1.45, fs * 0.86, {fill: '#d9c08a', stroke: null, align: 'left'});
-    l.forEach((s, i) => { pixelText(ctx, s.slice(0, Math.max(0, n)), tx, y + fs * (2.8 + i * 1.3), fs, {fill: '#fff6e4', stroke: null, align: 'left'}); n -= s.length + 1; }); ctx.restore();
+    const U = Z.U, W1 = cv.width / U, parado = cv.height > cv.width, bR = botones().rodar, an = Math.floor(Math.min(parado ? W1 - 12 : W1 * 0.52, 320, !parado && tactil() ? 2 * ((bR.x - bR.r) * dpr - cv.width / 2) / U - 12 : 320)), l = Z.partir(h.txt, an - 82), al = Math.max(66, 44 + l.length * 13), todo = h.txt.length; let n = Math.floor(Math.max(0, t - 220) / 32);
+    const e = Math.floor(clamp(Math.min(t, h.dur - t) / 200, 0, 1) * 4) / 4, x = Math.round((cv.width - an * U) / 2), y = Math.round(parado ? cv.height * 0.15 - (1 - e) * (al * U + cv.height * 0.15) : cv.height - (al + 6) * U + (1 - e) * (al + 6) * U); // acostado va abajo, entre la palanca y los botones
+    ctx.save(); ctx.imageSmoothingEnabled = false; Z.marco(x, y, an, al); Z.poner(Z.pieza('vecino', 46, 46, (a, b) => [...cr.luzQ(a, b, 3), ...cr.borde(a, b)]), x + 12 * U, y + 10 * U);
+    const k = Math.max(1, Math.floor(44 * U / 24)); ctx.save(); ctx.beginPath(); ctx.rect(x + 13 * U, y + 11 * U, 44 * U, 44 * U); ctx.clip(); if (h.v.cara) h.v.cara(x + 35 * U, y + 55 * U, 44 * U); else drawChar(ctx, h.v.look, 0, n < todo ? Math.floor(t / 90) % 8 : 0, x + 35 * U, y + 55 * U, false, k); ctx.restore();
+    const tx = x + 66 * U; Z.texto(h.v.nombre, tx, y + 20 * U, {col: CZ.claro}); cr.pinta(ctx, cr.separador(an - 80, 'inicio'), tx, y + 24 * U, U);
+    l.forEach((s, i) => { Z.texto(s.slice(0, Math.max(0, n)), tx, y + (41 + i * 13) * U); n -= s.length + 1; }); ctx.restore();
   }
   let bazarX = 0, bazarLado = false; const bazar = crearTienda();
   function abrirTienda(sa) {
@@ -827,7 +822,7 @@ export function iniciarCalabozo(dep) {
       op('salir', 'Volver', 'A la plaza, sin perder nada.', '#c8cde0')],
     (c) => { if (c.id === 'seguir') send({t: 'calabozo', seguir: true, ...(dep.maz ? {maz: dep.maz} : {})}); else if (c.id === 'salir') cerrar(); else if (c.seguro) send({t: 'calabozo', nuevo: true, ...(dep.maz ? {maz: dep.maz} : {})}); else menuGuardada(etapa, true); }, {sel: seguro ? 1 : 0});
   }
-  if (PR) { patio = crearPatio({ctx, cv, S, G, TEMPLATES, pixelText, pixelBox, send, hora: dep.hora, j: {
+  if (PR) { patio = crearPatio({ctx, cv, S, G, TEMPLATES, pixelText, Z, send, hora: dep.hora, j: {
     clock: () => clock, yo: () => yo, son: (...a) => son(...a), brillo: (...a) => brillo(...a), despues: (...a) => despues(...a), hablar, callar: () => { habla = null; }, choca: (m) => chocar(m, m.r), nace: (...a) => nacerEn(...a), tiembla: (n) => { temblor = Math.max(temblor, n); },
     baja: () => keys.has('s') || keys.has('arrowdown') || !!joy && joy.y - joy.oy > 12, salir: () => { paso.saliendo ??= clock; }, parte: () => { espN = 0; }, suelta: () => { apretado = false; yo.carga = null; },
     menu: (o) => { abrirMenu(o.titulo, o.cartas, o.fn, {pausa: true, sel: o.sel}); eleccion.grilla = true; }, usar: (id) => { mochila = {armas: [id], mano: 0}; guardarHacha(); man.limpiar(); equipar(enMano()); espN = 0; }}});
@@ -841,7 +836,7 @@ export function iniciarCalabozo(dep) {
     const k = e.key.toLowerCase(); e.stopImmediatePropagation();
     if (e.type === 'keydown') {
       if (e.repeat) return;
-      if (eleccion) { const n = eleccion.cartas.length; if (eleccion.pausa && (k === 'escape' || k === 'p')) eleccion = null; else if (k === 'escape' && eleccion.fn && !run) cerrar(); else if (k === 'arrowleft' || k === 'a') eleccion.sel = (eleccion.sel + n - 1) % n; else if (k === 'arrowright' || k === 'd') eleccion.sel = (eleccion.sel + 1) % n; else if (eleccion.grilla && /^(arrow(up|down)|w|s)$/.test(k)) { const c = eleccion.cols || 6, q = eleccion.sel + (k === 'w' || k === 'arrowup' ? -c : c); if (q >= 0 && q < n) eleccion.sel = q; else if (q >= n && Math.floor(eleccion.sel / c) < Math.floor((n - 1) / c)) eleccion.sel = n - 1; } else if (/^[1-3]$/.test(k)) elegirBend(+k - 1); else if (k === 'enter' || k === ' ' || k === 'e' || k === 'f' || k === 'j') elegirBend(eleccion.sel); e.preventDefault(); return; }
+      if (eleccion) { const n = eleccion.cartas.length; if (eleccion.pausa && (k === 'escape' || k === 'p')) eleccion = null; else if (k === 'escape' && eleccion.fn && !run) cerrar(); else if (k === 'arrowleft' || k === 'a') eleccion.sel = (eleccion.sel + n - 1) % n; else if (k === 'arrowright' || k === 'd') eleccion.sel = (eleccion.sel + 1) % n; else if ((eleccion.grilla || eleccion.lista) && /^(arrow(up|down)|w|s)$/.test(k)) { const c = eleccion.lista ? 1 : eleccion.cols || 6, q = eleccion.sel + (k === 'w' || k === 'arrowup' ? -c : c); if (q >= 0 && q < n) eleccion.sel = q; else if (q >= n && Math.floor(eleccion.sel / c) < Math.floor((n - 1) / c)) eleccion.sel = n - 1; } else if (/^[1-3]$/.test(k)) elegirBend(+k - 1); else if (k === 'enter' || k === ' ' || k === 'e' || k === 'f' || k === 'j') elegirBend(eleccion.sel); e.preventDefault(); return; }
       if ((k === 'escape' || k === 'p') && puedePausar()) { menuPausa(); e.preventDefault(); return; }
       keys.add(k);
       if (k === ' ' || k === 'shift') { rodar(); e.preventDefault(); }
@@ -854,7 +849,7 @@ export function iniciarCalabozo(dep) {
   const aMundo = (cx, cy) => [((cx * dpr) - ox) / sc, ((cy * dpr) - oy) / sc];
   const botones = () => { // en pantalla (px css)
     const u = Math.min(innerWidth, innerHeight) / 100;
-    return {pausa: {x: innerWidth - u * 9, y: u * 7.5, r: u * 5}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, cambio: {x: innerWidth - u * 17, y: innerHeight - (tactil() ? u * 41 : u * 10), r: u * 13}, esp: tactil() && w ? {x: innerWidth - u * 45, y: innerHeight - u * 40, r: u * 11} : {x: innerWidth - u * (tactil() ? 42 : 37), y: innerHeight - (tactil() ? u * 39 : u * 10), r: u * 8}, u};
+    const p = Z.U / dpr; return {pausa: {x: innerWidth - 10 - 13 * p, y: 10 + 13 * p, r: 15 * p}, ataque: {x: innerWidth - u * 16, y: innerHeight - u * 17, r: u * 11}, rodar: {x: innerWidth - u * 42, y: innerHeight - u * 14, r: u * 11}, cambio: {x: innerWidth - u * 17, y: innerHeight - (tactil() ? u * 41 : u * 12), r: u * 13}, esp: tactil() && w ? {x: innerWidth - u * 45, y: innerHeight - u * 40, r: u * 11} : {x: innerWidth - u * (tactil() ? 42 : 37), y: innerHeight - (tactil() ? u * 39 : u * 12), r: u * 8}, u};
   };
   const tactil = () => tocando || matchMedia('(pointer:coarse)').matches;
   const dentro = (b, x, y) => Math.hypot(x - b.x, y - b.y) <= b.r;
@@ -3641,172 +3636,161 @@ export function iniciarCalabozo(dep) {
   }
   function cor(n, x, y, k) { ctx.drawImage(A.cor, n * 16, 0, 16, 16, Math.round(x), Math.round(y), 16 * k, 16 * k); }
   // minimapa: salas visitadas llenas, vecinas como contorno; íconos de altar, tesoro y jefe al verlas
+  function banda(y, h, a) { // vidrio oscuro que se apaga por pasos hacia los lados, con sus dos separadores
+    const U = Z.U, m = cv.width / 2, n = 8, p = Math.ceil(m * 0.6 / n / U) * U, i0 = Math.round(m * 0.6), d0 = Math.round(m * 1.4); ctx.fillStyle = 'rgba(13,15,27,.86)'; ctx.fillRect(i0, y, d0 - i0, h * U);
+    for (let i = 0; i < n; i++) { ctx.globalAlpha = a * (1 - (i + 1) / (n + 1)); ctx.fillRect(d0 + i * p, y, p, h * U); ctx.fillRect(i0 - (i + 1) * p, y, p, h * U); } ctx.globalAlpha = a;
+    for (const yy of [y, y + h * U]) Z.poner(Z.pieza('sep', 260, 5, (q) => cr.separador(q)), m - 130 * U, yy - 2 * U);
+  }
+  const MARCA = {altar: ['#d9a4ff', ['..x..', '.xxx.', 'xxxxx', '.xxx.', '..x..']], tesoro: ['#ffd76a', ['.xxx.', 'xxxxx', '.....', 'xx.xx', 'xxxxx']], jefe: ['#ff8078', ['.xxx.', 'xxxxx', 'x.x.x', 'xxxxx', '.x.x.']], elite: ['#ffae5c', ['x...x', 'xxxxx', 'x.x.x', '.xxx.', '..x..']], secreta: ['#9fe0ff', ['.xxx.', '...x.', '..x..', '.....', '..x..']], portal: ['#aab4ff', ['.xxx.', 'x...x', 'x.x.x', 'x...x', '.xxx.']], tienda: ['#7fc4ff', ['.xxx.', 'xx.xx', 'xx.xx', 'xx.xx', '.xxx.']], reto: ['#ff8a94', ['x...x', '.x.x.', '..x..', '.x.x.', 'x...x']], trato: ['#ec8cff', ['..x..', '..x..', '.xxx.', 'xxxxx', '.xxx.']], rescate: ['#a8efae', ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..']]}; // el color y el dibujito de cada sala
   function minimapa(u, b) {
-    const c = Math.round(u * 3.2), g = Math.round(u * 0.6), x0 = cv.width - b.u * dpr * 18 - 6 * (c + g), y0 = u * 2.5, vistas = new Set();
+    const U = Z.U, cw = 9, ch = 7, g = 2, vistas = new Set();
     for (const id of visitadas) { vistas.add(id); for (const id2 of Object.values(puertasDe(mapa, mapa.salas[id]))) if (mapa.salas[id2].tipo !== 'secreta' || abiertas.has(Math.min(id, id2) + '-' + Math.max(id, id2))) vistas.add(id2); }
     if (vian.has('cometas')) for (const sa of mapa.salas) if (sa.tipo !== 'secreta') vistas.add(sa.id); // la cometa lo ve todo desde arriba
-    ctx.fillStyle = 'rgba(10,8,18,.55)'; ctx.fillRect(x0 - g, y0 - g, 6 * (c + g) + g, 6 * (c + g) + g);
-    const COL = {altar: '#c07ef0', tesoro: '#f7c548', jefe: '#e0544e', elite: '#ff9b2f', secreta: '#6fc3ff', portal: '#7f8cff', tienda: '#4fa8ff', reto: '#ff5a6a', trato: '#d06af0', rescate: '#9be7a0'};
-    for (const id of vistas) { const sa = mapa.salas[id], x = x0 + sa.gx * (c + g), y = y0 + sa.gy * (c + g), v = visitadas.has(id);
-      ctx.fillStyle = id === salaId ? '#fff8e6' : v ? '#8f98b5' : 'rgba(143,152,181,.35)'; ctx.fillRect(x, y, c, c);
-      if (COL[sa.tipo] && !(limpias.has(id) && sa.tipo !== 'jefe' && sa.tipo !== 'portal')) { ctx.fillStyle = COL[sa.tipo]; ctx.fillRect(x + c / 4, y + c / 4, c / 2, c / 2); } }
-    const E = etapaDe(piso); pixelText(ctx, `${E.etapa + 1}-${E.n}`, x0 + 3 * (c + g), y0 + 6 * (c + g) + u * 4.2, u * 3.6, {fill: '#fff8e6', stroke: '#10141a', px: Math.max(1, u / 3)});
+    const L = [...vistas].map((id) => mapa.salas[id]), fx = L.map((q) => q.gx), fy = L.map((q) => q.gy); let ax = Math.min(...fx), ay = Math.min(...fy), nx = Math.max(...fx) - ax + 1, ny = Math.max(...fy) - ay + 1;
+    if (nx < 3) { ax -= (3 - nx) / 2; nx = 3; } if (ny < 3) { ay -= (3 - ny) / 2; ny = 3; }
+    const an = nx * (cw + g) - g + 10, al = ny * (ch + g) - g + 10, x0 = Math.round(cv.width - 14 * dpr - (32 + an) * U), y0 = 10 * dpr, p = [], en = (q) => [Math.round(5 + (q.gx - ax) * (cw + g)), Math.round(5 + (q.gy - ay) * (ch + g))];
+    for (const q of L) for (const id2 of Object.values(puertasDe(mapa, q))) { const z = mapa.salas[id2]; if (!vistas.has(id2) || !(visitadas.has(q.id) || visitadas.has(id2)) || (z.gx < q.gx || z.gy < q.gy)) continue; const [x, y] = en(q); p.push(z.gx > q.gx ? [x + cw, y + 3, g, 1, '#8791bd'] : [x + 4, y + ch, 1, g, '#8791bd']); }
+    for (const q of L) {
+      const [x, y] = en(q), v = visitadas.has(q.id), aqui = q.id === salaId, m = MARCA[q.tipo], ver = m && !(limpias.has(q.id) && q.tipo !== 'jefe' && q.tipo !== 'portal');
+      p.push([x, y, cw, ch, aqui ? CZ.oro : v ? '#454e74' : 'rgba(84,94,136,.42)'], ...(v || aqui ? [[x, y, cw, 1, aqui ? CZ.chispa : '#6d78a8']] : []));
+      if (ver) m[1].forEach((f, j) => [...f].forEach((o, i) => { if (o !== '.') p.push([x + 2 + i, y + 1 + j, 1, 1, aqui ? CZ.tinta : m[0]]); })); else if (aqui) p.push(...cr.romboLleno(x + 4, y + 3, 1, CZ.tinta));
+    }
+    Z.poner(Z.pieza('mapa', an, al, (a, h) => [...cr.relleno(a, h, 1, 'rgba(15,17,33,.72)'), ...cr.borde(a, h)]), x0, y0); cr.pinta(ctx, p, x0, y0, U);
+    const E = etapaDe(piso); pixelText(ctx, `${E.etapa + 1}-${E.n}`, b.pausa.x * dpr, b.pausa.y * dpr + 26 * U, 11 * U, {fill: CZ.claro, stroke: '#10141a', px: Math.max(1, U / 2)});
   }
   function hud() {
-    const b = botones(), u = b.u * dpr; let iHud = yo.max; // iHud: el lugar después del último ícono de la fila (corazones, cristales y escudos)
-    if (PR) patio.hud(u); else if (A.cor) { const k = Math.max(2, Math.round(u * 0.42)), bajo = yo.hp <= 1 && Math.sin(clock / 90) > 0; let i = 0;
-      for (; i < yo.max; i++) { const q = Math.round(Math.max(0, Math.min(1, yo.hp - i)) * 4); cor((i < yo.arm ? 5 : 0) + 4 - q, u * 2.5 + i * 15 * k, u * 2.5 - (q && bajo ? k : 0), k); }
-      for (let c = 0; c < (yo.cristal || 0); c++, i++) cor(20, u * 2.5 + i * 15 * k, u * 2.5 + Math.round(Math.sin(clock / 400 + c) * k * 0.6), k);
+    const b = botones(), u = b.u * dpr, U = Z.U, kc = Math.max(2, Math.round(u * 0.42)), nI = yo.max + (yo.cristal || 0) + (yo.escMax || 0), fil = Math.max(5, Math.floor(cv.width * 0.4 / (15 * kc))), hayOro = !PR && (oro > 0 || monedas.length > 0), wI = Math.min(nI, fil) * 15 * kc + kc, wG = GU ? (CAIDAS_MAX * 9 + 6) * kc : 0, wO = hayOro ? (Z.ancho(String(oro)) + 28) * U : 0, pb = {x: 10 * dpr, y: 10 * dpr, w: Math.ceil((wI + wG + wO) / U) + 12, h: Math.max(26, Math.ceil((Math.ceil(nI / fil) * 16 * kc) / U) + 10)}; let iHud = yo.max; // iHud: el lugar después del último ícono de la fila (corazones, cristales y escudos)
+    if (PR) patio.hud(u); else if (A.cor) { const k = kc, bajo = yo.hp <= 1 && Math.sin(clock / 90) > 0; let i = 0; Z.poner(Z.pieza('mapa', pb.w, pb.h, (a, h) => [...cr.relleno(a, h, 1, 'rgba(15,17,33,.72)'), ...cr.borde(a, h)]), pb.x, pb.y);
+      const filas = Math.ceil(nI / fil), X = (n) => pb.x + 6 * U + (n % fil) * 15 * k, Y = (n) => Math.round(pb.y + (pb.h * U - filas * 16 * k) / 2) + Math.floor(n / fil) * 16 * k;
+      for (; i < yo.max; i++) { const q = Math.round(Math.max(0, Math.min(1, yo.hp - i)) * 4); cor((i < yo.arm ? 5 : 0) + 4 - q, X(i), Y(i) - (q && bajo ? k : 0), k); }
+      for (let c = 0; c < (yo.cristal || 0); c++, i++) cor(20, X(i), Y(i) + Math.round(Math.sin(clock / 400 + c) * k * 0.6), k);
       { const px0 = pixelCalabozo(); ctx.imageSmoothingEnabled = false; for (let e = 0; e < yo.escMax; e++, i++) { const lleno = e < yo.esc, sube = lleno && e === yo.esc - 1 && clock - (yo.escSube || 0) < 300, ry = sube ? -Math.sin((clock - yo.escSube) / 300 * Math.PI) * 2 * k : 0;
-        ctx.drawImage(lleno ? px0.escudo : px0.escudoVacio, Math.round(u * 2.5 + i * 15 * k + k), Math.round(u * 2.5 + k + ry), 13 * k, 14 * k); } }
-      if (yo.rompe && clock - yo.rompe < 360) { ctx.globalAlpha = 1 - (clock - yo.rompe) / 360; cor(clock - yo.rompe < 160 ? 21 : 22, u * 2.5 + i * 15 * k, u * 2.5 + (clock - yo.rompe) / 40 * k, k); ctx.globalAlpha = 1; } iHud = i; }
+        ctx.drawImage(lleno ? px0.escudo : px0.escudoVacio, Math.round(X(i) + k), Math.round(Y(i) + k + ry), 13 * k, 14 * k); } }
+      if (yo.rompe && clock - yo.rompe < 360) { ctx.globalAlpha = 1 - (clock - yo.rompe) / 360; cor(clock - yo.rompe < 160 ? 21 : 22, X(i - 1) + 15 * k, Y(i - 1) + (clock - yo.rompe) / 40 * k, k); ctx.globalAlpha = 1; } iHud = i; }
     else if (A.ui) { const k = Math.max(2, Math.round(u * 0.42)); for (let i = 0; i < yo.max; i++) { const hx = u * 2.5 + i * 15 * k, hy = u * 2.5 - (i < yo.hp && yo.hp <= 1 && Math.sin(clock / 90) > 0 ? k : 0); if (i < yo.arm && A.armado) ctx.drawImage(A.armado, Math.round(hx - k), Math.round(hy - k), A.armado.width * k, A.armado.height * k); ui(i < yo.hp ? 'lleno' : 'vacio', hx, hy, k); } }
     else for (let i = 0; i < Math.min(5, yo.max); i++) corazon(u * 3 + i * u * 6.5, u * 3, Math.round(u * 0.75), i < yo.hp);
-    if (GU) { const k = Math.max(2, Math.round(u * 0.42)); brasasHud(ctx, Math.round(u * 2.5 + iHud * 15 * k + 6 * k), Math.round(u * 2.5 + 4 * k), k, CAIDAS_MAX - caidasN); } // la Guarida larga: una brasa por caída que te queda
-    if (F.energia && !man.conTambor()) { ctx.fillStyle = '#231f30'; ctx.fillRect(u * 3, u * 9.5, u * 30, u * 2); ctx.fillStyle = '#6fa2e0'; ctx.fillRect(u * 3, u * 9.5, u * 30 * yo.energia / 100, u * 2); }
+    if (GU) { const k = Math.max(2, Math.round(u * 0.42)); brasasHud(ctx, Math.round(pb.x + 6 * U + wI + 5 * k), Math.round(pb.y + pb.h * U / 2 - 4 * k), k, CAIDAS_MAX - caidasN); } // la Guarida larga: una brasa por caída que te queda
+    if (F.energia && !man.conTambor()) { cr.pinta(ctx, cr.barra(70, 6, yo.energia / 100, ['#bfe3ff', '#6fa2e0']), pb.x, pb.y + (pb.h + 4) * U, U); }
     if (mapa && salaId >= 0 && !PR) minimapa(u, b);
     if (jefe && !jefe.muerto && (!jefe.entrando || intro)) {
-      const k = Math.max(2, Math.round(u * 0.42)), bw = Math.min(cv.width * 0.46, u * 84), rt = intro ? clock - intro.t0 - INTRO.sale : 1e9, frac = Math.max(0, jefe.hp) / jefe.max;
+      const bw = Math.floor(Math.min(cv.width * 0.46, u * 84) / U), rt = intro ? clock - intro.t0 - INTRO.sale : 1e9, frac = Math.max(0, jefe.hp) / jefe.max;
       if (jefe.fant == null || jefe.fant < frac) jefe.fant = frac; else if (clock - (jefe.hurt || 0) > 450) jefe.fant = Math.max(frac, jefe.fant - 0.006);
       const llena = Math.max(0, Math.min(1, (rt - 220) / 650));
       if (intro && llena > 0 && llena < 1 && llena >= intro.tic) { intro.tic = llena + 0.09; son('conteo', 0.22, 0.8 + llena * 0.7); }
-      if (rt >= 0) barraJefe(ctx, {x: cv.width / 2 - bw / 2, y: cv.height - u * 5.5 - k * 5, w: bw, P: k, frac, fantasma: jefe.fant, f2: jefe.semi ? jefe.hp < jefe.max / 2 : fase2(), aparece: Math.min(1, rt / 220), llena, nombre: jefe.semi ? SEMI_NOM[jefe.semi] : JEFE_NOM[maz], maz, font: FONT});
+      if (rt >= 0) barraJefe({Z, cx: cv.width / 2, y: cv.height - 22 * U, w: bw, frac, fantasma: jefe.fant, f2: jefe.semi ? jefe.hp < jefe.max / 2 : fase2(), aparece: Math.min(1, rt / 220), llena, nombre: jefe.semi ? SEMI_NOM[jefe.semi] : JEFE_NOM[maz], maz});
     }
     if (w?.fam === 'hacha' && tactil()) { miraTel(); hachaFuera(); }
-    if (tocando) { // controles táctiles
-      if (A.ui) { const k = Math.max(2, Math.floor(b.ataque.r * dpr * 2 / 26)), n = apunta ? 'espadaP' : 'espada', ax = Math.round(b.ataque.x * dpr - 12 * k), ay = Math.round(b.ataque.y * dpr - 13 * k + (apunta ? 2 * k : 0)); if (hacha) { teclaLisa(ax, ay, k, !!apunta); const p = 1.5 * k; glifo(PUNO, ax + 12 * k - 5 * p, ay + 11 * k - 4.5 * p, p, {o: '#1e2238', y: '#f6d2b0', m: '#d09a78'}); } else ui(n, ax, ay, k); }
-      else for (const bt of [b.ataque]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
-      if (w && !A.ui) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
-      if (joy) { ctx.fillStyle = 'rgba(255,248,230,.16)'; ctx.beginPath(); ctx.arc(joy.ox * dpr, joy.oy * dpr, 46 * dpr, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,248,230,.5)'; ctx.beginPath(); ctx.arc(joy.x * dpr, joy.y * dpr, 18 * dpr, 0, 7); ctx.fill(); }
+    if (tactil() && !fin?.panel) { // controles táctiles
+      botonAtaque(b);
+      if (joy) { ctx.fillStyle = 'rgba(14,15,26,.3)'; ctx.strokeStyle = 'rgba(236,229,216,.42)'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(joy.ox * dpr, joy.oy * dpr, 46 * dpr, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(236,229,216,.62)'; ctx.beginPath(); ctx.arc(joy.x * dpr, joy.y * dpr, 18 * dpr, 0, 7); ctx.fill(); }
       if (apunta?.a != null) { const [x, y] = P(yo.x, yo.y - 9); ctx.strokeStyle = 'rgba(255,248,230,.6)'; ctx.lineWidth = sc; ctx.setLineDash([sc * 2, sc * 3]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(apunta.a) * 60 * sc, y + Math.sin(apunta.a) * 60 * sc); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (!fin?.panel && tactil()) botonRodar(b); // en PC se rueda con espacio o shift
     if (!fin?.panel) { botonArmas(b); botonEsp(b); }
     if (puedePausar()) botonPausa(b);
     if (!fin?.panel) { // monedas ganadas en la partida, debajo de los corazones
-      const k = Math.max(2, Math.round(u * 0.42)), y0 = u * 2.5 + 20 * k, pop = clock - oroPop < 160 ? 1 + (1 - (clock - oroPop) / 160) * 0.35 : 1;
-      if (oro > 0 || monedas.length) { const cx4 = Math.round(u * 2.5 + 6 * k), cy4 = Math.round(y0 + 6 * k); for (const [c, e] of [['#14203a', 1], ['#4fa8ff', 0]]) { ctx.fillStyle = c; ctx.fillRect(cx4 - (4 + e) * k, cy4 - (3 + e) * k, (8 + 2 * e) * k, (6 + 2 * e) * k); ctx.fillRect(cx4 - (3 + e) * k, cy4 - (4 + e) * k, (6 + 2 * e) * k, (8 + 2 * e) * k); } ctx.fillStyle = '#d4f0ff'; ctx.fillRect(cx4 - 2 * k, cy4 - 3 * k, k, 2 * k); ctx.fillStyle = '#2a6fd0'; ctx.fillRect(cx4, cy4 - 2 * k, k, 4 * k); pixelText(ctx, String(oro), u * 2.5 + 13 * k, y0 + 10 * k, u * 4.4 * pop, {fill: '#6fc3ff', stroke: '#10141a', align: 'left', px: Math.max(1, u / 3)}); }
-      Object.entries(bend).forEach(([bk, nv], i) => { const ic = A.reliq?.[bk], pr = Math.max(4, Math.min(8, Math.floor(cv.width * 0.3 / (12 * k)))), bx = Math.round(u * 2.5 + (i % pr) * 12 * k), by = Math.round(y0 + 15 * k) + Math.floor(i / pr) * 16 * k; if (!ic) return; const h2 = ic.height / 2; ctx.drawImage(ic, bx, by, ic.width * k / 2, h2 * k); for (let j = 0; j < nv; j++) { ctx.fillStyle = '#10141a'; ctx.fillRect(bx + (1 + j * 3) * k, by + (h2 + 1) * k, 3 * k, 3 * k); ctx.fillStyle = QCOL[2 + nv]; ctx.fillRect(bx + (1.5 + j * 3) * k, by + (h2 + 1.5) * k, 2 * k, 2 * k); } });
-      if (yo.hueso > 0) { const ic = A.suelto?.hueso; if (ic) for (let j = 0; j < yo.hueso; j++) ctx.drawImage(ic, Math.round(u * 2.5 + j * 9 * k), Math.round(y0 - 8 * k), ic.width * k / 2, ic.height * k / 2); }
+      const k = kc, y0 = pb.y + (pb.h + (F.energia && !man.conTambor() ? 14 : 5)) * U + (yo.hueso > 0 ? 12 * k : 0), pop = clock - oroPop < 160;
+      if (hayOro) { const s = String(oro), xx = pb.x + (pb.w - 8) * U, yy = Math.round(pb.y + pb.h * U / 2); Z.texto(s, xx, yy + 4 * U - (pop ? U : 0), {al: 'right', col: pop ? CZ.chispa : CZ.claro}); moneda(xx - (Z.ancho(s) + 11) * U, yy); } // las monedas de la partida
+      Object.entries(bend).forEach(([bk, nv], i) => { const ic = A.reliq?.[bk], pr = Math.max(4, Math.min(8, Math.floor(cv.width * 0.3 / (12 * k)))), bx = Math.round(pb.x + (i % pr) * 12 * k), by = Math.round(y0) + Math.floor(i / pr) * 16 * k; if (!ic) return; const h2 = ic.height / 2; ctx.drawImage(ic, bx, by, ic.width * k / 2, h2 * k); for (let j = 0; j < nv; j++) { ctx.fillStyle = '#10141a'; ctx.fillRect(bx + (1 + j * 3) * k, by + (h2 + 1) * k, 3 * k, 3 * k); ctx.fillStyle = QCOL[2 + nv]; ctx.fillRect(bx + (1.5 + j * 3) * k, by + (h2 + 1.5) * k, 2 * k, 2 * k); } });
+      if (yo.hueso > 0) { const ic = A.suelto?.hueso; if (ic) for (let j = 0; j < yo.hueso; j++) ctx.drawImage(ic, Math.round(pb.x + j * 9 * k), Math.round(y0 - 12 * k), ic.width * k / 2, ic.height * k / 2); }
       const vivo = racha.n >= 2 && clock - racha.t < rachaDur();
       if (vivo) { const e = clock - racha.pop, pop2 = e < 180 ? 1 + (1 - e / 180) * 0.6 : 1, quedan = 1 - (clock - racha.t) / rachaDur(), hito = RACHA_TXT.find(([n]) => racha.n >= n), col = colRacha(racha.n, cv.width / 2, u * 9), cx2 = cv.width / 2, cy2 = u * 9;
         pixelText(ctx, 'x' + racha.n, cx2, cy2, u * 8 * pop2, {fill: col, stroke: '#10141a', px: Math.max(1, u / 2)});
         if (hito) pixelText(ctx, hito[1], cx2, cy2 + u * 4.5, u * 3.4, {fill: colRacha(racha.n, cx2, u * 14), stroke: '#10141a', px: Math.max(1, u / 3)});
-        ctx.fillStyle = '#231f30'; ctx.fillRect(cx2 - u * 10, cy2 + u * 6.2, u * 20, u * 1.4); ctx.fillStyle = colRacha(racha.n, cx2, u * 20); ctx.fillRect(cx2 - u * 10 + u * 0.3, cy2 + u * 6.5, (u * 20 - u * 0.6) * quedan, u * 0.8); }
+        cr.pinta(ctx, cr.barra(56, 4, quedan), Math.round(cx2 - 28 * Z.U), Math.round(cy2 + u * 6.2), Z.U); }
     }
     if (anuncio) { const e = clock - anuncio.t0, R = anuncio.R, col = R.col || QCOL[R.q]; if (e > 2600) anuncio = null; else {
-      const a = e < 200 ? e / 200 : e > 2200 ? (2600 - e) / 400 : 1, es = e < 220 ? 1 + (1 - e / 220) * 0.7 : 1, cy3 = cv.height * 0.3;
-      ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#0b0912'; ctx.fillRect(0, cy3 - u * 9, cv.width, u * 16); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, cy3 - u * 9, cv.width, Math.max(1, u * 0.5)); ctx.fillRect(0, cy3 + u * 7, cv.width, Math.max(1, u * 0.5));
-      const ic = A.reliq?.[R.k], ic2 = R.k2 && A.reliq?.[R.k2], k3 = Math.max(2, Math.round(u * 0.8));
-      if (ic && ic2) { ctx.drawImage(ic, Math.round(cv.width / 2 - ic.width * k3 - u * 2), Math.round(cy3 - u * 3.4 - ic.height * k3), ic.width * k3, ic.height * k3); ctx.drawImage(ic2, Math.round(cv.width / 2 + u * 2), Math.round(cy3 - u * 3.4 - ic2.height * k3), ic2.width * k3, ic2.height * k3); pixelText(ctx, '+', cv.width / 2, cy3 - u * 9, u * 5, {fill: col, stroke: '#10141a', px: Math.max(1, u / 2)}); }
-      else if (ic) ctx.drawImage(ic, Math.round(cv.width / 2 - ic.width * k3 / 2), Math.round(cy3 - u * 3.4 - ic.height * k3), ic.width * k3, ic.height * k3);
-      pixelText(ctx, R.nom.toUpperCase(), cv.width / 2, cy3 + u * 2.6, u * 6 * es, {fill: col, stroke: '#10141a', px: Math.max(1, u / 2)});
-      pixelText(ctx, R.txt, cv.width / 2, cy3 + u * 5.8, u * 3.4, {fill: '#fff8e6', stroke: '#10141a', px: Math.max(1, u / 3)}); ctx.globalAlpha = 1; } }
+      const a = e < 200 ? e / 200 : e > 2200 ? (2600 - e) / 400 : 1, U = Z.U, l = Z.partir(R.txt, Math.min(300, Math.floor(cv.width / U) - 40)), y0 = Math.round(cv.height * 0.2), cx3 = cv.width / 2; ctx.save(); ctx.globalAlpha = a; banda(y0, 38 + l.length * 13, a);
+      const I = [A.reliq?.[R.k], R.k2 && A.reliq?.[R.k2]].filter(Boolean), z = 2 * U, sube = Math.round((1 - clamp(e / 220, 0, 1)) ** 2 * 8) * U; ctx.imageSmoothingEnabled = false;
+      I.forEach((im, i) => ctx.drawImage(im, Math.round(cx3 + (I.length > 1 ? (i ? 8 * U : -im.width * z - 8 * U) : -im.width * z / 2)), y0 + 4 * U - im.height * z - sube, im.width * z, im.height * z)); if (I.length > 1) Z.texto('+', cx3, y0 - 14 * U, {tam: 't', al: 'center', col: CZ.claro});
+      Z.texto(R.nom, cx3, y0 + 22 * U, {tam: 't', al: 'center', col: R.combo ? CZ.claro : col}); l.forEach((s, i) => Z.texto(s, cx3, y0 + (36 + i * 13) * U, {al: 'center'})); ctx.restore(); } }
     dibujarHabla();
-    if (cartel) { const k = (clock - cartel.t0) / cartel.dur; if (k > 1) cartel = null; else { ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.8 ? (1 - k) / 0.2 : 1; pixelText(ctx, cartel.txt, cv.width / 2, cv.height * 0.42, u * 9, {fill: '#f7c548', px: u / 2}); ctx.globalAlpha = 1; } }
+    if (cartel) { const k = (clock - cartel.t0) / cartel.dur; if (k > 1) cartel = null; else if (!enIntro()) { ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.8 ? (1 - k) / 0.2 : 1; const y = Math.round(cv.height * 0.36); banda(y, 40, ctx.globalAlpha); titulo(cartel.txt, cv.width / 2, y + 28 * U, CZ.claro); ctx.globalAlpha = 1; } }
     if (eleccion) cartasBend(u);
     if (fin?.panel) panel(u);
   }
   // Elección de bendición: tres cartas; el marco va por nivel (azul, morado, dorado) y brilla si abre una combinación.
   function partir(t2, max) { const out = []; let l = ''; for (const w2 of t2.split(' ')) { if (l && (l + ' ' + w2).length > max) { out.push(l); l = w2; } else l = l ? l + ' ' + w2 : w2; } if (l) out.push(l); return out; }
   function cartasBend(u) {
-    const el = eleccion, n = el.cartas.length, t = performance.now() - el.t0, ent = clamp(t / 260, 0, 1);
-    ctx.fillStyle = `rgba(7,5,12,${0.74 * ent})`; ctx.fillRect(0, 0, cv.width, cv.height);
+    const el = eleccion, n = el.cartas.length, ent = clamp((performance.now() - el.t0) / 260, 0, 1), U = Z.U, W1 = cv.width / U, H1 = cv.height / U;
+    ctx.fillStyle = `rgba(8,9,20,${0.74 * ent})`; ctx.fillRect(0, 0, cv.width, cv.height);
     if (el.grilla) { patio.grilla(u, el, ent); return; }
-    const txt = (t2, x, y, size, fill = '#fff8e6') => pixelText(ctx, t2, x, y, size, {fill, stroke: '#10141a', px: Math.max(1, size / 12)});
-    const gap = u * 4, cw = Math.min((cv.width - gap * (n + 1)) / n, u * 50), ch = Math.min(cw * 1.25, cv.height * 0.62), k = Math.max(1, Math.round(u * 0.3));
-    const x0 = (cv.width - cw * n - gap * (n - 1)) / 2, y0 = cv.height * 0.2 + (1 - ent) * u * 10;
-    txt(el.titulo || 'Elige una bendición', cv.width / 2, cv.height * 0.13, u * 6, '#f7c548');
-    el.cajas = [];
-    el.cartas.forEach((c, i) => {
-      const sel = i === el.sel, x = x0 + i * (cw + gap), y = y0 - (sel ? u * 2 : 0), tq = c.k === 'arma' ? TEMPLATES[c.id]?.q ?? 0 : 0, col = c.k === 'arma' ? QCOL[tq] : c.k === 'op' ? c.col : c.combo || c.salto > 1 ? QCOL[5] : QCOL[2 + c.nivel];
-      el.cajas.push({x, y, w: cw, h: ch});
-      if (c.k === 'arma' || c.k === 'op') { cartaMenu(c, x, y, cw, ch, k, sel, col, tq, txt, u); return; }
-      if (c.pacto) { const pul = 0.5 + 0.5 * Math.sin(clock / 200); ctx.fillStyle = `rgba(216,58,58,${0.25 + 0.3 * pul})`; ctx.fillRect(Math.round(x - k * 5), Math.round(y - k * 5), Math.round(cw + k * 10), Math.round(ch + k * 10)); }
-      if (c.combo || c.trans) { const pul = 0.5 + 0.5 * Math.sin(clock / 160); ctx.fillStyle = `rgba(247,197,72,${0.25 + 0.3 * pul})`; ctx.fillRect(Math.round(x - k * 5), Math.round(y - k * 5), Math.round(cw + k * 10), Math.round(ch + k * 10)); }
-      ctx.fillStyle = sel ? '#ffd84a' : col; ctx.fillRect(Math.round(x - k * 2), Math.round(y - k * 2), Math.round(cw + k * 4), Math.round(ch + k * 4));
-      if (A.ui) caja9('panel', x, y, cw, ch, k); else { ctx.fillStyle = '#2a2438'; ctx.fillRect(x, y, cw, ch); }
-      ctx.fillStyle = col; ctx.fillRect(Math.round(x + k * 4), Math.round(y + k * 4), Math.round(cw - k * 8), Math.round(k * 2));
-      const ic = A.reliq?.[c.k], cx = x + cw / 2;
-      const wy = Math.round(y + ch * 0.1), wh = Math.round(ch * 0.36); ctx.fillStyle = '#231f30'; ctx.fillRect(Math.round(x + k * 6), wy, Math.round(cw - k * 12), wh); ctx.fillStyle = col; ctx.fillRect(Math.round(x + k * 6), wy + wh - k, Math.round(cw - k * 12), k); // ventanita oscura del ícono
-      if (ic) { const z = Math.max(2, Math.floor(wh * (ic.height > 12 ? 0.85 : 0.62) / ic.height)), iy = wy + (wh - ic.height * z) / 2 + (sel ? Math.round(Math.sin(clock / 260) * k) : 0); ctx.drawImage(ic, Math.round(cx - ic.width * z / 2), Math.round(iy), ic.width * z, ic.height * z); }
-      txt(c.nom, cx, y + ch * 0.6, Math.min(u * 4.6, cw / Math.max(6, c.nom.length) * 1.5), sel ? '#ffd84a' : '#fff8e6');
-      txt(c.nivel > 1 ? `Nivel ${c.nivel}` : 'Nueva', cx, y + ch * 0.69, u * 3, col);
-      const fs = u * 2.9, max = Math.max(10, Math.floor(cw / (fs * 0.54)));
-      partir(c.txt, max).slice(0, 4).forEach((l, j) => txt(l, cx, y + ch * 0.8 + j * fs * 1.25, fs, '#c8cde0'));
-      let ly = y + ch + u * 4.5;
-      if (c.combo) { txt(`Abre: ${COMBOS[c.combo].nom}`, cx, ly, u * 3, '#f7c548'); ly += u * 3.8; }
-      if (c.trans) { txt(`Transforma: ${FAMILIAS[c.trans].nom}`, cx, ly, u * 3, FAMILIAS[c.trans].col); ly += u * 3.8; }
-      if (c.pacto) txt('Pacto: cuesta 1 corazón', cx, ly, u * 3, '#ff6878');
-    });
-    txt(tactil() ? 'Toca una carta' : 'Flechas y Enter', cv.width / 2, Math.min(cv.height - u * 3, y0 + ch + u * 10), u * 3.2, '#8f98b5');
+    el.lista = el.cartas.every((c) => c.k === 'op' && !A.reliq?.[c.ic]); if (el.lista) { listaMenu(el, ent, W1, H1); return; }
+    const w = Math.min(136, Math.floor((W1 - 14) / n) - 8), tope = Math.floor(H1) - 56, foto = Math.min(62, Math.round(tope * 0.36)), h = Math.min(tope, Math.max(foto + 66, ...el.cartas.map((c) => renglones(c, w, false).alto + foto + 12))), x0 = Math.round((cv.width - (n * (w + 8) - 8) * U) / 2), y0 = (Math.round((H1 - h - 34) / 2) + 30 + Math.round((1 - ent) ** 3 * 14)) * U;
+    Z.texto(el.titulo || 'Elige una bendición', cv.width / 2, y0 - 20 * U, {tam: 't', al: 'center', col: CZ.claro}); Z.poner(Z.pieza('sep', 200, 5, (a) => cr.separador(a)), cv.width / 2 - 100 * U, y0 - 13 * U);
+    el.cajas = []; el.cartas.forEach((c, i) => carta(c, i === el.sel, x0 + i * (w + 8) * U, y0 - (i === el.sel ? 3 * U : 0), w, h, el, foto));
   }
-  // carta de arma (ícono, nombre, calidad y familia) o de opción (título y texto); apagada si no se puede elegir
+  function listaMenu(el, ent, W1, H1) { // Pausa y otras decisiones sin dibujo: una ventana con una fila por opción
+    const U = Z.U, w = Math.min(236, Math.floor(W1) - 16), F2 = el.cartas.map((c) => { const l = Z.partir(c.txt, w - 44); return {c, l, h: 26 + l.length * 12}; }), h = 44 + F2.reduce((a, f) => a + f.h + 4, 0), x = Math.round((cv.width - w * U) / 2), y = Math.max(2, Math.round((H1 - h) / 2) + Math.round((1 - ent) ** 3 * 12)) * U; let yy = y + 36 * U;
+    ctx.save(); ctx.globalAlpha = ent; Z.marco(x, y, w, h); Z.texto(el.titulo || '', cv.width / 2, y + 20 * U, {tam: 't', al: 'center', col: CZ.claro}); Z.poner(Z.pieza('sep', w - 40, 5, (a) => cr.separador(a)), x + 20 * U, y + 26 * U); el.cajas = [];
+    F2.forEach(({c, l, h: hf}, i) => { const sel = i === el.sel; el.cajas.push({x: x + 10 * U, y: yy, w: (w - 20) * U, h: hf * U}); Z.poner(Z.pieza('fila' + sel, w - 20, hf, (a, b) => cr.fila(a, b, sel ? 'viva' : 'normal')), x + 10 * U, yy); ctx.globalAlpha = c.off ? 0.45 : ent;
+      cr.pinta(ctx, sel ? [...cr.romboLleno(0, 0, 3, CZ.oro), ...cr.romboLleno(0, 0, 1, CZ.chispa)] : cr.rombo(0, 0, 3, CZ.linea2), x + 20 * U, yy + 12 * U, U); Z.texto(c.nom, x + 30 * U, yy + 16 * U, {col: sel ? CZ.chispa : c.col}); l.forEach((s, j) => Z.texto(s, x + 30 * U, yy + (29 + j * 12) * U, {col: CZ.txt2})); ctx.globalAlpha = ent; yy += (hf + 4) * U; }); ctx.restore();
+  }
+  // lo que dice una carta, ya partido en renglones: [texto, color, cuánto baja]
+  function renglones(c, w, viva) {
+    const arma = c.k === 'arma', op = c.k === 'op', T2 = arma ? TEMPLATES[c.id] : null, q = T2?.q ?? 0, col = colCarta(c), de = (s, k, d) => (s ? Z.partir(s, w - 12).map((l) => [l, k, d]) : []);
+    const sub = arma ? c.off ? (c.tuya ? 'Ya es tuya' : 'Muy buena para llevarla') : QNOM[q] || '' : op ? '' : c.nivel > 1 ? `Nivel ${c.nivel}` : 'Nueva', cab = [...de(arma ? T2?.name || c.id : c.nom, viva ? CZ.chispa : col, 13), ...de(sub, c.off ? CZ.mal : CZ.txt3, 12)];
+    const txt = de(arma ? (c.off ? '' : FAM_NOM[T2?.fam] || '') : c.txt, CZ.txt2, 12), pie = [...(c.combo ? de(`Abre ${COMBOS[c.combo].nom}`, CZ.oro, 12) : []), ...(c.trans ? de(`Transforma: ${FAMILIAS[c.trans].nom}`, FAMILIAS[c.trans].col, 12) : []), ...(c.pacto ? de('Cuesta 1 corazón', CZ.mal, 12) : []), ...(arma && !c.off && mochila.armas.includes(c.id) && el2() === 'cofre' ? de('Ya la tienes', CZ.txt3, 12) : [])];
+    return {cab, txt, pie, alto: [...cab, ...txt, ...pie].reduce((a, r) => a + r[2], 0) + 12 + (pie.length ? 6 : 0)};
+  }
+  const colCarta = (c) => (c.k === 'arma' ? cr.COLOR_Q[TEMPLATES[c.id]?.q ?? 0] : c.k === 'op' ? c.col : FAMILIAS[c.fam]?.col || CZ.oro);
+  // una carta: arriba su dibujo sobre la luz de su rareza (o del color de la opción); abajo, qué es y qué hace. Apagada si no se puede elegir
   const FAM_NOM = {espada: 'Espada', hacha: 'Hacha', lanza: 'Lanza', arco: 'Arco', tirador: 'Tirador', baston: 'Bastón', daga: 'Daga', martillo: 'Martillo', puño: 'Puños'};
-  function cartaMenu(c, x, y, cw, ch, k, sel, col, tq, txt, u) {
-    ctx.save(); if (c.off) ctx.globalAlpha = 0.45;
-    ctx.fillStyle = sel && !c.off ? '#ffd84a' : col; ctx.fillRect(Math.round(x - k * 2), Math.round(y - k * 2), Math.round(cw + k * 4), Math.round(ch + k * 4));
-    if (A.ui) caja9('panel', x, y, cw, ch, k); else { ctx.fillStyle = '#2a2438'; ctx.fillRect(x, y, cw, ch); }
-    ctx.fillStyle = col; ctx.fillRect(Math.round(x + k * 4), Math.round(y + k * 4), Math.round(cw - k * 8), Math.round(k * 2));
-    const cx = x + cw / 2, fs = u * 2.9, max = Math.max(10, Math.floor(cw / (fs * 0.54)));
-    if (c.k === 'arma') {
-      const T2 = TEMPLATES[c.id], wy = Math.round(y + ch * 0.1), wh = Math.round(ch * 0.36);
-      ctx.fillStyle = '#231f30'; ctx.fillRect(Math.round(x + k * 6), wy, Math.round(cw - k * 12), wh); ctx.fillStyle = col; ctx.fillRect(Math.round(x + k * 6), wy + wh - k, Math.round(cw - k * 12), k);
-      const fr = T2?.icon && G.objMap?.[T2.icon]; if (fr && G.obj) { const z = Math.max(1, Math.floor(wh * 0.7 / Math.max(fr[2], fr[3]))), bob = sel ? Math.round(Math.sin(clock / 260) * k) : 0; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(cx - fr[2] * z / 2), Math.round(wy + (wh - fr[3] * z) / 2 + bob), fr[2] * z, fr[3] * z); }
-      const nom = T2?.name || c.id; txt(nom, cx, y + ch * 0.6, Math.min(u * 4.6, cw / Math.max(6, nom.length) * 1.5), sel && !c.off ? '#ffd84a' : '#fff8e6');
-      txt(QNOM[tq] || '', cx, y + ch * 0.69, u * 3, col);
-      txt(c.off ? (c.tuya ? 'Ya es tuya' : 'Muy buena para llevarla') : FAM_NOM[T2?.fam] || '', cx, y + ch * 0.8, fs, c.off ? '#e0544e' : '#c8cde0');
-      if (mochila.armas.includes(c.id) && el2() === 'cofre') txt('Ya la tienes', cx, y + ch * 0.8 + fs * 1.25, fs, '#8f98b5');
-    } else {
-      const ic = A.reliq?.[c.ic]; if (ic) { // la opción con ícono va como las bendiciones: ventanita oscura arriba y el texto abajo
-        const wy = Math.round(y + ch * 0.1), wh = Math.round(ch * 0.36), z = Math.max(2, Math.floor(wh * (ic.height > 12 ? 0.85 : 0.62) / ic.height)), sube = sel ? Math.round(Math.sin(clock / 260) * k) : 0;
-        ctx.fillStyle = '#231f30'; ctx.fillRect(Math.round(x + k * 6), wy, Math.round(cw - k * 12), wh); ctx.fillStyle = col; ctx.fillRect(Math.round(x + k * 6), wy + wh - k, Math.round(cw - k * 12), k);
-        ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, Math.round(cx - ic.width * z / 2), Math.round(wy + (wh - ic.height * z) / 2 + sube), ic.width * z, ic.height * z);
-        txt(c.nom, cx, y + ch * 0.58, Math.min(u * 4.6, cw / Math.max(6, c.nom.length) * 1.5), sel && !c.off ? '#ffd84a' : col);
-        partir(c.txt, max).slice(0, 5).forEach((l, j) => txt(l, cx, y + ch * 0.69 + j * fs * 1.22, fs, '#c8cde0')); ctx.restore(); return; }
-      txt(c.nom, cx, y + ch * 0.32, Math.min(u * 5.2, cw / Math.max(6, c.nom.length) * 1.5), sel ? '#ffd84a' : col);
-      partir(c.txt, max).slice(0, 5).forEach((l, j) => txt(l, cx, y + ch * 0.52 + j * fs * 1.3, fs, '#c8cde0'));
-    }
-    ctx.restore();
+  function carta(c, sel, x, y, w, h, el, foto) {
+    const U = Z.U, arma = c.k === 'arma', op = c.k === 'op', q = arma ? TEMPLATES[c.id]?.q ?? 0 : null, col = colCarta(c), cx = x + w * U / 2, viva = sel && !c.off;
+    el.cajas.push({x, y, w: w * U, h: h * U}); ctx.save(); if (c.off) ctx.globalAlpha = 0.5;
+    const luz = c.pacto ? '255,104,120' : c.combo || c.trans ? '247,205,110' : viva ? '240,223,174' : null, pul = c.pacto || c.combo || c.trans ? 0.7 + 0.3 * Math.sin(clock / 180) : 1; // un resplandor si está elegida o si es especial
+    if (luz) for (const [m, a] of [[5, 0.1], [3, 0.16], [1, 0.3]]) { ctx.fillStyle = `rgba(${luz},${a * pul})`; ctx.fillRect(x - m * U, y - m * U, (w + 2 * m) * U, (h + 2 * m) * U); }
+    Z.poner(Z.pieza(`carta${arma ? q : col}${viva}${foto}`, w, h, (a, b) => [...cr.relleno(a, b, 1, 'rgb(17,19,35)'), ...cr.mover(cr.luzQ(a - 10, foto, arma ? q : cr.tonoDe(col)), 5, 5), ...cr.mover(cr.borde(a - 8, foto + 2), 4, 4), ...cr.borde(a, b, viva)]), x, y);
+    const fr = arma && recorte(c.id), ic = !arma && A.reliq?.[op ? c.ic : c.k], iw = fr ? fr[2] : ic?.width, ih = fr ? fr[3] : ic?.height; ctx.imageSmoothingEnabled = false;
+    if (iw) { const z = clamp(Math.floor((foto - 8) / Math.max(iw, ih)), 1, 2) * U, dx = Math.round(cx - iw * z / 2), dy = Math.round(y + (5 + foto / 2) * U - ih * z / 2) + (viva ? Math.round(Math.sin(clock / 260)) * U : 0); if (fr) ctx.drawImage(G.obj, fr[0], fr[1], iw, ih, dx, dy, iw * z, ih * z); else ctx.drawImage(ic, dx, dy, iw * z, ih * z); }
+    else Z.poner(Z.pieza('no', 7, 7, () => cr.cruz(0, 0, CZ.txt)), cx - 7 * U / 2, y + (5 + foto / 2 - 3.5) * U);
+    const R = renglones(c, w, viva); let ty = foto + 20; const T = ([s, k, d]) => { Z.texto(s, cx, y + ty * U, {al: 'center', col: k}); ty += d; };
+    R.cab.forEach(T); ty += 4; for (const r of R.txt) if (ty <= h - 6 - R.pie.length * 12) T(r); ty = h - 8 - (R.pie.length - 1) * 12; R.pie.forEach(T); ctx.restore();
   }
   const el2 = () => (eleccion?.titulo || '').includes('cofre') ? 'cofre' : '';
-  // Botón de rodar: redondo, con flecha que gira al rodar y la recarga como reloj que se llena.
-  const FLECHA = ['..xxxx...', '.x....x..', 'x......x.', 'x.......x', 'x.....xxx', '.x.....x.', '..x......', '...xx....'];
-  // las dos armas abajo a la derecha: la de la mano resaltada; en celular es también el botón de cambiar
-  // Las dos armas en una bandeja de pizarra, como la bota y la espada: la de la mano con marco dorado, la otra apagada.
-  const ESTRELLA_ESP = ['....o....', '...oyo...', 'ooooyoooo', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '.oyyoyyo.', 'oyo...oyo', 'oo.....oo'];
-  const PUNO = ['.ooooooo..', 'oyyoyyoyo.', 'oyyoyyoyyo', 'oyyoyyoyyo', 'oyyyyyyyyo', 'ooooooyyyo', 'oyyyymoyyo', '.oooooyymo', '..ommmmoo.'];
-  const LANZA_HACHA = ['.oooo....', 'oyyyyoo..', 'oyyyymmo.', 'oyyyommmo', '.oyoommo.', '..oommo..', '..ommo...', '.ommo....', '.ooo.....'];
-  const VUELVE_HACHA = ['...o.....', '..oyo....', '.oyyoooo.', 'oyyyyyyyo', '.oyyoooyo', '..oyo.oyo', '...o..oyo', '..ooooyyo', '..oyyyoo.'];
-  const CAMBIA = ['..o.....', '.oooooo.', '..o.....', '........', '.....o..', '.oooooo.', '.....o..'];
-  const glifo = (m, x, y, p, pal) => { for (let i = 0; i < m.length; i++) for (let j = 0; j < m[i].length; j++) { const c = pal[m[i][j]]; if (c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x + j * p), Math.round(y + i * p), p, p); } } };
-  function botonArmas(b) {
-    const c = b.cambio, u = b.u * dpr, k = Math.max(2, Math.round(u * 0.5)), x = c.x * dpr, y = c.y * dpr, sw = 26 * k, sh = 24 * k, gap = 5 * k;
-    mochila.armas.forEach((id, i) => {
-      const mano = i === mochila.mano, n = mochila.armas.length, bx = Math.round(x + (n === 1 ? -sw / 2 : i === 0 ? -sw - gap / 2 : gap / 2)), by = Math.round(y - sh / 2);
-      if (A.ui) ui(mano ? 'ranura' : 'panel', bx, by, k);
-      if (mano) { ctx.fillStyle = '#f7c548'; ctx.fillRect(bx - k, by - k, sw + 2 * k, k); ctx.fillRect(bx - k, by + sh, sw + 2 * k, k); ctx.fillRect(bx - k, by, k, sh); ctx.fillRect(bx + sw, by, k, sh); }
-      ctx.save(); ctx.translate(bx + sw / 2, by + sh / 2); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = mano ? 1 : 0.55;
-      const fr = TEMPLATES[id]?.icon && G.objMap?.[TEMPLATES[id].icon]; if (fr && G.obj) { const e = sh * 0.78 / Math.max(fr[2], fr[3]); ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(-fr[2] * e / 2), Math.round(-fr[3] * e / 2), fr[2] * e, fr[3] * e); }
-      ctx.restore();
-      const qq = TEMPLATES[id]?.q ?? 0; ctx.fillStyle = QCOL[qq] || QCOL[0]; ctx.fillRect(bx + 3 * k, by + sh - 4 * k, sw - 6 * k, k); // la rareza, como una rayita
-    });
-    if (mochila.armas.length > 1) { const p = Math.max(1, Math.round(k * 0.75)); glifo(CAMBIA, x - 4 * p, y - sh / 2 - 9 * p, p, {o: '#fff8e6'}); }
-    if (!tactil()) pixelText(ctx, 'Q', x, y + sh / 2 + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
-    if (armaBajo()) pixelText(ctx, tactil() ? 'Tomar' : 'Q: tomar', x, y - sh / 2 - 14 * k, u * 2.6, {fill: '#f7c548', stroke: '#10141a', px: u / 3});
+  // Los botones: redondos, de vidrio oscuro y con un aro claro (dorado el de atacar), como los de la Plaza.
+  const trazos = (s, [a, b]) => s.split('/').flatMap((f, y) => [...f.matchAll(/a+|b+/g)].map((m) => [m.index, y, m[0].length, 1, m[0][0] === 'a' ? a : b]));
+  function signo(k, x, y, {vivo = false, apagado = false} = {}) { // dorado cuando está listo, tenue mientras se recarga
+    const U = Z.U, l = LADO_SIGNO; ctx.save(); if (apagado) ctx.globalAlpha *= 0.4; Z.poner(Z.pieza('signo' + k + vivo, l, l, () => trazos(SIGNOS[k], vivo ? ['#ffe6a6', '#cf963c'] : ['#fff6e0', '#a99c86'])), x - l * U / 2, y - l * U / 2); ctx.restore();
   }
-  // La especial: la estrella se llena de abajo arriba con cada golpe que aciertas, y late cuando está lista.
-  // la tecla de la espada sin la espada: el mismo marco y el mismo gris, para dibujarle otra cosa encima
-  function teclaLisa(x, y, k, hund) { const n = hund ? 'espadaP' : 'espada', [sx, sy, , sh] = UI[n]; ui(n, x, y, k); ctx.drawImage(A.ui, sx + 2, sy, 1, sh, x + 3 * k, y, 18 * k, sh * k); }
-  function botonHachaTel(b) { const esHacha = w.fam === 'hacha'; // grande como los otros dos, con tu hacha dibujada; se llena de abajo arriba mientras puedes volver a lanzar
-    const c = b.esp, k = Math.max(2, Math.floor(c.r * dpr * 2 / 26)), hund = !!tirar || dedoEsp != null, x = Math.round(c.x * dpr - 12 * k), y = Math.round(c.y * dpr - 13 * k) + (hund ? 2 * k : 0), alto = (hund ? 24 : 26) * k, lleno = espN >= espMax(), rec = hacha ? 1 : esHacha ? Math.min(clamp((clock - hachaT) / HACHA.espera, 0, 1), man.recarga()) : man.segunda() ? 1 : man.recarga();
-    if (lleno) caja9('cajaO', x, y, 24 * k, alto, k, 4); else teclaLisa(x, y, k, hund);
-    const cx = x + 12 * k, cy = y + 11 * k;
-    if (hacha) { const p = Math.round(k * (hacha.st === 'clavada' ? 1.5 + 0.12 * Math.sin(clock / 130) : 1.45) * 2) / 2; glifo(VUELVE_HACHA, cx - 4.5 * p, cy - 4.5 * p, p, {o: '#1e2238', y: hacha.st === 'clavada' ? '#f7c548' : '#f2f5ff'}); }
-    else if (!esHacha) { const seg = man.segunda(), p = Math.round(k * (seg ? 1.5 + 0.12 * Math.sin(clock / 130) : 1.45) * 2) / 2; glifo(lleno ? ESTRELLA_ESP : GLIFOS[w.fam] || ESTRELLA_ESP, cx - 4.5 * p, cy - 4.5 * p, p, {o: '#1e2238', y: seg || lleno ? '#f7c548' : '#f2f5ff', m: '#e0803a'}); }
-    else { const fr = TEMPLATES[w.k]?.icon && G.objMap?.[TEMPLATES[w.k].icon]; if (fr && G.obj) { const e = 17 * k / Math.max(fr[2], fr[3]); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], Math.round(cx - fr[2] * e / 2), Math.round(cy - fr[3] * e / 2), fr[2] * e, fr[3] * e); ctx.restore(); } }
-    if (rec < 1) { const hh = Math.round(20 * k * (1 - rec)); ctx.fillStyle = 'rgba(18,15,28,.55)'; ctx.fillRect(x + k, y + k, 22 * k, hh); }
-    if (!lleno && espN) { const n = Math.round(18 * k * espN / espMax()); ctx.fillStyle = '#5a6284'; ctx.fillRect(x + 3 * k, y + 19 * k, 18 * k, k); ctx.fillStyle = '#e0a030'; ctx.fillRect(x + 3 * k, y + 19 * k, n, k); } // la especial, como una rayita
+  const aro = (x, y, r, col, g, a = 0, k = 1) => { ctx.strokeStyle = col; ctx.lineWidth = g; ctx.beginPath(); ctx.arc(x, y, r - g / 2, -Math.PI / 2 + a * Math.PI * 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); };
+  function redondo(b, {oro = false, hund = false, falta = 0, llena = 0} = {}) { // falta: cuánto queda de recarga; llena: cuánto lleva la especial
+    const x = b.x * dpr, y = b.y * dpr, r = b.r * dpr * (hund ? 0.93 : 1), g = ctx.createRadialGradient(x, y - r * 0.26, r * 0.1, x, y, r), c = oro ? ['rgba(70,64,50,.74)', 'rgba(18,16,22,.86)'] : ['rgba(52,56,80,.68)', 'rgba(14,15,26,.8)'];
+    g.addColorStop(0, c[0]); g.addColorStop(0.74, c[1]); g.addColorStop(1, c[1]); ctx.fillStyle = 'rgba(10,11,20,.45)'; ctx.beginPath(); ctx.arc(x, y, r + 2 * dpr, 0, 7); ctx.fill(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    aro(x, y, r, oro ? CZ.oro : falta > 0 || llena ? 'rgba(236,229,216,.3)' : 'rgba(236,229,216,.78)', (oro ? 3 : 2) * dpr);
+    if (falta > 0) aro(x, y, r, 'rgba(236,229,216,.8)', 2 * dpr, 0, 1 - falta); if (llena > 0) aro(x, y, r, llena >= 1 ? CZ.chispa : '#f0c66a', 3 * dpr, 0, llena);
+    if (llena >= 1) { const k = (clock / 900) % 1; ctx.globalAlpha = 1 - k; aro(x, y, r + (3 + k * 9) * dpr, '#f0c66a', 2 * dpr); ctx.globalAlpha = 1; }
+    return [Math.round(x), Math.round(y), r];
+  }
+  const RECORTES = new Map();
+  function recorte(id) { // la parte dibujada de un ícono, sin el aire de alrededor
+    const n = TEMPLATES[id]?.icon, fr = n && G.objMap?.[n]; if (!fr || !G.obj) return null; if (RECORTES.has(n)) return RECORTES.get(n);
+    const c = document.createElement('canvas'), [fx, fy, fw, fh] = fr; c.width = fw; c.height = fh; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(G.obj, fx, fy, fw, fh, 0, 0, fw, fh);
+    const d = g.getImageData(0, 0, fw, fh).data; let x0 = fw, y0 = fh, x1 = -1, y1 = -1; for (let i = 0; i < fw * fh; i++) if (d[i * 4 + 3] > 8) { const x = i % fw, y = (i - x) / fw; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const r = x1 < 0 ? fr : [fx + x0, fy + y0, x1 - x0 + 1, y1 - y0 + 1]; RECORTES.set(n, r); return r;
+  }
+  function enCuadro(x, y, lado, id) { // el arma centrada en un cuadro, al mismo tamaño de punto que la interfaz
+    const fr = recorte(id); if (!fr) return false; const [fx, fy, fw, fh] = fr, e = clamp(Math.floor(lado / Math.max(fw, fh)), 1, Z.U);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fx, fy, fw, fh, Math.round(x - fw * e / 2), Math.round(y - fh * e / 2), fw * e, fh * e); ctx.restore(); return true;
+  }
+  function teclita(s, x, y) { Z.poner(Z.pieza('tecla', 13, 13, (a, b) => [...cr.relleno(a, b, 1, 'rgba(15,17,33,.92)'), ...cr.borde(a, b)]), x - 6.5 * Z.U, y - 6.5 * Z.U); Z.texto(s, x + Z.U / 2, y + 4 * Z.U, {al: 'center', col: CZ.txt}); }
+  function botonAtaque(b) { const [x, y, r] = redondo(b.ataque, {oro: true, hund: !!apunta}); if (hacha || !w || !enCuadro(x, y, r * 1.35, w.k)) signo('puño', x, y); }
+  function botonArmas(b) { // las dos armas en sus casillas; la de la mano, encendida
+    const c = b.cambio, U = Z.U, t = 32, x = Math.round(c.x * dpr), y = Math.round(c.y * dpr), n = mochila.armas.length;
+    mochila.armas.forEach((id, i) => {
+      const mano = i === mochila.mano, q = TEMPLATES[id]?.q ?? 0, bx = x + (n === 1 ? -t / 2 : i ? 2 : -t - 2) * U, by = y - (t / 2 + (mano ? 2 : 0)) * U; ctx.globalAlpha = mano ? 1 : 0.72;
+      Z.poner(Z.pieza('ca' + q + mano, t, t, (a, e) => cr.casilla(a, e, q, mano)), bx, by); enCuadro(bx + t / 2 * U, by + t / 2 * U, (t - 5) * U, id); ctx.globalAlpha = 1;
+    });
+    if (!tactil()) teclita('Q', x, y + (t / 2 + 1) * U); else if (n > 1) Z.poner(Z.pieza('cambia', 13, 13, (a, e) => [...cr.relleno(a, e, 1, 'rgba(15,17,33,.92)'), ...cr.borde(a, e), [3, 4, 6, 1, CZ.claro], [8, 3, 1, 3, CZ.claro], [4, 8, 6, 1, CZ.oro], [4, 7, 1, 3, CZ.oro]]), x - 6.5 * U, y + (t / 2 - 6) * U);
+    if (armaBajo()) Z.cartel(tactil() ? 'Tomar' : 'Q: tomar', x, y - (t / 2 + 38) * U, 'vivo');
+  }
+  // La especial: su aro se llena con cada golpe que aciertas y late cuando está lista; mientras se recarga, el aro va dando la vuelta.
+  function botonEsp(b) {
+    const c = b.esp, esHacha = w?.fam === 'hacha', lleno = espN >= espMax(), seg = !esHacha && man.segunda(), rec = hacha ? 1 : esHacha ? Math.min(clamp((clock - hachaT) / HACHA.espera, 0, 1), man.recarga()) : seg ? 1 : man.recarga();
+    const [x, y, r] = redondo(c, {hund: !!tirar || dedoEsp != null, falta: 1 - rec, llena: Math.min(1, espN / espMax())}), late = seg || lleno || hacha?.st === 'clavada';
+    if (!esHacha || hacha || !enCuadro(x, y, r * 1.35, w.k)) signo(hacha ? 'vuelve' : lleno && !seg ? 'estrella' : SIGNOS[fam] ? fam : 'estrella', x, y, {vivo: late, apagado: rec < 1});
+    if (!tactil()) teclita('R', x, y + r - 2 * Z.U);
   }
   function miraTel() { // hacia dónde sale, y dónde queda
     if (tirar?.a == null) return; const m = manoYo(), objs = blancosHacha(), a = imanHacha(tirar.a, m.x, m.y, objs), c = caeHacha(m.x, m.y, a, objs, chocaHacha), n = Math.floor(c.d / 7), corre = (clock / 45) % 7;
@@ -3820,17 +3804,6 @@ export function iniciarCalabozo(dep) {
     const px = clamp(x, m, cv.width - m), u = Math.min(cv.width, cv.height) / 100, py = clamp(y, m, cv.height - (x > cv.width - 62 * u ? 57 * u : m)), a = Math.atan2(y - py, x - px), p = sc; ctx.save(); ctx.translate(Math.round(px), Math.round(py)); ctx.rotate(Math.round(a / (Math.PI / 4)) * Math.PI / 4);
     for (const [col, e] of [['#1a1c2c', 1], ['#ffd45c', 0]]) { ctx.fillStyle = col; for (let i = 0; i < 5; i++) ctx.fillRect((i - 1) * p - e * p, (i - 4) * p - e * p, p + 2 * e * p, (9 - 2 * i) * p + 2 * e * p); } ctx.restore();
   }
-  function botonEsp(b) {
-    if (w && tactil() && A.ui) { botonHachaTel(b); return; }
-    const c = b.esp, u = b.u * dpr, k = Math.max(2, Math.round(u * 0.5)), sw = 26 * k, sh = 24 * k, x = Math.round(c.x * dpr - sw / 2), y = Math.round(c.y * dpr - sh / 2), lleno = espN >= espMax(), f = espN / espMax();
-    if (A.ui) ui(lleno ? 'ranura' : 'panel', x, y, k);
-    const hh = Math.round((sh - 4 * k) * f); ctx.fillStyle = lleno ? 'rgba(247,197,72,.35)' : 'rgba(247,197,72,.22)'; ctx.fillRect(x + 2 * k, y + sh - 2 * k - hh, sw - 4 * k, hh);
-    const p = Math.max(1, Math.round(k * (lleno ? 1.2 + 0.12 * Math.sin(clock / 140) : 1.1)));
-    const seg = w?.fam !== 'hacha' && man.segunda(), listo = seg || man.recarga() >= 1;
-    glifo(w?.fam === 'hacha' ? (hacha ? VUELVE_HACHA : LANZA_HACHA) : lleno && !seg ? ESTRELLA_ESP : GLIFOS[fam] || ESTRELLA_ESP, x + sw / 2 - 4.5 * p, y + sh / 2 - 4.5 * p, p, w?.fam === 'hacha' && !lleno ? (hacha || clock >= hachaT + HACHA.espera ? {o: '#1a1c2c', y: '#e8ecf8', m: '#b07a48'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'}) : lleno || seg ? {o: '#5a3210', y: '#f7c548', m: '#e0a030'} : listo ? {o: '#1a1c2c', y: '#e8ecf8', m: '#e0803a'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'});
-    if (lleno && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - k, y - k, sw + 2 * k, k); ctx.fillRect(x - k, y + sh, sw + 2 * k, k); ctx.fillRect(x - k, y, k, sh); ctx.fillRect(x + sw, y, k, sh); }
-    if (!tactil()) pixelText(ctx, 'R', x + sw / 2, y + sh + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
-  }
   // Kiki habla solo dos veces: al presentarse y al pasar a la fase 2. Retrato grande abajo a la izquierda y globo letra por letra.
   // Cuadros de kiki-caras.png (150x160 cada uno): 0-1 habla, 2-3 nya, 4 susto, 5-7 poseída, 8-9 grito, 10-11 grito quieta
   function dialogoKiki(t, fin, texto, cuadro, col, desde = 300, im = A.caras) {
@@ -3841,11 +3814,9 @@ export function iniciarCalabozo(dep) {
     ctx.drawImage(im, cuadro * 150, 0, 150, 160, x, y, pw, ph);
     const tl = t - desde, n = Math.min(texto.length, Math.max(0, Math.floor(tl / 36)));
     if (tl > 0 && entra >= 1) {
-      const fs = Math.max(11, Math.round(cv.height * 0.042)), px = Math.max(2, Math.round(fs / 7)); ctx.font = `600 ${fs}px ${FONT}`;
-      const bw = Math.round(ctx.measureText(texto).width + fs * 1.6), bh = Math.round(fs * 2.2), bx = x + Math.round(pw * 0.78), by = Math.round(y + ph * 0.3 - bh);
-      pixelBox(ctx, bx, by, bw, bh, px, {fill: col.fondo, line: col.borde, shade: col.fondo});
-      ctx.fillStyle = col.borde; for (let i = 0; i < 3; i++) ctx.fillRect(bx - (i + 1) * px, by + bh - px * (3 + i * 2), px, px * 2); // colita hacia Kiki
-      pixelText(ctx, texto.slice(0, n), bx + fs * 0.8, by + bh / 2 + fs * 0.36, fs, {fill: '#fff4fa', stroke: null, align: 'left'});
+      const U = Z.U, max = Math.floor((cv.width - x - pw * 0.78) / U) - 34, l = Z.partir(texto, Math.max(90, max)), bw = Math.max(...l.map((s) => Z.ancho(s))) + 28, bh = 22 + l.length * 13, bx = x + Math.round(pw * 0.78), by = Math.round(Math.max(4 * U, y + ph * 0.3 - bh * U)); let m = n;
+      Z.poner(Z.pieza('globo' + col.borde, bw, bh, (a, b) => cr.ventana(a, b, {fondo: col.fondo, tono: col.borde})), bx, by); ctx.fillStyle = col.borde; for (let i = 0; i < 3; i++) ctx.fillRect(bx - (i + 1) * U, by + (bh - 8 - i * 2) * U, U, 2 * U); // colita hacia quien habla
+      l.forEach((s, i) => { Z.texto(s.slice(0, Math.max(0, m)), bx + 14 * U, by + (19 + i * 13) * U, {col: '#fff4fa'}); m -= s.length + 1; });
     }
     ctx.restore();
     return n >= texto.length;
@@ -3865,32 +3836,8 @@ export function iniciarCalabozo(dep) {
     const cuadro = t < 250 ? 4 : t < 700 ? 5 + Math.floor(t / 90) % 3 : listo2 ? 10 + Math.floor(t / 300) % 2 : 8 + Math.floor(t / 110) % 2;
     dialogoKiki(t, CORTE_MS, KIKI_F2, cuadro, {fondo: '#1a1024', borde: '#b07ef0'}, 800);
   }
-  // dos barras sobre una moneda oscura, al pixel, como el resto del HUD
-  function botonPausa(b) {
-    const P = Math.max(2, Math.round(b.pausa.r * dpr / 7)), x0 = Math.round(b.pausa.x * dpr - 6.5 * P), y0 = Math.round(b.pausa.y * dpr - 6.5 * P);
-    const fila = (y, a, w, c) => { ctx.fillStyle = c; ctx.fillRect(x0 + a * P, y0 + y * P, w * P, P); };
-    for (let y = 0; y < 13; y++) { const m = [4, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 4][y]; fila(y + 1, m, 13 - 2 * m, 'rgba(10,6,20,.45)'); fila(y, m, 13 - 2 * m, '#2a1c28'); if (y && y < 12) { const m2 = [0, 3, 2, 1, 1, 1, 1, 1, 1, 1, 2, 3][y]; fila(y, m2, 13 - 2 * m2, '#fff8e6'); } }
-    for (let y = 4; y < 9; y++) { fila(y, 4, 2, '#2a1c28'); fila(y, 7, 2, '#2a1c28'); }
-  }
-  function botonRodar(b) {
-    const rr = b.rodar, x = rr.x * dpr, y = rr.y * dpr, r = rr.r * dpr, rec = clamp((clock - yo.rodarT) / rodarMs(), 0, 1), listo2 = rec >= 1;
-    if (A.ui) { // bota del pack: se hunde al rodar y se oscurece mientras recarga, de abajo hacia arriba
-      const k = Math.max(2, Math.floor(r * 2 / 26)), hundida = yo.rodar && clock - yo.rodar.t0 < 250, x0 = Math.round(x - 12 * k), y0 = Math.round(y - 13 * k);
-      ui(hundida ? 'botaP' : 'bota', x0, y0 + (hundida ? 2 * k : 0), k);
-      if (!listo2) { const hh = Math.round(22 * k * (1 - rec)); ctx.fillStyle = 'rgba(18,15,28,.55)'; ctx.fillRect(x0 + k, y0 + k + 22 * k - hh, 22 * k, hh); }
-      else if (clock - yo.rodarT < 1250) { ctx.globalAlpha = 1 - (clock - yo.rodarT - 1000) / 250; ctx.fillStyle = '#fff8e6'; ctx.fillRect(x0 + k, y0 + k, 22 * k, 22 * k); ctx.globalAlpha = 1; }
-      return;
-    }
-    ctx.fillStyle = 'rgba(10,6,20,.45)'; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2a1c28'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.fillStyle = listo2 ? '#fff8e6' : '#b9ad95'; ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, 7); ctx.fill();
-    if (!listo2) { ctx.fillStyle = 'rgba(42,28,40,.55)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.86, -Math.PI / 2 + rec * Math.PI * 2, Math.PI * 1.5); ctx.fill(); }
-    else if (clock - yo.rodarT < 1250) { ctx.strokeStyle = '#f7c548'; ctx.lineWidth = r * 0.14; ctx.globalAlpha = 1 - (clock - yo.rodarT - 1000) / 250; ctx.beginPath(); ctx.arc(x, y, r * (0.9 + (clock - yo.rodarT - 1000) / 900), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-    const p = Math.max(1, Math.round(r / 8)), giro = yo.rodar && clock - yo.rodar.t0 < 250 ? (clock - yo.rodar.t0) / 250 * Math.PI * 2 : 0;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(giro); ctx.fillStyle = '#2a1c28';
-    for (let i = 0; i < FLECHA.length; i++) for (let j = 0; j < 9; j++) if (FLECHA[i][j] === 'x') ctx.fillRect((j - 4.5) * p, (i - 4) * p, p, p);
-    ctx.restore();
-  }
+  function botonPausa(b) { const U = Z.U, x = Math.round(b.pausa.x * dpr - 13 * U), y = Math.round(b.pausa.y * dpr - 13 * U); Z.placa('oscuro', x, y, 26, 26); cr.pinta(ctx, [[8, 8, 3, 10, CZ.txt], [15, 8, 3, 10, CZ.txt]], x, y, U); }
+  function botonRodar(b) { const rec = clamp((clock - yo.rodarT) / rodarMs(), 0, 1), [x, y] = redondo(b.rodar, {hund: yo.rodar && clock - yo.rodar.t0 < 250, falta: 1 - rec}); signo('rodar', x, y, {apagado: rec < 1}); }
   // panel final con la tirada del objeto (gacha)
   const QNOM = ['Común', 'Normal', 'Buena', 'Rara', 'Épica', 'Legendaria'];
   // cuando sale una épica o una legendaria: la pantalla se oscurece, baja un haz de luz y giran rayos detrás de la vitrina
@@ -3918,89 +3865,69 @@ export function iniciarCalabozo(dep) {
     ctx.globalAlpha = 1;
   }
   const GDleg = (o) => (o.q >= 5 ? 1200 : 520);
-  const ESTRELLA = ['....x....', '...xxx...', 'xxxxxxxxx', '.xxxxxxx.', '..xxxxx..', '..xx.xx..', '.xx...xx.'];
   const ease = (k) => { k = clamp(k, 0, 1); const c = 1.70158; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; }; // rebote al llegar
-  function estrella(x, y, p, on, brillo) {
-    for (let i = 0; i < ESTRELLA.length; i++) for (let j = 0; j < 9; j++) if (ESTRELLA[i][j] === 'x') {
-      const borde = !ESTRELLA[i - 1]?.[j]?.includes('x') || ESTRELLA[i][j - 1] !== 'x';
-      ctx.fillStyle = on ? (i < 3 && borde ? '#fff3a0' : '#f7c548') : '#4a3a5e'; ctx.fillRect(x + (j - 4.5) * p, y + (i - 3.5) * p, p, p);
-    }
-    if (on && brillo) { ctx.fillStyle = '#fff8e6'; const r = p * 7 + Math.sin(clock / 120) * p; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + clock / 500; ctx.fillRect(x + Math.cos(a) * r - p / 2, y + Math.sin(a) * r - p / 2, p, p); } }
+  function estrella(x, y, e, on, brillo) { // e: cuánto lleva de aparecer
+    const U = Z.U, l = LADO_SIGNO * U * e; ctx.drawImage(Z.pieza('logro' + on, LADO_SIGNO, LADO_SIGNO, () => trazos(SIGNOS.logro, on ? ['#ffe9a8', '#dfa046'] : ['#333858', '#252943'])), Math.round(x - l / 2), Math.round(y - l / 2), Math.round(l), Math.round(l));
+    if (on && brillo) { ctx.fillStyle = CZ.chispa; const r = (17 + Math.sin(clock / 120)) * U; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + clock / 500; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), U, U); } }
   }
-  function moneda(x, y, r) { const sx = Math.max(0.25, Math.abs(Math.cos(clock / 180))); ctx.fillStyle = '#14203a'; ctx.fillRect(x - r * sx - r * 0.15, y - r * 1.15, (r * sx + r * 0.15) * 2, r * 2.3); ctx.fillStyle = '#4fa8ff'; ctx.fillRect(x - r * sx, y - r, r * sx * 2, r * 2); ctx.fillStyle = '#d4f0ff'; ctx.fillRect(x - r * sx * 0.6, y - r * 0.8, r * sx * 0.5, r * 0.6); ctx.fillStyle = '#2a6fd0'; ctx.fillRect(x - r * sx * 0.2, y - r * 0.5, r * sx * 0.4, r); }
-  function titulo(txt, cx, y, size, cols) {
-    ctx.font = `700 ${size}px ${FONT}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-    const ws = [...txt].map((c) => ctx.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0), o = size / 14; let x = cx - tot / 2;
-    [...txt].forEach((ch, i) => {
-      const dy = Math.round(Math.sin(clock / 220 + i * 0.7) * o * 1.5);
-      ctx.fillStyle = '#2a1c28'; for (const [ax, ay] of [[-o, 0], [o, 0], [0, -o], [0, o], [o, o * 2], [0, o * 2], [-o, o * 2]]) ctx.fillText(ch, Math.round(x + ax), Math.round(y + dy + ay));
-      const g = ctx.createLinearGradient(0, y + dy - size * 0.75, 0, y + dy); g.addColorStop(0, cols[0]); g.addColorStop(0.55, cols[1]); g.addColorStop(1, cols[2]);
-      ctx.fillStyle = g; ctx.fillText(ch, Math.round(x), Math.round(y + dy)); x += ws[i];
-    });
+  function moneda(x, y) { const f = G.A?.frames.item_moneda, U = Z.U; if (f) ctx.drawImage(G.atlas, f[0], f[1], f[2], f[3], Math.round(x - 8 * U), Math.round(y - 8 * U), 16 * U, 16 * U); } // la misma de la barra de la Plaza
+  function titulo(txt, cx, y, col) { // el doble de la letra normal, entre dos separadores
+    const U = Z.U; ctx.font = `${22 * U}px ${FONT}`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; const w = ctx.measureText(txt).width, x = Math.round(cx - w / 2);
+    ctx.fillStyle = CZ.noche; ctx.fillText(txt, x, y + 2 * U); ctx.fillStyle = col; ctx.fillText(txt, x, y);
+    const L = 74, im = Z.pieza('sepi', L, 5, (a) => cr.separador(a, 'inicio')), yy = Math.round(y - 9 * U); Z.poner(im, x + w + 9 * U, yy); ctx.save(); ctx.translate(Math.round(x - 9 * U), 0); ctx.scale(-1, 1); Z.poner(im, 0, yy); ctx.restore();
   }
-  let botonesPanel = [], confeti = null;
+  let botonesPanel = [];
   function panel(u) {
-    fin.tp ??= clock; const t = clock - fin.tp, gano = fin.gano, cx = cv.width / 2, H2 = cv.height, k2 = Math.max(2, Math.round(u * 0.5));
+    // Todo se mide en puntos desde arriba: título, recorrido, lo que lograste, lo que te llevas y los botones.
+    fin.tp ??= clock; const t = clock - fin.tp, gano = fin.gano, U = Z.U, cx = Math.round(cv.width / 2), W1 = cv.width / U, parado = cv.height > cv.width, alto = parado ? 330 : 240, y00 = Math.max(2, Math.floor((cv.height / U - alto) / 2)), Y = (y) => (y00 + y) * U;
     if (!fin.sonido) { fin.sonido = 1; if (gano) son('fanfarria'); else Audio.play('ko'); }
-    ctx.fillStyle = `rgba(16,20,26,${Math.min(0.9, t / 350)})`; ctx.fillRect(0, 0, cv.width, H2);
+    ctx.fillStyle = `rgba(8,9,20,${Math.min(0.9, t / 350)})`; ctx.fillRect(0, 0, cv.width, cv.height);
     if (t < 150) return;
-    const W2 = Math.min(cv.width * 0.92, u * 175), L = cx - W2 / 2, aparece = (d) => Math.min(1, Math.max(0, (t - d) / 250));
-    const txt = (s2, x, y, size, fill = '#fff8e6') => pixelText(ctx, s2, x, y, size, {fill, stroke: '#10141a', px: Math.max(1, size / 12)});
-    // título y monedas totales
-    ctx.globalAlpha = aparece(150); titulo(fin.como === 'gano' ? '¡VICTORIA!' : gano ? '¡A SALVO!' : 'CAÍSTE', cx, H2 * 0.15, u * 11, gano ? ['#fff3a0', '#f7c548', '#e07b39'] : ['#ffffff', '#d7dcea', '#9aa3c0']);
+    const w = Math.min(480, Math.floor(W1) - 16), L = Math.round(cx - w / 2 * U), aparece = (d) => clamp((t - d) / 250, 0, 1), gu = premio?.gu && !objeto;
+    ctx.globalAlpha = aparece(150); titulo(fin.como === 'gano' ? '¡Victoria!' : gano ? '¡A salvo!' : 'Caíste', cx, Y(28), gano ? CZ.claro : '#c9cde0');
     const coins = premio?.nada ? 0 : premio?.coins ?? 0, tc = t - 1300, n = premio ? Math.round(coins * clamp(tc / 900, 0, 1)) : 0;
     if (n > 0 && n < coins && n - (fin.ultN ?? 0) >= 3) { fin.ultN = n; son('conteo', 0.7); }
     if (tc > 0 && n === coins && !fin.cuenta && premio) { fin.cuenta = 1; if (coins) Audio.play('moneda'); }
-    if (S.coins != null) { const tot = (S.coins || 0) + (fin.cuenta ? 0 : n - coins); moneda(L + W2 - u * 24, H2 * 0.1, u * 2.6); txt(String(Math.max(0, tot)), L + W2 - u * 10, H2 * 0.1 + u * 2.5, u * 6); }
-    // recorrido de la etapa: tres pisos y el jefe; tu personaje queda donde llegaste
-    const NP = PISOS_ETAPA - 1;
-    ctx.globalAlpha = aparece(450);
-    const ly = H2 * 0.34, lx0 = L + u * 10, lx1 = L + W2 - u * 10, paso = (lx1 - lx0) / (NP + 1), lw = Math.max(2, Math.round(u * 0.7));
-    ctx.fillStyle = '#e9ecf5'; ctx.fillRect(lx0, ly - lw / 2, lx1 - lx0, lw);
-    for (let i = 0; i <= (NP + 1) * 3; i++) { const xx = lx0 + i * paso / 3; ctx.fillRect(Math.round(xx - lw / 2), ly - lw * (i % 3 ? 1.5 : 3), lw, lw * (i % 3 ? 1.5 : 3)); }
-    for (let i = 1; i <= NP; i++) { const xx = lx0 + i * paso, hecho = i <= fin.olas, bs = u * 7.5; if (A.ui) caja9(hecho ? 'cajaO' : 'ranura', xx - bs / 2, ly + u * 2.5, bs, bs * 0.85, Math.max(1, Math.round(u * 0.25)), 4); txt(String(i), xx, ly + u * 2.5 + bs * 0.4, u * 3.6, '#fff'); }
-    if (A.jefe) { const js = Math.max(1, Math.round(u * 0.28)); ctx.globalAlpha *= gano ? 1 : 0.55; ctx.drawImage(A.jefe, lx1 - A.jefe.width * js / 2, ly - A.jefe.height * js - u * 1.5, A.jefe.width * js, A.jefe.height * js); ctx.globalAlpha = aparece(450); }
-    txt(`Etapa ${fin.etapa + 1}`, lx0, ly + u * 5.7, u * 3);
-    const meta = gano ? NP + 0.55 : Math.min(NP, fin.olas) + 0.5, kp = ease((t - 600) / 900), px2 = lx0 + paso * meta * clamp(kp, 0, 1);
-    if (S.look) { const cs = Math.max(2, Math.round(u * 0.25)); ctx.save(); ctx.imageSmoothingEnabled = false; if (!gano) ctx.globalAlpha = 0.55; drawChar(ctx, S.look.c, 0, gano || kp < 1 ? Math.floor(clock / 160) % 4 : 0, px2, ly - lw * 2 - (kp < 1 ? Math.abs(Math.sin(t / 90)) * u : 0), false, cs); ctx.restore(); }
-    // datos de la partida
+    if (S.coins != null) { const tot = (S.coins || 0) + (fin.cuenta ? 0 : n - coins); const s2 = String(Math.max(0, tot)), xx = parado ? cx + (Z.ancho(s2) + 14) * U / 2 : L + w * U, yy = parado ? Y(50) : Y(24); Z.texto(s2, xx, yy, {al: 'right', col: CZ.claro}); moneda(xx - (Z.ancho(s2) + 11) * U, yy - 4 * U); }
+    // recorrido de la etapa: los pisos y el jefe; tu personaje queda donde llegaste
+    const NP = PISOS_ETAPA - 1, ly = Y(parado ? 116 : 90), lx0 = L + 24 * U, lx1 = L + (w - 22 - (gu && !parado ? 170 : 0)) * U, paso = (lx1 - lx0) / (NP + 1);
+    ctx.globalAlpha = aparece(450); const meta = gano ? NP + 0.6 : Math.min(NP, fin.olas) + 0.5, kp = ease((t - 600) / 900), px2 = lx0 + paso * meta * clamp(kp, 0, 1);
+    ctx.fillStyle = 'rgba(180,154,108,.4)'; ctx.fillRect(lx0, ly, lx1 - lx0, U); ctx.fillStyle = CZ.oro; ctx.fillRect(lx0, ly, Math.max(0, px2 - lx0), U);
+    for (let i = 0; i <= NP; i++) { const xx = Math.round(lx0 + i * paso), hecho = i <= fin.olas; cr.pinta(ctx, hecho ? [...cr.romboLleno(0, 0, 5, CZ.noche), ...cr.romboLleno(0, 0, 4, CZ.oro), ...cr.romboLleno(-1, -1, 1, CZ.chispa)] : [...cr.romboLleno(0, 0, 5, CZ.noche), ...cr.rombo(0, 0, 4, CZ.linea2)], xx, ly, U); Z.texto(i ? String(i) : `Etapa ${fin.etapa + 1}`, xx, ly + 19 * U, {al: 'center', col: hecho ? CZ.txt : CZ.txt3}); }
+    if (A.jefe) { const js = Math.max(1, Math.floor(36 * U / A.jefe.height)); ctx.globalAlpha *= gano ? 1 : 0.5; ctx.drawImage(A.jefe, Math.round(lx1 - A.jefe.width * js / 2), ly - A.jefe.height * js + 2 * U, A.jefe.width * js, A.jefe.height * js); ctx.globalAlpha = aparece(450); }
+    if (S.look) { ctx.save(); ctx.imageSmoothingEnabled = false; if (!gano) ctx.globalAlpha = 0.6; drawChar(ctx, S.look.c, 0, gano || kp < 1 ? Math.floor(clock / 160) % 4 : 0, px2, ly - 3 * U - (kp < 1 ? Math.abs(Math.sin(t / 90)) * 5 * U : 0), false, U); ctx.restore(); }
+    // lo que lograste, y a un lado lo que te llevas
     ctx.globalAlpha = aparece(900);
-    const by0 = H2 * 0.5, bh0 = H2 * 0.27, bwL = W2 * 0.64, bxR = L + bwL + u * 4, bwR = W2 - bwL - u * 4;
-    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(L, by0, bwL, bh0); ctx.fillRect(bxR, by0, bwR, bh0);
+    const by = Y(parado ? 146 : gu ? 40 : 118), al = 70, bwR = parado ? w : gu ? 164 : 112, bwL = parado ? w : w - bwR - 6, byL = Y(parado ? 146 : 118), bxR = parado ? L : L + (bwL + 6) * U, byR = parado ? byL + (al + 6) * U : by, alR = gu ? 148 : al;
+    Z.marco(L, byL, bwL, al); Z.marco(bxR, byR, bwR, alR);
     const dur = (fin.t0 - (fin.inicio ?? 0)) / 1000, mm = Math.floor(dur / 60), ss = String(Math.floor(dur % 60)).padStart(2, '0');
     const nb = Math.round(bajas * clamp((t - 900) / 700, 0, 1)); if (nb !== fin.nb && nb > 0) { fin.nb = nb; son('conteo', 0.4); }
     const datos = [['Tiempo', `${mm}:${ss}`], ['Monedas', premio ? '+' + n : '…'], ['Enemigos', String(nb)], ['Racha', 'x' + racha.max], ['Vida', '']];
     datos.forEach(([et, val], i) => {
-      const xx = L + bwL * (i + 0.5) / datos.length, vy = by0 + bh0 * 0.45;
-      if (et === 'Monedas') moneda(xx - u * 7, vy - u * 2.4, u * 2.2);
-      if (et === 'Vida' && A.cor) { const kh = Math.max(1, Math.round(u * 0.22)); for (let h = 0; h < yo.max; h++) cor(4 - Math.round(Math.max(0, Math.min(1, yo.hp - h)) * 4), xx - yo.max * 7 * kh + h * 14 * kh - 2 * kh, vy - 13 * kh, kh); }
-      else if (et === 'Vida' && A.ui) { const kh = Math.max(1, Math.round(u * 0.22)); for (let h = 0; h < yo.max; h++) ui(h < yo.hp ? 'chico' : 'vacio', xx - yo.max * 6 * kh + h * 12 * kh - 2 * kh, vy - 12 * kh, kh); }
-      else txt(val, xx + (et === 'Monedas' ? u * 2.5 : 0), vy, u * 5, et === 'Monedas' ? '#6fc3ff' : '#fff8e6');
-      pixelText(ctx, et, xx, by0 + bh0 * 0.8, u * 3, {fill: '#8f98b5', stroke: null});
+      const xx = Math.round(L + (10 + (bwL - 20) * (i + 0.5) / datos.length) * U), vy = byL + 25 * U, mon = et === 'Monedas';
+      if (et === 'Vida') { const kh = Math.max(1, Math.min(U, Math.floor((bwL - 20) / datos.length * U / (yo.max * 14)))); for (let h = 0; h < yo.max; h++) { const hx = Math.round(xx - yo.max * 7 * kh) + h * 14 * kh, hy = vy - 4 * U - 7 * kh; if (A.cor) cor(4 - Math.round(Math.max(0, Math.min(1, yo.hp - h)) * 4), hx, hy, kh); else if (A.ui) ui(h < yo.hp ? 'chico' : 'vacio', hx, hy, kh); } }
+      else { Z.texto(val, xx + (mon ? 9 * U : 0), vy, {al: 'center', col: mon ? CZ.agua : CZ.txt}); if (mon) moneda(xx - (Z.ancho(val) / 2 + 2) * U, vy - 4 * U); }
+      Z.texto(et, xx, vy + 14 * U, {al: 'center', col: CZ.txt3, tam: parado ? 'c' : 'n'});
     });
     // nivel y experiencia: la barra se llena cuando llega el premio del servidor
-    { const nv = S.nivel || {nivel: 1, xp: 0, falta: 0}, yb = by0 + bh0 + u * 2.2, bw = bwL - u * 22, xb = L + u * 11;
-      pixelText(ctx, 'Nv ' + nv.nivel, L + u * 5, yb + u * 2.4, u * 3.4, {fill: premio?.sube ? '#ffd84a' : '#fff8e6'});
-      ctx.fillStyle = '#1b2233'; ctx.fillRect(xb, yb, bw, u * 2.6);
-      const k = nv.falta ? clamp(nv.xp / nv.falta, 0, 1) * clamp(ease((t - 900) / 900), 0, 1) : 1;
-      ctx.fillStyle = '#4fa8ff'; ctx.fillRect(xb + u * 0.4, yb + u * 0.4, (bw - u * 0.8) * k, u * 1.8);
-      if (premio?.xp) pixelText(ctx, `+${premio.xp} XP`, xb + bw + u * 6, yb + u * 2.4, u * 3.2, {fill: '#6fc3ff'});
-      if (premio?.cristales && t > 1800) pixelText(ctx, `+${premio.cristales} cristales`, xb + bw + u * 6, yb + u * 6.4, u * 2.8, {fill: '#bfe3ff'});
-      if (premio?.sube) { if (!fin.subio) { fin.subio = 1; son('fanfarria'); } if (Math.floor(t / 300) % 2 || t > 3000) pixelText(ctx, `¡Nivel ${premio.sube}!`, xb + bw / 2, yb + u * 2.6, u * 3.6, {fill: '#ffd84a'}); } }
+    { const nv = S.nivel || {nivel: 1, xp: 0, falta: 0}, yb = byL + 58 * U, xb = L + 50 * U, bw = bwL - 50 - (premio?.xp ? 62 : 14), k = nv.falta ? clamp(nv.xp / nv.falta, 0, 1) * clamp(ease((t - 900) / 900), 0, 1) : 1;
+      Z.texto('Nv ' + nv.nivel, L + 13 * U, yb, {col: premio?.sube ? CZ.chispa : CZ.txt}); cr.pinta(ctx, cr.barra(bw, 7, k, ['#d9c2ff', '#8f63dd']), xb, yb - 7 * U, U);
+      if (premio?.xp) Z.texto(`+${premio.xp} XP`, L + (bwL - 12) * U, yb, {al: 'right', col: '#d6abff'});
+      if (premio?.sube && !fin.subio) { fin.subio = 1; son('fanfarria'); }
+      if (premio?.sube && (Math.floor(t / 300) % 2 || t > 3000)) Z.cartel(`¡Nivel ${premio.sube}!`, xb + bw * U / 2, yb - 14 * U, 'vivo'); }
     // estrellas si ganaste: ganar, terminar con 3 corazones o más, y en menos de 3 minutos
-    if (fin.como === 'gano') { const logros = [true, yo.hp >= 3, racha.max >= 10]; for (let i = 0; i < 3; i++) { const ti = t - 1000 - i * 220; if (ti < 0) continue; if (!fin['e' + i]) { fin['e' + i] = 1; if (logros[i]) son('estrella'); } estrella(cx + (i - 1) * u * 11, H2 * 0.235, Math.max(1, Math.round(u * 0.9) * ease(ti / 300)), logros[i], ti > 300); } }
+    if (fin.como === 'gano') { const logros = [true, yo.hp >= 3, racha.max >= 10]; for (let i = 0; i < 3; i++) { const ti = t - 1000 - i * 220; if (ti < 0) continue; if (!fin['e' + i]) { fin['e' + i] = 1; if (logros[i]) son('estrella'); } estrella(cx + (i - 1) * 29 * U, Y(parado ? 68 : 48), ease(ti / 300), !!logros[i], ti > 300); } }
     // el objeto, en su vitrina
-    const ox2 = bxR + bwR / 2, oy2 = by0 + bh0 * 0.45;
-    // la Guarida larga: en la vitrina va la nota y lo que trajo la vuelta (materiales, cofre grande, primera vez, mascota rara)
-    if (premio?.gu && !objeto) { if (t > 1200) { const g = premio.gu, NC = {S: '#ffd84a', A: '#ff9b4a', B: '#6fc3ff', C: '#c8c8d8'}, x0 = bxR + u * 3, fs = Math.min(u * 2.4, bh0 / 13);
-      pixelText(ctx, g.nota, bxR + bwR - u * 6, by0 + u * 6, u * 7, {fill: NC[g.nota] || '#fff8e6'});
-      const PZ = {martillo: 'Martillo', anillo: 'Anillo', capa: 'Capa'}, QN = {3: 'azul', 4: 'morado', 5: 'naranja'}, l = ['+1 Pétalo vivo', '+1 Núcleo de magma'];
+    const ox2 = parado ? bxR + 36 * U : Math.round(bxR + bwR * U / 2), oy2 = byR + 33 * U, qv = objeto && t > 1500 && clock - (objeto.t1 ?? clock) > (objeto.q >= 5 ? 2900 : objeto.q >= 4 ? 1660 : 1030) ? objeto.q : null;
+    // la Guarida larga: va la nota y lo que trajo la vuelta (materiales, cofre grande, primera vez, mascota rara)
+    if (gu) { if (t > 1200) { const g = premio.gu, NC = {S: CZ.chispa, A: '#ffc566', B: '#8fc0ff', C: '#a3a5b4'}, PZ = {martillo: 'Martillo', anillo: 'Anillo', capa: 'Capa'}, QN = {3: 'azul', 4: 'morado', 5: 'naranja'}, l = ['+1 Pétalo vivo', '+1 Núcleo de magma'];
       for (const x of g.cofre?.tiradas || []) l.push(x.k === 'pieza' ? `${PZ[x.pieza]} del Coloso (${QN[x.q]})` : x.k === 'material' ? `+${x.n} ${x.mat === 'petalo' ? 'Pétalo vivo' : 'Núcleo de magma'}` : x.k === 'cristales' ? `+${x.n} cristales` : `+${x.n} monedas`);
       if (g.cofre) l.push(`+${g.cofre.cristales} cristales seguros`);
-      if (g.trofeo) l.push('Trofeo del Coloso', 'Título «Vencedor del Coloso»');
+      if (g.trofeo) l.push('Trofeo del Coloso', 'Título: Vencedor del Coloso');
       if (g.mascota) l.push('¡Espiritito de fuego!');
-      l.slice(0, Math.floor((t - 1200) / 250) + 1).forEach((x, i) => pixelText(ctx, x, x0, by0 + u * 3 + i * fs * 1.45, fs, {fill: x.includes('Coloso (') || x.startsWith('¡') || x.startsWith('Tít') || x.startsWith('Trof') ? '#ffd84a' : '#fff8e6', align: 'left'})); } }
-    else if (A.ui) { const vs = Math.min(bwR, bh0) * 0.78; caja9('panel', ox2 - vs / 2, oy2 - vs / 2 + u, vs, vs * 0.86, k2, 5); }
+      ctx.font = `${22 * U}px ${FONT}`; ctx.fillStyle = NC[g.nota] || CZ.txt; ctx.textAlign = 'left'; ctx.fillText(g.nota, bxR + (bwR - 30) * U, byR + 32 * U);
+      l.slice(0, Math.floor((t - 1200) / 250) + 1).forEach((x, i) => Z.texto(x, bxR + 12 * U, byR + (20 + i * Math.min(13, Math.floor((alR - 22) / l.length))) * U, {col: x.includes('Coloso (') || x.startsWith('¡') || x.startsWith('Tít') || x.startsWith('Trof') ? CZ.claro : CZ.txt})); } }
+    else Z.poner(Z.pieza('casilla' + qv, 48, 48, (a, b) => cr.casilla(a, b, qv, qv !== null)), ox2 - 24 * U, oy2 - 24 * U);
     if (objeto && t > 1500) {
       objeto.t1 ??= clock; const to = clock - objeto.t1, tpl = TEMPLATES[objeto.tpl], col = QCOL[objeto.q] || '#fff8e6';
       // la tirada: más larga y en cámara lenta cuanto mejor es lo que sale
@@ -4009,23 +3936,22 @@ export function iniciarCalabozo(dep) {
       if (objeto.q >= 4) ceremonia(objeto, to, TEN, giro, ox2, oy2, u);
       if (giro >= 0.5 && !objeto.son) { objeto.son = 1; Audio.play(QSON[objeto.q] || 'comun'); if (objeto.q >= 5) { son('fanfarria'); temblor = 6; } }
       if (giro >= 0.5) { const g = ctx.createRadialGradient(ox2, oy2, u, ox2, oy2, u * 12); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); ctx.fillStyle = g; ctx.fillRect(ox2 - u * 12, oy2 - u * 12, u * 24, u * 24); }
-      ctx.save(); ctx.translate(ox2 + temb, oy2 + u); ctx.scale(Math.max(0.04, sx), 1);
-      if (giro < 0.5) pixelText(ctx, '?', 0, u * 4, u * 12, {fill: '#f7c548', px: u / 2});
-      else { const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s3 = u * 0.9 * Math.min(1, 18 / Math.max(fr[2], fr[3])), bob = Math.sin(clock / 300) * u * 0.5; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * s3 / 2, -fr[3] * s3 / 2 + bob, fr[2] * s3, fr[3] * s3); } }
+      ctx.save(); ctx.translate(ox2 + temb, oy2); ctx.scale(Math.max(0.04, sx), 1);
+      if (giro < 0.5) pixelText(ctx, '?', 0, 11 * U, 33 * U, {fill: CZ.claro, stroke: '#10141a', px: U});
+      else { const fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s3 = Math.max(1, Math.floor(42 * U / Math.max(fr[2], fr[3]))), bob = Math.round(Math.sin(clock / 300) * U); ctx.imageSmoothingEnabled = false; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], -fr[2] * s3 / 2, -fr[3] * s3 / 2 + bob, fr[2] * s3, fr[3] * s3); } }
       ctx.restore();
-      if (giro >= 1 && objeto.q >= 4) { const kk = Math.min(1, (to - TEN - GD) / 300), es = 1 + (1 - kk) * 0.6; pixelText(ctx, objeto.q >= 5 ? '¡LEGENDARIA!' : '¡ÉPICA!', ox2, oy2 - u * 16 * es, u * (objeto.q >= 5 ? 6 : 4.5) * es, {fill: col, stroke: '#10141a', px: u / 2}); if (tpl?.txt && objeto.q >= 5) pixelText(ctx, tpl.txt.split(':')[0], ox2, by0 + bh0 + u * 8.5, u * 2.6, {fill: '#ffe9a8', stroke: '#10141a', px: u / 3}); }
-      if (giro >= 1) pixelText(ctx, `${tpl?.name || objeto.tpl} · ${QNOM[objeto.q] || ''}`, ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: col, stroke: '#10141a', px: u / 3});
-      if (giro >= 1 && objeto.mas) pixelText(ctx, `y ${objeto.mas} arma${objeto.mas > 1 ? 's' : ''} más en la mochila`, ox2, by0 + bh0 + u * (objeto.q >= 5 && tpl?.txt ? 12 : 8.5), u * 2.6, {fill: '#c8cbe0', stroke: null});
-    } else if (!premio?.gu) pixelText(ctx, lleno || 'Sin objeto', ox2, by0 + bh0 + u * 4.5, u * 3.2, {fill: '#8f98b5', stroke: null});
+      const yn = parado ? byR + 28 * U : byR + (al + 15) * U, dice = (x, yy, col) => parado ? Z.partir(x, bwR - 82).forEach((l2, i) => Z.texto(l2, bxR + 68 * U, yy + i * 13 * U, {col})) : Z.texto(x, Math.min(ox2 + Z.ancho(x) * U / 2, cv.width - 6 * U), yy, {al: 'right', col}); // el nombre, sin salirse de la pantalla
+      if (giro >= 1 && objeto.q >= 4) { const kk = Math.min(1, (to - TEN - GD) / 300); Z.cartel(objeto.q >= 5 ? '¡Legendaria!' : '¡Épica!', ox2, byR - (10 + Math.round((1 - kk) * 8)) * U, 'vivo'); }
+      if (giro >= 1) { dice(`${tpl?.name || objeto.tpl} · ${QNOM[objeto.q] || ''}`, yn, cr.COLOR_Q[objeto.q]); const mas = objeto.mas ? `y ${objeto.mas} arma${objeto.mas > 1 ? 's' : ''} más en la mochila` : objeto.q >= 5 && tpl?.txt ? tpl.txt.split(':')[0] : ''; if (mas) dice(mas, yn + (parado ? 27 : 13) * U, CZ.txt3); }
+    } else if (!gu) { const x = lleno || 'Sin objeto'; if (parado) Z.texto(x, bxR + 68 * U, byR + 37 * U, {col: CZ.txt3}); else Z.texto(x, Math.min(ox2 + Z.ancho(x) * U / 2, cv.width - 6 * U), byR + (al + 15) * U, {al: 'right', col: CZ.txt3}); }
+    if (premio?.cristales && t > 1800) Z.texto(`+${premio.cristales} cristales`, L + 4 * U, byL + (al + 15) * U, {col: CZ.agua});
     ctx.globalAlpha = 1;
     // botones: el grande vuelve a entrar, el chico sale
-    const tb = ease((t - 1700) / 380), byF = by0 + bh0 + u * 9, by = H2 + u * 4 - (H2 + u * 4 - byF) * tb, bH = u * 13;
-    const b1 = {x: cx - u * 30, y: by, w: u * 44, h: bH, id: 'otra'}, b2 = {x: cx + u * 17, y: by, w: u * 28, h: bH, id: 'volver'};
+    const tb = ease((t - 1700) / 380), byF = Y(alto - 30), yb = Math.round(cv.height + 4 * U - (cv.height + 4 * U - byF) * tb), b1 = {x: cx - 92 * U, y: yb, w: 100 * U, h: 28 * U, id: 'otra'}, b2 = {x: cx + 14 * U, y: yb, w: 78 * U, h: 28 * U, id: 'volver'};
     if (t > 1700) for (const bt of [b1, b2]) {
-      const sel = bt.id === 'otra'; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bt.x + k2, bt.y + k2 * 2, bt.w, bt.h);
-      if (A.ui) caja9(sel ? 'cajaO' : 'caja', bt.x, bt.y, bt.w, bt.h, k2); else pixelBox(ctx, bt.x, bt.y, bt.w, bt.h, u);
-      if (sel) { const tx = bt.x + u * 9, ty = bt.y + bt.h / 2; ctx.fillStyle = '#fff8e6'; ctx.beginPath(); ctx.moveTo(tx - u * 2, ty - u * 3); ctx.lineTo(tx + u * 3, ty); ctx.lineTo(tx - u * 2, ty + u * 3); ctx.fill(); }
-      pixelText(ctx, sel ? 'Otra vez' : 'Volver', bt.x + bt.w / 2 + (sel ? u * 3 : 0), bt.y + bt.h * 0.68, u * 5.5, {fill: sel ? '#fff8e6' : '#2a1c28', stroke: sel ? '#8a3a12' : null, px: u / 3});
+      const sel = bt.id === 'otra'; Z.placa(sel ? 'claro' : 'oscuro', bt.x, bt.y, bt.w / U, 28);
+      if (sel) cr.pinta(ctx, Array.from({length: 9}, (_, i) => [0, i, 5 - Math.abs(i - 4), 1, CZ.tinta]), bt.x + 18 * U, bt.y + 10 * U, U);
+      Z.texto(sel ? 'Otra vez' : 'Volver', bt.x + bt.w / 2 + (sel ? 6 * U : 0), bt.y + 18 * U, {al: 'center', col: sel ? CZ.tinta : CZ.txt});
     }
     botonesPanel = t > 1700 ? [b1, b2].map((bt) => ({...bt, x: bt.x / dpr, y: bt.y / dpr, w: bt.w / dpr, h: bt.h / dpr})) : [];
   }
