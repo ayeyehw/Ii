@@ -798,11 +798,11 @@ export function iniciarCalabozo(dep) {
     const p0 = piso, abre = () => { bendJefe = null; if (piso === p0 && jefeFin) abrirEleccion(salaId * 7 + 991, 2); }; bendJefe = abre;
     const espera = (n) => { if (bendJefe !== abre) return; if (n && (suelta || alza)) despues(250, () => espera(n - 1)); else abre(); }; despues(1300, () => espera(40)); // primero levantas lo que soltó; después eliges
   }
-  let bendJefe = null;
+  let bendJefe = null, luegoPortal = false;
   let traida = null;
   const op = (id, nom, txt, col = '#fff8e6', o = {}) => ({k: 'op', id, nom, txt, col, ...o});
   function menuJefe() {
-    if (bendJefe) { bendJefe(); return; }
+    if (bendJefe) { bendJefe(); luegoPortal = !!GR; return; } // en grupo el portal se pisa una sola vez: la pregunta sale apenas eliges la bendición
     const E = etapaDe(piso), ult = esFinal(E.etapa);
     if (ult) { elegirQueLlevar(false); return; }
     abrirMenu('Etapa superada', [op('seguir', 'Seguir bajando', `Etapa ${E.etapa + 2}: ${MAZMORRAS[etapaDe(piso + 1).maz].nombre}. Si caes, vuelves al inicio de esa etapa.`, '#9be7a0'),
@@ -3015,6 +3015,7 @@ export function iniciarCalabozo(dep) {
       const de = [...(YO.hp > 0 ? [YO] : []), ...amigosVivos()], encima = (g) => (g === YO ? !eleccion && Math.hypot(yo.x - portal.x, yo.y - portal.y) < 13 : g.po);
       if (de.length && de.every(encima)) { portal.usado = 1; if (portal.jefe || maz === 'guarida') evento({k: 'portal'}); cruzarPortal(); }
     }
+    if (luegoPortal && !eleccion && !cambio && !fin) { luegoPortal = false; if (portal) cruzarPortal(); }
     // tras el jefe: bajan cuando todos los que siguen eligieron seguir
     if (soyHost && yo.sigo && amigosVivos().every((g) => g.sigo) && [...amigos.values()].every((g) => g.sigo || g.cai)) { evento({k: 'baja'}); bajarJuntos(); }
     const t = performance.now();
@@ -3089,7 +3090,7 @@ export function iniciarCalabozo(dep) {
       case 'sala': if (de === GR.host && !cambio && ev.id !== salaId) { fase = 'libre'; cambio = {t0: clock, id: ev.id, por: ev.por, hecho: false}; son('paso', 0.5); } break;
       case 'pu': if (soyHost) irSalaGrupo(ev.id, ev.por); break;
       case 'limpia': if (de === GR.host && ev.id === salaId && fase !== 'libre') { ene = []; limpiarSala(); } break;
-      case 'portal': if (de === GR.host && portal && !portal.usado) { portal.usado = 1; cruzarPortal(); } break;
+      case 'portal': if (de === GR.host && portal && !portal.usado) { portal.usado = 1; if (eleccion) luegoPortal = true; else cruzarPortal(); } break;
       case 'elige': if (de === GR.host) decir(`${g.name || 'El anfitrión'} elige el camino…`, 6000); break;
       case 'camino': if (de === GR.host && ev.p === piso) { eleccion = null; bajarPor(ev.c); } break;
       case 'reto': if (ev.s === salaId) empezarReto(); break;
