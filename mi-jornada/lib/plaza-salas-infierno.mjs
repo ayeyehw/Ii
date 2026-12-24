@@ -2,6 +2,7 @@
 // (una lumbre que golpeas, un horno que sopla, un barril, alguien en llamas) el fuego camina por ellas de casilla en casilla. Le quema a quien esté
 // encima, a ti o a ellos, y al rato el aceite vuelve a subir. Se arman igual que las de la Cripta (ver plaza-salas-cripta.mjs).
 import {ponerSala, repartirSalas} from './plaza-salas-cripta.mjs';
+import {MUEBLES_ESP} from './plaza-muebles.mjs';
 
 // de la hoja calabozo/infierno-cocina.png: [x, y, ancho, alto]; caja: lo que estorba al caminar, medido desde la esquina del dibujo
 export const HOJA_INF = {horno: [0, 0, 64, 58], horno1: [64, 0, 64, 58], caldero: [128, 0, 66, 56], caldero1: [0, 58, 66, 56], comedor: [66, 58, 114, 42], meson: [180, 58, 58, 38], parrilla: [0, 114, 46, 34], especiero: [46, 114, 50, 50], colgadero: [96, 114, 44, 52], carbon: [140, 114, 24, 25], taburete: [164, 114, 18, 17], canal: [0, 166, 16, 16]};
@@ -37,11 +38,17 @@ export const SALAS_INFIERNO = {
   comedor: {nom: 'El comedor', centro: true, // la mesa puesta, los invitados alrededor y la canaleta dando la vuelta
     aceite: canaleta([96, 80], [272, 80], [272, 176], [96, 176], [96, 80]), deco: [d('comedor', 135, 100), d('taburete', 150, 90), d('taburete', 183, 90), d('taburete', 216, 90), d('taburete', 150, 144), d('taburete', 183, 144), d('taburete', 216, 144), d('lumbre', 70, 160), d('lumbre', 293, 160)],
     e: [['d', 122, 132, 1], ['i', 159, 88, 1], ['i', 225, 88, 1], ['e', 262, 132, 1], ['b', 159, 168, 1], ['b', 225, 168, 1], ['z', 192, 170, 1], ['g', 60, 132, 2], ['f', 324, 132, 2], ['k', 60, 190, 2], ['k', 324, 190, 2], ['z', 192, 86, 2]]},
+  punta: {nom: 'Hora punta', charcos: [], // el mesón, la campanilla y los pedidos que no paran: cuatro tandas cortas, una detrás de otra
+    aceite: canaleta([64, 144], [304, 144]), deco: [d('meson', 62, 72), d('meson', 122, 72), d('meson', 264, 72), d('gonI', 208, 70), d('pizarra', 30, 52), d('lumbre', 40, 128), d('lumbre', 324, 128), d('taburete', 84, 118), d('taburete', 144, 118), d('taburete', 284, 118)], jarrones: [caja(340, 74), caja(44, 196), barril(340, 196)],
+    e: [['z', 100, 164, 1], ['z', 284, 164, 1], ['i', 91, 70, 1], ['i', 293, 70, 1], ['b', 150, 176, 2], ['b', 234, 176, 2], ['e', 192, 112, 2], ['k', 60, 176, 3], ['k', 324, 176, 3], ['i', 160, 68, 3], ['d', 192, 118, 4], ['g', 110, 190, 4], ['f', 293, 70, 4]]},
+  carnes: {nom: 'La cámara de carnes', charcos: [[20, 148], [306, 148]], // ocho ganchos hacen de cortina: se oye a alguien al otro lado antes de verlo
+    aceite: junta(canaleta([48, 112], [336, 112])), deco: [d('colgadero', 48, 46), d('colgadero', 100, 46), d('colgadero', 240, 46), d('colgadero', 292, 46), d('colgadero', 90, 128), d('colgadero', 136, 128), d('colgadero', 204, 128), d('colgadero', 250, 128), d('lumbre', 152, 78), d('lumbre', 211, 78)], jarrones: [caja(192, 76), barril(92, 200), barril(292, 200)],
+    e: [['b', 70, 86, 1], ['b', 314, 86, 1], ['d', 192, 100, 1], ['z', 112, 150, 1], ['z', 272, 150, 1], ['e', 120, 84, 1], ['i', 262, 84, 2], ['g', 130, 194, 2], ['k', 60, 134, 2], ['k', 324, 134, 2], ['c', 152, 198, 2], ['b', 250, 194, 2]]},
   banquete: {nom: 'El banquete', elite: true, charcos: [[20, 52], [306, 52], [20, 148], [306, 148]], // el plato fuerte sale con guarnición: cuatro lumbres, cuatro pozos y un anillo de aceite
     aceite: canaleta([112, 80], [256, 80], [256, 176], [112, 176], [112, 80]), deco: [d('lumbre', 88, 64), d('lumbre', 275, 64), d('lumbre', 88, 168), d('lumbre', 275, 168), d('parrilla', 126, 40), d('parrilla', 212, 40)],
     e: [['d', 192, 120, 1], ['e', 160, 130, 1], ['e', 224, 130, 1], ['z', 150, 150, 1], ['z', 234, 150, 1], ['v', 192, 98, 2], ['d', 192, 150, 2], ['i', 150, 110, 2], ['b', 234, 110, 2]]},
 };
-export const salasInfierno = (m, base, n) => repartirSalas(m, base, n, {tabla: SALAS_INFIERNO, muebles: MUEBLES_INF, elite: 'banquete', sal: 7411});
+export const salasInfierno = (m, base, n) => repartirSalas(m, base, n, {tabla: SALAS_INFIERNO, muebles: {...MUEBLES_INF, ...MUEBLES_ESP}, elite: 'banquete', sal: 7411});
 
 // ---------- el aceite ----------
 // anda: ms que tarda en pasar a la casilla del lado; arde: cuánto dura encendida; vuelve: cuánto tarda en subir el aceite otra vez; horno: cada cuánto sopla

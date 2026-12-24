@@ -2,6 +2,7 @@
 // pega más fuerte y tira más rápido, seas tú o sean ellos. No se avisa en pantalla: se ve en el color que te cae encima.
 // Se arman igual que las de la Cripta (ver plaza-salas-cripta.mjs). Lo propio: tema (el fondo), luz ('camina' o 'velas') y hoyo (el abismo del medio).
 import {ponerSala, repartirSalas} from './plaza-salas-cripta.mjs';
+import {MUEBLES_ESP} from './plaza-muebles.mjs';
 
 // de la hoja calabozo/catedral/muebles.png: [x, y, ancho, alto]; caja: lo que estorba al caminar, medido desde la esquina del dibujo
 export const HOJA_CAT = {banca: [0, 0, 48, 30], velon: [48, 0, 21, 40], velon1: [69, 0, 21, 40], velon2: [90, 0, 21, 40], velonx: [111, 0, 21, 40], confe: [132, 0, 44, 57], confe1: [176, 0, 44, 57], confe2: [0, 57, 44, 57], estante: [44, 57, 50, 47], estante2: [94, 57, 50, 47], atril: [144, 57, 24, 33], campanon: [168, 57, 58, 49], organo: [0, 114, 66, 64], angel: [66, 114, 28, 50], rota: [94, 114, 40, 39], pila: [134, 114, 21, 21]};
@@ -34,11 +35,17 @@ export const SALAS_CATEDRAL = {
   vigilia: {nom: 'La vigilia', tema: 'vigilia', luz: 'velas', // solo alumbran cinco candelabros: sus tiros los apagan y tus golpes los prenden
     deco: [d('velon', 70, 64), d('velon', 181, 74), d('velon', 293, 64), d('velon', 70, 152), d('velon', 293, 152)],
     e: [['P', 120, 104, 1], ['P', 264, 104, 1], ['c', 80, 122, 1], ['c', 304, 122, 1], ['V', 192, 140, 1], ['V', 130, 170, 2], ['O', 250, 88, 2], ['P', 192, 164, 2], ['c', 320, 182, 2]]},
+  espejos: {nom: 'Los espejos', tema: 'nave', // seis espejos a medio tapar: de ahí sale más gente de la que entró
+    deco: [d('espejo', 48, 18), d('espejo', 102, 18), d('espejo', 243, 18), d('espejo', 297, 18), d('espejo', 60, 116), d('espejo', 285, 116), d('velon', 150, 34), d('velon', 213, 34)],
+    e: [['V', 68, 86, 1], ['V', 316, 86, 1], ['P', 122, 90, 1], ['P', 262, 90, 1], ['c', 192, 100, 1], ['O', 192, 96, 2], ['P', 80, 188, 2], ['P', 304, 188, 2], ['c', 122, 88, 2], ['c', 262, 88, 2]]},
+  lectura: {nom: 'La última página', tema: 'biblioteca', luz: 'velas', // la biblioteca de noche: solo se lee, y se pelea, al lado de una vela
+    deco: [d('estante', 48, 66), d('estante2', 286, 66), d('estante2', 48, 138), d('estante', 286, 138), d('velon', 118, 56), d('velon', 245, 56), d('velon', 118, 148), d('velon', 245, 148), d('atril', 150, 70), d('pila', 214, 74), d('pila', 100, 180)],
+    e: [['V', 192, 90, 1], ['P', 150, 124, 1], ['P', 234, 124, 1], ['c', 72, 128, 1], ['c', 312, 128, 1], ['O', 192, 88, 2], ['V', 72, 194, 2], ['P', 192, 172, 2], ['c', 312, 194, 2]]},
   consagracion: {nom: 'La consagración', tema: 'nave', elite: true, // el ojo mayor entre cuatro candelabros y dos ángeles que miran para otro lado
     deco: [d('velon', 106, 62), d('velon', 257, 62), d('velon', 106, 152), d('velon', 257, 152), d('angel', 40, 22), d('angel', 316, 22), d('atril', 180, 56)],
     e: [['O', 192, 112, 1], ['V', 146, 118, 1], ['V', 238, 118, 1], ['M', 72, 96, 1], ['P', 312, 100, 1], ['P', 72, 170, 2], ['c', 312, 172, 2], ['P', 192, 164, 2], ['O', 192, 110, 2]]},
 };
-export const salasCatedral = (m, base, n) => repartirSalas(m, base, n, {tabla: SALAS_CATEDRAL, muebles: MUEBLES_CAT, elite: 'consagracion', sal: 3907});
+export const salasCatedral = (m, base, n) => repartirSalas(m, base, n, {tabla: SALAS_CATEDRAL, muebles: {...MUEBLES_CAT, ...MUEBLES_ESP}, elite: 'consagracion', sal: 3907});
 
 // ---------- la luz ----------
 export const LUZ = {pega: 1.3, tira: 1.22, vela: 44, paso: 5600, cruza: 800, ancho: 17, desde: 52, hasta: 148, cae: 0.42, notas: 5200};

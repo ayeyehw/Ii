@@ -50,5 +50,5 @@ test('salas especiales: textos cortos y recortes dentro de la hoja', () => {
   for (const [k, t] of Object.entries(LEE)) { assert.ok(HOJA_ESP[k], k); assert.ok(t.length <= 80, `${k}: ${t.length}`); }
   for (const t of [...Object.values(CORDIAL.entra), CORDIAL.sangre, CORDIAL.olvido, CORDIAL.no, CORDIAL.hecho]) assert.ok(t.length <= 64, t);
   assert.deepEqual(Object.keys(CORDIAL.entra), [...MAZ, 'grieta']); assert.ok(EXTRAS.includes('trato') && PUNTOS_PUERTA.length === 4);
-  for (const [k, [x, y, w, h]] of Object.entries(HOJA_ESP)) assert.ok(x >= 0 && x + w <= 320 && y + h <= 427, k);
+  for (const [k, [x, y, w, h]] of Object.entries(HOJA_ESP)) assert.ok(x >= 0 && x + w <= 320 && y + h <= 482, k);
 });

@@ -6,13 +6,9 @@ import {MUEBLES as DE_CRIPTA} from './plaza-salas-cripta.mjs';
 import {MUEBLES as DE_FORTALEZA} from './plaza-salas-fortaleza.mjs';
 import {MUEBLES_CAT} from './plaza-salas-catedral.mjs';
 import {MUEBLES_INF} from './plaza-salas-infierno.mjs';
+import {HOJA_ESP, MUEBLES_ESP} from './plaza-muebles.mjs';
+export {HOJA_ESP, MUEBLES_ESP};
 
-// de la hoja calabozo/especiales.png: [x, y, ancho, alto]
-export const HOJA_ESP = {altC: [0, 0, 52, 42], altC1: [52, 0, 52, 42], altK1: [104, 0, 66, 59], altF1: [170, 0, 48, 56], gonC: [218, 0, 54, 53], cama: [0, 59, 52, 32], velador: [52, 59, 24, 30], tendal: [76, 59, 66, 41], altK: [142, 59, 66, 59], gonK: [208, 59, 48, 59], altF: [256, 59, 48, 56], gonF: [0, 118, 46, 46], canon: [46, 118, 42, 33], litera: [88, 118, 46, 49], mapa: [134, 118, 98, 44], saco: [232, 118, 49, 23], plano: [0, 167, 58, 41], osito: [58, 167, 20, 23], altI: [78, 167, 48, 48], altI1: [126, 167, 48, 48], gonI: [174, 167, 44, 38], cocinita: [218, 167, 42, 40], mecedora: [260, 167, 30, 37], retrato: [290, 167, 26, 32], pizarra: [0, 215, 34, 42], espejo: [34, 215, 39, 56], espejo1: [73, 215, 39, 56], cordial: [112, 215, 52, 55], cordial1: [164, 215, 52, 55], cordial2: [216, 215, 52, 55], cordial3: [268, 215, 52, 55], selloc: [0, 271, 88, 52], selloc1: [88, 271, 88, 52], sellok: [176, 271, 88, 52], sellok1: [0, 323, 88, 52], sellof: [88, 323, 88, 52], sellof1: [176, 323, 88, 52], selloi: [0, 375, 88, 52], selloi1: [88, 375, 88, 52]};
-// lo que estorba al caminar, medido desde la esquina del dibujo
-const CAJA = {altC: [1, 26, 50, 14], gonC: [1, 42, 52, 9], cama: [2, 14, 48, 16], velador: [1, 16, 22, 12], tendal: [2, 34, 62, 5], altK: [6, 44, 54, 13], gonK: [1, 49, 46, 8], altF: [1, 43, 46, 11], gonF: [1, 36, 44, 8], canon: [2, 19, 37, 12], litera: [1, 31, 44, 16],
-  mapa: [1, 21, 96, 21], saco: [1, 12, 47, 9], plano: [1, 22, 56, 17], osito: [4, 15, 12, 6], altI: [9, 38, 30, 8], gonI: [1, 21, 42, 15], cocinita: [1, 24, 40, 14], mecedora: [3, 22, 24, 13], retrato: [0, 0, 1, 1], pizarra: [3, 31, 28, 9], espejo: [3, 45, 33, 9], cordial: [1, 41, 50, 12]};
-export const MUEBLES_ESP = Object.fromEntries(Object.entries(CAJA).map(([k, caja]) => [k, {w: HOJA_ESP[k][2], h: HOJA_ESP[k][3], caja}]));
 export const MUEBLES = {...DE_CRIPTA, ...DE_FORTALEZA, ...MUEBLES_CAT, ...MUEBLES_INF, ...MUEBLES_ESP};
 const doble = (tipo, x, y) => [[tipo, x, y], [tipo, 384 - x - MUEBLES[tipo].w, y]]; // el mueble y su par del otro lado
 const cuatro = (tipo, x, y, y2) => [...doble(tipo, x, y), ...doble(tipo, x, y2)];
@@ -79,9 +75,10 @@ export function vestirSalas(m) {
 
 // ---------- lo que hay escrito ----------
 export const LEE = {
-  cama: 'La cosieron con mucho cariño y muy poca piel.', velador: 'Una nota: "No despertar. Firma: el Rey."', tendal: 'La sábana de asustar. Se lava aparte.',
+  cama: 'La cosieron con mucho cariño y muy poca piel.', velador: 'Una nota: "No despertar. Firma: el Rey."', tendal: 'La sábana de asustar. Se lava aparte.', tendal1: 'Una bata enorme. En la etiqueta dice: REY.',
+  lapida: 'Aquí yace alguien muy cansado.', lapida1: 'Sin nombre. Se lo están peleando.', lapida2: 'Se partió de tanto golpear desde adentro.', tierra: 'La pala está tibia.',
   espejo: 'No está tapado para que no te mires. Está tapado para que no salga.',
-  mapa: 'Plan A: defender la puerta. Plan B: cerrar la puerta.', plano: 'Donde decía MOTOR alguien lo tachó y puso YO.', litera: 'Arriba duerme el valor. Abajo, el Cabo.', osito: 'Tiene una placa: SARGENTO.',
+  mapa: 'Plan A: defender la puerta. Plan B: cerrar la puerta.', plano: 'Donde decía MOTOR alguien lo tachó y puso YO.', litera: 'Arriba duerme el valor. Abajo, el Cabo.', litera1: 'Ronca en do mayor.', litera2: 'Algo parpadea ahí abajo.', osito: 'Tiene una placa: SARGENTO.',
   pizarra: 'Plato del día: tú. Guarnición a elección.', cocinita: 'La tetera silba bajito, como para no molestar.', mecedora: 'Se mece sola. El tejido avanza.', retrato: 'La abuela Tizón. Nadie le devolvió nunca un plato.',
 };
 // Cordial junta latidos. Siempre pregunta antes, siempre sirve té y nunca tiene apuro.

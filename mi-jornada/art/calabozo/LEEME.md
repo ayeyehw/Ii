@@ -16,3 +16,8 @@ Salen `especiales.png` (muebles) y `suelos.png` (ruedos, alfombra y cubiertos) c
 - Cordial es quien ofrece los tratos. Es la misma persona en todas las etapas; cambia lo que comenta.
 - Reglas: contorno del color más oscuro de cada material (nunca negro puro), una sola luz, 5 tonos por material y todo a la
   medida del personaje (unos 17 px).
+
+## Muebles sueltos para las salas de pelea
+La lista de recortes y de cuánto estorba cada uno está en `lib/plaza-muebles.mjs` (`HOJA_ESP` y `CAJA`): cualquier sala de cualquier etapa los puede usar.
+Las piezas que se repiten en una misma sala tienen variantes para que no parezcan calcadas: tres literas (`litera`, `litera1` con alguien durmiendo, `litera2` con ojos debajo),
+tres lápidas y dos tendales (`tendal1` es la bata del Rey). El cañón se dibuja y se dispara en `public/jornada/calabozo-canon.mjs`.

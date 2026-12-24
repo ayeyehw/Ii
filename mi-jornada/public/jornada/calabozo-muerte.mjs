@@ -54,6 +54,7 @@ export const QUIEN = {
   't:fuego': {n: 'El fuego del suelo', t: 'Estaba ahí, quieto. El que se acercó fuiste tú.'},
   't:roca': {n: 'Una roca', t: 'La sombra crecía debajo de ti. Era un dato.'},
   't:bola': {n: 'Una bola de energía', t: 'Va y viene por el mismo carril hace siglos. Hoy le tocó alguien.'},
+  't:canon': {n: 'Un cañón', t: 'Avisa con la mecha, con el piso y con el ruido. Aun así.'},
   't:aceite': {n: 'El aceite', t: 'Lo viste venir por la canaleta. Te pareció bonito.'},
   't:caida': {n: 'El piso', t: 'Crujió. Te quedaste a escuchar.'},
   't:geiser': {n: 'Un géiser', t: 'Burbujeó antes. Siempre burbujea antes.'},

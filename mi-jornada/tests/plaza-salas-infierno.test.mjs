@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {generarPiso} from '../lib/plaza-descenso.mjs';
 import {SALAS_INFIERNO, MUEBLES_INF, HOJA_INF, ACEITE, crearAceite, vecinasDe, formaDe} from '../lib/plaza-salas-infierno.mjs';
 import {ponerSala} from '../lib/plaza-salas-cripta.mjs';
+import {MUEBLES} from '../lib/plaza-salas-especiales.mjs';
 import {PUNTOS_PUERTA, enRect} from '../lib/plaza-salas.mjs';
 import {aplicarCamino} from '../lib/plaza-roguelike.mjs';
 
-const nueva = (k, o) => ponerSala({id: 1, tipo: SALAS_INFIERNO[k].elite ? 'elite' : 'pelea', monstruos: ['P', 'P', 'P']}, k, {...o, tabla: SALAS_INFIERNO, muebles: MUEBLES_INF});
+const nueva = (k, o) => ponerSala({id: 1, tipo: SALAS_INFIERNO[k].elite ? 'elite' : 'pelea', monstruos: ['P', 'P', 'P']}, k, {...o, tabla: SALAS_INFIERNO, muebles: MUEBLES});
 // casillas de 8 px que se pueden pisar, igual que en el juego (hoyos y muebles ocupan un poco más que su dibujo)
 function pisables(s) {
   const lava = s.charcos || [{x: 20, y: 52}, {x: 306, y: 52}], libre = (x, y) => !lava.some((c) => x > c.x + 6 && x < c.x + 52 && y > c.y + 8 && y < c.y + 52) && ![...(s.hoyos || []), ...(s.muros || []), ...s.deco.map((q) => q.caja)].some(([a, b, w, h]) => x > a - 6 && x < a + w + 6 && y > b - 2 && y < b + h + 6) && !(s.hoyo && ((x - 192) / 40) ** 2 + ((y - 140) / 32) ** 2 < 1) && !s.pilares.some(([a, b]) => Math.hypot(x - a, y - b + 3) < 13);
@@ -24,14 +25,14 @@ test('salas del infierno: se llega a todas las puertas y a cada enemigo, tambié
     for (const [x, y] of s.grietas || []) assert.ok(x % 16 === 0 && y % 16 === 0);
   }
 });
-test('salas del infierno: dos por piso, ninguna se repite y el portal nunca cae en el medio ocupado', () => {
+test('salas del infierno: cada piso trae las suyas y el portal nunca cae en el medio ocupado', () => {
   const total = {}; let elites = 0;
   for (let s = 1; s < 120; s++) { const van = {};
     for (let p = 13; p <= 16; p++) { const m = generarPiso(s * 7919, p), h = m.salas.filter((x) => x.hecha && x.tipo !== 'elite').map((x) => x.hecha); assert.deepEqual(m, generarPiso(s * 7919, p));
       for (const k of h) { van[k] = (van[k] || 0) + 1; total[k] = 1; } const portal = m.salas.find((x) => x.tipo === 'portal'); assert.ok(!SALAS_INFIERNO[portal?.hecha]?.centro);
       for (const x of m.salas) { if (x.tipo === 'elite') { assert.equal(x.hecha, 'banquete'); elites++; } if (x.hecha) assert.ok(x.lugares.length <= x.monstruos.length && x.aceite.length > 10); else assert.ok(!x.aceite); } }
-    assert.ok(Object.values(van).every((n) => n === 1), JSON.stringify(van)); }
-  assert.equal(Object.keys(total).length, 8); assert.ok(elites > 20);
+    assert.ok(Object.values(van).every((n) => n <= 2), JSON.stringify(van)); }
+  assert.equal(Object.keys(total).length, 10); assert.ok(elites > 20);
 });
 test('el aceite: cada canaleta va en la grilla, no pisa la lava ni los muebles, y el fuego la recorre entera, se apaga y vuelve', () => {
   for (const k of Object.keys(SALAS_INFIERNO)) for (const flip of [false, true]) { const s = nueva(k, {flip}), lava = s.charcos || [{x: 20, y: 52}, {x: 306, y: 52}];

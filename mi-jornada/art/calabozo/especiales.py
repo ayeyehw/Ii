@@ -45,12 +45,30 @@ def cama(L):  # un ataúd que alguien convirtió en cama, con su colcha de parch
 def velador(L):  # un cajón con una vela, una taza y una foto
     tablon(L, 2, 12, 20, 27, 'mader', 4, 1); tablon(L, 1, 9, 21, 13, 'mader', 9); tablon(L, 4, 16, 18, 22, 'mader', 6); L.pon(L.disco(11, 19, 1.2), 'bronceC', 9, tono=3)
     candela(L, 6, 10.6, 5, 3, 1, 14); L.pon(L.caja(10.6, 6.6, 14.2, 11), 'papel', 14 + raiz(3.4 - (L.x - 12.4) ** 2)); L.pon((np.abs(np.hypot(L.x - 14.8, L.y - 8.8) - 1.4) < .45), 'papel', 14); L.pon(L.caja(15.6, 3.4, 20.4, 10), 'bronceC', 14, tono=2); L.pon(L.caja(16.5, 4.4, 19.5, 9), 'azulF', 14, tono=2); L.pon(L.disco(18, 6.4, 1.1), 'huesoC', 15, tono=3)
-def tendal(L):  # ropa tendida: una sábana con ojos, una costilla y un calcetín
+def tendal(L, v=0):  # ropa tendida. v 0: una sábana con ojos, una costilla y un calcetín · 1: la bata del Rey y sus pantuflas
     for x in (3, 61): L.pon(L.linea([(x, 3), (x, 37)], 2.6), 'mader', 4 + raiz(2 - (L.x - x) ** 2)); L.pon(L.disco(x, 37.4, 4.4, 1.8), 'piedraC', 4); L.pon(L.linea([(x - 3, 5.4), (x + 3, 5.4)], 1.6), 'mader', 7)
     y0 = 5.4 + 3 * np.sin(np.clip((L.x - 3) / 58, 0, 1) * np.pi); L.pon((np.abs(L.y - y0) < .5) & (L.x > 3) & (L.x < 61), 'papel', 8, tono=1)
+    if v:
+        X = np.abs(L.x - 23)
+        for s in (-1, 1):  # las mangas, abiertas y colgando
+            c = 23 + s * (12.4 + (L.y - 8) * .24); L.pon((np.abs(L.x - c) < 2.5) & (L.y > 7) & (L.y < 23), 'pano', 8 + raiz(6 - (L.x - c) ** 2)); L.pon((np.abs(L.x - c) < 3) & (L.y > 21) & (L.y < 24), 'oroF', 12, tono=2)
+        q = (X < 9 + np.clip(L.y - 15, 0, 20) * .16) & (L.y > y0 - 1) & (L.y < 32.6); L.pon(q, 'pano', 11 + 1.3 * np.sin(X * .62 + .4)); L.pon(q & (X > 7.4), 'pano', tono=1); L.pon(q & (L.y > 29.6), 'oroF', 13, tono=2)
+        L.pon(q & (X < 1.6 + np.clip(14 - L.y, 0, 9) * .5), 'papel', 13, tono=3); L.pon(q & (X < .6), 'pano', 14, tono=0); L.pon(q & (np.abs(L.y - 16.6) < 1.2), 'oroF', 15, tono=2); [L.pon(L.linea([(23, 17), (x, 25)], 1.2), 'oroF', 16, tono=3) for x in (21.6, 25)]
+        [L.pon(L.disco(23 + a, b, 1), 'oroF', 14, tono=3) for a, b in ((-5.8, 12), (5.8, 12), (-6, 22), (6, 22), (-6.4, 27), (6.4, 27))]
+        for x, d in ((43, 0), (52, 1.4)): L.pon(L.linea([(x, 7), (x, 11 + d)], .9), 'papel', 9, tono=2); ovalo(L, x, 15.4 + d, 3.6, 5.2, 'mantaR', 10, 3); L.pon(L.disco(x, 12.6 + d, 2.2, 1.7), 'negro', 13, tono=0); ovalo(L, x, 18.6 + d, 1.9, 1.8, 'huesoC', 14, 2)
+        return
     q = (np.abs(L.x - 18) < 8.4 + .6 * np.sin(L.y * .5)) & (L.y > y0) & (L.y < 25.6 + 1.8 * np.sin(L.x * 1.1)); L.pon(q, 'papel', 10 + 1.2 * np.sin(L.x * .8 + L.y * .06)); [L.pon(L.disco(18 + s * 3, 14.6, 1.5, 2.1), 'negro', 9, tono=0) for s in (-1, 1)]; L.pon(L.disco(18, 19, 1.3, 1), 'negro', 9, tono=0)
     for k in range(4): L.pon((np.abs(np.hypot((L.x - 37) / (6 - k * .5), (L.y - 10.6 - k * 3.6) / 2.2) - 1) < .3) & (L.y > 10 + k * 3.6), 'huesoC', 11, tono=3)
     L.pon(L.linea([(37, 8.4), (37, 24)], 1.8), 'huesoC', 12); L.pon(L.caja(49, 8, 53.4, 18) | L.disco(53, 18.4, 4.4, 2.8), 'mantaR', 10 + .5 * np.sin(L.y * 2.6)); L.pon(L.caja(49, 8, 53.4, 10.4), 'papel', 11, tono=2)
+def lapida(L, v=0):  # tres lápidas: con calavera, en cruz y partida
+    q = [L.caja(2.4, 6.6, 15.6, 20) | L.disco(9, 7.4, 6.6, 6), L.caja(6.8, .8, 11.2, 20) | L.caja(2, 5, 16, 9.4), (L.caja(2.4, 6.6, 15.6, 20) | L.disco(9, 7.4, 6.6, 6)) & (L.y > 5 + np.abs(L.x - 6.6) * .8 + .7 * np.sin(L.x * 2))][v]; L.pon(q, 'piedraC', 7 + 1.2 * ruido(L.x.shape[1], L.x.shape[0], 20, 3 + v)); L.pon(q & (L.x > 13 - (v == 1) * 3.4), 'piedraC', 5, dt=-.14)
+    if v == 0: craneo(L, 9, 9, 3, 'piedraC', 9); [L.pon(L.linea([(5.4, y), (12.6, y)], .8), 'piedraC', 8, tono=0) for y in (15, 17.2)]
+    if v == 1: L.pon(L.disco(9, 7.2, 1.7), 'bronceC', 12, tono=3)
+    if v == 2: L.pon(L.linea([(6, 8.6), (8.4, 12), (7, 16)], .9), 'negro', 6, tono=0); ovalo(L, 14, 19, 3.6, 2, 'piedraC', 6, 2); candela(L, 3.6, 20, 3.4, 2.6, 1, 14)
+    L.pon((L.y > 18.6 + .9 * np.sin(L.x * 1.3)) & (np.abs(L.x - 9) < 8), 'mantaV', 9, tono=1); [L.pon(L.disco(x, y, 1.5, 1.1), 'mantaV', 10, tono=2) for x, y in ((3.4, 18.6), (14.6, 18), (4, 11.6))][:3 - v]
+def tierra(L):  # lo que se sacó de la fosa, con la pala clavada
+    ovalo(L, 13, 19.6, 12, 5.4, 'mesa', 3, 5); ovalo(L, 10, 17, 7, 4.4, 'mesa', 6, 4); L.pon((ruido(L.x.shape[1], L.x.shape[0], 13, 5) > .62) & (((L.x - 12) / 11) ** 2 + ((L.y - 19) / 6) ** 2 < 1), 'mesa', tono=1); [L.pon(L.disco(x, y, 1.4, 1), 'huesoC', 12, tono=3) for x, y in ((6, 20), (17, 21.4))]
+    L.pon(L.linea([(17, 17.4), (21, 3)], 1.9), 'mader', 14 + raiz(1 - (L.x - 19) ** 2)); L.pon(L.linea([(18.4, 2), (23.8, 3.4)], 2), 'mader', 16, tono=3); q = (np.abs(L.x - 16.6 + (L.y - 15) * .28) < 3.2) & (L.y > 11.6) & (L.y < 18); L.pon(q, 'plomoF', 12 + raiz(9 - (L.x - 16.6) ** 2) * .6)
 # ---------- Catedral ----------
 def altK(L, on=1):  # el ángel arrodillado que ofrece un cuenco de luz
     for y0, y1, w in ((50, 53, 46), (53, 57, 52)): cil(L, 32, w, y0, y1, 'marmol', 3)
@@ -98,12 +116,16 @@ def canon(L):  # el cañón del cuartel, apuntando a la derecha
     L.pon(L.linea([(5, 26), (24, 20)], 4.6), 'mader', 9); [L.pon(L.disco(x, 23, r), 'mader', 16 - np.abs(np.hypot(L.x - x, L.y - 23) - r * .82) * 1.4) or L.pon(L.disco(x, 23, r * .62), 'mader', 11, tono=0) for x, r in ((19, 7),)]
     for k in range(4): d = k * .785; L.pon(L.linea([(19 - 6 * math.cos(d), 23 - 6 * math.sin(d)), (19 + 6 * math.cos(d), 23 + 6 * math.sin(d))], 1.3), 'mader', 17, tono=3)
     L.pon(L.disco(19, 23, 1.8), 'oroF', 20); L.pon(L.linea([(7, 9), (5, 5), (7, 2)], 1), 'papel', 16, tono=3)  # la mecha
-def litera(L):  # camarote de dos pisos con las mantas del regimiento
+def litera(L, v=0):  # camarote de dos pisos con las mantas del regimiento. v 0: tendidas · 1: arriba duerme alguien · 2: colchón pelado, un casco colgado y dos ojos debajo
+    if v == 2: L.pon(L.caja(4, 37, 40, 45), 'negro', 0, tono=0); [L.pon(L.disco(x, 42, 1.5, 1.2), 'llama', 2, tono=3) or L.pon(L.caja(x - .5, 41, x + .5, 43), 'negro', 3, tono=0) for x in (24, 29)]
     for x in (3, 41): tablon(L, x - 2, 2, x + 2, 46, 'mader', 9, 1); esfera(L, x, 2.4, 2, 'mader', 12)
-    for y, m, d in ((9, 'pano', 0), (29, 'azulF', 1)):
+    for y, m, d in ((9, ('pano', 'mantaV', '')[v], v == 1), (29, ('azulF', 'pano', 'azulF')[v], v != 1)):
         tablon(L, 3, y + 5, 41, y + 10, 'mader', 7, 1); q = L.caja(5, y - 3, 39, y + 6); L.pon(q, 'papel', 8 + np.clip((L.y - y + 3) * .5, 0, 3), dt=-.05); ovalo(L, 10 if not d else 33, y - .6, 4.6, 2.8, 'papel', 13, 2)
+        if not m: L.pon(q & (L.x > 16) & ((L.x % 5) < 1.4), 'azulF', 12, tono=2); continue
         x0, x1 = (16, 39.6) if not d else (5, 27); q = L.caja(x0, y - 3.4, x1, y + 7 + 0 * L.x) & (L.y < y + 6.6 + .8 * np.sin(L.x * .9)); L.pon(q, m, 12 + .8 * np.sin(L.x * .7 + L.y * .3)); L.pon(q & (np.abs(L.x - (x0 + 1.6 if not d else x1 - 1.6)) < 1.5), 'papel', 13, tono=3)
-    [L.pon(L.linea([(36, y), (41, y)], 1.4), 'mader', 14, tono=3) for y in (20, 25)]
+    [L.pon(L.linea([(36 if v != 1 else 3, y), (41 if v != 1 else 8, y)], 1.4), 'mader', 14, tono=3) for y in (20, 25)]
+    if v == 1: ovalo(L, 17, 6.6, 10, 4.4, 'mantaV', 15, 4); L.pon(L.disco(32.4, 6.8, 3.8, 3.6), 'mantaV', 17, tono=np.where(L.x + L.y < 38, 3, 2)); [L.pon(L.caja(32.4 + s * 1.7 - .8, 6.8, 32.4 + s * 1.7 + .8, 7.7), 'negro', 24, tono=0) for s in (-1, 1)]; L.pon((np.abs(L.x - 33) < 4.4 - np.clip(4.8 - L.y, 0, 5) * .8) & (L.y > .6) & (L.y < 5), 'pano', 22); L.pon(L.disco(36.6, 2, 1.4), 'papel', 24, tono=3); L.pon(L.linea([(24, 13), (24.6, 20)], 2.2), 'mantaV', 19); ovalo(L, 24.8, 20.6, 1.9, 1.7, 'mantaV', 20, 2)
+    if v == 2: esfera(L, 41, 9, 4.4, 'plomoF', 18); L.pon(L.caja(36, 10.4, 46, 12), 'plomoF', 20, tono=3); L.pon(L.caja(40.4, 4, 41.6, 10), 'pano', 24, tono=2)
 def mapa(L):  # la mesa de guerra: el mapa del castillo, banderines y un candil
     for x in (7, 89): tablon(L, x - 3, 24, x + 3, 42, 'mader', 4)
     tablon(L, 0, 8, 96, 28, 'mader', 8, 2); tablon(L, 1, 26, 95, 32, 'mader', 10); q = (L.x > 7 + .6 * np.sin(L.y)) & (L.x < 83 + .8 * np.sin(L.y * .9)) & (L.y > 9.6 + .4 * np.sin(L.x * .3)) & (L.y < 25.6 + .5 * np.sin(L.x * .4)); L.pon(q, 'papel', 11, tono=2)
@@ -229,8 +251,8 @@ def tapete():  # la alfombra de Cordial: un corazón con flecos
     L.pon(ct(1.06) & (np.sin(np.arctan2(Y - 3, X) * 46) > -.2), 'flan', 0, tono=2); L.pon(ct(1), 'capa', 1, tono=1); L.pon(ct(.92), 'flan', 1, tono=2); L.pon(ct(.875), 'capa', 1, tono=2); L.pon(ct(.66), 'capa', 1, tono=1); L.pon(ct(.6), 'capa', 1, tono=2)
     q = ct(.86) & ~ct(.68); L.pon(q & (np.abs((np.arctan2(Y - 3, X) / math.tau * 26) % 1 - .5) < .16), 'flan', 1, tono=3); L.pon(ct(.58) & (np.abs(np.sin(L.x * .42) * np.sin(L.y * .74)) > .93), 'capa', 1, tono=3); o = L.sale(k=.1, sombra=1); return o
 PZ = {'altC': (50, 40, altC), 'altC1': (50, 40, lambda L: altC(L, 0)), 'altK1': (64, 57, lambda L: altK(L, 0)), 'altF1': (46, 54, lambda L: altF(L, 0)), 'gonC': (52, 51, gonC), 'cama': (50, 30, cama), 'velador': (22, 28, velador), 'tendal': (64, 39, tendal), 'altK': (64, 57, altK), 'gonK': (46, 57, gonK), 'altF': (46, 54, altF), 'gonF': (44, 44, gonF), 'canon': (40, 31, canon), 'litera': (44, 47, litera), 'mapa': (96, 42, mapa),
- 'saco': (47, 21, saco), 'plano': (56, 39, plano), 'osito': (18, 21, osito), 'altI': (46, 46, altI), 'altI1': (46, 46, lambda L: altI(L, 1)), 'gonI': (42, 36, gonI), 'cocinita': (40, 38, cocinita), 'mecedora': (28, 35, mecedora), 'retrato': (24, 30, retrato), 'pizarra': (32, 40, pizarra), 'espejo': (37, 54, espejo), 'espejo1': (37, 54, lambda L: espejo(L, 1)), **{'cordial' + (str(f) if f else ''): (50, 53, lambda L, f=f: cordial(L, f)) for f in range(4)}}
-TINTA = {'C': (20, 14, 20), 'K': (18, 14, 34), 'F': (24, 17, 36), 'I': (12, 6, 10)}; DE = dict(cama='C', velador='C', tendal='C', canon='F', litera='F', mapa='F', saco='F', plano='F', osito='F', cocinita='I', mecedora='I', retrato='I', altI1='I', pizarra='I', espejo='K', espejo1='K', cordial='C', cordial1='C', cordial2='C', cordial3='C')
+ 'saco': (47, 21, saco), 'plano': (56, 39, plano), 'osito': (18, 21, osito), 'altI': (46, 46, altI), 'altI1': (46, 46, lambda L: altI(L, 1)), 'gonI': (42, 36, gonI), 'cocinita': (40, 38, cocinita), 'mecedora': (28, 35, mecedora), 'retrato': (24, 30, retrato), 'pizarra': (32, 40, pizarra), 'espejo': (37, 54, espejo), 'espejo1': (37, 54, lambda L: espejo(L, 1)), 'litera1': (44, 47, lambda L: litera(L, 1)), 'litera2': (46, 47, lambda L: litera(L, 2)), 'tendal1': (64, 39, lambda L: tendal(L, 1)), 'lapida': (18, 21, lapida), 'lapida1': (18, 21, lambda L: lapida(L, 1)), 'lapida2': (18, 21, lambda L: lapida(L, 2)), 'tierra': (26, 25, tierra), **{'cordial' + (str(f) if f else ''): (50, 53, lambda L, f=f: cordial(L, f)) for f in range(4)}}
+TINTA = {'C': (20, 14, 20), 'K': (18, 14, 34), 'F': (24, 17, 36), 'I': (12, 6, 10)}; DE = dict(litera1='F', litera2='F', tendal1='C', lapida='C', lapida1='C', lapida2='C', tierra='C', cama='C', velador='C', tendal='C', canon='F', litera='F', mapa='F', saco='F', plano='F', osito='F', cocinita='I', mecedora='I', retrato='I', altI1='I', pizarra='I', espejo='K', espejo1='K', cordial='C', cordial1='C', cordial2='C', cordial3='C')
 if __name__ == '__main__':
     x = y = alto = 0; AN = 320; o = Image.new('RGBA', (AN, 600)); tabla = {}
     for n, (w, h, fn) in PZ.items():
