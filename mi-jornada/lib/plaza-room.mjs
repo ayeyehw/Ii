@@ -15,11 +15,14 @@ export const REGALOS = [
 ];
 const sha256 = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 const newConn = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
-const snapshot = (p) => ({id: p.id, owner: p.owner, name: p.name, look: p.look, map: p.map, x: p.x, y: p.y, admin: p.admin, hp: p.hp, lastHit: p.lastHit, weapon: p.weapon || null, tranquiloEn: p.tranquiloEn ?? null, masc: p.masc || null});
+// Todo lo que lleva encima quien juega (la caña echada, la prueba del patio, si está abajo en el calabozo, montado…): si
+// la sala se duerme y despierta, sigue donde iba. Solo quedan fuera los frenos contra el apuro, que parten de cero.
+const snapshot = ({moves, lastSay, lastAct, ...p}) => p;
+const REPASO = 2000, MUNDO_CADA = 5000; // cada cuánto se repasa lo que quedó sin guardar, y cada cuánto el mundo como mucho
 
 export class PlazaRoom {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map(); this.regalos = REGALOS;
+    this.ctx = ctx; this.env = env; this.room = createRoom(); this.socks = new Map(); this.regalos = REGALOS; this.guardado = new Map(); this.repaso = null;
     this.sql = ctx.storage?.sql || null;
     if (this.sql) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (uid TEXT PRIMARY KEY, owner TEXT, data TEXT)');
@@ -34,7 +37,7 @@ export class PlazaRoom {
       const a = ws.deserializeAttachment();
       if (!a?.conn || !a.p) continue;
       this.socks.set(a.conn, ws);
-      this.room.players.set(a.conn, {hp: 5, lastHit: 0, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}, sit: false});
+      this.room.players.set(a.conn, {hp: 5, lastHit: 0, sit: false, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
       conectados.add(a.p.owner);
       this.loadItems(a.p.owner);
@@ -44,7 +47,7 @@ export class PlazaRoom {
       if (!ctx.storage) return;
       // El perfil guardado manda sobre el adjunto de la conexión: el adjunto puede ser una copia vieja (una conexión ya
       // reemplazada que Cloudflare sigue listando porque el teléfono nunca contestó el cierre) y pisaría lo ganado después.
-      for (const owner of conectados) { const s = await ctx.storage.get('pl:' + owner); if (s) this.room.profiles.set(owner, cleanProfile(s)); }
+      for (const owner of conectados) { const s = await ctx.storage.get('pl:' + owner); if (s) { const f = cleanProfile(s); this.room.profiles.set(owner, f); this.guardado.set(owner, JSON.stringify(f)); } }
       const bans = (await ctx.storage.get('bans')) || {};
       for (const [owner, until] of Object.entries(bans)) if (until > Date.now()) this.room.bans.set(owner, until);
       importWorld(this.room, await ctx.storage.get('world')); // mismos ítems para todos aunque la sala haya dormido
@@ -107,7 +110,9 @@ export class PlazaRoom {
 
   save(conn) {
     const p = this.room.players.get(conn), ws = this.socks.get(conn);
-    if (p && ws) try { ws.serializeAttachment({conn, p: snapshot(p), prof: this.room.profiles.get(p.owner)}); } catch {}
+    if (!p || !ws) return;
+    try { ws.serializeAttachment({conn, p: snapshot(p), prof: this.room.profiles.get(p.owner)}); }
+    catch { try { ws.serializeAttachment({conn, p: snapshot(p)}); } catch {} } // el adjunto tiene tope: sin el perfil, que igual vuelve del almacenamiento
   }
 
   // Guarda los perfiles que cambiaron (los que reciben un mensaje 'me') y actualiza el adjunto de cada conexión tocada.
@@ -133,9 +138,27 @@ export class PlazaRoom {
     R.dirty.clear(); R.gone.clear();
     const writes = [];
     // la vida del Pollo de Hule cambia con cada golpe: se guarda a lo más cada 5 s (o al tiro si pasó algo del mundo)
-    const jefe = R.jefeSucio && Date.now() - (this.jefeT || 0) > 5000;
-    if (items || jefe || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) { writes.push(this.ctx.storage.put('world', exportWorld(R))); R.jefeSucio = false; this.jefeT = Date.now(); }
-    for (const owner of owners) writes.push(this.ctx.storage.put('pl:' + owner, R.profiles.get(owner)));
+    const jefe = R.jefeSucio && Date.now() - (this.jefeT || 0) > MUNDO_CADA;
+    if (items || jefe || out.some((o) => WORLD_MSGS.has(o.msg.t) && o.to !== 'self')) writes.push(this.guardarMundo());
+    for (const owner of owners) writes.push(this.guardarPerfil(owner));
+    await Promise.all(writes);
+  }
+
+  guardarMundo() { this.room.jefeSucio = false; this.jefeT = Date.now(); return this.ctx.storage.put('world', exportWorld(this.room)); }
+  guardarPerfil(owner) { const f = this.room.profiles.get(owner); this.guardado.set(owner, JSON.stringify(f)); return this.ctx.storage.put('pl:' + owner, f); }
+
+  // No todo lo que se gana avisa con un 'me' (un pez, una hoja de Remache, el huevo que metes a incubar): un momento después
+  // del último mensaje se guarda lo que haya cambiado. Mientras el repaso está pendiente, la sala no se duerme.
+  agendar(ms = REPASO) {
+    if (this.repaso !== null || !this.ctx.storage) return;
+    this.repaso = setTimeout(() => { this.repaso = null; this.repasar().catch(() => {}); }, ms); this.repaso?.unref?.();
+  }
+  async repasar(alSalir) {
+    if (!this.ctx.storage) return;
+    const R = this.room, writes = [], falta = MUNDO_CADA - (Date.now() - (this.jefeT || 0));
+    for (const conn of this.socks.keys()) this.save(conn);
+    for (const owner of new Set([...[...R.players.values()].map((p) => p.owner), ...(alSalir ? [alSalir] : [])])) if (R.profiles.has(owner) && JSON.stringify(R.profiles.get(owner)) !== this.guardado.get(owner)) writes.push(this.guardarPerfil(owner));
+    if (R.jefeSucio) { if (falta <= 0 || alSalir) writes.push(this.guardarMundo()); else this.agendar(falta); }
     await Promise.all(writes);
   }
 
@@ -145,12 +168,12 @@ export class PlazaRoom {
     await this.ready;
     let msg; try { msg = JSON.parse(data); } catch { return; }
     if (msg?.t === 'kick') {
-      const {target, out} = kick(this.room, conn, String(msg.id || ''), Date.now());
+      const owners = new Map([...this.room.players].map(([c, p]) => [c, p.owner])), {target, out} = kick(this.room, conn, String(msg.id || ''), Date.now());
       if (!target) return;
       const tws = this.socks.get(target); this.socks.delete(target);
       this.send(conn, out);
       try { tws?.send(JSON.stringify({t: 'kicked'})); tws?.close(4001, 'Fuera de la plaza por ahora'); } catch {}
-      if (this.ctx.storage) await this.ctx.storage.put('bans', Object.fromEntries(this.room.bans));
+      if (this.ctx.storage) await Promise.all([this.ctx.storage.put('bans', Object.fromEntries(this.room.bans)), this.repasar(owners.get(target))]);
       return;
     }
     const me = this.room.players.get(conn);
@@ -159,17 +182,21 @@ export class PlazaRoom {
     const out = handle(this.room, conn, msg, Date.now());
     if (msg?.t === 'g' && out.every((o) => o.msg.t === 'g')) { this.send(conn, out); return; } // reenvío del grupo: nada que guardar
     if (out.length && ['move', 'warp', 'sit', 'emote', 'sentar', 'casa'].includes(msg?.t)) this.save(conn);
+    this.agendar();
     await this.persist(conn, out);
     this.send(conn, out);
   }
 
-  async webSocketClose(ws) { this.drop(ws); }
-  async webSocketError(ws) { this.drop(ws); }
-  drop(ws) {
+  async webSocketClose(ws) { await this.drop(ws); }
+  async webSocketError(ws) { await this.drop(ws); }
+  async drop(ws) {
+    await this.ready;
     const conn = ws.deserializeAttachment()?.conn;
     if (!conn || this.socks.get(conn) !== ws) return; // ya reemplazada o expulsada
+    const owner = this.room.players.get(conn)?.owner;
     this.socks.delete(conn);
     this.send(conn, leave(this.room, conn));
+    if (owner) await this.repasar(owner); // que nadie se vaya con algo sin guardar
   }
 
   send(conn, out) {
