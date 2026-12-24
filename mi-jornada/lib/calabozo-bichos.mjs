@@ -41,13 +41,13 @@ export function pinta(ctx, img, k, an, f, x, y, {izq = false, esc = 1, gira = 0}
 }
 export function cuadroBicho(m, t) { return m.muerto ? ['muere', Math.max(0, Math.min(5, Math.floor((t - m.muerto) / 100)))] : BICHOS[m.k].cuadro(m, t); }
 export function dibujarBicho(ctx, m, t, blanco) {
-  const B = BICHOS[m.k], img = hoja(m.k); if (!img) return; const [an, f] = cuadroBicho(m, t), fila = !B.filas[an] ? (m.triste ? 'b' : 'a') + an : an, o = {izq: !!m.izq, esc: m.esc || 1}; ctx.save();
+  const B = BICHOS[m.k], img = m.hojaCh?.c || hoja(m.k); if (!img) return; const [an, f] = cuadroBicho(m, t), fila = !B.filas[an] ? (m.triste ? 'b' : 'a') + an : an, o = {izq: !!m.izq, esc: m.esc || 1}; ctx.save();
   if (m.naciendo) ctx.globalAlpha = Math.max(0, Math.min(1, (t - m.naciendo) / 450));
   const [dx, dy] = m.muerto ? [0, 0] : B.mueve?.(m, t) || [0, 0];
   pinta(ctx, img, m.k, fila, f, m.x + dx, m.y + dy, o);
   if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pinta(ctx, blanco(img), m.k, fila, f, m.x + dx, m.y + dy, o); }
   if (!m.muerto) B.encima?.(ctx, m, t, img); ctx.restore();
 }
-export function dibujarQuedaBicho(ctx, q) { pinta(ctx, hoja(q.k), q.k, BICHOS[q.k].filas.muere ? 'muere' : (q.triste ? 'b' : 'a') + 'muere', 5, q.x, q.y, {izq: q.izq}); }
+export function dibujarQuedaBicho(ctx, q) { pinta(ctx, q.hojaCh?.c || hoja(q.k), q.k, BICHOS[q.k].filas.muere ? 'muere' : (q.triste ? 'b' : 'a') + 'muere', 5, q.x, q.y, {izq: q.izq}); }
 // lo que dejan en el piso o llevan entre dos: entra en la lista por profundidad
 export function cosasBichos(ctx, ene, t, cosas) { for (const m of ene) { const B = BICHOS[m.k]; if (!B || m.muerto || m.naciendo) continue; B.suelo && cosas.push({y: -1e9, d: () => B.suelo(ctx, m, t)}); B.entre?.(ctx, m, ene, t, cosas, hoja(m.k)); } }

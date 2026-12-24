@@ -30,3 +30,11 @@ Los sonidos (`calabozo/x-e-*.mp3`) se hicieron con ElevenLabs; el de la mano que
 2. `python3 nuevos_px.py <carpeta> <nombre> ../../public/jornada/calabozo/bichos/<nombre>.png`: lo baja a píxel con las paletas de siempre e imprime las filas.
 
 Cómo pelea cada uno: `lib/calabozo-b-<nombre>.mjs`. Todos sus números, en qué pisos sale y qué suelta: `NUM`, en `lib/calabozo-b-comun.mjs`. Para sacar uno: su línea de `NUM` y las dos suyas de `lib/calabozo-bichos.mjs`.
+
+## Los gorros de la pijamada
+En la segunda vuelta de la Cripta los enemigos andan con gorro de dormir (morado; el dorado es del Rey) y te esperan durmiendo. `gorros.py` reusa los modelos y las poses de `enemigos.py` y `nuevos.py`, les pone el gorro y suma la pose de dormir de cada uno.
+
+1. `python3 -B gorros.py <nombre> lado <carpeta>/<nombre>`: `zombi`, `corredor`, `bomba`, `craneo`, `limo`, `monaguillo`, `guardia` y `pinche`.
+2. `python3 -B gorros.py bajar <carpeta> ../../public/jornada/calabozo/gorros.png`: arma la hoja con las paletas de siempre.
+
+Qué filas usa cada uno, quién duerme y qué tan lejos se oye cada arma: `lib/calabozo-pijamada.mjs`. La burbuja, la onda del ruido y el susto se dibujan en `public/jornada/calabozo-sueno.mjs`.

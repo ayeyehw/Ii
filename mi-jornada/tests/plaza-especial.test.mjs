@@ -41,7 +41,7 @@ test('especial: se carga acertando y avisa a quien pega; fallar no carga', () =>
 });
 test('especial: sin carga no sale; con carga pega en la zona, se vacía y lo ven todos', () => {
   const r = duelo(); join(r, 'c', who('caro'), DIA); Object.assign(P(r, 'c'), {x: 200, y: 366, prot: 0});
-  assert.equal(handle(r, 'a', {t: 'especial', a: 0}, DIA + 500).length, 0);
+  assert.equal(msgs(handle(r, 'a', {t: 'especial', a: 0}, DIA + 500), 'especial').length, 0); // solo el especial: a esa hora también puede aparecer algo en la plaza por azar
   armar(r, 'a', 'ana', 'espada_hierro'); const max = cargaMax(P(r, 'a').weapon.q);
   P(r, 'a').esp = max; const hpB = P(r, 'b').hp, hpC = P(r, 'c').hp;
   const out = handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000);
@@ -52,7 +52,7 @@ test('especial: sin carga no sale; con carga pega en la zona, se vacía y lo ven
   assert.ok(hpB - P(r, 'b').hp <= TOPE_PLAZA);
   assert.equal(P(r, 'a').esp, 0);
   assert.equal(msgs(out, 'esp')[0].n, 0);
-  assert.equal(handle(r, 'a', {t: 'especial', a: 0}, DIA + 6000).length, 0, 'hay que cargarla de nuevo');
+  assert.equal(msgs(handle(r, 'a', {t: 'especial', a: 0}, DIA + 6000), 'especial').length, 0, 'hay que cargarla de nuevo');
 });
 test('especial: la lluvia de flechas cae dieciséis veces sobre la diana', () => {
   const r = duelo(); armar(r, 'a', 'ana', 'arco_rama'); P(r, 'a').esp = 99;
