@@ -13,9 +13,10 @@ import {armasDelDia, precioArma} from './plaza-botin.mjs';
 import {ABIERTO, CARNERO, bajoTierra} from './plaza-criaturas.mjs';
 import {costoForja, RECETAS, MATERIALES, cuantoHay} from './plaza-forja.mjs';
 import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
-import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
+import {armTpl, armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA, MIN_SALA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
+import {HORNO_PAN, OLLA, DURA, FUERZA, SABER, CONVIDA, plato, mezcla, enHorno, porAprender, limpiarCocina, comido, ESPERA_FRASCO, CURA_AGUA, DE_POCION, limpiarFrascos, PREMIOS_VIEJO, fundido} from './plaza-cocina.mjs';
 import {HUEVOS, ADENTRO, BOTINES, FLECHAS_MAX, FLECHA_PLUMA, OROS_MAX, INCUBA, PAGA_ROBO, ORO, INCUBADORA, BOTIN, CAJA, nuevoNid, pubNid, exportNid, importNid, limpiarNido, pasoNid, huevoAl, golpeHuevo, pasos, ruido, despertar, sueno, oye, meter, listo, nace} from './plaza-robo.mjs';
 import {LIBRETA, CEBO_MAX, mascotaDe, nuevoBosque, pubBosque, acecho, espantar, pasoBosque, alAlcance, limpiarCria, anotar, cobrarDeuda, exportBosque, importBosque} from './plaza-rastros.mjs';
 import {PUESTOS, POR_FILA, EJ, CARTEL_FERIA, BARCAZA, PRECIO_MAX, abreNoche, nocheDe, cierraNoche, vendible, precioOk, nuevaFeria, miPuesto, tomarPuesto, limpiarFeria, anotarVenta, pasarNoches, rarezas, abrirPaquete, pubFeria, exportFeria, importFeria} from './plaza-feria.mjs';
@@ -128,6 +129,7 @@ export function cleanProfile(x, seedLook) {
     vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
     cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
     patio: limpiarPatio(p.patio), // tu mejor marca con cada arma en el patio de práctica
+    coc: limpiarCocina(p.coc), fra: limpiarFrascos(p.fra), // recetas aprendidas, el plato que llevas en la guata y los tres frascos de la fuente
     nido: limpiarNido(p.nido), // huevos robados, incubadora y flechas con pluma
     cria: limpiarCria(p.cria), // la libreta del guardabosques
     noct: Number.isInteger(p.noct?.n) && Array.isArray(p.noct.l) ? {n: p.noct.n, l: p.noct.l.filter((i) => i >= 0 && i < 3).slice(0, 3)} : {n: 0, l: []}, // qué compraste esta noche en la barcaza
@@ -195,12 +197,13 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: combatOf(st), coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, vec: f.vec || [], vian: f.vian || [], cof: (f.vec || []).includes('llaves') ? premiosCofre(p.owner, f.cofG || 0) : null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: {...combatOf(st), maxHp: combatOf(st).maxHp + (p.panza || 0)}, coc: f.coc, fra: f.fra, coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, vec: f.vec || [], vian: f.vian || [], cof: (f.vec || []).includes('llaves') ? premiosCofre(p.owner, f.cofG || 0) : null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
 function refresh(room, p, now) {
   const c = combatOf(statsOf(room, p.owner)), bag = bagOf(room, p.owner);
+  p.panza = comido(prof(room, p), now) === 'vida' ? 1 : 0; c.maxHp += p.panza; // pan de trigo: un corazón más
   let w = null;
   for (const it of bag.values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]) w = {k: it.tpl, fam: famDe(it.tpl), q: it.q ?? TEMPLATES[it.tpl].q, set: TEMPLATES[it.tpl].set || null, el: TEMPLATES[it.tpl].el || null, fo: it.fo || 0};
   const old = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, a = armDe(bag.values());
@@ -422,7 +425,7 @@ function mundoStep(room, now) {
   const porMapa = new Map(), delMapa = (map) => { let l = porMapa.get(map); if (!l) porMapa.set(map, l = sombrasIn(room, map)); return l; };
   const cuerpo = (m) => { if (!m.duerme && !m.prep && !(SOMBRAS[m.k].cri && m.est !== 'pasta')) apartar(m, delMapa(m.map).filter((o) => !bajoTierra(o) && room.sombras.has(o.id) && Math.abs(o.x - m.x) < 30 && Math.abs(o.y - m.y) < 30), (o) => (o.elite ? 1.4 : SOMBRAS[o.k].escala || 1)); };
   // nadie pega a quien está tranquilo, recién aparecido, en la zona segura de las Tierras o junto a la entrada de un mapa
-  const quieto = (q) => q.pausa || q.abajo || tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
+  const quieto = (q) => comido(prof(room, q), now) === 'olor' || q.pausa || q.abajo || tranqOn(q, now) || now < (q.prot || 0) || (q.map === 'tierras' ? zonaSegura(q.x, q.y) : Math.hypot(q.x - MAPS[q.map].spawn[0], q.y - MAPS[q.map].spawn[1]) < 70);
   for (const m of room.sombras.values()) {
     if (!hay.has(m.map)) continue;
     const x0 = m.x, y0 = m.y;
@@ -784,6 +787,9 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null) { // h
   }
   if (gh?.dura) { o.inv = now + 120; return {hit: {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, dura: gh.dura, hr: [gh.tipo, gh.nivel]}, out}; }
   if (gh) dmg = gh.dano;
+  const guata = p.owner ? comido(prof(room, p), now) : null; // lo que comió del horno caracol
+  if (esSombra && guata === 'fuerza') dmg = Math.floor(dmg * FUERZA + Math.random());
+  if (esSombra && guata === 'olor') { prof(room, p).coc.h = 0; out.push(meMsg(room, p, 'conn')); } // pegarles les recuerda que existes
   if (bendDe(p, now) === 'filo') dmg = Math.floor(dmg * BENDICIONES_MUNDO.filo.dano + Math.random());
   // contragolpe: pegarle a una bestia mientras avisa su ataque corta el ataque, la aturde y cuenta como crítico
   const contra = esSombra && esBestia(o.k) && o.prep && now < o.prep;
@@ -816,7 +822,7 @@ function botinMundoPara(room, p, o, now) {
   if (o.amo) { b.monedas = 0; b.objeto = null; b.xp = Math.ceil(b.xp / 3); } // los invocados no traen botín
   if (o.elite && !b.objeto) b.objeto = pick(['pocion_roja', 'pocion_verde', 'mineral', 'hierba_bruma']); // la élite siempre deja algo
   const mat = SOMBRAS[o.k]?.suelta; // las criaturas dejan su material para la forja
-  if (mat && !o.amo && !b.objeto && (o.elite || Math.random() < mat[1])) b.objeto = mat[0];
+  if (mat && !o.amo && !b.objeto && (o.elite || Math.random() < mat[1] * (comido(f, now) === 'suerte' ? 2 : 1))) b.objeto = mat[0];
   const rec = RECURSOS[o.k];
   if (rec) { b.monedas = 0; b.objeto = null; b.xp = 2; }
   f.mundo.c += b.monedas;
@@ -825,7 +831,7 @@ function botinMundoPara(room, p, o, now) {
   for (const [x, y] of abanico(o.map, o.x, o.y, b.monedas)) suelta('moneda', x, y);
   if (b.objeto && TEMPLATES[b.objeto]) { const [[x, y]] = abanico(o.map, o.x, o.y, 1); suelta(b.objeto, x, y); }
   if (rec && rec.suelta === 'cristal') { f.cristales = Math.min(9999, (f.cristales || 0) + 1); out.push(aEl(room, p, {t: 'cristal', n: 1, x: de[0], y: de[1]}), meMsg(room, p, 'conn')); }
-  else if (rec && TEMPLATES[rec.suelta]) { let n = rec.n[0] + Math.floor(Math.random() * (rec.n[1] - rec.n[0] + 1)); if (esVetaPD(o.k)) n = mineralVeta(n, o.justos, o.triz); for (const [x, y] of abanico(o.map, o.x, o.y, n)) suelta(rec.suelta, x, y); }
+  else if (rec && TEMPLATES[rec.suelta]) { let n = rec.n[0] + Math.floor(Math.random() * (rec.n[1] - rec.n[0] + 1)); if (esVetaPD(o.k)) n = mineralVeta(n, o.justos, o.triz); if (comido(f, now) === 'manos') n++; for (const [x, y] of abanico(o.map, o.x, o.y, n)) suelta(rec.suelta, x, y); }
   out.push(...darXp(room, p, b.xp, now));
   const k = room.sombras.has(o.id) || SOMBRAS[o.k] ? 'sombras' : o.k === 'cofre' ? 'cofre' : rec ? 'recoger' : 'romper';
   out.push(...progreso(room, p, k, 1, now));
@@ -835,6 +841,7 @@ function botinMundoPara(room, p, o, now) {
 // Experiencia ganada en la plaza: sube de nivel con fiesta (el cliente la hace con el mensaje 'xp').
 function darXp(room, p, n, now) {
   const f = prof(room, p); if (!f || !n) return [];
+  if (comido(f, now) === 'saber') n = Math.ceil(n * SABER);
   const antes = nivelDe(f.xp).nivel; f.xp = Math.min(1e7, (f.xp || 0) + n);
   const ahora = nivelDe(f.xp).nivel;
   return [aEl(room, p, {t: 'xp', n, sube: ahora > antes ? ahora : 0}), meMsg(room, p, 'conn')];
@@ -853,6 +860,7 @@ const cercaDe = (p, o, r) => p.map === BARRIO && Math.hypot(p.x - o.x, p.y - o.y
 // Hace aparecer ítems en los lugares libres de cada mapa y retira gallinas viejas.
 export function tick(room, now) {
   const out = [];
+  for (const [c, p] of room.players) if (p.comeFin && now >= p.comeFin) { p.comeFin = 0; if (refresh(room, p, now)) out.push(gearMsg(p)); out.push({to: 'conn', conn: c, msg: {t: 'hambre'}}, meMsg(room, p, 'conn')); }
   for (const map of MAP_IDS) {
     const first = !room.nextSpawn.has(map);
     if (!first && now < room.nextSpawn.get(map)) continue;
@@ -905,7 +913,7 @@ export function join(room, connId, {owner, name, look, admin, casa, regalos}, no
   if (isCasa(p.map) && !casa) Object.assign(p, {map: 'plaza', x: start[0], y: start[1]}); // la plaza nunca recibe un hello de casa
   if (!isCasa(p.map) && !walkable(p.map, p.x, p.y)) { p.x = start[0]; p.y = start[1]; }
   Object.assign(p, {mont: null, name: firstName(name), look: f.look, masc: f.mascCasa ? null : f.masc, mano: f.pesca ? manoPub(f.pesca) : null, admin: !!admin, moves: [], lastSay: -Infinity, lastAct: {}, sit: false, crown: f.crown, tranquiloEn: f.tranquilo ? now : null});
-  refresh(room, p, now);
+  p.comeFin = comido(f, now) ? f.coc.h : 0; refresh(room, p, now);
   room.players.set(connId, p);
   out.push(...tick(room, now));
   if (casa) {
@@ -1970,7 +1978,44 @@ export function handle(room, connId, msg, now) {
       }
       return done([{to: 'map', map: p.map, msg: {t: 'throw', id: p.id, k, x0: p.x, y0: p.y, x: tx, y: ty, flight, hits}}, ...out, meMsg(room, p)]);
     }
+    case 'cocina': { // el horno caracol: entra lo que elegiste y sale un plato, o te lo devuelve sin gastarlo
+      if (!enHorno(p) || p.ko || !p.owner || slow(p, 'cocina', 700, now)) return done([]);
+      const l = Array.isArray(msg.l) ? msg.l.filter((k) => typeof k === 'string').slice(0, OLLA) : [], q = mezcla(l), hay = (k) => [...bag.values()].find((o) => o.tpl === k && o.lugar === 'mochila');
+      const cuenta = {}; for (const k of l) cuenta[k] = (cuenta[k] || 0) + 1;
+      if (!l.length || Object.entries(cuenta).some(([k, n]) => cuantoHay([...bag.values()], k) < n)) return done([]);
+      if (!q) return done([{to: 'map', map: p.map, msg: {t: 'cocina', id: p.id, l, no: 1}}]);
+      const usadas = l.map((k) => { const x = hay(k); takeOne(room, p.owner, x.uid); return k; });
+      if (!canAdd(room, p.owner, q.tpl)) { for (const k of usadas) addItem(room, p.owner, rollItem(k, {now, por: p.name, serials: room.serials})); return full(q.tpl); }
+      addItem(room, p.owner, rollItem(q.tpl, {now, por: p.name, serials: room.serials}));
+      const nuevo = !f.coc.r.includes(q.tpl); if (nuevo) f.coc = limpiarCocina({...f.coc, r: [...f.coc.r, q.tpl]}); f.coc.n++;
+      return done([{to: 'map', map: p.map, msg: {t: 'cocina', id: p.id, l, tpl: q.tpl, ...(nuevo ? {nuevo: 1} : {})}}, meMsg(room, p)]);
+    }
+    case 'frasco': { // los tres frascos, en la fuente: se llenan gratis, o se les enseña el color de una poción
+      if (!enFuente(p) || p.ko || !p.owner || slow(p, 'frasco', 300, now)) return done([]);
+      if (msg.a === 'verter') {
+        const q = f.fra[msg.i], it = mine(msg.uid), c = it && it.lugar === 'mochila' && DE_POCION[it.tpl]; if (!q || !c || q.c === c) return done([]);
+        takeOne(room, p.owner, it.uid); f.fra[msg.i] = {c, ll: 1};
+        return done([{to: 'self', msg: {t: 'frasco', a: 'color', i: msg.i, c}}, meMsg(room, p)]);
+      }
+      if (f.fra.every((q) => q.ll)) return done([]);
+      for (const q of f.fra) q.ll = 1;
+      return done([{to: 'self', msg: {t: 'frasco', a: 'llena'}}, meMsg(room, p)]);
+    }
+    case 'fundir': { // un arma (o una pieza de metal) que ya no usas vuelve a ser material
+      const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl], d = tp && it.lugar === 'mochila' ? fundido(it, tp, armTpl(it.tpl)) : null;
+      if (!d || slow(p, 'fundir', 250, now)) return done([]);
+      takeOne(room, p.owner, it.uid);
+      let n = 0; for (; n < d.n && canAdd(room, p.owner, d.k); n++) addItem(room, p.owner, rollItem(d.k, {now, por: p.name, serials: room.serials}));
+      return done([{to: 'self', msg: {t: 'fundido', de: it.tpl, k: d.k, n}}, meMsg(room, p)]);
+    }
     case 'use': {
+      if (typeof msg.uid === 'string' && msg.uid.startsWith('fr:')) { // un trago de frasco
+        const q = f.fra?.find((o) => 'fr:' + o.c === msg.uid && o.ll); if (!q || p.ko || !p.owner) return done([]);
+        if (now < (p.tragoEn || 0)) return done([{to: 'self', msg: {t: 'aviso', k: 'frasco', txt: 'Todavía estás tragando.'}}]);
+        q.ll = 0; p.tragoEn = now + ESPERA_FRASCO; const cura = q.c === 'agua' ? CURA_AGUA : q.c === 'roja' ? 99 : 0;
+        if (cura) { p.hp = Math.min(maxOf(p), hpNow(p, now) + cura); p.lastHit = p.hp >= maxOf(p) ? 0 : now; }
+        return done([{to: 'map', map: p.map, msg: {t: 'fx', id: p.id, k: cura ? 'corazon' : q.c === 'verde' ? 'estrella' : 'hongo', ...(cura ? {hp: p.hp} : {}), fr: q.c}}, meMsg(room, p)]);
+      }
       const it = mine(msg.uid), tp = it && TEMPLATES[it.tpl];
       if (!tp || slow(p, 'use', 300, now)) return done([]);
       // Equipo: usar = ponérselo o sacárselo (así la barra rápida sirve para la espada).
@@ -2000,6 +2045,38 @@ export function handle(room, connId, msg, now) {
         if (mine2.length >= MAX_CHICKS) room.chicks.delete(mine2[0].id);
         room.chicks.set(c.id, c);
         return done([fx({gold}), {to: 'map', map: p.map, msg: {t: 'chick', c: pubChick(c, now)}}, meMsg(room, p)]);
+      }
+      const nop = (txt) => done([{to: 'self', msg: {t: 'aviso', k: 'uso', txt}}]);
+      if (tp.uso === 'comer') { // uno a la vez: el último plato manda. El queque se comparte con quien esté al lado.
+        const q = plato(it.tpl), come = [p, ...(q.ef === 'saber' ? enJuego(room, p.map).filter((o) => o !== p && o.owner && near(o, p, CONVIDA)) : [])], out = [];
+        takeOne(room, p.owner, it.uid);
+        for (const o of come) {
+          const g = prof(room, o); if (!g) continue; g.coc.k = q.ef; g.coc.h = now + DURA; o.comeFin = g.coc.h;
+          if (refresh(room, o, now)) out.push(gearMsg(o)); o.hp = maxOf(o); o.lastHit = 0;
+          out.push({to: 'map', map: o.map, msg: {t: 'come', id: o.id, tpl: it.tpl, hp: o.hp, ...(o === p ? {} : {de: p.name})}}, meMsg(room, o, 'conn'));
+        }
+        return done(out);
+      }
+      if (tp.uso === 'viento') { // el pergamino te deja en la Plaza
+        if (casa) return nop('Adentro no corre viento.');
+        if (p.map === 'plaza') return nop('El viento ya te trajo. Estás en la Plaza.');
+        if (p.ko || p.abajo) return done([]);
+        if (room.nid.oro === p.id) return nop('El huevo pesa más que el viento.');
+        const old = p.map, [x, y] = MAPS.plaza.spawn; takeOne(room, p.owner, it.uid); p.bend = null;
+        const sale = {to: 'mapOthers', map: old, msg: {t: 'viento', id: p.id, x: p.x, y: p.y}};
+        const antes = [sale]; Object.assign(p, {map: 'plaza', x, y, sit: false, prot: now + 1500});
+        return done([...antes, ...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room), meMsg(room, p), {to: 'map', map: p.map, msg: {t: 'viento', id: p.id, x, y, llega: 1}}]);
+      }
+      if (tp.uso === 'receta') {
+        const q = porAprender(f.coc.r); if (!q) return nop('Ya te sabes todas. Este papel solo tiene la mancha.');
+        takeOne(room, p.owner, it.uid); f.coc = limpiarCocina({...f.coc, r: [...f.coc.r, q.tpl]});
+        return done([{to: 'self', msg: {t: 'receta', tpl: q.tpl}}, meMsg(room, p)]);
+      }
+      if (tp.uso === 'cofre') {
+        const ll = [...bag.values()].find((o) => o.tpl === 'llave_bronce' && o.lugar === 'mochila'); if (!ll) return nop('Está cerrado. Le falta una llave de bronce.');
+        const caben = PREMIOS_VIEJO.filter((k) => canAdd(room, p.owner, k)); if (!caben.length) return full('diamante');
+        takeOne(room, p.owner, it.uid); takeOne(room, p.owner, ll.uid);
+        return done([{to: 'self', msg: {t: 'abreViejo'}}, meMsg(room, p), ...award(room, p.owner, pick(caben), now)]);
       }
       if (it.tpl === 'diamante') { takeOne(room, p.owner, it.uid); f.coins += tp.precio; return done([fx(), meMsg(room, p)]); }
       if (tp.uso === 'curar') { takeOne(room, p.owner, it.uid); p.hp = tp.cura ? Math.min(maxOf(p), p.hp + tp.cura) : maxOf(p); p.lastHit = 0; return done([fx({hp: p.hp}), meMsg(room, p)]); }

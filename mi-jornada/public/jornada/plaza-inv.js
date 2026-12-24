@@ -1,7 +1,7 @@
 // Inventario como cuaderno dibujado en pixel art (misma escala de pixel que el juego).
 // Todo se pinta en un canvas: el cuaderno, las casillas, los íconos y el papelito de descripción.
 // Lee la mochila real (S.bag, del mensaje 'me') y manda equip/unequip/use/drop al servidor.
-import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=28';
+import {charCanvas, frameCanvas, FONT} from './plaza-gfx.js?v=29';
 import {TEMPLATES, SETS} from './plaza-catalog.mjs';
 import {BAG_SIZE} from './plaza-items.mjs';
 import {combateMazmorra, setsDe} from './plaza-stats.mjs?v=c7';
@@ -9,6 +9,10 @@ import {NOMBRE_HERR, TXT_HERR} from './plaza-herramientas.mjs';
 import {reqNivel} from './plaza-nivel.mjs?v=c13';
 import {MUESTRAS} from './casa/mochila.js?v=4';
 import {ESPIRITU, RAREZAS, VARIANTES, TAMANO, CESTA} from './plaza-pesca.mjs?v=8';
+
+import {usosDe} from './plaza-usos.mjs';
+import {plato, fundido, juntarFrascos} from './plaza-cocina.mjs';
+import {armTpl} from './plaza-armaduras.mjs';
 
 const $ = (id) => document.getElementById(id);
 const STAT = [['vida', 'Vida', 'vida'], ['arm', 'Armadura', 'agu'], ['fue', 'Fuerza', 'fue'], ['agi', 'Agilidad', 'agi'], ['int', 'Intelecto', 'int'], ['cri', 'Prob. crítico', 'cri'], ['dcr', 'Daño crítico', 'dcr'], ['vel', 'Velocidad', 'vel']];
@@ -23,13 +27,13 @@ const INK = '#3b2a2a', INK2 = '#8a6a4a', TEAL = '#307068', GOOD = '#2f7d2b', BAD
 
 // ---- la mochila real ----
 let CTX = {S: {bag: []}, send: () => {}, startAim: () => {}};
-const SUB = {muebles: 'Mueble', decoracion: 'Decoración', paredes: 'Papel de pared', suelos: 'Suelo', armas: 'Arma', espadas: 'Espada', arcos: 'Arco', bastones: 'Bastón', escudos: 'Escudo', armadura: 'Armadura', accesorios: 'Accesorio', lanzables: 'Lanzable', pociones: 'Poción', pergaminos: 'Pergamino', cultivos: 'Cultivo', naturaleza: 'Naturaleza', animales: 'Animal', crias: 'Cría', regalos: 'Coleccionable', llaves: 'Llave', cofres: 'Cofre', cocina: 'Receta', basura: 'Basura'};
-const USO = {curar: 'Recupera toda tu vida.', rapido: 'Corres más rápido un rato.', gigante: 'Te vuelves gigante un rato.', regalar: 'Regálala a quien esté cerca.'};
+const SUB = {muebles: 'Mueble', decoracion: 'Decoración', paredes: 'Papel de pared', suelos: 'Suelo', armas: 'Arma', espadas: 'Espada', arcos: 'Arco', bastones: 'Bastón', escudos: 'Escudo', armadura: 'Armadura', accesorios: 'Accesorio', lanzables: 'Lanzable', platos: 'Plato', frascos: 'Frasco', pociones: 'Poción', pergaminos: 'Pergamino', cultivos: 'Cultivo', naturaleza: 'Naturaleza', animales: 'Animal', crias: 'Cría', regalos: 'Coleccionable', llaves: 'Llave', cofres: 'Cofre', cocina: 'Receta', basura: 'Basura'};
+const USO = {curar: 'Recupera toda tu vida.', rapido: 'Corres más rápido un rato.', gigante: 'Te vuelves gigante un rato.', regalar: 'Regálala a quien esté cerca.', viento: 'Te lleva a la Plaza desde donde estés.', receta: 'Aprendes un plato del horno caracol.', cofre: 'Lo abres con una llave de bronce.'};
 // Junta el ejemplar (calidad, estadísticas, serie, historia) con su plantilla (nombre, ícono, casilla).
 function view(it) {
   const t = TEMPLATES[it.tpl] || {name: it.tpl, cat: 'basura'};
-  const uso = t.uso === 'lanzar' ? `Lánzala: ${t.dmg} de daño en área.` : USO[t.uso] || (t.id === 'huevo' ? 'Nace una gallina.' : t.id === 'diamante' ? `Cámbialo por ${t.precio} monedas.` : '');
-  return {...t, ...it, tplId: t.id, name: t.name + (it.suf ? ' ' + it.suf : '') + (it.fo ? ' +' + it.fo : ''), tipo: SUB[t.sub] || '', uso, lanza: t.uso === 'lanzar', usable: !!uso, liga: it.ligado ? 'ligado' : t.liga};
+  const uso = t.uso === 'comer' ? `${plato(t.id)?.hace}. Dura 15 minutos.` : t.cura ? `Cura ${t.cura} corazones.` : t.uso === 'lanzar' ? `Lánzala: ${t.dmg} de daño en área.` : USO[t.uso] || (t.id === 'huevo' ? 'Nace una gallina.' : t.id === 'diamante' ? `Cámbialo por ${t.precio} monedas.` : '');
+  return {...t, ...it, tplId: t.id, uso0: t.uso, name: t.name + (it.suf ? ' ' + it.suf : '') + (it.fo ? ' +' + it.fo : ''), tipo: SUB[t.sub] || '', uso, lanza: t.uso === 'lanzar', usable: !!uso, liga: it.ligado ? 'ligado' : t.liga};
 }
 let BAG = [], EQ = {};
 function sync() {
@@ -39,6 +43,7 @@ function sync() {
   if (CTX.S.cristales > 0) BAG.push({uid: 'cristales', tplId: 'cristal', cristal: true, cat: 'material', name: 'Cristal callado', n: CTX.S.cristales, q: 3, tipo: 'Material'});
   // el pico y el hacha: no ocupan casilla, pero se ven aquí y se ponen o se sacan de la barra de abajo
   for (const k of ['hacha', 'pico']) { const nv = CTX.S.herr?.[k] || 0; BAG.unshift({uid: 'herr-' + k, herr: k, nivel: nv, cat: 'equipo', name: NOMBRE_HERR[k][nv], tipo: 'Herramienta', q: Math.min(5, nv), txt: TXT_HERR[k][nv]}); }
+  for (const q of juntarFrascos(CTX.S.fra || [])) BAG.push({...view({uid: 'fr:' + q.c, tpl: 'frasco_' + q.c, n: q.n}), frasco: q, usable: q.n > 0, ...(q.c === 'agua' ? {uso: 'Cura 3 corazones.'} : {})}); // los tres frascos de la fuente: tampoco ocupan casilla
   if (sel) sel = BAG.find((x) => x.uid === sel.uid) || Object.values(EQ).find((x) => x.uid === sel.uid) || peces().find((x) => x.uid === sel.uid) || null;
 }
 // Los peces (espíritus del estanque) van aparte: se guardan solos al pescarlos y se venden a La del velo.
@@ -70,7 +75,7 @@ const art = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 async function load() {
   if (art.ui) return;
-  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=14'), fetch('./plaza/objetos.json?v=14').then((r) => r.json())]);
+  [art.ui, art.uiMap, art.obj, art.objMap] = await Promise.all([loadImg('./plaza/ui.png?v=2'), fetch('./plaza/ui.json?v=2').then((r) => r.json()), loadImg('./plaza/objetos.png?v=15'), fetch('./plaza/objetos.json?v=15').then((r) => r.json())]);
   // muebles: sus íconos pixel salen del atlas de la Mochila de la casa (arte/iconos/); paredes y pisos, de sus muestras
   [art.casa, art.casaMap] = await Promise.all([loadImg('./casa/iconos.png?v=3'), fetch('./casa/iconos.json?v=3').then((r) => r.json()).catch(() => ({}))]);
 }
@@ -175,12 +180,13 @@ function draw() {
   TABS.forEach(([k, ic], i) => { const x = 18 + i * 24, on = tab === k; icon({icon: ic}, x + 10, on ? -2 : 1, {alpha: on ? 1 : 0.75}); });
   // página izquierda: mochila
   text(TAB_NAME[tab], 18, 17, {size: 8, color: TEAL, weight: 700});
-  const list = tab === 'peces' ? peces() : BAG.filter((i) => tab === 'todo' || CAT_TAB(i) === tab);
+  let list = tab === 'peces' ? peces() : BAG.filter((i) => (tab === 'todo' ? !i.frasco : CAT_TAB(i) === tab)); // los frascos, en Consumibles
   const rows = 5, cols = 6;
+  if (list.length > rows * cols) list = [...list.filter((i) => !i.herr), ...list.filter((i) => i.herr)]; // mochila llena: primero lo tuyo, las herramientas ya están en la barra
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const item = list[r * cols + q]; slot(item, 17 + q * 22, 22 + r * 22, {onTap: () => pick(item || null)}); }
   ctx.fillStyle = '#f0b541'; ctx.fillRect(X(18), Y(140), 5 * U, 5 * U); ctx.fillStyle = '#c27c1a'; ctx.fillRect(X(19), Y(144), 4 * U, U);
   text(String(CTX.S.coins ?? 0), 26, 145, {size: 8, weight: 700});
-  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal && !i.herr).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
+  text(tab === 'peces' ? `${list.length}/${CESTA}` : `${BAG.filter((i) => !i.cristal && !i.herr && !i.frasco).length}/${BAG_SIZE}`, 148, 145, {size: 7, color: INK2, align: 'right'});
   if (tab === 'peces' && CTX.abrirLibro) { // al libro de pesca: los mismos peces en grande, el álbum y las cañas
     ctx.fillStyle = INK; ctx.fillRect(X(66), Y(136), 52 * U, 13 * U); ctx.fillStyle = '#5aa985'; ctx.fillRect(X(67), Y(137), 50 * U, 11 * U); ctx.fillStyle = '#94d9b3'; ctx.fillRect(X(67), Y(137), 50 * U, 9 * U); text('Ver álbum', 92, 145, {size: 7, align: 'center', weight: 700});
     hit(66, 134, 52, 17, () => { close(); CTX.abrirLibro('album'); });
@@ -211,7 +217,7 @@ function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni
   if (i.herr) return [{t: i.name, color: QC[i.q], size: 9, weight: 700}, {t: 'Herramienta'}, {t: i.herr === 'pico' ? 'Para picar las vetas de las Tierras.' : 'Para talar los árboles viejos de las Tierras.', color: TEAL, wrap: true}, {t: '“' + i.txt + '”', color: '#9a6a3a', wrap: true, gap: 3}];
   const L = [];
   const add = (t, o = {}) => L.push({t, ...o});
-  add(i.name, {color: QC[i.q], size: 9, weight: 700});
+  add(i.name, {color: QC[i.q], size: 9, weight: 700, wrap: true});
   if (i.unico) add('Único: solo existe uno', {color: QC[5]});
   if (i.liga === 'ligado') add('Ligado', {color: INK2}); else if (i.liga === 'al_recoger') add('Se liga al recogerlo', {color: INK2}); else if (i.liga === 'al_equipar') add('Se liga al equiparlo', {color: INK2});
   if (i.cat === 'equipo' && reqNivel(i.tpl) > 1) add('Requiere nivel ' + reqNivel(i.tpl), {color: (CTX.S.nivel?.nivel || 1) >= reqNivel(i.tpl) ? INK2 : BAD});
@@ -219,6 +225,8 @@ function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni
   for (const [k, v] of Object.entries(i.st || {})) { const d = cmp ? v - (cmp.st?.[k] || 0) : 0; add(`+${v} ${STAT_N[k]}`, {right: cmp && d ? (d > 0 ? '+' : '') + d : '', rcolor: d > 0 ? GOOD : BAD}); }
   if (cmp) for (const [k, v] of Object.entries(cmp.st || {})) if (!(k in (i.st || {}))) add(`−${v} ${STAT_N[k]}`, {color: BAD});
   if (i.uso) add('Usar: ' + i.uso, {color: GOOD, wrap: true});
+  if (i.frasco) add(`${i.frasco.n} de ${i.frasco.de} llenos. Se llenan en la fuente.`, {color: TEAL, wrap: true});
+  for (const u of i.cat === 'equipo' ? [] : usosDe(i.tplId).slice(0, corto ? 2 : 5)) add(u + '.', {color: TEAL, wrap: true});
   if (i.cat === 'hogar') add('Para tu casa: sube por el camino de arriba de la plaza.', {color: TEAL, wrap: true});
   if (i.set && SETS[i.set]) {
     const S2 = SETS[i.set], have = Object.values(EQ).filter((e) => e.set === i.set).length, total = Object.values(TEMPLATES).filter((t) => t.set === i.set).length;
@@ -229,6 +237,7 @@ function tipLines(i, cmp, corto = false) { // corto: sin la cita, la historia ni
   if (i.txt && !corto) add('“' + i.txt + '”', {color: '#9a6a3a', wrap: true, gap: 3});
   if (i.serie && !corto) add(`#${i.serie}${i.unico ? ' de 1' : ''}${i.por ? ' · lo encontró ' + i.por : ''}`, {color: INK2, size: 7, gap: 3});
   if (!corto) for (const h of i.hist || []) add(h, {color: INK2, size: 7, wrap: true});
+  if (i.frasco) return L;
   add(i.unico || !i.precio ? 'No se puede desmontar' : `Desmontar da ${i.precio} moneda${i.precio === 1 ? '' : 's'}`, {color: INK2, size: 7, gap: 3});
   return L;
 }
@@ -265,16 +274,18 @@ function drawTip() {
   } else if (sel.herr) { if (CTX.S.mano !== sel.herr) acts.push(['En la mano', () => { CTX.usarHerr?.(sel.herr); draw(); }, true]); }
   else if (sel.cat === 'equipo') acts.push([worn ? 'Quitar' : 'Equipar', () => (worn ? unequip(sel) : equip(sel, eqKey)), true]);
   else if (sel.lanza) acts.push(['Lanzar', () => { const k = sel.tplId; close(); CTX.startAim(k); }, true]);
-  else if (sel.usable) acts.push(['Usar', () => act({t: 'use', uid: sel.uid}), true]);
+  else if (sel.usable) acts.push([{comer: 'Comer', receta: 'Leer', viento: 'Leer', cofre: 'Abrir'}[sel.uso0] || (sel.frasco ? 'Beber' : 'Usar'), () => act({t: 'use', uid: sel.uid}), true]);
   { const k = sel.herr || (sel.tplId && CTX.rapido?.(sel.tplId) ? sel.tplId : null); if (k) acts.push([CTX.enBarra?.(k) ? 'Sacar de la barra' : 'A la barra', () => { CTX.alternarBarra?.(k); draw(); }, !!sel.herr]); }
   // Desmontar: lo deshaces por monedas. Lo bueno (raro o mejor), lo puesto en otra casilla o un montón entero piden un segundo toque.
-  if (!sel.pez && !sel.cristal && !sel.herr && !worn && !sel.unico && sel.precio > 0) {
+  if (!sel.pez && !sel.cristal && !sel.frasco && !sel.herr && !worn && !sel.unico && sel.precio > 0) {
     const pide = (key, label, fn) => acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; fn(); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); // mismo ancho: el segundo toque cae en el mismo lugar
     const uno = () => act({t: 'desmontar', uid: sel.uid});
     if ((sel.q || 1) >= 3) pide(sel.uid, `Desmontar +${sel.precio}`, uno); else acts.push([`Desmontar +${sel.precio}`, uno]);
     if (sel.n > 1) pide(sel.uid + ':todo', `Todo +${sel.precio * sel.n}`, () => act({t: 'desmontar', uid: sel.uid, todo: true}));
   }
-  if (!sel.pez && !sel.cristal && !sel.herr && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
+  { const d = !worn && sel.cat === 'equipo' && !sel.herr && TEMPLATES[sel.tplId] ? fundido(sel, TEMPLATES[sel.tplId], armTpl(sel.tplId)) : null; // un arma vuelve a ser material
+    if (d) { const key = sel.uid + ':fu', label = `Fundir: ${TEMPLATES[d.k].name.toLowerCase()} ×${d.n}`; acts.push(confirma === key ? ['¿Seguro? Sí', () => { confirma = null; act({t: 'fundir', uid: sel.uid}); }, true, label] : [label, () => { confirma = key; draw(); }, false, '¿Seguro? Sí']); } }
+  if (!sel.pez && !sel.cristal && !sel.frasco && !sel.herr && !worn && sel.liga !== 'ligado') acts.push(['Soltar', () => act({t: 'drop', uid: sel.uid})]);
   ctx.font = `700 ${Math.round(8 * U)}px ${FONT}`;
   const btns = []; let bxr = 0, row = 0;
   for (const [label, fn, main, otro] of acts) { const bw = Math.ceil(Math.max(ctx.measureText(label).width, otro ? ctx.measureText(otro).width : 0) / U) + 12; if (bxr && bxr + bw > W - 14) { row++; bxr = 0; } btns.push({label, fn, main, bw, dx: bxr, row}); bxr += bw + 4; }
@@ -306,7 +317,7 @@ function pick(item, key = null) {
 // El servidor decide; el cuaderno se redibuja cuando llega el 'me' con la mochila nueva.
 function act(msg) { CTX.send(msg); sel = null; confirma = null; draw(); }
 function equip(item, key) { if (item.herr) { CTX.usarHerr?.(item.herr); draw(); return; } act({t: 'equip', uid: item.uid, slot: key}); }
-function unequip(item) { if (BAG.filter((i) => !i.cristal && !i.herr).length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
+function unequip(item) { if (BAG.filter((i) => !i.cristal && !i.herr && !i.frasco).length >= BAG_SIZE) { note('Tu mochila está llena'); return; } act({t: 'unequip', uid: item.uid}); }
 function note(msg) { CTX?.toast?.(msg); }
 
 function onDown(e) {

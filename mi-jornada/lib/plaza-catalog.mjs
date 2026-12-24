@@ -101,7 +101,7 @@ pila('hongo', 'Hongo gigante', 'consumible', 'pociones', 1, 'item_hongo', {uso: 
 pila('pocion_roja', 'Poción roja', 'consumible', 'pociones', 1, 'pocion_roja', {uso: 'curar', precio: 3});
 pila('pocion_verde', 'Poción verde', 'consumible', 'pociones', 1, 'pocion_verde', {uso: 'rapido', precio: 3});
 pila('pocion_azul', 'Poción azul', 'consumible', 'pociones', 2, 'pocion_azul', {uso: 'gigante', precio: 8});
-pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 'pergamino', {uso: 'rapido', precio: 10, txt: 'Léelo en voz alta y agárrate.'});
+pila('pergamino_viento', 'Pergamino del viento', 'consumible', 'pergaminos', 2, 'pergamino', {uso: 'viento', precio: 10, txt: 'Léelo en voz alta y agárrate. El viento solo conoce una dirección: la Plaza.'});
 
 // ── Materiales ──
 pila('trigo', 'Trigo', 'material', 'cultivos', 1, 'trigo');
@@ -121,15 +121,27 @@ pila('sanguina', 'Sanguina', 'material', 'naturaleza', 3, 'sanguina', {precio: 6
 pila('vidrio_grieta', 'Vidrio de grieta', 'material', 'naturaleza', 4, 'vidrio_grieta', {precio: 9, txt: 'Un pedazo de otro mundo. Cambia de color si nadie lo mira.'});
 pila('bronce_campana', 'Bronce de campana', 'material', 'animales', 2, 'bronce_campana', {precio: 3, txt: 'Un trozo de la campana de un topo. Todavía vibra.'});
 pila('lana_prado', 'Lana de pasto', 'material', 'animales', 2, 'lana_prado', {precio: 3, txt: 'Suave, verde y con una flor que nadie plantó.'});
-pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'trigo', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
+pila('hierba_bruma', 'Hierba de bruma', 'consumible', 'pociones', 1, 'hierba', {uso: 'curar', cura: 2, precio: 1, txt: 'Huele a lluvia de otro mundo. Cura poquito, pero cura.'});
 pila('pez', 'Pez plateado', 'material', 'animales', 1, 'pez', {precio: 2});
 pila('diamante', 'Diamante', 'material', 'naturaleza', 2, 'item_diamante', {precio: 25, txt: 'Alguien lo escondió bien.'});
 // ── Semillas, coleccionables, llaves, recetas, basura ──
 pila('huevo', 'Huevo', 'semilla', 'crias', 1, 'item_huevo', {txt: 'Algo se mueve adentro.'});
 pila('rosa', 'Rosa', 'coleccionable', 'regalos', 1, 'item_rosa', {uso: 'regalar', txt: 'Para alguien de la plaza.'});
-pila('llave_bronce', 'Llave de bronce', 'llave', 'llaves', 1, 'llave', {txt: 'Abre algún cofre del mapa.'});
-pila('cofre_viejo', 'Cofre viejo', 'llave', 'cofres', 2, 'cofre', {precio: 6});
-def('receta_pan', {name: 'Receta: pan de trigo', cat: 'receta', sub: 'cocina', q: 1, icon: 'pergamino', precio: 4});
+pila('llave_bronce', 'Llave de bronce', 'llave', 'llaves', 1, 'llave', {precio: 2, txt: 'No dice de qué es. Las llaves nunca dicen.'});
+pila('cofre_viejo', 'Cofre viejo', 'llave', 'cofres', 2, 'cofre', {uso: 'cofre', precio: 6, txt: 'Algo suena adentro. Podría ser el mismo cofre.'});
+pila('receta_pan', 'Papel con una receta', 'receta', 'cocina', 2, 'pergamino', {uso: 'receta', precio: 4, txt: 'Tiene una mancha de aceite y letra de alguien con apuro.'});
+// ── Lo que sale del horno caracol (lib/plaza-cocina.mjs, íconos en art/objetos/cocina.py) ──
+for (const [id, name, q, txt] of [
+  ['pl_pan', 'Pan de trigo', 1, 'Cruje. El caracol dice que él no ayudó.'],
+  ['pl_tortilla', 'Tortilla de tomate', 2, 'Redonda, dorada y con muchas ganas de pelear.'],
+  ['pl_ensalada', 'Ensalada del Huerto', 2, 'La ensalada no se hornea. El horno lo hizo igual.'],
+  ['pl_sopa', 'Sopa de pescado', 2, 'El pescado te mira. Tú miras las vetas.'],
+  ['pl_choclo', 'Choclo asado', 2, 'Ahora es de tamaño normal y sabe a fogata.'],
+  ['pl_queque', 'Queque de zanahoria', 3, 'Uno no se come un queque a solas. Es la regla.'],
+  ['pl_bota', 'Caldo de bota', 1, 'Tiene cordones. Nadie te va a seguir después de esto.'],
+]) pila(id, name, 'consumible', 'platos', q, id, {uso: 'comer', precio: 4 + q * 2, txt});
+// Los frascos no son objetos de la mochila: van en el perfil, y estas plantillas solo les dan nombre e ícono.
+for (const [c, name, uso, txt] of [['agua', 'Frasco de la fuente', 'curar', 'Sabe a moneda.'], ['roja', 'Frasco rojo', 'curar', 'Aprendió de una poción roja y no se le olvidó.'], ['verde', 'Frasco verde', 'rapido', 'Burbujea cuando te quedas quieto.'], ['azul', 'Frasco azul', 'gigante', 'El frasco es chico. Lo demás no.']]) def('frasco_' + c, {name, cat: 'consumible', sub: 'frascos', q: 2, icon: 'frasco_' + c, uso, frasco: c, txt});
 pila('bota_vieja', 'Bota vieja', 'basura', 'basura', 0, 'bota_vieja', {precio: 1, txt: 'Alguien la perdió en la fuente.'});
 
 // ── Hogar: muebles (casa.fp = huella en casillas), paredes y suelos. costo = precio en la tienda; precio = lo que paga el vendedor. ──
@@ -204,4 +216,4 @@ export const LEGACY = {bomba: 'bomba', fuego: 'fuego', corazon: 'corazon', estre
 export const LEGACY_FALLBACK = {espada_piedra: 'arco_halcon'};
 
 export const SPAWN_POOL = ['bomba', 'fuego', 'corazon', 'estrella', 'hongo', 'rosa', 'trigo', 'madera', 'mineral', 'pez', 'bota_vieja', 'pocion_roja', 'pocion_verde', 'casco_cuero', 'guantes_trabajo', 'botas_camino', 'anillo_cobre', 'trebol', 'llave_bronce', 'espada_palo', 'honda', 'lanza_cana', 'hacha_lenador'];
-export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa', 'espada_hierro', 'arco_musgo', 'ballesta', 'baston_musgo', 'espada_brasa', 'lanza_guardian'];
+export const PRIZE_POOL = ['yelmo_hierro', 'collar_musgo', 'hombreras_guardian', 'capa_bosque', 'guantes_bosque', 'pantalones_bosque', 'anillo_brasa', 'escudo_guardian', 'brasa_viva', 'pocion_azul', 'pergamino_viento', 'receta_pan', 'diamante', 'cofre_viejo', 'botas_viento', 'capa_brasa', 'espada_hierro', 'arco_musgo', 'ballesta', 'baston_musgo', 'espada_brasa', 'lanza_guardian'];

@@ -10,7 +10,7 @@ import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, A
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
 import {createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=37';
-import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=28';
+import {G, FONT, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=29';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {rollItem, addItem, bagOf, BAG_SIZE} from './plaza-items.mjs';
 import {Audio} from './plaza-audio.js?v=15';
@@ -22,7 +22,7 @@ import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
 import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=166';
-import {abrirAntesala} from './antesala.js?v=8';
+import {abrirAntesala} from './antesala.js?v=9';
 import {abrirColado} from './plaza-colado.js?v=8';
 import * as FR from './plaza-fragua.js?v=16'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=2'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
@@ -37,6 +37,8 @@ import {abreNoche} from './plaza-feria.mjs';
 import {PATIO, FAMS_PATIO, MEDALLAS, medallaDe} from './plaza-patio.mjs';
 import {crearNido, lugaresNido, NIDO_MUESTRA} from './nido-robo.mjs';
 import {crearRastros, lugaresBosque, RASTROS_MUESTRA} from './bosque-rastros.mjs';
+import {crearCocina, lugaresHorno} from './horno-cocina.mjs';
+import {PRISA_PLATO, plato} from './plaza-cocina.mjs';
 import {crearFeria, lugaresFeria, PUESTOS_MUESTRA} from './feria-puestos.mjs';
 import {crearParcela, lugaresParcela, DE_MUESTRA} from './huerto-parcela.mjs';
 import {PERDIDOS, PUESTO_Y, CAMBIOS, perdido} from './plaza-vecinos.mjs';
@@ -62,11 +64,11 @@ const DEMO = new URLSearchParams(location.search).has('demo') || ARMERIA || !!wi
 const tplOf = (k) => (k === 'espada' ? 'espada_piedra' : k);
 const kindOf = (tpl) => (tpl === 'espada_piedra' ? 'espada' : tpl);
 const itemName = (k) => ITEM_NAMES[k] || TEMPLATES[tplOf(k)]?.name || k;
-const QUICK = (t) => t && (t.id === 'espada_piedra' || ['lanzar', 'curar', 'rapido', 'gigante', 'regalar'].includes(t.uso) || ['huevo', 'diamante'].includes(t.id));
+const QUICK = (t) => t && (t.id === 'espada_piedra' || ['lanzar', 'curar', 'rapido', 'gigante', 'regalar', 'comer', 'viento'].includes(t.uso) || ['huevo', 'diamante'].includes(t.id));
 G.itemArt = (k) => { const t = TEMPLATES[tplOf(k)]; return t && {atlas: t.atlas, icon: t.icon}; };
 function quickbar() {
   const q = S.bag.filter((it) => (it.lugar === 'mochila' || it.tpl === 'espada_piedra') && QUICK(TEMPLATES[it.tpl])); // lo que se usa al tiro: va a la barra de abajo
-  acomodarBarra(q);
+  acomodarBarra([...q, ...CO.barra()]);
   S.bagUsed = S.bag.filter((it) => it.lugar === 'mochila').length;
 }
 // ---------- la barra de abajo ----------
@@ -80,7 +82,7 @@ function leerBarra() {
 function guardarBarra() { try { localStorage.setItem('pz-barra', JSON.stringify(S.barra)); } catch {} }
 function acomodarBarra(q) {
   const b = S.barra ||= leerBarra(), hay = new Map();
-  for (const it of q) { const k = kindOf(it.tpl), v = hay.get(k); if (v) v.n += it.n || 1; else hay.set(k, {uid: it.uid, n: it.n || 1}); }
+  for (const it of q) { const k = kindOf(it.tpl), v = hay.get(k); if (v) v.n += it.n ?? 1; else hay.set(k, {uid: it.uid, n: it.n ?? 1}); }
   b.l = b.l.map((k, i) => (k && b.l.indexOf(k) === i && (MANOS.includes(k) || hay.has(k)) ? k : null));
   for (const k of [...MANOS, ...hay.keys()]) if (!b.l.includes(k) && !b.fuera.includes(k)) { const i = b.l.indexOf(null); if (i >= 0) b.l[i] = k; }
   if (!b.l.includes('arma')) { const i = b.l.indexOf(null); b.l[i >= 0 ? i : 0] = 'arma'; } // el arma siempre a mano
@@ -189,8 +191,8 @@ function onMsg(m) {
         const son = tintineo(S.coinCombo, t); if (son) sonar('moneda', son); // muchas seguidas: una cada tanto, no una encima de otra
       }
       firstMe = false;
-      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, vec: m.vec || [], vian: m.vian || [], cof: m.cof || null, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
-      quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader(); if (!$('puesto').hidden) renderPuesto(); PF.refresca(); ponerPuestos();
+      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, coc: m.coc || null, fra: m.fra || null, vec: m.vec || [], vian: m.vian || [], cof: m.cof || null, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
+      quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader(); if (!$('puesto').hidden) renderPuesto(); PF.refresca(); ponerPuestos(); CO.pintar(); if (!$('fuente').hidden) CO.pintarFrascos();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
       { const antes = S.mascCasa; S.masc = m.masc || null; S.mascCasa = !!m.mascCasa; if (me) me.masc = S.mascCasa ? null : S.masc;
@@ -440,6 +442,14 @@ function onMsg(m) {
     case 'puestoOk': { sonar('moneda'); const v = perdido(m.v); if (v) { S.puestoT = t; floatText(v.id === 'chatarra' ? '¡Trato!' : v.nom, v.x, PUESTO_Y - 40, '#ffe08a', true); } break; }
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
     case 'feria': PF.poner(m); break;
+    case 'cocina': CO.salio(m); break;
+    case 'come': CO.come(m); if (m.id === S.me) renderHearts(); break;
+    case 'viento': CO.viento(m); break;
+    case 'receta': CO.receta(m); break;
+    case 'frasco': CO.mojado(m); break;
+    case 'fundido': CO.fundido(m); break;
+    case 'hambre': toast('Se te pasó el efecto de la comida.'); break;
+    case 'abreViejo': { sonar('abrir'); const p = meP(); if (p) trozos(p.x, p.y - 12, ['#ffe08a', '#c98a4a', '#fff3c8'], 14, 0.9); break; }
     case 'nid': if (S.map === JEFE.map) NR.poner(m, t); break;
     case 'nidH': NR.huevo(m, t); break;
     case 'nidR': NR.ruidoVe(m, t); break;
@@ -1685,6 +1695,7 @@ function interactables(map) {
   if (map === 'bosque') list.push(...lugaresBosque(S.bos));
   if (map === JEFE.map) list.push(...lugaresNido(S, esDeNoche()));
   if (map === 'mercadillo') list.push(...lugaresFeria(S.fe, esDeNoche()));
+  if (map === 'huerto') list.push(...lugaresHorno());
   if (map === 'huerto') list.push(...lugaresParcela(S.hu, performance.now()));
   if (map === 'bosque') list.push({kind: 'records', x: RECORDS_BOSQUE.x, y: RECORDS_BOSQUE.y + 6, label: 'Récords', icon: 'letrero', rect: [RECORDS_BOSQUE.x - 24, RECORDS_BOSQUE.y - 52, 48, 52]});
   for (const a of ATAJOS) if (a.map === map) list.push({kind: 'atajo', k: a.k, x: a.x, y: a.y, label: a.k === 'resbalin' ? 'Bajar' : a.map === 'huerto' ? 'Entrar' : 'Saltar', icon: 'flecha', rect: a.k === 'hongo' ? [670, 214, 48, 42] : a.k === 'resbalin' ? [10, 172, 28, 84] : a.k === 'tunel' ? [2, 236, 52, 50] : a.k === 'bodega' ? [348, 464, 56, 32] : [a.x - 22, a.y - 46, 44, 42]});
@@ -1708,6 +1719,7 @@ const STNOM = {fue: 'Fuerza', agi: 'Agilidad', int: 'Intelecto', agu: 'Aguante',
 const LUZ_PUESTO = {};
 const PF = crearFeria({S, $, T: TEMPLATES, color: (q) => QCOLOR[q], STNOM, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, pixelBox, drawIcon, dibujoDe, drawFrame, charCanvas, noche: () => esDeNoche(),
   rehacer: () => { INTER.mercadillo = interactables('mercadillo'); lastAct = ''; }, abrirHoja: () => openSheet('feria'), luz: (n, si) => { const e = ESC.mercadillo, k = 'puesto' + n; if (e) { if (si) e.json.luces[k] = LUZ_PUESTO[k]; else delete e.json.luces[k]; } }, iconoDe: (k) => { const o = G.objMap?.[TEMPLATES[k]?.icon]; return o && {img: G.obj, fr: o}; }});
+const CO = crearCocina({S, $, T: TEMPLATES, color: (q) => QCOLOR[q], send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, dibujoDe, abrirHoja: () => openSheet('cocina')});
 const NR = crearNido({S, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, shake, meP, pixelText, noche: () => esDeNoche(), nombreDe: (k) => TEMPLATES[k]?.name || k, escena: () => ESC[JEFE.map], rehacer: () => { INTER[JEFE.map] = interactables(JEFE.map); lastAct = ''; }});
 const BR = crearRastros({S, $, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, meP, pixelText, rehacer: () => { INTER.bosque = interactables('bosque'); lastAct = ''; }, abrirHoja: () => openSheet('rastros'), escena: () => ESC.bosque});
 const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m);
@@ -2852,7 +2864,7 @@ function step(dt, t) {
   if (S.jefe) { const j = S.jefe, dx = j.tx - j.x, dy = j.ty - j.y, d = Math.hypot(dx, dy); if (d > 80) { j.x = j.tx; j.y = j.ty; } else if (d > 0.3) { const s = Math.min(d, Math.max(20, d * 6) * dt); j.x += dx / d * s; j.y += dy / d * s; } }
   if ((S.sombras.size || S.map === JEFE.map) && S.joined && t - (S.ticAt || 0) > 150) { S.ticAt = t; send({t: 'tic'}); } // latido: que las sombras sigan aunque estés quieto
   stepAnimales(dt, t);
-  pasoPuestos(t); PA.paso(t); PF.paso();
+  pasoPuestos(t); PA.paso(t); PF.paso(); CO.paso(t);
   if (S.joined && S.mode === 'game' && t - (S.mercT || 0) > 5000) { S.mercT = t; const aqui = mercaderAqui(Date.now(), minutosMercader(S.pueblo.nivel)); if (aqui && S.mercAqui === false) toast('Llegó Panchito al Mercadillo con ofertas raras.', true); S.mercAqui = aqui; }
   for (const [id, b] of S.balas) if (t - b.t0 > b.alcance / b.v * 1000 + 1500) S.balas.delete(id); // por si se perdió el final
   if (S.balas.size && S.joined && t - (S.ticAt || 0) > 100) { S.ticAt = t; send({t: 'tic'}); } // latido: hace avanzar las balas
@@ -2862,7 +2874,7 @@ function step(dt, t) {
   stepChicks(dt, t);
   const me = meP();
   if (!me || S.warping || S.mode !== 'game' || S.gacha || (me.ko && t >= me.ko.start) || tapadoMover() || cuerpoQuieto(S)) { if (me) me.moving = false; return; } // jugando abajo, el de arriba no camina, no recoge ni cruza bordes
-  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1) * (MONTURAS[me.mont]?.vel || 1);
+  const speed = (t < S.speedUntil ? 110 : SPEED) * (S.combat?.speed || 1) * (CO.comida() === 'prisa' ? PRISA_PLATO : 1) * (S.tz.bend?.k === 'prisa' && S.tz.bend.hasta > Date.now() ? BENDICIONES_MUNDO.prisa.vel : 1) * (MONTURAS[me.mont]?.vel || 1);
   if (S.empujon) { // te pegaron: un toquecito desde donde estás, sin quitarte los controles ni saltar a donde te tenía el servidor
     const e = S.empujon, k = Math.min(1, dt / Math.max(0.001, 0.09 - (t - e.t) / 1000)), vx = e.x * k, vy = e.y * k; e.x -= vx; e.y -= vy;
     if (walkable(S.map, me.x + vx, me.y)) me.x += vx; if (walkable(S.map, me.x, me.y + vy)) me.y += vy;
@@ -3017,6 +3029,7 @@ function interact(it) {
   else if (it.kind === 'nido') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para llevarte cosas.'); else NR.tocar(it); }
   else if (it.kind === 'rastro') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para anotar criaturas.'); else BR.tocar(it); }
   else if (it.kind === 'feria') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para usar los puestos.'); else PF.tocar(it); }
+  else if (it.kind === 'cocina') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para usar el horno.'); else CO.tocar(); }
   else if (it.kind === 'parcela') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para tener tu parcela.'); else PA.tocar(it); }
   else if (it.kind === 'puesto') { S.puesto = it.v.id; openSheet('puesto'); }
   else if (it.kind === 'merc') openSheet('mercader');
@@ -3439,7 +3452,8 @@ function renderHud() {
       else if (key === 'arma') { const t = TEMPLATES[S.weapon?.k]; b.append(t?.icon && G.objMap?.[t.icon] ? iconoObj(t.icon, 32) : frameCanvas('guante', 2)); b.setAttribute('aria-label', t?.name || 'Manos'); b.title = t?.name || 'Manos'; }
       else {
         b.append(frameCanvas('item_' + k, 2)); b.setAttribute('aria-label', itemName(k)); b.title = itemName(k);
-        if (S.invN[i] > 1) { const s = document.createElement('span'); s.className = 'eq'; s.textContent = S.invN[i]; b.append(s); }
+        if (TEMPLATES[k]?.frasco && !S.invN[i]) b.classList.add('vacio');
+        if (S.invN[i] > 1 || TEMPLATES[k]?.frasco) { const s = document.createElement('span'); s.className = 'eq'; s.textContent = S.invN[i]; b.append(s); }
         if (k === 'espada' && S.weapon?.k === 'espada_piedra') { const s = document.createElement('span'); s.className = 'eq'; s.textContent = 'EN MANO'; b.append(s); }
       }
       b.onclick = () => { if (now0() - (S.dragEnd || 0) > 350) slotTap(i); };
@@ -3457,7 +3471,7 @@ function slotTap(i) {
   if (S.aim === i) { endAim(); return; }
   if (S.sel === i && !$('itemPop').hidden) { closePop(); return; }
   S.sel = i;
-  const [verb, hint] = HINTS[k] || ['Usar', ''];
+  const tq = TEMPLATES[k], [verb, hint] = HINTS[k] || (tq?.uso === 'comer' ? ['Comer', plato(k)?.hace || ''] : tq?.frasco ? ['Beber', tq.txt] : ['Usar', '']); $('itemDrop').hidden = !!tq?.frasco;
   $('itemPopName').textContent = itemName(k); $('itemPopHint').textContent = hint;
   $('itemUse').textContent = k === 'espada' && S.weapon?.k === 'espada_piedra' ? 'Guardar' : verb;
   const g = $('itemPopIcon').getContext('2d'); g.clearRect(0, 0, 32, 32); g.imageSmoothingEnabled = false; drawFrame(g, 'item_' + k, 0, 0, false, 2);
@@ -3467,6 +3481,7 @@ function closePop() { if (!$('itemPop').hidden) { $('itemPop').hidden = true; S.
 $('itemUse').onclick = () => {
   const i = S.sel, k = S.inv[i]; closePop(); if (!k) return;
   if (TEMPLATES[k]?.uso === 'lanzar') { startAim(i, matchMedia('(pointer:coarse)').matches); return; }
+  if (TEMPLATES[k]?.frasco && !S.invN[i]) { toast('Está vacío. Tiene hasta eco.'); return; }
   send({t: 'use', uid: S.invUid[i]});
 };
 $('itemDrop').onclick = () => { const i = S.sel; closePop(); if (S.inv[i]) { send({t: 'drop', uid: S.invUid[i]}); sonar('cerrar'); } };
@@ -3476,7 +3491,8 @@ $('aimCancel').onclick = endAim;
 function openSheet(id, op = {}) {
   closeSheets(); sonar('abrir'); S.keys.clear(); S.joy = null;
   if (id === 'coleccion') renderCollection();
-  if (id === 'fuente') renderWish();
+  if (id === 'fuente') { CO.cerrar(); $('fuente').hidden = false; renderWish(); CO.pintarFrascos(); }
+  if (id === 'cocina') { $('cocina').hidden = false; CO.pintar(); }
   if (id === 'herrero') { S.herTab ||= 'armeria'; send({t: 'armeria'}); renderHerrero(); }
   if (id === 'carrera') renderRace();
   if (id === 'encargos') { S.saludo = op.saludo || null; send({t: 'encargos'}); renderEncargos(); }
@@ -3653,7 +3669,7 @@ function frame(t) {
 // ?prueba: los mismos ganchos con el servidor de verdad (para probar el grupo con dos navegadores)
 if (DEMO || new URLSearchParams(location.search).has('prueba')) window.__pz = {pr: {send: (m) => send(m), abrir: (id) => id === 'grupo' ? abrirPortal() : openSheet(id), antesala: () => S.antesala?._prueba(), entrar: () => enterGame(), start: () => startFromPress(), cal: () => S.cal},S, gacha: (m) => startGacha(m), deliver: (m) => onMsg(m), calabozo: (m) => abrirCalabozo(m), botsPelean: (on) => { S.botsPelean = !!on; }, room: () => demoRoom, nivel: (n) => demoNivel?.(n), bot: (i, m) => demoBot(i, m) ?? null, darArma: (k) => demoDarArma(k), plata: (c, cr) => demoPlata?.(c, cr), atacar: (a, carga) => { S.mira = a; if (famMia() === 'arco') { S.carga = {t0: now0() - carga}; releaseAttack(a); } else attack(a); }, rodar, toScreen: (x, y) => [(x * zoom - Math.round(camX * zoom)) / dpr, (y * zoom - Math.round(camY * zoom)) / dpr], walkTo: (x, y, g) => walkTo(x, y, g), INTER, interact, action, send, brillos: brillosActivos};
 // El cuaderno (inventario): lee S.bag y manda equip/unequip/use/drop por la misma conexión.
-$('bagBtn').hidden = false; import('./plaza-inv.js?v=40').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
+$('bagBtn').hidden = false; import('./plaza-inv.js?v=41').then((m) => { invMod = m; m.initInv({S, send, toast, enBarra: (k) => enBarra(kindOf(k)), alternarBarra: (k) => alternarBarra(kindOf(k)), rapido: (tpl) => QUICK(TEMPLATES[tpl]), usarHerr: (k) => { if (!enBarra(k)) alternarBarra(k); ponerMano(k); }, herrImg: HERR_IMG, peces: FR.peces, pedirPeces: FR.pedirPeces, dibujaPez: FR.dibujaPez, abrirLibro: FR.abrirLibro, startAim: (k) => { const i = S.inv.indexOf(k); if (i >= 0) startAim(i, matchMedia('(pointer:coarse)').matches); }}); });
 async function boot() {
   resize(); Audio.init($('music'));
   FR.init({S, send, Audio, sonar, toast, meP, drawChar, ctx: () => ctx, aPantalla: (x, y) => [Math.round(x * zoom - Math.round(camX * zoom)), Math.round(y * zoom - Math.round(camY * zoom))]});
