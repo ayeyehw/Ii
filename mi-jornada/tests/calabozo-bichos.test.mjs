@@ -36,3 +36,7 @@ test('las salas a mano no pierden gente ni lugares, y los mundos aparte no recib
   const m = generarMazmorra(5, 'grieta'), antes = JSON.stringify(m); assert.equal(JSON.stringify(estrenar(m, 'grieta', 1, Math.random)), antes);
   assert.deepEqual(generarPiso(77, 3), generarPiso(77, 3));
 });
+test('no pisan las marcas que el calabozo les pone a todos (otra pasta, fuego, veneno, hielo)', () => {
+  const ajenas = ['ch', 'chico', 'quema', 'vene', 'hielo', 'hieloD', 'hieloT', 'frio', 'falla', 'pack', 'jefe', 'semi', 'escapo', 'vuela', 'st2'];
+  for (const [k, b] of Object.entries(BICHOS)) { const s = readFileSync(new URL(`../lib/calabozo-b-${b.nombre}.mjs`, import.meta.url), 'utf8'); for (const f of ajenas) assert.ok(!new RegExp(`\\b[me]\\.${f}\\b`).test(s), `${k} usa ${f}`); }
+});
