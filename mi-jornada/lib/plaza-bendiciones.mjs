@@ -68,6 +68,8 @@ export const COMBOS = {
   medialuna: {nom: 'Media luna de fuego', par: ['tajo', 'estela'], txt: 'El tajo volador enciende a los que cruza y deja fuego al pasar.'},
   anicos: {nom: 'Añicos', par: ['escarcha', 'mazazo'], txt: 'Cada golpe tuyo revienta en trozos a los congelados.'},
   conductor: {nom: 'Hielo vivo', par: ['escarcha', 'chispa'], txt: 'La chispa salta doble y pega más desde un congelado.'},
+  mecha: {nom: 'Mecha', par: ['telarana', ['polvora', 'brasas', 'halo', 'orbita', 'estela']], txt: 'El fuego corre por la tela y prende al siguiente enredado.'},
+  boche: {nom: 'Boche', par: [['espanto', 'campanazo'], 'caraacara'], txt: 'Asustados y mareados le pegan al que se cruce, y es de los suyos.'},
 };
 // Familias: juntar 3 bendiciones distintas de una familia te transforma (aura de su color y un poder extra).
 export const FAMILIAS = {
@@ -155,7 +157,7 @@ export function fuerzaBend(tengo, lejos = false, critDano = 1.5) {
   f *= (1 + v('verdugo') * 0.6) * (1 + v('veneno') * 0.3) * (1 + v('embestida') * 0.04) * (1 + v('pisoton') * 0.04);
   f *= (1 + v('doble') * 0.6) * (1 + v('alborde') * 0.15) * (1 + v('rencor') * 0.5) * (1 + v('sangria') * 4);
   const fa = familiasDe(tengo); if (fa.includes('fuego')) f *= 1.05; if (fa.includes('sombra')) f *= 1 + 0.08 * (critDano - 1); if (fa.includes('rayo')) f *= 1.03; if (fa.includes('acero')) f *= 1.1;
-  if (c.includes('estallido')) f *= 1.06; if (c.includes('anicos')) f *= 1.06; if (c.includes('conductor')) f *= 1.03;
+  if (c.includes('estallido')) f *= 1.06; if (c.includes('anicos')) f *= 1.06; if (c.includes('conductor')) f *= 1.03; if (c.includes('mecha')) f *= 1.03; if (c.includes('boche')) f *= 1.03;
   if (lejos && tengo.rebote) { let extra = 0, k = 1; for (let i = 0; i < v('rebote'); i++) { k *= REBOTE_K; extra += k; } f *= 1 + extra * 0.7 * (c.includes('lluvia') ? 1.1 : 1); }
   return f;
 }
