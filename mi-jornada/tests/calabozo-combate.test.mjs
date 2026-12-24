@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FAM} from '../lib/plaza-armas.mjs';
-import {geoGolpe, tocaGolpe, centroGolpe, DANO_MAZ, danoMaz, danoEspecial, vigente, GUARDA, pesoGolpe, sumaAguante, AGUANTE, esquivePerfecto, ESQUIVE, haySalida, pausaGolpe, movDe, PARRY, nuevoParry, pasoParry, golpeParry, imparable, tocaLaser, anguloLaser, CULATA, pegado, danoCulata} from '../lib/calabozo-combate.mjs';
+import {geoGolpe, tocaGolpe, centroGolpe, DANO_MAZ, danoMaz, danoEspecial, vigente, GUARDA, pesoGolpe, sumaAguante, AGUANTE, esquivePerfecto, ESQUIVE, haySalida, pausaGolpe, movDe, PARRY, nuevoParry, pasoParry, golpeParry, imparable, tocaLaser, anguloLaser, CULATA, pegado, danoCulata, RELEVO, cierraCombo, hayRelevo} from '../lib/calabozo-combate.mjs';
 
 test('combate: el golpe toca a quien roza el dibujo y a nadie más', () => {
   const g = geoGolpe('espada', null);
@@ -61,4 +61,8 @@ test('láser: avisa sin pegar, después pega en su franja y se mueve más lento 
 test('culatazo: con un arma de lejos solo sale con alguien pegado y adelante, y pega menos que disparar', () => {
   const e = {x: 18, y: 0, r: 6}; assert.equal(pegado(0, 0, 0, [e]), e); assert.equal(pegado(0, 0, Math.PI, [e]), null); assert.equal(pegado(0, 0, null, [{x: 40, y: 0, r: 6}]), null);
   for (const f of ['pistola', 'baston', 'tirador', 'fusil']) { const d = FAM[f].dano * danoMaz(f), porS = danoCulata(d, FAM[f].espera) / (CULATA.espera / 1000), tiro = d / (FAM[f].espera / 1000); assert.ok(porS < tiro * 1.05, `${f}: ${porS.toFixed(1)} contra ${tiro.toFixed(1)}`); }
+});
+test('relevo: solo justo después de cerrar un combo', () => {
+  assert.ok(cierraCombo({gracia: true})); assert.ok(cierraCombo({lejos: true, seguidos: 3})); assert.ok(cierraCombo({lleno: true})); assert.ok(!cierraCombo({lejos: true, seguidos: 2})); assert.ok(!cierraCombo({seguidos: 3}));
+  assert.ok(hayRelevo(1000, 1000 - RELEVO.desde)); assert.ok(!hayRelevo(1000, 999 - RELEVO.desde)); assert.ok(!hayRelevo(1000, -1e9)); assert.ok(RELEVO.fuerza > 1.4 && RELEVO.fuerza < 2);
 });

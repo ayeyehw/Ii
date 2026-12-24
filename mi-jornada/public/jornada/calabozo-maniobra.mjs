@@ -1,7 +1,7 @@
 // Las maniobras en el juego: lo que hacen, lo que dejan en la sala y cómo se ven. J son las manos del calabozo (calabozo.js).
 import {MANIOBRA, CARGADA, CARGADOR, RITMO, nivelCarga, tocaRecarga, enGuardia, enfoque, cercano, cadena, rebote, nudo, enFrente} from './calabozo-maniobras.mjs?v=2';
 import {dibujarEfecto as pieza, GAMAS, css} from './calabozo-efectos.mjs?v=1';
-import {tocaGolpe, geoGolpe, imparable} from './calabozo-combate.mjs?v=3';
+import {tocaGolpe, geoGolpe, imparable} from './calabozo-combate.mjs?v=4';
 
 const B = '#1d2235', izqDe = (a) => (Math.cos(a) < 0 ? -1 : 1), sal = (k) => 1 - (1 - Math.max(0, Math.min(1, k))) ** 3;
 // ---------- qué hace el brazo y dónde va el arma ----------
