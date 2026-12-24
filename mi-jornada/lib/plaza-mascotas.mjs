@@ -51,6 +51,10 @@ export const MASCOTAS = [
   {id: 'b_honguito', nombre: 'Hongo caminante', frase: 'Si lo miras fijo, se hace el hongo.', n: 3, premio: true, caracter: 'Disimulado. Mal disimulado.', dato: 'Nadie le ha dicho que se le ven los pies.'},
   {id: 'b_polilla', nombre: 'Polilla de luna', frase: 'Te confundió con una lámpara.', n: 3, premio: true, caracter: 'Brillante. Distraída.', dato: 'Todavía no se da cuenta del error.'},
   {id: 'b_mapache', nombre: 'Mapache honesto', frase: 'Revisa tus bolsillos para ver si falta algo.', n: 3, premio: true, caracter: 'Honesto. Demasiado cerca de tu mochila.', dato: 'Falta algo. Fue otro, dice.'},
+  // del Nido: nacen en la incubadora, de un huevo robado (plaza-robo.mjs)
+  {id: 'n_pollito', nombre: 'Pollito de hule', frase: 'Cree que eres su mamá. No lo corrijas.', n: 3, premio: true, caracter: 'Chillón. Rebota.', dato: 'Si lo aprietas, suena. Mejor no.'},
+  {id: 'n_cuervo', nombre: 'Cuervo en práctica', frase: 'Ya te puso nota. Un 4.', n: 3, premio: true, caracter: 'Estricto. Le falta experiencia.', dato: 'El sombrero es heredado.'},
+  {id: 'n_hueso', nombre: 'Polluelo de hueso', frase: 'Salió del cascarón a medias.', n: 3, premio: true, caracter: 'Tranquilo. Suena al caminar.', dato: 'Nadie revisó cuánto llevaba ahí adentro.'},
 ];
 export const MASCOTA = Object.fromEntries(MASCOTAS.map((m, i) => [m.id, {...m, i}]));
 export const DE_REGALO = MASCOTAS.filter((m) => !m.premio); // las de la ventana de adopción

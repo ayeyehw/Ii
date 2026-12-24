@@ -31,7 +31,7 @@ export const furia = (j) => j.hp > 0 && j.hp <= j.max / 2;
 export function pubJefe(j, now) {
   return {hp: j.hp, max: j.max, x: Math.round(j.x), y: Math.round(j.y), a: +j.a.toFixed(2), muerto: !!j.muerto, vuelve: j.muerto ? vuelveEn(now) : 0, furia: furia(j),
     ataque: j.ataque ? {k: j.ataque.k, x: Math.round(j.ataque.x), y: Math.round(j.ataque.y), r: j.ataque.r, en: Math.max(0, j.ataque.at - now), dur: j.ataque.dur} : null,
-    top: topJefe(j, 3)};
+    top: topJefe(j, 3), ...(j.zz ? {zz: Math.max(0, now - (j.zT || now)), falta: j.falta ? 1 : 0} : {})};
 }
 export const topJefe = (j, n = 3) => Object.entries(j.dano).sort((a, b) => b[1] - a[1]).slice(0, n).map(([o, d]) => ({name: j.nombres[o] || '', d, ...(j.looks?.[o] ? {look: j.looks[o]} : {})}));
 // Lo que queda de un jefe cuando empieza la semana nueva: solo el podio (nada si nadie le pegó).
@@ -79,7 +79,8 @@ export function pasoJefe(j, jugadores, now, dt, rnd = Math.random) {
     if (at.k === 'salto') ev.push({k: 'caca', x: Math.round(at.x0), y: Math.round(at.y0)});
   }
   if (j.ataque) return ev; // en el aire o gritando: no camina
-  let obj = null, mejor = j.despierto ? JEFE.ve + 60 : JEFE.ve;
+  if (j.zz) return ev; // dormido: solo lo despiertan el ruido o un golpe
+  let obj = null, mejor = now < (j.enojo || 0) ? 460 : j.despierto ? JEFE.ve + 60 : JEFE.ve;
   for (const p of jugadores) { const d = Math.hypot(p.x - j.x, p.y - j.y); if (d < mejor) { mejor = d; obj = p; } }
   j.despierto = !!obj;
   if (!obj) { // sin nadie cerca vuelve despacio a su nido

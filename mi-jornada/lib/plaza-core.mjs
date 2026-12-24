@@ -16,6 +16,7 @@ import {golpeHerr, siguienteHerr, herrDe, herrPara, ALCANCE_HERR, esperaHerr, SO
 import {armDe, costoTemple, templar, NIVELES} from './plaza-armaduras.mjs';
 import {pagoTramo, CAL_POR_DIA, MIN_SALA} from './plaza-calabozo.mjs';
 import {nivelDe, reqNivel} from './plaza-nivel.mjs';
+import {HUEVOS, ADENTRO, BOTINES, FLECHAS_MAX, FLECHA_PLUMA, OROS_MAX, INCUBA, PAGA_ROBO, ORO, INCUBADORA, BOTIN, CAJA, nuevoNid, pubNid, exportNid, importNid, limpiarNido, pasoNid, huevoAl, golpeHuevo, pasos, ruido, despertar, sueno, oye, meter, listo, nace} from './plaza-robo.mjs';
 import {LIBRETA, CEBO_MAX, mascotaDe, nuevoBosque, pubBosque, acecho, espantar, pasoBosque, alAlcance, limpiarCria, anotar, cobrarDeuda, exportBosque, importBosque} from './plaza-rastros.mjs';
 import {PUESTOS, POR_FILA, EJ, CARTEL_FERIA, BARCAZA, PRECIO_MAX, abreNoche, nocheDe, cierraNoche, vendible, precioOk, nuevaFeria, miPuesto, tomarPuesto, limpiarFeria, anotarVenta, pasarNoches, rarezas, abrirPaquete, pubFeria, exportFeria, importFeria} from './plaza-feria.mjs';
 import {PUESTO_Y, CAMBIOS, perdido, presoDe, premiosCofre, limpiarVecinos, limpiarViandas} from './plaza-vecinos.mjs';
@@ -127,6 +128,7 @@ export function cleanProfile(x, seedLook) {
     vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
     cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
     patio: limpiarPatio(p.patio), // tu mejor marca con cada arma en el patio de práctica
+    nido: limpiarNido(p.nido), // huevos robados, incubadora y flechas con pluma
     cria: limpiarCria(p.cria), // la libreta del guardabosques
     noct: Number.isInteger(p.noct?.n) && Array.isArray(p.noct.l) ? {n: p.noct.n, l: p.noct.l.filter((i) => i >= 0 && i < 3).slice(0, 3)} : {n: 0, l: []}, // qué compraste esta noche en la barcaza
     ayuH: Number.isInteger(p.ayuH) && p.ayuH > 0 ? Math.min(p.ayuH, AYUDA_MAX) : 0, // cosecha de más que ganaste regando parcelas ajenas
@@ -138,13 +140,13 @@ export function createRoom() {
   return {golpes: [], poderes: [], balas: new Map(), players: new Map(), bans: new Map(), items: new Map(), profiles: new Map(), nextSpawn: new Map(), chicks: new Map(), sword: {pulls: 0, last: 0, emptyUntil: 0}, stampede: new Map(),
     ledger: new Map(), serials: new Map(), dirty: new Set(), gone: new Set(), stone: null,
     casas: new Map(), casaDe: new Map(), casasSucias: new Set(),
-    huerto: nuevaTierra(), feria: nuevaFeria(), bos: nuevoBosque(), sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
+    huerto: nuevaTierra(), feria: nuevaFeria(), bos: nuevoBosque(), nid: nuevoNid(), sombras: new Map(), cosas: new Map(), mundoT: 0, mundoNext: new Map(), cofreAt: 0, merc: null, jefe: null, jefePasado: null, jefeSucio: false, records: null, pueblo: nuevoPueblo()};
 }
 // Estado compartido del mundo (ítems en el suelo, gallinas, espada). Se guarda para que, si la sala se duerme
 // (hibernación) y despierta, todos sigan viendo exactamente los mismos objetos.
 export const WORLD_MSGS = new Set(['spawn', 'gone', 'chick', 'sword', 'jefeCae', 'pueblo']);
 export function exportWorld(room) {
-  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria), bos: exportBosque(room.bos)};
+  return {items: [...room.items.values()], chicks: [...room.chicks.values()], nextSpawn: Object.fromEntries(room.nextSpawn), sword: {...room.sword}, serials: Object.fromEntries(room.serials), stone: room.stone, jefe: exportJefe(room.jefe), jefePasado: room.jefePasado || null, records: room.records || null, pueblo: room.pueblo, huerto: exportTierra(room.huerto), feria: exportFeria(room.feria), bos: exportBosque(room.bos), nid: exportNid(room.nid)};
 }
 export function importWorld(room, w) {
   if (!w || typeof w !== 'object') return;
@@ -168,7 +170,7 @@ export function importWorld(room, w) {
   room.nextSpawn.clear(); for (const [m, at] of Object.entries(w.nextSpawn || {})) if (MAP_IDS.includes(m) && Number.isFinite(at)) room.nextSpawn.set(m, at);
   if (w.sword && typeof w.sword === 'object') for (const k of ['pulls', 'last', 'emptyUntil']) if (Number.isFinite(w.sword[k])) room.sword[k] = w.sword[k];
   room.jefe = importJefe(w.jefe); room.jefePasado = importPasado(w.jefePasado); room.records = importRecords(w.records);
-  room.pueblo = importPueblo(w.pueblo); room.huerto = importTierra(w.huerto); room.feria = importFeria(w.feria); room.bos = importBosque(w.bos);
+  room.pueblo = importPueblo(w.pueblo); room.huerto = importTierra(w.huerto); room.feria = importFeria(w.feria); room.bos = importBosque(w.bos); room.nid = importNid(w.nid);
 }
 export function isBanned(room, owner, now) { const u = room.bans.get(owner); return !!u && now < u; }
 
@@ -261,6 +263,42 @@ function tomada(room, p, c, now) { // a la libreta: monedas, carnada y, con cinc
   return out;
 }
 const asusta = (room, p, c, now) => { espantar(room.bos, c, p, now); return [bosqueMsg(room, now)]; };
+const conPluma = (b, d = b.dano) => (b.pluma ? Math.max(d + 1, Math.round(d * FLECHA_PLUMA)) : d); // sin pluma pega lo de siempre
+// ---------- el Nido: huevos por capas, robo de noche e incubadora ----------
+const nidMsg = (room) => ({to: 'map', map: JEFE.map, msg: {t: 'nid', ...pubNid(room.nid)}});
+const mioNido = (room, p, now) => { const n = prof(room, p)?.nido; return n ? {oro: n.oro, fl: n.fl, bot: n.bot === today(now) ? 1 : 0, no: n.no === nocheDe(now) ? 1 : 0, inc: n.inc ? Math.max(0, n.inc + INCUBA - now) : null} : undefined; };
+const nidoYo = (room, p, now, m = {}) => ({to: 'conn', conn: connOf(room, p), msg: {t: 'nido', mio: mioNido(room, p, now), ...m}});
+function hazRuido(room, p, r, now) { // el Pollo dormido oye algo; si junta mucho, despierta
+  const j = room.jefe; if (!j?.zz || !(r > 0)) return [];
+  if (!ruido(j, r, now)) return [{to: 'map', map: JEFE.map, msg: {t: 'nidR', n: +j.ru.toFixed(2)}}];
+  despertar(j, now); return [jefeMsg(room, now)];
+}
+function nidoStep(room, now) {
+  const out = pasoNid(room.nid, now) ? [nidMsg(room)] : [], j = room.jefe, n = room.nid;
+  if (n.oro) { const p = [...room.players.values()].find((q) => q.id === n.oro); if (!p || p.map !== JEFE.map || p.ko || p.abajo || (j && !j.zz && tranqOn(p, now))) { // en paz y con el Pollo despierto no se roba: el huevo vuelve
+      n.oro = null; if (j) j.falta = 0; out.push(nidMsg(room)); if (p) out.push(nidoYo(room, p, now, {a: 'cayo'})); } }
+  const s = j && sueno(j, esNoche(now), now); if (s) out.push(jefeMsg(room, now)); return out;
+}
+const sueltaOro = (room, p, now) => { if (room.nid.oro !== p.id) return []; room.nid.oro = null; if (room.jefe) room.jefe.falta = 0; return [nidMsg(room), nidoYo(room, p, now, {a: 'cayo'})]; };
+function escapa(room, p, now) { // cruzó el hueco con el huevo en brazos
+  if (room.nid.oro !== p.id) return []; const f = prof(room, p), n = f.nido, limpio = !!room.jefe?.zz;
+  room.nid.oro = null; if (room.jefe) room.jefe.falta = 0; n.oro = Math.min(OROS_MAX, n.oro + 1); n.no = nocheDe(now); f.coins += PAGA_ROBO; room.jefeSucio = true;
+  return [{to: 'map', map: JEFE.map, msg: {t: 'nid', ...pubNid(room.nid), nota: 1}}, nidoYo(room, p, now, {a: 'robo', limpio, mon: PAGA_ROBO}), meMsg(room, p, 'conn')];
+}
+function pegaHuevo(room, p, i, now) {
+  const r = golpeHuevo(room.nid, i, p.owner, now), e = HUEVOS[i], j = room.jefe, out = [{to: 'map', map: JEFE.map, msg: {t: 'nidH', i, c: r.c, capa: r.capa ? 1 : 0}}];
+  if (j?.zz) out.push(...hazRuido(room, p, oye(j, now) ? 0.55 : 0, now)); else if (j && !j.muerto) { j.enojo = now + 7000; j.despierto = true; } // son sus huevos: viene
+  if (!r.abre) return out; const que = ADENTRO[e.k]; room.jefeSucio = true;
+  if (que.sale) { const m = nuevaSombra(newId(), JEFE.map, que.sale, p.x, p.y + 1, now); room.sombras.set(m.id, m); out.push({to: 'map', map: JEFE.map, msg: {t: 'sombra', m: pubSombra(m)}}); }
+  for (const o of r.de) {
+    const q = [...room.players.values()].find((z) => z.owner === o && z.map === JEFE.map), f = q && prof(room, q); if (!f) continue; const n = f.nido, d = today(now);
+    if (n.hue.d !== d) n.hue = {d, l: []}; if (n.hue.l.includes(i)) { out.push(nidoYo(room, q, now, {a: 'huevo', k: e.k, ya: 1})); continue; } n.hue.l.push(i); // cada huevo paga una vez al día
+    let mon = que.mon || 0, obj = que.obj; const it = obj && rollItem(obj, {now, por: q.name, serials: room.serials}); if (obj && !(it && addItem(room, o, it))) { mon += 6; obj = undefined; }
+    f.coins += mon; n.fl = Math.min(FLECHAS_MAX, n.fl + (que.fl || 0)); let cria = 0; if (que.cria && Math.random() < que.cria && n.oro < OROS_MAX) { n.oro++; cria = 1; }
+    out.push(nidoYo(room, q, now, {a: 'huevo', k: e.k, mon, obj, fl: que.fl, cria}), meMsg(room, q, 'conn'));
+  }
+  return out;
+}
 const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', msg: {
   cinta: ((d) => { if (!d) return undefined; prof(room, p).coins += d.n; room.jefeSucio = true; return d; })(cobrarDeuda(room.bos, p.owner)), // va primero: las monedas de abajo ya la cuentan
   t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), items: itemsIn(room, p.map).map(pubItem),
@@ -273,6 +311,7 @@ const hello = (room, p, now) => (reponerCosas(room, p.map, now), {to: 'self', ms
   secT: p.map === 'tierras' ? [...((prof(room, p) || p).secT || [])] : undefined,
   jefeVivo: !jefeAhora(room, now).muerto, cult: miCultivo(room, p.owner, now),
   huerto: p.map === 'huerto' ? pubTierra(room.huerto, p.owner, now) : undefined,
+  nid: p.map === JEFE.map ? {...pubNid(room.nid), mio: mioNido(room, p, now)} : undefined,
   bos: p.map === 'bosque' ? pubBosque(room.bos, now) : undefined,
   feria: p.map === 'mercadillo' ? feriaDe(room, p) : undefined, caja: room.feria.l[miPuesto(room.feria, p.owner)]?.caja || 0,
   esp: {n: p.esp || 0, max: espMax(p)},
@@ -376,7 +415,7 @@ function mundoStep(room, now) {
       if (c) out.push({to: 'map', map, msg: {t: 'cosa', c: pubCosa(c)}}, {to: 'all', msg: {t: 'cofre', map, nombre: MAPS[map].name}});
     }
   }
-  if (hay.has(JEFE.map)) out.push(...jefeStep(room, now, dt));
+  if (hay.has(JEFE.map)) out.push(...jefeStep(room, now, dt), ...nidoStep(room, now));
   if (hay.has('tierras')) out.push(...tierrasStep(room, now));
   const mov = new Map(), turnos = new Map(); // cuántas le están pegando a cada quien: dos a la vez, las demás rodean
   for (const m of room.sombras.values()) if (m.sigue && m.prep && !SOMBRAS[m.k].tiro && !SOMBRAS[m.k].magia && !SOMBRAS[m.k].invoca) turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1);
@@ -678,7 +717,7 @@ function jefeStep(room, now, dt) {
       for (const q of e.a) {
         const d = Math.hypot(q.x - cx, q.y - cy) || 1, emp = at.k === 'grito' ? 22 : 14;
         const r = damage(room, {id: 'jefe'}, q, at.dano, now, [(q.x - cx) / d * emp, (q.y - cy) / d * emp]);
-        if (r.hit) hits.push(r.hit); mas.push(...r.out);
+        if (r.hit) { hits.push(r.hit); mas.push(...sueltaOro(room, q, now)); } mas.push(...r.out);
       }
       out.push({to: 'map', map: JEFE.map, msg: {t: 'jefePega', k: at.k, x: Math.round(cx), y: Math.round(cy), r: at.r, hits}}, ...mas);
     } else if (e.k === 'invoca') {
@@ -703,6 +742,7 @@ function jefeStep(room, now, dt) {
 function golpeJefe(room, p, dmg, now) {
   const j = room.jefe, out = [];
   if (!j || j.muerto) return {hit: null, out};
+  if (despertar(j, now)) out.push(jefeMsg(room, now));
   const d = pegarJefe(j, p.owner, p.name, dmg, p.look); room.jefeSucio = true;
   if (!d) return {hit: null, out};
   const hit = {id: 'jefe', hp: j.hp, x: Math.round(j.x), y: Math.round(j.y), mundo: 1, jefe: 1};
@@ -1301,6 +1341,7 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     const ang = angulo(a + (n > 1 ? (i / (n - 1) - 0.5) * f.abre : 0) + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
     const crit = Math.random() < critMundo(p, cb), dano = danoPlaza(fam, st, {carga, crit});
     const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
+    if (fam === 'arco' && !i && p.owner) { const nf = prof(room, p)?.nido; if (nf?.fl > 0) { nf.fl--; b.pluma = 1; } } // flecha con pluma del Pollo: pega más, menos a las personas
     room.balas.set(b.id, b); b.base = danoPlaza(fam, st); salen.push(b);
     if (!i) soltarPoderes(room, p, ang, b.base, [], now);
   }
@@ -1330,7 +1371,7 @@ function balasStep(room, now) {
         desviada = true; break;
       }
       if (b.radio) { impacto = {x: o.x, y: o.y}; fin = true; break; }
-      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], dano = danoBala(b, Math.hypot(o.x - b.x0, o.y - b.y0)), r = o.jefe ? golpeJefe(room, by, dano, now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, dano, now, empuja) : damage(room, by, o, dano, now, empuja);
+      const empuja = [b.dx * FAM[b.fam].empuje, b.dy * FAM[b.fam].empuje], dano = danoBala(b, Math.hypot(o.x - b.x0, o.y - b.y0)), r = o.jefe ? golpeJefe(room, by, conPluma(b, dano), now) : o.hp !== undefined && o.max !== undefined ? golpeMundo(room, by, o, conPluma(b, dano), now, empuja) : damage(room, by, o, dano, now, empuja);
       if (r.hit && b.crit) r.hit.crit = 1;
       if (r.hit) { hits.push(r.hit); if (!b.esp && by.owner) mas.push(...cargarEsp(room, by, [r.hit])); } mas.push(...r.out); b.tocados.push(o.id);
       if (!b.atraviesa) { impacto = {x: o.x, y: o.y}; fin = true; break; }
@@ -1348,7 +1389,7 @@ function balasStep(room, now) {
       const d = Math.hypot(o.x - pt.x, o.y - pt.y);
       if (o.id === b.por || d > b.radio) continue;
       const empuja = d > 1 ? [(o.x - pt.x) / d * FAM[b.fam].empuje, (o.y - pt.y) / d * FAM[b.fam].empuje] : [0, 0];
-      const r = o.jefe ? golpeJefe(room, by, b.dano, now) : o.max !== undefined ? golpeMundo(room, by, o, b.dano, now, empuja) : damage(room, by, o, b.dano, now, empuja);
+      const r = o.jefe ? golpeJefe(room, by, conPluma(b), now) : o.max !== undefined ? golpeMundo(room, by, o, conPluma(b), now, empuja) : damage(room, by, o, b.dano, now, empuja);
       if (r.hit) hits.push(r.hit); mas.push(...r.out);
     }
     room.balas.delete(b.id);
@@ -1505,8 +1546,10 @@ export function handle(room, connId, msg, now) {
       if (p.moves.length >= MOVES_PER_SEC) return done([]);
       p.moves.push(now);
       const ac = p.map === 'bosque' && p.owner ? acecho(room.bos, p, x, y, now) : null;
-      p.x = x; p.y = y; p.sit = false;
-      return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}, ...(ac?.huye ? asusta(room, p, ac.huye, now) : ac?.sospecha ? [{to: 'self', msg: {t: 'ras', ...ac.sospecha}}] : [])]);
+      const rui = p.map === JEFE.map && !p.ko && room.jefe?.zz ? pasos(room.jefe, p, x, y, now) : 0; let nid = [];
+      if (p.cruje) { nid.push({to: 'map', map: p.map, msg: {t: 'nidC', x, y, k: p.cruje}}); p.cruje = 0; }
+      p.x = x; p.y = y; p.sit = false; if (rui) nid.push(...hazRuido(room, p, rui, now));
+      return done([{to: 'map', map: p.map, msg: {t: 'move', id: p.id, x, y}}, ...nid, ...(ac?.huye ? asusta(room, p, ac.huye, now) : ac?.sospecha ? [{to: 'self', msg: {t: 'ras', ...ac.sospecha}}] : [])]);
     }
     case 'say': {
       const text = cleanText(msg.text);
@@ -1528,9 +1571,9 @@ export function handle(room, connId, msg, now) {
     case 'warp': {
       const e = exitAt(p.map, p.x, p.y, 8);
       if (!e) return done([]);
-      const old = p.map;
+      const old = p.map, robo = old === JEFE.map ? escapa(room, p, now) : [];
       Object.assign(p, {map: e.to, x: e.tx, y: e.ty, sit: false});
-      return done([...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room)]);
+      return done([...evOut(room, p), {to: 'map', map: old, msg: {t: 'leave', id: p.id}}, {to: 'mapOthers', map: p.map, msg: {t: 'join', p: pub(p, now)}}, hello(room, p, now), roster(room), ...robo]);
     }
     case 'take': {
       const id = String(msg.id || ''), it = room.items.get(id);
@@ -1591,6 +1634,7 @@ export function handle(room, connId, msg, now) {
       const prev = p.lastAct.hit;
       if (slow(p, 'hit', esperaDe(fam, st), now)) return done([]);
       p.sit = false; p.swingA = a; p.swingAt = now;
+      const hv = p.map === JEFE.map && p.owner ? huevoAl(room.nid, p, a, f.tipo === 'disparo' || f.tipo === 'hechizo') : null; if (hv !== null) pre.push(...pegaHuevo(room, p, hv, now));
       if (f.tipo === 'disparo' || f.tipo === 'hechizo') return done(disparar(room, p, a, fam, w, st, msg, prev, now));
       p.combo = f.combo && prev !== undefined && now - prev < f.espera + 350 ? ((p.combo || 0) + 1) % f.combo : 0;
       p.amparo = amparoHasta(p.amparo || 0, now, f.combo && p.combo === f.combo - 1 ? 'gracia' : 'golpe', f.prepara || 0);
@@ -2201,6 +2245,29 @@ export function handle(room, connId, msg, now) {
         if (r.gig) out.push({to: 'all', msg: {t: 'gigante', id: p.id, name: p.name || '', c: c.k}});
         return cambio({k, i, c: c.k, n, gig: r.gig}, ...out);
       }
+      return done([]);
+    }
+    case 'nido': { // el huevo de oro, el montón, la incubadora y la caja de música
+      if (p.map !== JEFE.map || p.ko || !p.owner || slow(p, 'nido', 250, now)) return done([]);
+      const n = f.nido, j = room.jefe, lado = (o, r = 34) => Math.hypot(p.x - o.x, p.y - o.y) <= r, yo = (m) => nidoYo(room, p, now, m);
+      if (msg.a === 'oro') {
+        if (!lado(ORO) || !esNoche(now) || !j?.zz || room.nid.oro) return done([yo()]); // despierto lo tiene abrazado
+        if (n.no === nocheDe(now) || n.oro >= OROS_MAX) return done([yo({a: 'no', k: n.oro >= OROS_MAX ? 'lleno' : 'noche'})]);
+        room.nid.oro = p.id; j.falta = 1; j.zT = now; return done([nidMsg(room), jefeMsg(room, now), yo({a: 'tomo'})]);
+      }
+      if (msg.a === 'monton' && lado(BOTIN)) {
+        if (n.bot === today(now)) return done([yo({a: 'no', k: 'monton'})]); n.bot = today(now); let obj; const mon = 8 + Math.floor(Math.random() * 9);
+        if (Math.random() < 0.4) { obj = BOTINES[Math.floor(Math.random() * BOTINES.length)]; const it = rollItem(obj, {now, por: p.name, serials: room.serials}); if (!it || !addItem(room, p.owner, it)) obj = undefined; }
+        f.coins += mon; n.fl = Math.min(FLECHAS_MAX, n.fl + 10); room.jefeSucio = true; return done([yo({a: 'monton', mon, obj, fl: 10}), meMsg(room, p), ...hazRuido(room, p, j && oye(j, now) ? 0.6 : 0, now)]);
+      }
+      if (msg.a === 'incuba' && lado(INCUBADORA)) {
+        if (listo(n, now)) {
+          const r = nace(n, [f.masc?.id, ...(f.mascs || []).map((m) => m.id)]); room.jefeSucio = true; if (r.mon) f.coins += r.mon; else (f.mascs ||= []).push(limpiarMasc({id: r.masc}));
+          return done([yo({a: 'nace', ...r}), meMsg(room, p)]);
+        }
+        if (n.inc) return done([yo({a: 'no', k: 'falta'})]); if (!meter(n, now)) return done([yo({a: 'no', k: 'sin'})]); room.jefeSucio = true; return done([yo({a: 'mete'})]);
+      }
+      if (msg.a === 'cuerda' && lado(CAJA) && j?.zz) { despertar(j, now); return done([{to: 'map', map: JEFE.map, msg: {t: 'nidC', x: CAJA.x, y: CAJA.y, k: 3}}, jefeMsg(room, now)]); }
       return done([]);
     }
     case 'rastro': { // atrapar a mano la criatura que tienes al lado, o leer la libreta
