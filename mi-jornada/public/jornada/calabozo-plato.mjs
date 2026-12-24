@@ -21,6 +21,7 @@ export function crearPlato(J) {
     else if (e.id != null) J.evento({k: 'dn', id: e.id, d: 0, a: Math.round(a * 100) / 100, emp, ex: marea ? {z: 1} : undefined});
     if (marea) { e.mareoT = J.clock() + 1500; J.vfx('mareo', e.x, e.y - 22 * (e.esc || 1), 0.5, {sigue: e, loop: true, hasta: () => J.clock() < e.mareoT && !e.muerto}); }
   }
+  const POLVORA = {quien: 't:plato'}; // si te mata tu propia cena, que se sepa
   const mia = (e) => J.clock() - (e.mioT ?? -1e9) < 1200; // la baja es tuya si tu golpe fue de los últimos
 
   const P = {
@@ -95,7 +96,7 @@ export function crearPlato(J) {
       nubes = nubes.filter((n) => t - n.t0 < 1500);
       for (const b of mechas) if (t >= b.en) { b.fin = 1; J.pieza('explosion', 'fuego', b.x, b.y - 8, 26, 430); J.pieza('onda', 'fuego', b.x, b.y, 32, 320); J.son('g-explosion', 0.4, 1.35); J.tiembla(3);
         for (const e of J.objetivos()) if (Math.hypot(e.x - b.x, e.y - b.y) < 30 + (e.r || 0)) { P.marca(e); J.danar(e, J.fuerza() * E.revienta, Math.atan2(e.y - b.y, e.x - b.x), 7); }
-        if (vive() && Math.hypot(y.x - b.x, y.y - b.y) < 24) J.herirme(0.5, b); }
+        if (vive() && Math.hypot(y.x - b.x, y.y - b.y) < 24) J.herirme(0.5, {...POLVORA, x: b.x, y: b.y}); }
       if (mechas.length) mechas = mechas.filter((b) => !b.fin);
       if (E.hipo && vive() && J.peleando()) { hipoT ||= t + E.hipo * 0.6; if (t > hipoT) { hipoT = t + E.hipo * (0.75 + Math.random() * 0.5); const a = Math.random() * 7; y.kx = Math.cos(a) * 175; y.ky = Math.sin(a) * 130; J.flotar('¡hic!', y.x, y.y - 28, '#c9c4d6'); J.audio('cloc', {vol: 0.6, rate: 1.7}); J.brillo('humo', y.x, y.y, 0.4, {ms: 24}); } }
     },
@@ -108,6 +109,10 @@ export function crearPlato(J) {
     },
     encima(c) { const y = yo(), t = J.clock(); suben.forEach((o) => { const k = (t - o.t0) / 900; if (k < 0) return; c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; icono(c, 'i_' + o.k, y.x + o.dx, y.y - 30 - Math.min(1, k * 2.2) * 9, 0.5); c.globalAlpha = 1; }); },
     icono(c, x, y, k) { return !!pl && icono(c, 'p_' + pl.k, x, y, k / 2, false); }, // en la fila de las bendiciones, siempre primero
+    ficha() { // para la pantalla de muerte: qué habías comido
+      const q = pl && A.im && A.m?.['p_' + pl.k]; if (!q) return null; const Q = platoFogon(pl.k), c = document.createElement('canvas'); c.width = q[2]; c.height = q[3]; c.getContext('2d').drawImage(A.im, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
+      return {k: 'plato', nom: Q.nom, txt: `${Q.bien(E)} ${Q.mal(E)}`, nivel: 0, ic: c, col: esRaro(pl.k) ? '#a9c46a' : '#ffb27a'};
+    },
     prueba: {caen: () => caen, junta: () => junta, pon(k, g = 0) { pl = {k, g}; E = platoFogon(k)?.ef || {}; }, mechas: () => mechas, nubes: () => nubes, revivio: () => revivio},
   };
   function nuevo(k) { // el nombre sale solo la primera vez en la vida
