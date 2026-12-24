@@ -10,6 +10,7 @@ export const NUM = {
   U: {zona: 'catedral', sale: [1, 0, 1, 0], tope: 1, vida: 12, vel: 28, r: 7, dano: 1, suelta: 'aji', avisa: 620, sopla: 380, vuela: 88, dura: 3400, papa: 3000, pasa: 0.45, espera: 2600, huye: 60}, // candelero; papa: cuánto te queda con la llama encima; pasa: parte de la vida que le quita al que se la pegas
   t: {zona: 'catedral', sale: [0, 2, 0, 1], tope: 1, vida: 7, vel: 52, r: 6, dano: 0.5, suelta: 'pluma', ancho: 33, lejos: 60, tensa: 500, corre: 190, barre: 640, jadea: 1150, viuda: 1.05}, // hermanas del cordón (vida de cada una)
   // ---- Fortaleza ----
+  B: {zona: 'fortaleza', sale: [2, 0, 1, 0], tope: 1, vida: 8, vel: 74, r: 6, dano: 0.5, suelta: 'polvora', radio: 56, corre: 1.4, paso: 7, puntos: 30, prende: 640, chispa: 230, arde: 620, susto: 1000, espera: 1900, quema: 0.25}, // polvorilla; puntos: largo del reguero
   // ---- Infierno ----
 };
 export const PRIMERA = 550; // ms desde que está despierto hasta su primera jugada: que alcance a mostrar lo suyo antes de caer
