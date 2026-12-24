@@ -16,6 +16,7 @@ const PIEDRAS = [[452, 426], [474, 420], [491, 410], [508, 402], [526, 394], [54
 export const ESPADA_BOSQUE = {x: 572, y: 369};
 export const ARBOL_DORMIDO = {x: 372, y: 216}; // su boca es la entrada al calabozo
 export const RECORDS_BOSQUE = {x: 284, y: 247};
+export const FOGON_BOSQUE = {x: 440, y: 254}; // el fogón de Huesitos (reglas en plaza-fogon.mjs)
 export const ESCONDITE_BOSQUE = {x: 62, y: 478, r: 10};
 // los dos hongos te lanzan al otro lado del río
 export const HONGOS_BOSQUE = [{k: 'hongoA', map: 'bosque', x: 236, y: 392, tx: 232, ty: 322}, {k: 'hongoB', map: 'bosque', x: 290, y: 428, tx: 284, ty: 326}];
@@ -33,7 +34,8 @@ const pie = (l, w, h) => l.map(([x, y]) => [x - w / 2, y - h, w, h]);
 const bloques = [
   [146, 246, 56, 3], [146, 283, 56, 3], // barandas del puente
   ...pie([[108, 250], [222, 298], [518, 294], [66, 346], [352, 418], [468, 458], [642, 474]], 6, 4), // faroles de rama
-  ...pie([[270, 297], [474, 297]], 18, 6), ...pie([[284, 247]], 38, 6), ...pie([[506, 244]], 12, 6), ...pie([[612, 230]], 24, 7), // menhires, cartel, farol viejo y cajón
+  ...pie([[270, 297], [474, 297]], 18, 6), ...pie([[284, 247]], 38, 6), ...pie([[506, 244]], 12, 6), [417, 238, 46, 18], ...pie([[473, 254]], 20, 10), ...pie([[407, 254]], 6, 4), // la olla de Huesitos, su mesón y el letrero
+   ...pie([[612, 230]], 24, 7), // menhires, cartel, farol viejo y cajón
   ...pie([[572, 368]], 28, 12), ...pie([[210, 330], [456, 376], [356, 392], [470, 502], [400, 298]], 14, 6), ...pie([[440, 372], [306, 334], [28, 400]], 22, 7), ...pie([[694, 424], [560, 516]], 30, 9), // la espada y las rocas
   ...pie([[206, 474], [446, 340]], 66, 10), ...pie([[262, 404]], 46, 4), ...pie([[236, 384], [290, 420]], 20, 6), // troncos huecos, red y hongos
   ...pie([[62, 494]], 56, 9), ...pie([[152, 446], [382, 402]], 22, 7), ...pie([[26, 300]], 20, 6), ...pie([[710, 338], [22, 372]], 12, 6),
