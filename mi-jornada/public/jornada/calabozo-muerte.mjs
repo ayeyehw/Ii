@@ -56,6 +56,7 @@ export const QUIEN = {
   't:bola': {n: 'Una bola de energía', t: 'Va y viene por el mismo carril hace siglos. Hoy le tocó alguien.'},
   't:caida': {n: 'El piso', t: 'Crujió. Te quedaste a escuchar.'},
   't:geiser': {n: 'Un géiser', t: 'Burbujeó antes. Siempre burbujea antes.'},
+  't:plato': {n: 'Tu propia cena', t: 'Albóndigas de mecha. Te las sirvió la parca y no sospechaste.'},
   't:barril': {n: 'Un barril', t: 'No tenía nada contra ti. Pólvora, nomás.'},
 };
 const NADIE = {n: 'Algo de aquí abajo', t: 'No alcanzaste a verle la cara.'};

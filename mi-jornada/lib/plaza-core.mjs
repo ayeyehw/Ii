@@ -23,6 +23,7 @@ import {PUESTOS, POR_FILA, EJ, CARTEL_FERIA, BARCAZA, PRECIO_MAX, abreNoche, noc
 import {PUESTO_Y, CAMBIOS, perdido, presoDe, premiosCofre, limpiarVecinos, limpiarViandas} from './plaza-vecinos.mjs';
 import {anotarPatio, esFamPatio, limpiarPatio, medallaDe, pruebaVale, PREMIO_MEDALLA} from './plaza-patio.mjs';
 import {nuevaTierra, exportTierra, importTierra, pubTierra, miParcela, tomarParcela, puedeRegar, lista as cultivoListo, falta as faltaCultivo, cosechaDe, esCultivo, CULTIVOS, CAJONES, POR_HOJA, ESPANTA, AYUDA_MAX, GIGANTE_MONEDAS} from './plaza-parcela.mjs';
+import {limpiarFogon, limpiarPlato, limpiarJunta, juntar, cocinar, cercaFogon} from './plaza-fogon.mjs';
 import {etapaDe, minPiso, armasPosibles, armaValida, ARMA_INICIAL, PISOS_ETAPA, ETAPAS, ULTIMA, esFinal} from './plaza-descenso.mjs';
 import {BENDICIONES, BEND_MAX} from './plaza-bendiciones.mjs';
 import {CAIDAS_MAX, notaGuarida, cofreGrande, premioVuelta, limpiarGuPerfil} from './plaza-guarida.mjs';
@@ -135,7 +136,7 @@ export function cleanProfile(x, seedLook) {
     vian: limpiarViandas(p.vian), // lo que te dieron los puestos para la próxima bajada
     cofG: Number.isInteger(p.cofG) && p.cofG > 0 ? Math.min(p.cofG, 1e6) : 0, // cofres que te abrió Ganzúa
     patio: limpiarPatio(p.patio), // tu mejor marca con cada arma en el patio de práctica
-    coc: limpiarCocina(p.coc), fra: limpiarFrascos(p.fra), // recetas aprendidas, el plato que llevas en la guata y los tres frascos de la fuente
+    coc: limpiarCocina(p.coc), fra: limpiarFrascos(p.fra), fog: limpiarFogon(p.fog), // recetas aprendidas, el plato que llevas en la guata y los tres frascos de la fuente
     nido: limpiarNido(p.nido), // huevos robados, incubadora y flechas con pluma
     cria: limpiarCria(p.cria), // la libreta del guardabosques
     noct: Number.isInteger(p.noct?.n) && Array.isArray(p.noct.l) ? {n: p.noct.n, l: p.noct.l.filter((i) => i >= 0 && i < 3).slice(0, 3)} : {n: 0, l: []}, // qué compraste esta noche en la barcaza
@@ -203,7 +204,7 @@ const prof = (room, p) => room.profiles.get(p.owner);
 const meMsg = (room, p, to = 'self') => {
   const f = prof(room, p);
   const st = statsOf(room, p.owner);
-  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: {...combatOf(st), maxHp: combatOf(st).maxHp + (p.panza || 0)}, coc: f.coc, fra: f.fra, coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, vec: f.vec || [], vian: f.vian || [], cof: (f.vec || []).includes('llaves') ? premiosCofre(p.owner, f.cofG || 0) : null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
+  const msg = {t: 'me', bag: [...bagOf(room, p.owner).values()].map(pubInst), stats: st, combat: {...combatOf(st), maxHp: combatOf(st).maxHp + (p.panza || 0)}, coc: f.coc, fra: f.fra, fog: f.fog, coins: f.coins, herr: herrDe(f), cristales: f.cristales || 0, own: [...f.own], look: f.look, masc: f.masc, mascs: f.mascs || [], monts: f.monts || [], mont: p.mont || null, mascCasa: !!f.mascCasa, weapon: p.weapon || null, vec: f.vec || [], vian: f.vian || [], cof: (f.vec || []).includes('llaves') ? premiosCofre(p.owner, f.cofG || 0) : null, pity: PITY - f.pity, pityL: PITY_LEG - (f.pityL || 0), nivel: nivelDe(f.xp)};
   return to === 'self' ? {to, msg} : {to: 'conn', conn: connOf(room, p), msg};
 };
 // Recalcula lo que el equipo cambia en el personaje: vida máxima y arma visible.
@@ -1583,6 +1584,7 @@ function limpiarRun(r) {
     traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, ULTIMA * PISOS_ETAPA + 1)} : {}),
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)},
     ...(limpiarViandas(r.vian).length ? {vian: limpiarViandas(r.vian)} : {}),
+    ...(limpiarPlato(r.pl) ? {pl: limpiarPlato(r.pl)} : {}), ...(r.jun ? {jun: limpiarJunta(r.jun)} : {}), // el plato del fogón que va en la guata y lo que ya juntó en cada piso
     caidas: Math.max(0, Math.min(CAIDAS_MAX, Math.floor(n(r.caidas))))}; // la Guarida larga: caídas de esta vuelta
 }
 // La partida de la Guarida larga solo vale dentro de su etapa.
@@ -1596,9 +1598,9 @@ const nuevaRun = (now, traida = null, maz = null) => { const e = Math.max(0, ETA
 const recordRun = (room, p, run, tipo, v, now) => (run.desde > 1 ? [] : recordCal(room, p, tipo, v, now));
 const runBase = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
 const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || []});
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}});
 // Lo de los puestos se gasta al empezar una bajada nueva.
-const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } return run; };
+const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } if (f.fog?.pl) { run.pl = f.fog.pl; f.fog.pl = null; } return run; }; // y el plato del fogón
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
 const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= hasta; q++) t += minPiso(seed, q); return t; };
 // Botó al jefe de la etapa: paga una sola vez, anota el piso y guarda con qué sigue (la etapa siguiente empieza ya).
@@ -1899,6 +1901,21 @@ export function handle(room, connId, msg, now) {
       // la Guarida larga guarda en la fogata del piso nuevo las armas y bendiciones con que llegas (y la vida llena)
       if (msg.gu) run.guardado = {armas: armasOk(msg.armas, (id) => armasPosibles(run.seedBase, msg.piso).has(id) || id === run.traida), bend: bendOk(msg.bend), hp: null};
       return done([ack(), ...recordRun(room, p, run, 'hondo', run.piso, now), meMsg(room, p)]);
+    }
+    case 'calabozoJunta': { // lo que soltaron los monstruos del piso msg.piso, para el fogón: llega el total, se suma solo lo nuevo
+      if (!Number.isInteger(msg.piso) || msg.piso < 1) return done([]);
+      const run = f[lugarRun(msg)], eco = {to: 'self', msg: {t: 'calabozoJunta', piso: msg.piso, n: Object.values(msg.l || {}).reduce((a, n) => a + (+n || 0), 0)}}; // siempre contesta: así el teléfono deja de reintentar
+      if (!run || msg.id !== run.id || msg.piso > run.piso + 1 || msg.piso < run.piso - PISOS_ETAPA) return done([eco]);
+      const n = juntar(f.fog, run.jun ||= {}, msg.piso, msg.l, msg.piso % PISOS_ETAPA === 0); run.jun = limpiarJunta(run.jun);
+      return done([eco, ...(Object.keys(n).length ? [meMsg(room, p)] : [])]);
+    }
+    case 'fogon': { // el fogón de Huesitos: cocinar, comerse lo servido (va a la próxima bajada) o dejárselo a él
+      if (!cercaFogon(p) || p.ko || !p.owner || slow(p, 'fogon', 250, now)) return done([]);
+      if (msg.a === 'cocina') { const r = cocinar(f.fog, msg.l, !!msg.g); return done(r ? [{to: 'self', msg: {t: 'fogon', a: 'sale', ...r, g: f.fog.sv.g || 0}}, {to: 'mapOthers', map: p.map, msg: {t: 'fogon', a: 'humo', raro: r.raro ? 1 : 0}}, meMsg(room, p)] : [{to: 'self', msg: {t: 'fogon', a: 'no'}}, meMsg(room, p)]); }
+      if (!f.fog.sv) return done([]);
+      if (msg.a === 'come') { f.fog.pl = f.fog.sv; f.fog.sv = null; return done([{to: 'self', msg: {t: 'fogon', a: 'come', k: f.fog.pl.k}}, meMsg(room, p)]); }
+      if (msg.a === 'deja') { f.fog.sv = null; return done([{to: 'self', msg: {t: 'fogon', a: 'deja'}}, meMsg(room, p)]); }
+      return done([]);
     }
     case 'calabozoRescate': { // abrió la jaula del piso msg.piso; siempre responde, para que el teléfono deje de reintentar
       const run = f[lugarRun(msg)], v = Number.isInteger(msg.piso) ? presoDe(msg.piso) : null, eco = (ok, nuevo) => ({to: 'self', msg: {t: 'calabozoRescate', piso: msg.piso, ok, nuevo}});

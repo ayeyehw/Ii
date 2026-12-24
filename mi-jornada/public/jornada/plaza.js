@@ -22,7 +22,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=182';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=183';
 import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -40,6 +40,7 @@ import {PATIO, FAMS_PATIO, MEDALLAS, medallaDe} from './plaza-patio.mjs';
 import {crearNido, lugaresNido, NIDO_MUESTRA} from './nido-robo.mjs';
 import {crearRastros, lugaresBosque, RASTROS_MUESTRA} from './bosque-rastros.mjs';
 import {crearCocina, lugaresHorno} from './horno-cocina.mjs';
+import {crearFogonPlaza, lugarFogon} from './fogon-plaza.mjs'; // la olla de Huesitos, al lado del portal del calabozo
 import {PRISA_PLATO, plato} from './plaza-cocina.mjs';
 import {crearFeria, lugaresFeria, PUESTOS_MUESTRA} from './feria-puestos.mjs';
 import {crearParcela, lugaresParcela, DE_MUESTRA} from './huerto-parcela.mjs';
@@ -193,7 +194,7 @@ function onMsg(m) {
         const son = tintineo(S.coinCombo, t); if (son) sonar('moneda', son); // muchas seguidas: una cada tanto, no una encima de otra
       }
       firstMe = false;
-      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, coc: m.coc || null, fra: m.fra || null, vec: m.vec || [], vian: m.vian || [], cof: m.cof || null, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
+      Object.assign(S, {nivel: m.nivel, bag: m.bag || [], stats: m.stats, combat: m.combat, coins: m.coins, cristales: m.cristales || 0, own: m.own, look: m.look, weapon: m.weapon, coc: m.coc || null, fra: m.fra || null, vec: m.vec || [], vian: m.vian || [], fog: m.fog || null, cof: m.cof || null, pity: m.pity, pityL: m.pityL ?? PITY_LEG});
       quickbar(); renderCombateHud(); renderNivel(); if (!$('mercader').hidden) renderMercader(); if (!$('puesto').hidden) renderPuesto(); PF.refresca(); ponerPuestos(); CO.pintar(); if (!$('fuente').hidden) CO.pintarFrascos();
       if (me) { me.weapon = m.weapon; me.look = m.look; if (m.combat) me.maxHp = m.combat.maxHp; }
       if (m.look && !DEMO) try { localStorage.setItem('pz-look', String(m.look.c)); } catch {}   // la casa usa el mismo personaje
@@ -453,6 +454,7 @@ function onMsg(m) {
     case 'aviso': if (m.txt) toast(m.txt); sonar('error'); break;
     case 'feria': PF.poner(m); break;
     case 'cocina': CO.salio(m); break;
+    case 'fogon': FG.msg(m, t); break;
     case 'come': CO.come(m); if (m.id === S.me) renderHearts(); break;
     case 'viento': CO.viento(m); break;
     case 'receta': CO.receta(m); break;
@@ -1674,7 +1676,7 @@ function interactables(map) {
   if (map === BOARD.map) { list.push({kind: 'race', x: BOARD.x, y: BOARD.y + 4, label: 'Apostar', icon: 'item_moneda', rect: [BOARD.x - 46, BOARD.y - 94, 92, 90]}, {kind: 'records', x: 62, y: 524, label: 'Récords', icon: 'letrero', rect: [30, 456, 64, 60], patio: 1}, {kind: 'patio', x: 262, y: 530, label: 'Practicar', icon: 'item_espada', rect: [234, 482, 56, 46]}); }
   if (map === 'plaza') for (const v of PERDIDOS) if ((S.vec || []).includes(v.id)) list.push({kind: 'puesto', v, x: v.x, y: PUESTO_Y + 12, label: 'Hablar', icon: 'chat', rect: [v.x - 32, PUESTO_Y - 70, 64, 74]});
   if (map === EGG_SIGN.map) list.push({kind: 'eggs', x: EGG_SIGN.x, y: EGG_SIGN.y + 6, label: 'Jugar', icon: 'item_huevo', rect: [EGG_SIGN.x - 13, EGG_SIGN.y - 31, 26, 32]});
-  if (map === 'bosque') list.push(...lugaresBosque(S.bos));
+  if (map === 'bosque') list.push(lugarFogon(), ...lugaresBosque(S.bos));
   if (map === JEFE.map) list.push(...lugaresNido(S, esDeNoche()));
   if (map === 'mercadillo') list.push(...lugaresFeria(S.fe, esDeNoche()));
   if (map === 'huerto') list.push(...lugaresHorno());
@@ -1702,6 +1704,7 @@ const LUZ_PUESTO = {};
 const PF = crearFeria({S, $, T: TEMPLATES, plata: (...a) => plata(...a), STNOM, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, pixelText, globo, drawIcon, dibujoDe, drawFrame, charCanvas, noche: () => esDeNoche(),
   rehacer: () => { INTER.mercadillo = interactables('mercadillo'); lastAct = ''; }, abrirHoja: () => openSheet('feria'), luz: (n, si) => { const e = ESC.mercadillo, k = 'puesto' + n; if (e) { if (si) e.json.luces[k] = LUZ_PUESTO[k]; else delete e.json.luces[k]; } }, iconoDe: (k) => { const o = G.objMap?.[TEMPLATES[k]?.icon]; return o && {img: G.obj, fr: o}; }});
 const CO = crearCocina({S, $, T: TEMPLATES, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, addFx, meP, ahora: now0, dibujoDe, abrirHoja: () => openSheet('cocina')});
+const FG = crearFogonPlaza({S, send: (m) => send(m), sonar, meP, drawChar, look: () => meP()?.look?.c}), {x: FG_X, y: FG_Y} = lugarFogon.sitio;
 const NR = crearNido({S, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, shake, meP, pixelText, noche: () => esDeNoche(), nombreDe: (k) => TEMPLATES[k]?.name || k, escena: () => ESC[JEFE.map], rehacer: () => { INTER[JEFE.map] = interactables(JEFE.map); lastAct = ''; }});
 const BR = crearRastros({S, $, send: (m) => { flushMove(now0(), true); send(m); }, toast: (...a) => toast(...a), sonar, trozos, floatText, meP, pixelText, rehacer: () => { INTER.bosque = interactables('bosque'); lastAct = ''; }, abrirHoja: () => openSheet('rastros'), escena: () => ESC.bosque});
 const INTER = {}; for (const m of Object.keys(MAPS)) INTER[m] = interactables(m);
@@ -1836,6 +1839,7 @@ function render(t) {
   if (S.jefe && S.map === JEFE.map && !polloDuerme(t)) list.push({y: S.jefe.y, jefe: 1});
   for (const a of S.animales) list.push({y: a.y, an: a});
   if (S.map === 'plaza' && esc) for (const v of PERDIDOS) if (esc.abiertos.has(v.id)) list.push({y: PUESTO_Y + 0.4, x: v.x, fn: () => drawPuestero(v, t), tapa: (c) => drawPuestero(v, t, c)});
+  if (S.map === 'bosque' && esc) list.push({y: FG_Y - 0.4, x: FG_X, fn: () => FG.dibujar(ctx, t), tapa: (c) => FG.dibujar(c, t)});
   if (S.map === 'huerto' && esc) list.push({y: ESPANTA.y + 0.4, x: ESPANTA.x, fn: () => PA.armaEspanta(ctx, t)});
   if (S.map === BARRIO && esc) list.push(...PF.gente(() => ctx));
   if (S.map === BARRIO && S.mode === 'game') { for (const v of VECINOS) list.push({y: v.y, ve: v}); list.push({y: MERCADER.y, merc: 1}); }
@@ -1872,6 +1876,7 @@ function render(t) {
     if (Math.floor(t / 1800) % 3 === 0) drawFrame(ctx, 'chispa' + Math.floor((t % 1800) / 1800 * 16), x - 12, y - 52);
   }
   if (S.map === 'plaza') { drawDrops(t, false); drawMago(t); }
+  if (S.map === 'bosque') FG.encima(ctx, t);
   if (S.map === 'huerto') drawEggs(t, false);
   // proyectiles en arco
   S.proj = S.proj.filter((p) => t < p.end);
@@ -2676,7 +2681,7 @@ function abrirCalabozo(maz, grupo = null, practica = false) {
   if (S.cal) return;
   const go = () => {
     if (!S.joined) { setTimeout(go, 200); return; }
-    flushMove(now0(), true); soltarCuerpo(S); send({t: 'abajo', on: 1}); // el cuerpo queda en la entrada sin que lo toquen (y sin seguir un camino que llevaba)
+    FG.cerrar(); flushMove(now0(), true); soltarCuerpo(S); send({t: 'abajo', on: 1}); // el cuerpo queda en la entrada sin que lo toquen (y sin seguir un camino que llevaba)
     S.cal = iniciarCalabozo({S, send, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, cortes: {get img() { return CORTES.img.complete ? CORTES.img : null; }, get json() { return CORTES.map; }},
       fx: {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano},
       maz, grupo, practica, hora: () => (skyCache.at ? skyCache.h : chileHour()), alSalir: () => { S.cal = null; send({t: 'abajo', on: 0}); }, otraVez: (k) => setTimeout(() => abrirCalabozo(k ?? maz), 50)}); // «otra vez» desde un arco de las Tierras vuelve a empezar en la etapa de ese arco
@@ -2989,6 +2994,7 @@ function interact(it) {
   else if (it.kind === 'rastro') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para anotar criaturas.'); else BR.tocar(it); }
   else if (it.kind === 'feria') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para usar los puestos.'); else PF.tocar(it); }
   else if (it.kind === 'cocina') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para usar el horno.'); else CO.tocar(); }
+  else if (it.kind === 'fogon') { if (!S.logged && !DEMO) toast('Entra con tu cuenta. Huesitos no le fía a desconocidos.'); else { closeSheets(); flushMove(now0(), true); soltarCuerpo(S); FG.abrir(); } }
   else if (it.kind === 'parcela') { if (!S.logged && !DEMO) toast('Entra con tu cuenta para tener tu parcela.'); else PA.tocar(it); }
   else if (it.kind === 'puesto') { S.puesto = it.v.id; openSheet('puesto'); }
   else if (it.kind === 'merc') openSheet('mercader');
