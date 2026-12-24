@@ -57,6 +57,7 @@ export const QUIEN = {
   't:caida': {n: 'El piso', t: 'Crujió. Te quedaste a escuchar.'},
   't:geiser': {n: 'Un géiser', t: 'Burbujeó antes. Siempre burbujea antes.'},
   't:plato': {n: 'Tu propia cena', t: 'Albóndigas de mecha. Te las sirvió la parca y no sospechaste.'},
+  't:flecha': {n: 'Una flecha de la pared', t: 'La pared avisó con un clic. Creíste que era tu rodilla.'},
   't:barril': {n: 'Un barril', t: 'No tenía nada contra ti. Pólvora, nomás.'},
 };
 const NADIE = {n: 'Algo de aquí abajo', t: 'No alcanzaste a verle la cara.'};
@@ -202,6 +203,15 @@ const halo = (g, x, y0, r, c, a) => { const q = g.createRadialGradient(x, y0, 1,
 // Las trampas no posan: se pintan aquí, de pie sobre la losa. (x, y0): el centro de la base.
 export const TRAMPAS = {
   pinchos(g, x, y0) { for (const [dx, h] of [[-15, 17], [15, 17], [-8, 23], [8, 23], [0, 28]]) { const a = x + dx; for (let j = 0; j < h; j++) { const w = Math.max(1, Math.round(j / h * 7)), v = y0 - h + j, l = a - (w >> 1); g.fillStyle = '#14121f'; g.fillRect(l - 1, v, w + 2, 1); g.fillStyle = '#6d7690'; g.fillRect(l, v, w, 1); g.fillStyle = '#c6cde0'; g.fillRect(l, v, Math.max(1, w >> 1), 1); if (j < h * 0.42) { g.fillStyle = j % 5 === 4 ? '#e0544e' : '#8e1f35'; g.fillRect(l, v, w - (j % 3 === 2 && w > 2 ? 1 : 0), 1); } } g.fillStyle = '#14121f'; g.fillRect(a - 5, y0 - 1, 11, 2); g.fillStyle = '#3b4056'; g.fillRect(a - 4, y0 - 1, 9, 1); } g.fillStyle = '#8e1f35'; g.fillRect(x - 21, y0 + 1, 13, 1); g.fillRect(x + 3, y0 + 1, 9, 1); },
+  flecha(g, x, y0, t) { // clavadas en la losa, la última todavía tiembla
+    for (const [dx, al, inc, tb] of [[-15, 21, 0.34, 0], [13, 18, -0.42, 0], [0, 29, 0.12, 1]]) {
+      const v = tb ? Math.sin(t / 45) * 0.9 * Math.max(0.25, 1 - (t % 2600) / 900) : 0, px = (j) => Math.round(x + dx + j * inc + (j / al) ** 2 * v * 2);
+      g.fillStyle = '#07060d'; g.fillRect(x + dx - 4, y0 - 1, 9, 2);
+      for (let j = 0; j < al; j++) { g.fillStyle = '#14121f'; g.fillRect(px(j) - 1, y0 - j, 4, 1); }
+      for (let j = 0; j < al; j++) { g.fillStyle = j < 4 ? '#8791a8' : '#8a5a3a'; g.fillRect(px(j), y0 - j, 1, 1); g.fillStyle = j < 4 ? '#e4e9f2' : '#c98f5a'; g.fillRect(px(j) + 1, y0 - j, 1, 1); }
+      for (let j = al - 8; j < al + 2; j++) { const a = j < al - 6 ? 1 : 2, corta = j >= al, q = px(Math.min(j, al)); g.fillStyle = '#14121f'; g.fillRect(q - a - 1, y0 - j, corta ? a : a * 2 + 4, 1); if (corta) g.fillRect(q + 3, y0 - j, a, 1); const osc = j % 3 === 0; if (!corta || j === al) { g.fillStyle = osc ? '#7a1f2e' : '#c8353f'; g.fillRect(q - a, y0 - j, corta ? 1 : a, 1); g.fillStyle = osc ? '#c8353f' : '#f0706a'; g.fillRect(corta ? q + 3 : q + 2, y0 - j, corta ? 1 : a, 1); } if (!corta) { g.fillStyle = '#c98f5a'; g.fillRect(q, y0 - j, 2, 1); } } // las plumas, con la muesca arriba
+    }
+  },
   lava(g, x, y0, t) { const C = ['#5c1210', '#a82416', '#e8501c', '#ff9a2c', '#ffe07a']; for (let i = -26; i <= 26; i++) { const a = Math.sin(i / 5 + t / 420) * 1.6 + Math.sin(i / 2.3 - t / 300), h = Math.round(8 - (i * i) / 110 + a); if (h < 1) continue; g.fillStyle = C[0]; g.fillRect(x + i, y0 - h - 1, 1, 1); for (let j = 0; j < h + 2; j++) { g.fillStyle = C[j === 0 ? 4 : j < 3 ? 3 : j < 6 ? 2 : 1]; g.fillRect(x + i, y0 - h + j, 1, 1); } }
     for (let n = 0; n < 5; n++) { const k = (t / 1300 + n * 0.21) % 1, a = x - 18 + n * 9, v = y0 - 7 - k * 22; g.fillStyle = k < 0.35 ? C[4] : k < 0.7 ? C[3] : C[1]; g.fillRect(Math.round(a + Math.sin(k * 7 + n) * 2), Math.round(v), k < 0.5 ? 2 : 1, k < 0.5 ? 2 : 1); } for (const [dx, l] of [[-14, 7], [-4, 11], [9, 6]]) { g.fillStyle = C[2]; g.fillRect(x + dx, y0, 2, l); g.fillStyle = C[3]; g.fillRect(x + dx, y0, 1, l - 2); g.fillStyle = C[4]; g.fillRect(x + dx, y0 + l - 1, 2, 1); } },
   fuego(g, x, y0, t) { const C = ['#7a1c1c', '#d8401c', '#ff8a24', '#ffd45c', '#fff6cc']; for (const [dx, hm, ph] of [[-10, 20, 0], [9, 22, 2], [0, 34, 4]]) for (let j = 0; j < hm; j++) { const k = j / hm, w = Math.round((dx ? 6 : 9) * Math.sin(Math.min(1, (1 - k) * 1.25) * Math.PI * 0.5) * (0.75 + 0.25 * Math.sin(t / 90 + ph + j / 4))), s = Math.round(Math.sin(t / 130 + ph + j / 5) * k * 3); for (let q = 0; q < 4; q++) { const v = w - q * 2 - Math.round(k * q * 2); if (v < 0) break; g.fillStyle = C[q + (k < 0.4 && q === 3 ? 1 : 0)]; g.fillRect(x + dx + s - v, y0 - j, v * 2 + 1, 1); } } },

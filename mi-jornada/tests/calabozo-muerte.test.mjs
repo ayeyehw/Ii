@@ -17,6 +17,8 @@ test('la culpa es de quien dio el golpe: el monstruo, el dueño de la bala, la t
   assert.equal(culpable({est: 't:pinchos', turno: null}), 't:pinchos');
   assert.equal(culpable({de: {x: 1}, est: 'lento', turno: 'h'}), 'h');
   assert.equal(culpable({est: 'q:j:infierno'}), 'j:infierno'); // el charco que dejó el Chef
+  assert.equal(culpable({de: {x: 1, vx: 2, orbe: 'veneno', quien: 'm'}}), 'm'); // lo que escupe el limo al reventar
+  assert.equal(culpable({de: {x: 1, flecha: true, muro: 1, quien: 't:flecha'}}), 't:flecha');
   assert.equal(culpable({}), null);
   assert.equal(claveJefe({semi: 'golem'}, 'guarida'), 'j:golem'); assert.equal(claveJefe({coloso: 1}, 'guarida'), 'j:guarida');
 });

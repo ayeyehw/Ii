@@ -1739,7 +1739,8 @@ export function iniciarCalabozo(dep) {
     return d;
   }
   const conArteNuevo = (e) => !(ARTE(maz) && e.k === 'k') && !(COCINA && PIEL_COCINA[e.k] && maz !== 'catedral');
-  function morir(e) {
+  function morir(e) { conTurno(e.jefe ? claveJefe(e, maz) : e.k, () => morirYa(e)); } // lo que suelta al caer también es suyo
+  function morirYa(e) {
     if (e.pack != null) abatidos.add(`p${salaId}:${e.pack}:${e.mi}`); else if (e.oi != null) abatidos.add(`o${salaId}:${e.oi}`);
     if (!e.jefe) { soltarAlma(e); if (NUEVOS[e.k]) stopHasta = Math.max(stopHasta, performance.now() + 50); else salirVolando(e); if (CLASICOS[e.k] && conArteNuevo(e)) { quedan.push({k: e.k, e, t0: clock + 690}); if (quedan.length > 30) quedan.shift(); } }
     if (e.k === 'T') duendeAtrapado(e);
@@ -2221,7 +2222,7 @@ export function iniciarCalabozo(dep) {
       if (sig === Infinity) { trampas.tiro.set(x, clock + 1800 + i * 900); continue; }
       if (clock < sig) continue;
       trampas.tiro.set(x, clock + 2600 + Math.random() * 900);
-      if (soyHost) balas.push({x: x + 8, y: T + 2, vx: 0, vy: 165, a: Math.PI / 2, dano: 1, mia: false, vida: 2400, t0: clock, r: 3, flecha: true, muro: 1}); son('aflecha', 0.7);
+      if (soyHost) balas.push({x: x + 8, y: T + 2, vx: 0, vy: 165, a: Math.PI / 2, dano: 1, mia: false, vida: 2400, t0: clock, r: 3, flecha: true, muro: 1, quien: 't:flecha'}); son('aflecha', 0.7);
     }
   }
   // la Cripta: tablas viejas tapando el vacío
@@ -3061,7 +3062,7 @@ export function iniciarCalabozo(dep) {
     return m._bl;
   }
   // un monstruo del anfitrión le pegó a un compañero: se le avisa y su teléfono decide (si rodaba, no le pegó)
-  function herirAmigo(g, d, de, suelo, est) { evento({k: 'hr', a: g.puesto, d, x: de ? r1(de.x) : g.x, y: de ? r1(de.y) : g.y, id: de?.id, suelo: suelo ? 1 : 0, est}); return false; }
+  function herirAmigo(g, d, de, suelo, est) { evento({k: 'hr', a: g.puesto, d, x: de ? r1(de.x) : g.x, y: de ? r1(de.y) : g.y, id: de?.id, suelo: suelo ? 1 : 0, est, q: culpable({de, est, jefe, turno: quienVa, maz}) || undefined}); return false; }
   // golpe de un invitado a un monstruo del anfitrión
   function dañarRed(e, d, a, emp, qu, au, ex, pz, ve) {
     if (!e || e.muerto) return; if (+pz > 0) cansar(e, Math.min(12, +pz));
@@ -3187,7 +3188,7 @@ export function iniciarCalabozo(dep) {
   }
   function eventoDe(de, g, ev) {
     switch (ev.k) {
-      case 'hr': if (ev.a === GR.yo && !yo.caido) { const quien = porId(ev.id) || {x: ev.x, y: ev.y}; herirme(ev.d, quien, undefined, !!ev.suelo, ev.est); } break;
+      case 'hr': if (ev.a === GR.yo && !yo.caido) { const quien = porId(ev.id) || {x: ev.x, y: ev.y, quien: ev.q || undefined}; herirme(ev.d, quien, undefined, !!ev.suelo, ev.est); } break;
       case 'dn': if (soyHost) dañarRed(porId(ev.id), +ev.d || 0, +ev.a || 0, +ev.emp || 0, ev.qu, ev.au, ev.ex, ev.pz, ev.ve); break;
       case 'qb': { const e = porId(ev.id); if (e && !soyHost) fxAdd('quiebre', {x: e.x, y: e.y - 22 * (e.esc || 1), dur: 420, sigue: e}); break; }
       case 'sala': if (de === GR.host && !cambio && ev.id !== salaId) { fase = 'libre'; cambio = {t0: clock, id: ev.id, por: ev.por, hecho: false}; son('paso', 0.5); } break;
