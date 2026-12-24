@@ -1887,7 +1887,7 @@ export function handle(room, connId, msg, now) {
       const g = grupoDe(room, p.owner);
       if (!g?.jugando || !msg.d || typeof msg.d !== 'object' || Array.isArray(msg.d)) return done([]);
       if (now - (p.gT || 0) > 1000) { p.gT = now; p.gN = 0; }
-      if (++p.gN > 40) return done([]);
+      if (++p.gN > 150) return done([]); // van ~30 por segundo, pero tras un tirón de la red llegan todos juntos: botar uno dejaba a alguien en otra sala
       const de = puestoDe(g, p.owner), para = Number.isInteger(msg.a) ? msg.a : undefined;
       return done(destinos(g, p.owner, para).map((o) => connDe(room, o)).filter(Boolean).map((c) => ({to: 'conn', conn: c, msg: {t: 'g', de, d: msg.d}})));
     }
