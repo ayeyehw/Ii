@@ -1,5 +1,5 @@
 // El bazar de Panchito: la tienda del calabozo. Todo dibujado pixel por pixel a resolución de mundo.
-// La Luna dormilona es el letrero: despierta y sonríe cuando te acercas a comprar. Luz desde arriba a la izquierda.
+// Luz desde arriba a la izquierda.
 const BORDE = '#2a1238';
 const R = { // sombra → luz, el tono se corre: sombras hacia el violeta, luces hacia el amarillo
   rosa: ['#6e1f5c', '#b4336f', '#ec5a7e', '#ff9c94'], crema: ['#a8708c', '#e0b0a0', '#ffe6c0', '#fffbe8'], oro: ['#8a3c2c', '#d8812c', '#ffc940', '#fff3a0'],
@@ -56,18 +56,6 @@ export function crearTienda(doc = document) {
     p(BORDE, 3, alto - 1, 174, 5); p(R.oro[1], 4, alto, 172, 3); p(R.oro[2], 4, alto, 172, 2); p(R.oro[3], 4, alto, 172, 1);
   }));
 
-  // la Luna: 0 dormida, 1 entreabierta, 2 contenta
-  const luna = (cara) => una('luna' + cara, () => lienzo(40, 40, (p) => {
-    disco(p, 20, 20, 17, 17, BORDE); disco(p, 20, 20, 15.6, 15.6, R.oro[1]); disco(p, 19, 19, 14.4, 14.4, R.oro[2]); disco(p, 16.5, 15, 9, 8, R.oro[3]); disco(p, 18.5, 17.5, 10, 9, R.oro[2]);
-    for (const [x, y, r] of [[27, 11, 2], [10, 27, 1.6], [29, 29, 2.2]]) disco(p, x, y, r, r, R.oro[1]);
-    const ojo = (x) => { if (cara === 0) { p(BORDE, x - 2, 19); p(BORDE, x - 1, 20, 3, 1); p(BORDE, x + 2, 19); } else if (cara === 1) { p(BORDE, x - 2, 18, 5, 1); p(BORDE, x - 1, 19, 3, 2); } else { p(BORDE, x - 1, 15, 3, 7); p(BORDE, x - 2, 16, 5, 5); p('#ffffff', x - 1, 16, 2, 2); p(R.noche[3], x, 20, 2, 1); } };
-    ojo(14); ojo(25); p(R.rosa[3], 9, 23, 4, 2); p(R.rosa[3], 27, 23, 4, 2);
-    if (cara === 2) { p(BORDE, 16, 24, 8, 1); p(BORDE, 17, 25, 6, 3); p(BORDE, 18, 28, 4, 1); p(R.rojo[2], 18, 26, 4, 2); } else { p(BORDE, 18, 24, 3, 1); if (!cara) p(BORDE, 19, 25, 1, 1); }
-    for (let y = 0; y < 11; y++) { const a = 11 - y; p(BORDE, 9 + a * 0.7, y + 1, 22 - a * 1.2, 1); p(y < 8 ? R.noche[2] : R.noche[1], 10 + a * 0.7, y + 1, 20 - a * 1.2, 1); if (y % 4 === 1) p(R.noche[3], 11 + a * 0.7, y + 1, 16 - a * 1.2, 1); } // gorro de dormir
-    p(BORDE, 7, 11, 26, 5); p(R.crema[2], 8, 12, 24, 3); p(R.crema[3], 8, 12, 24, 1); for (let x = 11; x < 32; x += 4) p(R.crema[1], x, 13, 1, 2);
-    disco(p, 13, 3, 3.4, 3.2, BORDE); disco(p, 13, 3, 2.4, 2.2, R.crema[3]);
-  }));
-
   const farol = (c, k) => una('farol' + k, () => lienzo(11, 17, (p) => { p(BORDE, 5, 0, 1, 3); disco(p, 5.5, 8, 5.4, 6, BORDE); disco(p, 5.5, 8, 4.4, 5, c[1]); disco(p, 5.2, 8, 3.4, 4.6, c[2]); p(c[3], 3, 5, 2, 5); p(R.oro[2], 3, 2, 5, 1); p(R.oro[2], 3, 13, 5, 1); p(c[2], 5, 14, 1, 3); }));
 
   const cojin = (k) => una('cojin' + k, () => lienzo(38, 28, (p) => { // taburete con cojín gordo: cada mercancía tiene su color
@@ -91,7 +79,7 @@ export function crearTienda(doc = document) {
     p(BORDE, 2, 14, 32, 15); p(R.madera[1], 3, 15, 30, 13); p(R.madera[2], 3, 15, 30, 9); p(R.madera[3], 3, 15, 30, 1); p(R.madera[0], 3, 20, 30, 1); for (const x of [6, 26]) { p(R.oro[1], x, 15, 4, 13); p(R.oro[2], x, 15, 3, 12); p(R.oro[3], x, 15, 1, 8); } p(BORDE, 15, 16, 6, 7); p(R.oro[2], 16, 17, 4, 5); p(BORDE, 18, 19, 1, 2);
   }));
 
-  let animo = 0; // 0 dormida … 1 despierta: la Luna sigue tu cercanía
+  let animo = 0; // 0 lejos … 1 comprando: cuando estás cerca el gato deja de roncar
   const FAROLES = [[-104, 10, 'rosa'], [-66, 0, 'oro'], [66, 0, 'teal'], [104, 10, 'rojo']], colgando = (i, t) => Math.sin(t / 900 + i * 1.9) * 2;
   const im = (ctx, c, x, y, w = c.width, h = c.height) => ctx.drawImage(c, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   return {
@@ -101,7 +89,7 @@ export function crearTienda(doc = document) {
       const y = cy - BAZAR.base; animo += ((atento ? 1 : 0) - animo) * Math.min(1, dt * 7);
       ctx.fillStyle = 'rgba(16,6,30,.42)'; ctx.beginPath(); ctx.ellipse(x, y, 82, 7, 0, 0, TAU); ctx.fill();
       im(ctx, fondo(), x - 78, y - 70); vendedor(x, y - 19); im(ctx, meson(), x - 78, y - 25);
-      im(ctx, toldo(Math.floor(t / 150) % 8), x - 90, y - 89); im(ctx, luna(animo > 0.75 ? (t % 3400 < 130 ? 1 : 2) : animo > 0.2 ? 1 : 0), x - 20, y - 107 + Math.sin(t / 700) * 1.2 - animo * 2);
+      im(ctx, toldo(Math.floor(t / 150) % 8), x - 90, y - 89);
     },
     // adornos a los lados
     lados(ctx, x, cy, t) {
