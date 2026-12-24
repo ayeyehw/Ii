@@ -124,3 +124,10 @@ export function pegado(x, y, a, objs) {
 }
 // dano: lo que pega un disparo; ms: cada cuánto disparas; n: perdigones
 export const danoCulata = (dano, ms, n = 1) => Math.max(CULATA.min, Math.min(CULATA.max, dano * n * CULATA.k * CULATA.espera / Math.max(250, ms)));
+
+// ---------- relevo ----------
+// Cambias de arma justo al terminar un combo y el primer golpe de la que entra sale al tiro y pega más.
+// Terminar un combo: el golpe de gracia, el tercer disparo seguido o el arco lleno.
+export const RELEVO = {desde: 750, dura: 1300, fuerza: 1.7, peso: 1.8};
+export const cierraCombo = ({gracia = false, lejos = false, seguidos = 0, lleno = false}) => gracia || lleno || (lejos && seguidos > 0 && seguidos % 3 === 0);
+export const hayRelevo = (now, cierreT) => now - cierreT >= 0 && now - cierreT <= RELEVO.desde;

@@ -1,5 +1,5 @@
 // El láser y la marca de lo que no se devuelve. Se pinta por filas de pixeles del mundo: sin bordes borrosos ni dibujos girados.
-import {anguloLaser} from './calabozo-combate.mjs?v=3';
+import {anguloLaser} from './calabozo-combate.mjs?v=4';
 const NOCHE = '#2a0716', SANGRE = '#a80f36', ROJO = '#f0264f', ROSA = '#ff8f94', LUZ = '#fff3e2';
 
 // franja inclinada: del largo l0 al l1 y de t0 a t1 hacia el costado, pintada fila por fila
