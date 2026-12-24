@@ -22,7 +22,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=183';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=185';
 import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -1052,7 +1052,7 @@ function applyHits(hits, t, by, por, yaEsperó = false) {
       if (h.dura && por === S.me) { floatText(`Pide pico de ${NIVELES_HERR[h.dura]}`, o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#fff3a0', '#ffffff'], 3, 0.5); sonar('cloc', {vol: 0.5, rate: 2}); }
       if (h.triz) { o.triz = h.triz; if (por === S.me) floatText(h.triz >= 3 ? 'trizada' : 'se trizó', o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#6e6a80', '#4a4660'], 3, 0.5); }
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
-        o.prepAt = 0; floatText('¡Contra!', o.x, o.y - 40, '#8fe6ff');
+        o.prepAt = 0; if (t - (S.contraT || -1e9) > 1400) { S.contraT = t; floatText('¡Contra!', o.x, o.y - 40, '#8fe6ff'); }
         if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 110); S.stopT = t; shake(4, 240); PE.SONA.toca('crit'); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
       } else if (h.sorpresa) floatText('¡SORPRESA!', o.x, o.y - 40, '#c9b8ff', true); // la pillaste durmiendo
       else if (h.crit) critFx(o.x, o.y - 12, t);
@@ -1564,8 +1564,9 @@ const pvFx = (n, x, y, o = {}) => {
 // los golpes pegados al mismo enemigo se suman en un solo número que crece, no en una pila; y con coma, como abajo
 const numDano = (n, x, y, crit, de = null) => {
   const t = now0(), r = (v) => String(Math.round(v * 10) / 10).replace('.', ','), j = de && S.floats.find((f) => f.dano && f.de === de && t - f.start < 240);
-  if (j) { j.n += n; j.text = r(j.n); j.start = t - 40; j.until = t + (crit || j.grande ? 1260 : 1060); j.grande ||= !!crit; return j; }
-  const f = floatText(r(n), x, y, '#ffd84a', !!crit); f.dano = true; f.n = n; f.de = de; return f;
+  if (j) { j.n += n; j.text = r(j.n); j.start = t - 40; j.until = t + (crit || j.grande ? 910 : 760); j.grande ||= !!crit; return j; }
+  for (const f of S.floats) if (f.dano && f.de === de && de) f.until = Math.min(f.until, t + 180); // el número nuevo reemplaza al viejo: no se apilan
+  const f = floatText(r(n), x, y, '#ffd84a', !!crit); f.until = t + (crit ? 950 : 800); f.dano = true; f.n = n; f.de = de; return f;
 };
 function floatText(text, x, y, color, grande = false) { const t = now0(), f = {text, x, y, color, start: t, until: t + (grande ? 1300 : 1100), grande, vx: (Math.random() - 0.5) * 18}; S.floats.push(f); return f; }
 // Racha de golpes (como en el calabozo): cada golpe que das suma; se corta si pasan 3 s o si te pegan. Colores por escalón y arcoíris desde x20.

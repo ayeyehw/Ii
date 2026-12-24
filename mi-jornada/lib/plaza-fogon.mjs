@@ -2,6 +2,7 @@
 // Cada plato da algo bueno y algo malo, y dura una bajada. Las recetas no vienen dadas: se descubren mezclando; lo que no
 // calza sale igual, pero raro. Reglas puras: las aplica el servidor (plaza-core) y las lee el calabozo (calabozo-plato).
 // TODOS los números del balance están en `ef` (PLATOS y RAROS) y en CAE. Los textos se arman con esos números.
+import {NUM} from './calabozo-b-comun.mjs';
 export const FOGON = {map: 'bosque', x: 440, y: 254, r: 62};
 export const HORNADA = 3, TOPE_DESPENSA = 99, TOPE_PISO = 10; // cosas por olla, cuántas se guardan de cada una y cuántas puede dar un piso
 
@@ -18,9 +19,9 @@ export const INGREDIENTES = {
   sal: {nom: 'Sal de jefe', txt: 'Lloran cuando creen que ya te fuiste.', de: '', q: 4},
 };
 export const ING = Object.keys(INGREDIENTES);
-export const ingDe = (k) => ING.find((i) => INGREDIENTES[i].de.includes(k)) || null;
+export const ingDe = (k) => ING.find((i) => INGREDIENTES[i].de.includes(k)) || NUM[k]?.suelta || null; // los de calabozo-b-*.mjs traen el suyo en NUM
 // Cuánto cae: los grandes una de cada tres veces; los demás, cada vez más probable mientras no caiga nada.
-export const CAE = {grande: 0.35, base: 0.05, racha: 0.012, grandes: 'GdouPOF'};
+export const CAE = {grande: 0.35, base: 0.05, racha: 0.012, grandes: 'GdouPOFXp'};
 export function suelta(k, sequia, rng = Math.random) {
   const i = ingDe(k); if (!i) return null;
   return rng() < (CAE.grandes.includes(k) ? CAE.grande : CAE.base + CAE.racha * sequia) ? i : null;

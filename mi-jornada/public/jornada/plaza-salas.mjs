@@ -2,6 +2,7 @@
 // Mapa en una grilla de 6×6. Cada sala nueva se pega a UNA sola sala existente, así el mapa es un árbol:
 // sin vueltas, con callejones donde van el jefe, el tesoro y los altares. Cada sala es una arena como la de siempre.
 
+import {nuevosDe, TOPE_B} from './calabozo-b-pisos.mjs'; // los enemigos que se estrenan en cada piso
 export const GRILLA = 6;
 export const SALAS_POR = {cripta: 8, catedral: 10, fortaleza: 10, infierno: 12, grieta: 12, guarida: 12};
 // Monstruos de cada mazmorra: los de pelea normal y los que solo salen en las élites.
@@ -34,9 +35,9 @@ const GUARIDA = [
   {pelea: 'qhhLLnkf', elite: 'u'},
   {pelea: 'qqhhLLki', elite: 'uu'},
 ];
-export const bandoDe = (maz, piso = 1) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...(piso > 1 && b.hondo || b.pelea)], elite: [...b.elite]}; };
+export const bandoDe = (maz, piso) => { const b = BANDO[maz] || BANDO.cripta; return {pelea: [...(piso > 1 && b.hondo || b.pelea), ...nuevosDe(maz, piso)], elite: [...b.elite]}; };
 // Nunca más de estos por sala (el que sobra se cambia por el monstruo común de esa mazmorra).
-export const TOPE = {M: 1, V: 3, S: 2, H: 2, D: 2, A: 2, N: 1};
+export const TOPE = {M: 1, V: 3, S: 2, H: 2, D: 2, A: 2, N: 1, ...TOPE_B};
 export function sumar(ms, nuevos, comun) { for (const k of nuevos) ms.push(TOPE[k] && ms.filter((q) => q === k).length >= TOPE[k] ? comun : k); return ms; }
 // Temas de sala. Cada mazmorra usa solo los de su propia hoja de arte: las de siempre, solo piedra
 // (su hoja no tiene abismo); la catedral, sus naves, vitrales, biblioteca, campanario y abismo.

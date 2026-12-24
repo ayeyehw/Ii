@@ -75,8 +75,8 @@ export function crearSonidoArmas(Audio, {azar = Math.random, reloj = () => perfo
     // el arma da. duro: piedra, mármol o armadura; suave: daño que no es de tu mano (fuego, luciérnagas)
     pega(fam, es, {fuerte = false, crit = false, duro = false, vol = 1} = {}) {
       toca(sonidoPega(fam, es), {vol: vol * (duro ? 0.55 : fuerte ? 1.1 : 1), rate: fuerte ? 0.93 : 1});
-      if (duro) toca(sonidoDuro(fam, es), {vol: vol * 0.85, rate: fuerte ? 0.93 : 1});
-      if (fuerte) toca('peso', {vol: vol * 0.7}); if (crit) toca('crit', {vol: vol * 0.8});
+      if (duro) toca(sonidoDuro(fam, es), {vol: vol * 0.7, rate: fuerte ? 0.93 : 1});
+      if (fuerte) toca('peso', {vol: vol * 0.5}); if (crit) toca('crit', {vol: vol * 0.6});
     },
     muro: (fam, vol = 1) => { const n = sonidoMuro(fam); return n ? toca(n, {vol}) : false; },
     tensa: (vol = 1) => toca('tensa', {vol}),
