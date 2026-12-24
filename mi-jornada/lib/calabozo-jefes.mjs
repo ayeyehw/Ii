@@ -1,9 +1,10 @@
 // Los tres jefes con cuerpo y mañas propias del descenso: el Rey Huesardo (Cripta), el Cabo Torreón (Fortaleza) y el Chef Tizón
 // (Infierno). Aquí van sus números, lo que dicen, cómo piensan y cómo se dibujan; el calabozo presta lo demás en J. Arte: art/jefes/.
 // La pelea del Rey está en calabozo-rey.mjs y la del Torreón en calabozo-torre.mjs. Todo lo que se ve en grupo vive en el objeto del jefe (viaja en la foto del anfitrión) o en balas, marcas, ondas y charcos.
-import {CELDA, pensarRey, esDelRey, limpiarRey, repuesto, pasarTumbas, cuadroRey, dibujarTrono, asoma, recorte, memoriaRey as memoria_} from './calabozo-rey.mjs';
+import {CELDA, pensarRey, esDelRey, limpiarRey, repuesto, pasarTumbas, caerHoyo, cuadroRey, dibujarTrono, asoma, recorte, memoriaRey as memoria_} from './calabozo-rey.mjs';
 import {TORRE, pensarTorre, esDeTorre, urge, bajar, pasarDesfiles, tapa} from './calabozo-torre.mjs';
 export {TORRE, celdasDe, lugar, salidaDe, enPie, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-torre.mjs';
+export {hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA, MEMORIA} from './calabozo-memoria.mjs';
 export {SITIOS_BARRIL, aturdirRey, dejarHueso, dibujarTumba, dibujarPalma, REY} from './calabozo-rey.mjs';
 export const JEFES = {
   cripta: {hoja: 'rey', nombre: 'El Rey Huesardo', r: 17, esc: 1.6, celda: CELDA, filas: ['quieta', 'corona', 'huesos', 'salto', 'llama', 'duerme', 'cuerpo', 'cabeza', 'muere'],
@@ -48,7 +49,7 @@ export function pensar(J, maz, dt) {
   const cae = (r, n) => { J.temblor(6); J.son('jpisa'); J.vfx('aterriza', j.x, j.y, 0.8); J.golpe(j.x, j.y, r); for (let i = 0; i < n; i++) J.onda(j.x, j.y, i * 420); };
   // de un punto a otro por el aire en `dur` ms
   const vuela = (e0, dur, alto) => { const k = Math.min(1, Math.max(0, (e - e0) / dur)); j.x = j.ox + (j.dx - j.ox) * k; j.y = j.oy + (j.dy - j.oy) * k; j.z = aire(e - e0, dur, alto); };
-  const apunta = (largo, dur) => { const l = Math.min(largo, d), p = {x: j.x + Math.cos(a) * l, y: j.y + Math.sin(a) * l}; J.chocar(p, j.r); j.ox = j.x; j.oy = j.y; j.dx = p.x; j.dy = p.y; J.marca({tipo: 'circulo', x: p.x, y: p.y, r: 26, dur, dano: 1, sinDano: true}); };
+  const apunta = (largo, dur, porAire) => { const l = Math.min(largo, d), p = {x: j.x + Math.cos(a) * l, y: j.y + Math.sin(a) * l}; J.chocar(p, j.r, porAire); j.ox = j.x; j.oy = j.y; j.dx = p.x; j.dy = p.y; J.marca({tipo: 'circulo', x: p.x, y: p.y, r: 26, dur, dano: 1, sinDano: true}); };
   if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { j.entrando = false; pasa('piensa'); } return; }
   if (J.intro) { j.t = clock; return; }
   if (maz === 'cripta') pasarTumbas(j, clock); if (maz === 'fortaleza') { pasarDesfiles(j, clock); if (!j.abierto && !(j.z > 6) && j.st !== 'muralla') J.tumba?.(j.x, j.y, j.r + 3); } // por donde camina, sus murallas se vienen abajo
@@ -56,6 +57,7 @@ export function pensar(J, maz, dt) {
   if (fu && !j.furia) { j.furia = 1; J.temblor(6); J.son('jrugido'); }
   if (j.st === 'piensa') {
     const lejos = maz === 'infierno' ? 70 : 90; anda((fu ? 40 : 28) * (maz === 'fortaleza' ? (d > 58 ? 1 : 0) : d < lejos - 20 ? -0.7 : d > lejos ? 1 : 0)); anda(16 * Math.sin(clock / 900), a + Math.PI / 2);
+    if (maz === 'cripta' && p2 && !j.convoco && !(j.trono > 0) && J.convoca && e > 300) { j.convoco = 1; if (J.viene?.()) { pasa('convoca'); return; } }
     if (e > (fu ? 380 : p2 ? 520 : 800)) { const st = (maz === 'fortaleza' && urge(j)) || barajar(j, p2 ? Q.ataques2 : Q.ataques, J.azar); pasa(st); j.dir = a; j.n++; }
     return;
   }
@@ -77,9 +79,9 @@ export function pensar(J, maz, dt) {
     if (e > AVISO.huesos + n * cada + 350) pasa('piensa'); return;
   }
   if (j.st === 'salto') { // el panzazo real: cae donde estabas y salta la tierra
-    if (!j.hecho) { j.hecho = 1; apunta(170, 1000); }
-    if (e >= 420) vuela(420, 580, 46);
-    if (e >= 1000 && j.hecho === 1) { j.hecho = 2; cae(38, p2 ? 2 : 1); J.roza?.(j.x, j.y, 38); if (p2) for (let i = 0; i < 8; i++) J.bala(j.x, j.y - 6, i / 8 * TAU + 0.2, 105, 'hueso', {gira: 9}); }
+    if (!j.hecho) { j.hecho = 1; apunta(170, 1000, true); }
+    if (e >= 420 && j.hecho < 2) vuela(420, 580, 46);
+    if (e >= 1000 && j.hecho === 1) { j.hecho = 2; cae(38, p2 ? 2 : 1); const h = J.hoyoRey?.(j.x, j.y); if (h) { caerHoyo(J, h); return; } if (J.aplasta?.(j.x, j.y, 34)) { cansado('duerme', 1500); J.son('jqueja', 0.7); return; } J.roza?.(j.x, j.y, 38); if (p2) for (let i = 0; i < 8; i++) J.bala(j.x, j.y - 6, i / 8 * TAU + 0.2, 105, 'hueso', {gira: 9}); }
     if (e > 1750) pasa('piensa'); return;
   }
   if (esDelRey(j.st)) { pensarRey(J, {pasa, anda, apunta, vuela, a, d, e, p2, fu}); return; }
