@@ -7,12 +7,13 @@ import {POR_PISO, nuevosDe, TOPE_B, estrenar} from '../lib/calabozo-b-pisos.mjs'
 import {generarPiso, etapaDe} from '../lib/plaza-descenso.mjs';
 import {generarMazmorra} from '../lib/plaza-salas.mjs';
 import {QUIEN} from '../public/jornada/calabozo-muerte.mjs';
+import {ING, ingDe} from '../lib/plaza-fogon.mjs';
 import {CLASICOS, NUEVOS} from '../lib/calabozo-enemigos.mjs';
 
 test('cada enemigo nuevo tiene sus números, su letra propia y una hoja que mide lo justo', () => {
   assert.deepEqual(Object.keys(BICHOS).sort(), Object.keys(NUM).sort());
   for (const [k, b] of Object.entries(BICHOS)) {
-    assert.ok(!CLASICOS[k], `la letra ${k} ya tiene dueño`); assert.ok(NUEVOS[k].hp > 0 && NUEVOS[k].vel > 0 && NUM[k].suelta);
+    assert.ok(!CLASICOS[k], `la letra ${k} ya tiene dueño`); assert.ok(NUEVOS[k].hp > 0 && NUEVOS[k].vel > 0 && ING.includes(NUM[k].suelta) && ingDe(k) === NUM[k].suelta, k);
     assert.ok(b.quien.n && b.quien.t.length <= 72 && !/[—–!¡]/.test(b.quien.t) && !QUIEN[k], `${k}: ${b.quien.t}`);
     const filas = Object.values(b.filas), png = readFileSync(new URL(`../public/jornada/calabozo/bichos/${b.nombre}.png`, import.meta.url));
     assert.deepEqual(filas.map(([n]) => n).sort((x, y) => x - y), filas.map((_, i) => i)); assert.equal(png.readUInt32BE(16), 336); assert.equal(png.readUInt32BE(20), filas.length * 44);

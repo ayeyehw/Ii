@@ -56,6 +56,7 @@ export const QUIEN = {
   't:bola': {n: 'Una bola de energía', t: 'Va y viene por el mismo carril hace siglos. Hoy le tocó alguien.'},
   't:caida': {n: 'El piso', t: 'Crujió. Te quedaste a escuchar.'},
   't:geiser': {n: 'Un géiser', t: 'Burbujeó antes. Siempre burbujea antes.'},
+  't:plato': {n: 'Tu propia cena', t: 'Albóndigas de mecha. Te las sirvió la parca y no sospechaste.'},
   't:barril': {n: 'Un barril', t: 'No tenía nada contra ti. Pólvora, nomás.'},
 };
 const NADIE = {n: 'Algo de aquí abajo', t: 'No alcanzaste a verle la cara.'};
@@ -305,7 +306,8 @@ export function crearMuerte({cv, son = () => {}, drawChar, tactil = () => false}
     // tu arma, por su nombre
     { const a = D.armas[0], r = M.arma; if (a) { letra(U); let n = a.nom; while (n.length > 6 && ctx.measureText(n).width > r.w) n = n.slice(0, -2).trimEnd() + '…'; sombrea(n, Math.round(r.x + (r.w - ctx.measureText(n).width) / 2), r.y + 11 * U, COLOR_Q[a.q] || CR.txt, U); } }
     medallas(t, ahora);
-    ctx.globalAlpha = listo(480); { const o = D.cosas[sel]; rico(o ? [{b: [[o.nom + (o.nivel > 1 ? ' ' + 'I'.repeat(o.nivel) : '') + (o.nivel ? ':' : '.'), o.col || CR.claro], [o.txt || '', 'n']], mas: []}] : D.cuentas(t), M.cuentas, U); } // al tocar una medalla, aquí dice qué hacía ctx.globalAlpha = 1;
+    ctx.globalAlpha = listo(480); { const o = D.cosas[sel]; rico(o ? [{b: [[o.nom + (o.nivel > 1 ? ' ' + 'I'.repeat(o.nivel) : '') + (o.nivel ? ':' : '.'), o.col || CR.claro], [o.txt || '', 'n']], mas: []}] : D.cuentas(t), M.cuentas, U); } // al tocar una medalla, aquí dice qué hacía
+    ctx.globalAlpha = 1;
     pintaBotones(t);
   }
   function medallas(t) {

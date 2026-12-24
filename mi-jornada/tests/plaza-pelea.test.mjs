@@ -113,3 +113,6 @@ test('estados: el envenenado que cae se lo pega al vecino, y las gotas no cuenta
   const {r,a}=sala(['espada_hierro']),m=bicho(r,'grande',222,300,{hp:1,max:50}),v=bicho(r,'grande',245,300,{hp:500,max:500});m.vene={n:2,sig:1100,d:2,por:a.id,w:a.weapon};
   handle(r,'c1',{t:'tic'},1150);assert.ok(!r.sombras.has(m.id));assert.ok(v.vene);assert.equal(v.inv||0,0);
 }));
+test('pelea: una pelea larga no manda al monstruo a su casa a curarse',()=>sinAzar(()=>{
+  const {r,a}=sala(),m=bicho(r,'grande',216,300,{hp:200,max:200});let min=200;for(let t=1000;t<16000;t+=440){m.x=216;m.y=300;Object.assign(a,{x:200,y:300,hp:5,prot:0});handle(r,'c1',{t:'hit',a:0},t);handle(r,'c1',{t:'tic'},t+200);assert.ok(m.hp<=min);min=m.hp;}
+}));
