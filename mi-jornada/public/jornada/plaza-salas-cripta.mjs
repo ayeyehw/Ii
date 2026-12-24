@@ -1,6 +1,6 @@
 // Salas de la Cripta hechas a mano: cada una es una pelea con su propia idea, sus lugares y sus oleadas.
 // Reglas puras: con la misma semilla todos arman lo mismo. Todo va en la grilla de 16 de la sala de siempre (384×224).
-import {azar} from './plaza-salas.mjs';
+import {azar, TOPE} from './plaza-salas.mjs';
 
 const bra = (x, y, f = 0) => ({tipo: 'brasero', x, y, f}), sar = (x, y) => ({tipo: 'sarcofago', x, y, f: 0});
 const tablas = []; for (let y = 112; y <= 160; y += 16) for (let x = 128; x <= 240; x += 16) tablas.push([x, y]);
@@ -40,13 +40,14 @@ const MUEBLES = {sarcofago: {w: 48, h: 32, caja: [3, 14, 42, 16]}, brasero: {w: 
 export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, muebles = MUEBLES} = {}) {
   const P = tabla[k], fx = (x) => (flip ? 384 - x : x), rect = ([x, y, w, h]) => [flip ? 384 - x - w : x, y, w, h];
   for (const c of ['hoyos', 'muros', 'grietas', 'pinchos', 'troneras']) delete s[c];
+  if (P.tema) { s.tema = P.tema; delete s.hoyo; delete s.campanas; delete s.luz; for (const c of ['hoyo', 'campanas', 'luz']) if (P[c]) s[c] = P[c]; } // propias de la Catedral
   s.hecha = k; s.pilares = (P.pilares || []).map(([x, y]) => [fx(x), y]);
   if (P.hoyos) s.hoyos = P.hoyos.map(rect);
   if (P.muros) s.muros = P.muros.map(rect);
   for (const c of ['levadizos', 'rastrillos']) if (P[c]) s[c] = P[c].map((q) => [...rect(q), q[4]]); // propias de la Fortaleza: se abren con su oleada
   if (P.troneras) s.troneras = P.troneras.map((x) => (flip ? 368 - x : x)).sort((a, b) => a - b);
   if (P.grietas) { s.grietas = P.grietas.map(([x, y]) => [flip ? 368 - x : x, y]); s.podrido = true; }
-  s.jarrones = P.jarrones.map(([x, y, t = 'jarron']) => [fx(x), y, t]);
+  s.jarrones = (P.jarrones || []).map(([x, y, t = 'jarron']) => [fx(x), y, t]);
   s.deco = (P.deco || []).map((q) => { const M = muebles[q.tipo], x = flip ? 384 - q.x - M.w : q.x, [dx, dy, w, h] = M.caja; return {...q, x, alto: M.h, caja: [x + dx, q.y + dy, w, h]}; });
   // en el primer piso todavía no hay brutos ni tanta gente; más abajo, los que sobran del grupo de siempre entran por las puertas
   const antes = s.monstruos, e = P.e.map(([m, x, y, o]) => [m === 'G' && piso === 1 && !P.elite ? 'm' : m, fx(x), y, o]);
@@ -55,6 +56,7 @@ export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, m
   if (piso === 1) while (e.length > Math.max(tabla === SALAS_CRIPTA ? 6 : 7, antes.length)) e.splice(e.findLastIndex(([m]) => m === 'z'), 1);
   s.lugares = e.map(([, x, y, ola]) => ({x, y, ola}));
   s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length).map((k) => (k === 'H' || k === 'S' || (k === 'Y' && e.some(([m]) => m === 'Y')) ? 'z' : k))];
+  if (P.tema) s.monstruos = s.monstruos.map((k, i, l) => (TOPE[k] && l.slice(0, i).filter((q) => q === k).length >= TOPE[k] ? 'P' : k)); // los que llegan por las puertas no pasan del tope de la sala
   return s;
 }
 // Dos por piso. Con ocho salas (la Cripta) ninguna se repite en toda la bajada; con cuatro (la Fortaleza) cada una sale dos veces, la segunda

@@ -22,7 +22,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=194';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=196';
 import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -49,7 +49,7 @@ import {SOMBRAS, COSAS, VECINOS, BARRIO, MERCADER, PREMIO_ENCARGO, mercaderAqui}
 import {TABLON_JEFE} from './plaza-jefe.mjs';
 import * as PO from './plaza-pollo.mjs?v=3';
 import {CARTEL_RECORDS} from './plaza-records.mjs';
-import {etapaDe} from './plaza-descenso.mjs?v=c37';
+import {etapaDe} from './plaza-descenso.mjs?v=c38';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
