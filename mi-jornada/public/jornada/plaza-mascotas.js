@@ -2,7 +2,7 @@
 // la tuya (una sola vez) se abre la adopción, el claro de noche de plaza-adopcion.js. Las reglas (lista, seguir,
 // qué cuadro toca) están en plaza-mascotas.mjs.
 import {cuadroMascota, nuevaMascota, seguir, olfatear, pistaCercana, siguienteMasc} from './plaza-mascotas.mjs?v=6';
-import {MONTURAS, siguienteMont} from './plaza-monturas.mjs?v=1';
+import {MONTURAS, siguienteMont} from './plaza-monturas.mjs?v=2';
 
 const C = 40; // cada cuadro de plaza/mascotas.png mide 40×40, con la mascota abajo al centro
 // Afuera van un poco más chicas que en la adopción (unos 3/4), pero sin reducir el arte: el lienzo ya está ampliado
@@ -71,7 +71,7 @@ export function ponerMascotas(lista, jugadores, ctx, t) {
 
 // ---------- monturas ----------
 let hojaM = null;
-function cargarM() { if (hojaM !== null || typeof Image === 'undefined') return; hojaM = false; const i = new Image(); i.onload = () => { hojaM = i; }; i.src = './plaza/monturas.png?v=1'; }
+function cargarM() { if (hojaM !== null || typeof Image === 'undefined') return; hojaM = false; const i = new Image(); i.onload = () => { hojaM = i; }; i.src = './plaza/monturas.png?v=2'; }
 // La montura en el suelo bajo su jinete (x, y: los pies). Devuelve cuánto sube y cuánto se corre quien va montado.
 export function dibujarMontura(ctx, id, x, y, der, anda, t) {
   const M = MONTURAS[id]; if (!M) return null; cargarM(); const f = anda ? 2 + Math.floor(t / 75) % 6 : Math.floor(t / 520) % 2, salto = anda ? [0, 1, 2, 2, 1, 0][f - 2] : 0;
@@ -81,7 +81,7 @@ export function dibujarMontura(ctx, id, x, y, der, anda, t) {
 }
 export function iconoMontura(id) { // para el botón y el aviso
   const cv = document.createElement('canvas'); cv.width = 26; cv.height = 23; cargarM();
-  const pinta = () => { if (!hojaM) { setTimeout(pinta, 120); return; } const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(hojaM, 7, MONTURAS[id].i * C + 17, 26, 23, 0, 0, 26, 23); }; pinta(); return cv;
+  const pinta = () => { if (!hojaM) { setTimeout(pinta, 120); return; } const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; const M = MONTURAS[id]; g.drawImage(hojaM, M.ico[0], M.i * C + M.ico[1], 26, 23, 0, 0, 26, 23); }; pinta(); return cv;
 }
 export function botonMontura(btn, alTocar) {
   let l = [], va = null, puesto = null; btn.onclick = () => alTocar(siguienteMont(l, va));
@@ -95,7 +95,7 @@ export function botonMontura(btn, alTocar) {
 // Mientras no elijas, vuelve a salir la próxima vez que entres (plaza.js lo decide).
 export function abrirRegalo(elegir, opciones) {
   if (typeof document === 'undefined') return Promise.resolve();
-  return import('./plaza-adopcion.js?v=9').then((m) => m.abrirAdopcion(elegir, opciones));
+  return import('./plaza-adopcion.js?v=10').then((m) => m.abrirAdopcion(elegir, opciones));
 }
 
 // ---------- guardarla y sacarla ----------

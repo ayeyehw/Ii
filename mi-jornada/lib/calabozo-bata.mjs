@@ -6,9 +6,9 @@ import {ayudas, barajar, aire, TAU} from './calabozo-ayudas.mjs';
 import {VUELTAS} from './calabozo-vueltas.mjs';
 export const BATA = {
   correa: 58, // largo de la correa cuando el perro lo arrastra
-  busca: {aviso: 700, vuelo: 640, sale: 300, corre: 255, roe: 2200, manda: 112, atropella: 2900, veces: 6}, // manda: qué tan lejos sale el hueso cuando le pegas
+  busca: {aviso: 700, vuelo: 640, sale: 640, corre: 255, roe: 2200, manda: 112, atropella: 2900, veces: 6}, // manda: qué tan lejos sale el hueso cuando le pegas
   barre: {junta: 1000, aviso: 430, a: 152, b: 62, giro: 3.3, vueltas: 2.3, partes: [1.15, 1.65], corta: 0.16, frena: 460, enreda: 2300},
-  pantufla: {aviso: 620, ida: 1500, ancho: 54, largo: 235, r: 8, tiros: [[0, 1], [520, -1], [1600, 1], [1600, -1]], tiros2: [[0, 1], [0, -1], [760, 1], [1520, 1], [1520, -1]]},
+  pantufla: {aviso: 620, ida: 1500, ancho: 54, corto: 30, largo: 235, r: 8, tiros: [[0, 1], [520, -1], [1600, 1], [1600, -1]], tiros2: [[0, 1], [0, -1], [760, 1], [1520, 1], [1520, -1]]},
   aulla: {aviso: 760, cada: 440, anillos: 3},
   carrera: {aviso: 560, v: 345, pases: 3, ancho: 38, hueso: 185, frena: 150},
   brinco: {cada: 1260, alza: 340, cae: 880, veces: 2},
@@ -29,7 +29,7 @@ export function vueltaDe(ms, f2) {
     if (t < Q.frena) return {g, k: 1, viva: false, frena: true, sen: s}; t -= Q.frena; s = -s; // en la segunda fase frena y se devuelve
   }
 }
-// Dónde va una pantufla: sale hacia ti, da la vuelta por un lado y regresa a él. null: todavía no, o ya volvió
+// Dónde va una pantufla: sale por un lado, cruza donde estabas parado y regresa a él por el otro. null: todavía no, o ya volvió
 export function panEn(p, clock) {
   const k = (clock - p.t0) / BATA.pantufla.ida; if (k < 0 || k > 1) return null;
   const u = Math.sin(Math.PI * k) * p.l, w = Math.sin(TAU * k) * BATA.pantufla.ancho * p.s, c = Math.cos(p.a), s = Math.sin(p.a); return [p.ox + c * u - s * w, p.oy + (s * u + c * w) * 0.9];
@@ -50,7 +50,7 @@ export function pensarBata(J, dt) {
   const suelta = () => { j.tira = 0; j.tensa = 0; j.hue = null; j.pan = []; }, baja = () => { if (!j.mont) return; j.mont = 0; j.r = V.r; c.x = j.x; c.y = j.y; };
   if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); irCan(j.x - 46, j.y + 14, 60, 'anda'); if (j.y >= 96) { j.entrando = false; pasa('piensa'); } return; }
   if (J.intro) { j.t = clock; irCan(j.x - 46, j.y + 14, 60, 'anda'); return; }
-  if (j.st === 'cambia') { if (!j.hecho) { j.hecho = 1; suelta(); can('anda'); } if (e > (J.grupo ? 2900 : 1000)) pasa('silba'); return; } // en grupo el mundo no se congela mientras habla
+  if (j.st === 'cambia') { suelta(); if (c.st !== 'anda') can('anda'); if (e > (J.grupo ? 2900 : 1000)) pasa('silba'); return; } // en grupo el mundo no se congela mientras habla
   if (fu && !j.furia) { j.furia = 1; J.temblor(6); J.son('jrugido', 0.8, 1.5); }
 
   if (j.st === 'piensa') {
@@ -78,7 +78,7 @@ export function pensarBata(J, dt) {
     if (e < Q.aviso + Q.sale) { c.izq = H.x < c.x ? 1 : 0; return; }
     if (j.hecho === 2) { j.hecho = 3; J.son('jrugido', 0.55, 1.9); J.vfx('polvoC', c.x, c.y, 0.7); }
     const llega = irCan(H.x, H.y, Q.corre * (1 + 0.07 * H.manda) * (fu ? 1.15 : 1), 'corre'), dx = c.x - j.x, dy = c.y - j.y, l = Math.hypot(dx, dy);
-    if (H.manda && !j.tira && l < 24) { cansado('tumbado', Q.atropella); J.son('jchoque'); J.son('jqueja', 0.8); J.temblor(7); J.vfx('aterriza', j.x, j.y, 0.8); J.flota('¡Fémur!', j.x, j.y - 66, '#ffd98a'); return; } // se lo llevó por delante
+    if (H.manda && !j.tira && l < 24) { cansado('tumbado', Q.atropella); J.son('jchoque'); J.son('jqueja', 0.8); J.temblor(7); J.vfx('aterriza', j.x, j.y, 0.8); J.flota('¡Fémur!', j.x, j.y - 66, '#ffd98a', true); return; } // se lo llevó por delante
     if (l > B.correa) { j.x += dx / l * (l - B.correa); j.y += dy / l * (l - B.correa); j.z = 7 + 3 * Math.sin(clock / 55); j.tira = 1; j.izq = c.izq; if (clock > (j.sigP || 0)) { j.sigP = clock + 130; J.vfx('polvoC', j.x, j.y, 0.35); } }
     else if (j.tira && l < B.correa - 14) { j.tira = 0; j.z = 0; }
     if (llega && clock >= H.t0 + H.dur) { H.come = clock; can('roe'); const t = j.tira; j.tira = 0; cansado('tumbado', Q.roe); if (t) { J.son('jchoque', 0.6); J.vfx('aterriza', j.x, j.y, 0.6); J.temblor(4); } }
@@ -89,25 +89,25 @@ export function pensarBata(J, dt) {
     if (!j.hecho) { j.hecho = 1; if (j.mont) { baja(); j.x += c.izq ? 16 : -16; } j.giro = J.azar() < 0.5 ? 1 : -1; j.g0 = anguloDe(c.x, c.y); J.son('g-alarma', 0.35, 1.2); }
     if (e < Q.junta) {
       const dx = CX - j.x, dy = CY - j.y, l = Math.hypot(dx, dy); if (l > 1) { const k = Math.min(1, 190 * dt / l); j.x += dx * k; j.y += dy * k; }
-      const [x, y] = orilla(j.g0); irCan(x, y, 230, 'trota'); j.tensa = e > Q.junta - Q.aviso ? 1 : 0; return;
+      const [x, y] = orilla(j.g0); j.izq = c.x < j.x ? 1 : 0; if (irCan(x, y, 230, 'trota')) c.izq = x > CX ? 1 : 0; // ya en su sitio, mira al Rey j.tensa = e > Q.junta - Q.aviso ? 1 : 0; return;
     }
-    const r = vueltaDe(e - Q.junta, p2), g = j.g0 + j.giro * r.g, [x, y] = orilla(g, r.k); j.x = CX; j.y = CY;
+    const r = vueltaDe(e - Q.junta, p2), g = j.g0 + j.giro * r.g, [x, y] = orilla(g, r.k); j.x = CX; j.y = CY; j.izq = c.x < j.x ? 1 : 0; // siempre de cara al perro, con los talones clavados
     if (r.frena) { if (c.st !== 'frena') { J.son('jchoque', 0.4, 1.5); J.vfx('polvoC', c.x, c.y, 0.8); } can('frena'); j.tensa = 1; }
     else { const mx = x - c.x, my = y - c.y; if (Math.hypot(mx, my) > 0.2) { c.g = Math.round(Math.atan2(my, mx) * 100) / 100; c.izq = mx < 0 ? 1 : 0; } c.x = x; c.y = y; can('cola'); j.tensa = r.viva ? 2 : 1; if (clock > (j.sigP || 0)) { j.sigP = clock + 170; J.son('jpisa', 0.16, 2.1); J.vfx('polvoC', c.x, c.y, 0.3); } }
     if (r.fin) { suelta(); c.x += c.x < j.x ? -22 : 22; cansado('enredo', Q.enreda); can('mareo'); J.son('jqueja', 0.8); J.son('jchoque', 0.5); J.temblor(5); }
     return;
   }
   if (j.st === 'pantufla') {
-    const Q = B.pantufla, T = fu ? Q.tiros2 : Q.tiros; j.pan ||= [];
-    while (j.hecho < T.length && e >= Q.aviso + T[j.hecho][0]) { const s = T[j.hecho][1]; j.hecho++; j.pan.push({n: j.panN = (j.panN || 0) + 1, t0: clock, ox: j.x, oy: j.y, a, s, l: Math.min(Q.largo, d + 62)}); j.lanzo = clock; J.son('jgolpe', 0.55, 1.4); }
+    const Q = B.pantufla, T = fu ? Q.tiros2 : Q.tiros; j.pan ||= []; // la punta de la vuelta cae donde estás parado: ahí se cruzan
+    while (j.hecho < T.length && e >= Q.aviso + T[j.hecho][0]) { const s = T[j.hecho][1]; j.hecho++; j.pan.push({n: j.panN = (j.panN || 0) + 1, t0: clock, ox: j.x, oy: j.y, a, s, l: Math.max(Q.corto, Math.min(Q.largo, d + 10))}); j.lanzo = clock; J.son('jgolpe', 0.55, 1.4); }
     j.pan = j.pan.filter((p) => clock - p.t0 < Q.ida); const u = j.pan.at(-1), q = u && panEn(u, clock); if (q) irCan(J.limX(q[0]), J.limY(q[1]), 105, 'trota'); else c.va = 0; // Fémur la persigue, de puro contento
     if (j.hecho >= T.length && !j.pan.length) { can('anda'); J.son('corte1', 0.5); pasa('piensa'); } return;
   }
   if (j.st === 'aulla') { // el eco bota piedras del techo
-    const Q = B.aulla; can('aulla'); c.va = 0;
+    const Q = B.aulla; can('aulla'); c.va = 0; j.izq = c.x < j.x ? 1 : 0; // le tira de la correa para que se calle
     if (!j.hecho) { j.hecho = 1; c.izq = yo.x < c.x ? 1 : 0; J.son('zgru', 0.8, 1.7); }
     while (j.hecho <= Q.anillos && e >= Q.aviso + (j.hecho - 1) * Q.cada) {
-      j.hecho++; J.onda(c.x, c.y, 0); J.temblor(3); J.son('jrugido', 0.7, 1.75); if (j.hecho === 2) J.flota('¡Shhh! ¡Los vecinos!', j.x, j.y - 66, '#e6d9ff');
+      j.hecho++; J.onda(c.x, c.y, 0); J.temblor(3); J.son('jrugido', 0.7, 1.75); if (j.hecho === 2) J.flota('¡Shhh! ¡Los vecinos!', j.x, j.y - 66, '#e6d9ff', true);
       for (let i = 0; i < 3; i++) { const g = J.azar() * TAU, l = i ? 30 + J.azar() * 46 : 0; J.marca({tipo: 'roca', x: J.limX(yo.x + Math.cos(g) * l), y: J.limY(yo.y + Math.sin(g) * l), r: 12, dur: 900, dano: 1}); }
     }
     if (e > Q.aviso + Q.anillos * Q.cada + 620) { can('anda'); pasa('piensa'); } return;

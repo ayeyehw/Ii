@@ -42,6 +42,7 @@ export const QUIEN = {
   C: {n: 'Un espíritu de llama fría', t: 'Te quemó de frío. No preguntes cómo funciona.'},
   K: {n: 'Un turista', t: 'Quería una foto tuya. Ya la tiene.'},
   'j:cripta': {n: 'El Rey Huesardo', t: 'Lleva quinientos años muerto. Tú, unos segundos. Se nota.'},
+  'j:cripta2': {n: 'El Rey en bata', t: 'Lo pillaste en pantuflas. Con pantuflas te ganó.'},
   'j:catedral': {n: 'Kiki, la ídola', t: 'El público aplaudió. No era por ti.'},
   'j:fortaleza': {n: 'Cabo Torreón', t: 'Pidió permiso por escrito para aplastarte. Se lo dieron.'},
   'j:infierno': {n: 'Chef Tizón', t: 'Te sirvió tibio. Una mesa devolvió el plato.'},
@@ -64,7 +65,7 @@ export const QUIEN = {
 };
 const NADIE = {n: 'Algo de aquí abajo', t: 'No alcanzaste a verle la cara.'};
 export const quienFue = (key, nom = null) => ({v: 'Te mató', ...(QUIEN[key] || (nom ? {...NADIE, n: nom} : NADIE))});
-export const claveJefe = (j, maz) => 'j:' + (j?.semi || (j?.coloso ? 'guarida' : maz));
+export const claveJefe = (j, maz) => 'j:' + (j?.semi || (j?.coloso ? 'guarida' : maz + (j?.var ? 2 : ''))); // con 2, el de la segunda vuelta
 
 // De un golpe, la clave de quien lo dio. de: lo que tocó (monstruo, bala, marca, barril); est: 't:…' si fue una trampa;
 // turno: de quién era el turno cuando salió el golpe. Lo que dispara alguien lleva su firma en `quien`.

@@ -4,6 +4,7 @@ const CELDA = [128, 116, 64, 92];
 export const VUELTAS = {
   cripta: {hoja: 'rey2', nombre: 'El Rey en bata y Fémur', r: 14, esc: 1.5, celda: CELDA, filas: ['quieta', 'lanza', 'correa', 'enredo', 'tumbado', 'descalzo', 'vuela', 'salta', 'monta', 'muere'],
     ataques: ['busca', 'barre', 'pantufla', 'aulla'], ataques2: ['carrera', 'brinco', 'ronda', 'barre'],
+    cosas: ['femur', 'huesote', 'pantufla'], apodo: 'Insomne, y con perro',
     intro: '¡Justo ahora! Fémur todavía no hace pipí.', f2: '¡Se acabó el paseo! ¡Arre, Fémur!', col: {fondo: '#1c1430', borde: '#c79cf5'}, col2: {fondo: '#2a1036', borde: '#ffcf6a'}},
 };
 export const ETAPAS_VUELTA = Object.keys(VUELTAS);

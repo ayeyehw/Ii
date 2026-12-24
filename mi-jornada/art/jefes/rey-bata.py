@@ -19,7 +19,13 @@ if sys.argv[1] == 'bajar':
     hoja('rey2', [(f'rey{k}', a) for k in (1, 2) for a in FILAS]); hoja('femur', [('rey1', 'fem_' + a) for a in FEMUR])
     for n in ('huesote', 'pantufla'):
         c = [bajar(f'{D}/rey1/x-{n}{f}') for f in range(6)]; b = [i.getbbox() for i in c]; r = max(max(64 - x[0], x[2] - 64, abs(92 - 29 - x[1]), abs(x[3] - 92 + 29)) for x in b); w = min(46, r * 2 + 2)
-        t = Image.new('RGBA', (w * 6, w)); [t.paste(i.crop((64 - w // 2, 63 - w // 2, 64 - w // 2 + w, 63 - w // 2 + w)), (w * f, 0)) for f, i in enumerate(c)]; t.save(f'{O}/{n}.png', optimize=True); print(n, w)
+        t = Image.new('RGBA', (w * 6, w)); [t.paste(i.crop((64 - w // 2, 63 - w // 2, 64 - w // 2 + w, 63 - w // 2 + w)), (w * f, 0)) for f, i in enumerate(c)]; 
+        if n == 'pantufla':  # borde claro: en el piso oscuro de la cripta tiene que verse venir
+            a = t.getchannel('A'); q = Image.new('RGBA', t.size); k = Image.new('RGBA', t.size, (255, 222, 178, 255)); [q.paste(k, d, a) for d in ((1, 0), (-1, 0), (0, 1), (0, -1))]; q.alpha_composite(t); t = q
+        t.save(f'{O}/{n}.png', optimize=True); print(n, w)
+    P = O + '/../../plaza/monturas.png'; v = Image.open(P).convert('RGBA'); o = Image.new('RGBA', (320, 80)); o.paste(v.crop((0, 0, 320, 40)), (0, 0))  # Fémur va en la segunda fila
+    c = [bajar(f'{D}/rey1/x-mont{f}') for f in range(8)]; b = [i.getbbox() for i in c]; cx = (min(x[0] for x in b) + max(x[2] for x in b)) // 2; y1 = b[0][3]; print('montura', b)
+    [o.paste(i.crop((cx - 20, y1 - 40, cx + 20, y1)), (f * 40, 40)) for f, i in enumerate(c)]; o.save(P, optimize=True)
     W, H = 75, 80; o = Image.new('RGBA', (900, 160)); [o.paste(bajar(f'{D}/reyr/cara{f}').resize((150, 160), 0), (f * 150, 0)) for f in range(6)]; o.save(f'{O}/rey2-caras.png', optimize=True); sys.exit()
 t = open(ME + '/jefes.py').read(); exec(t[:t.index('def todo():')].replace('os.path.abspath(__file__)', repr(ME + '/jefes.py')))
 mez = lambda a, b, k: tuple(a[i] + (b[i] - a[i]) * k for i in range(3))
@@ -54,13 +60,13 @@ def rey_bata(M, m1=(.36, .42, .5), m2=(.34, -.42, .46), cab=(0, 0), boca=0, ojos
     for s in (-1, 1): palo(H_, (.42, s * .1, -.045), (.38, s * .27, -.03), .022, 'morado', 49)  # ojeras
     if conG: K = H_ @ T(-.04, -.05, .3) @ G(.16 + tilt, -.1, 0) @ S(1.12); corona(K, f2, f); gorro(K @ T(0, 0, .06), f, f2); fuego(K @ T(.02, -.08, .2), .3, f) if f2 else None
 # ---------- Fémur ----------
-def femur(M, pas=(0, 0, 0, 0), alz=(0, 0, 0, 0), z=0, inc=0, cab=(0, 0), boca=.25, cola=0, ojos=1, orej=0, eche=0, lomo=0, collar=1, g=60):
+def femur(M, pas=(0, 0, 0, 0), alz=(0, 0, 0, 0), z=0, inc=0, cab=(0, 0), boca=.25, cola=0, ojos=1, orej=0, eche=0, lomo=0, collar=1, g=60, cos=(-.08, .04, .16, .28), fino=1):
     M = M @ S(1.5); C = M @ T(0, 0, z) @ G(0, inc, 0); hz = .62 - .34 * eche
     for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):  # patas de dos tramos: muslo, codo y pata
         a = C @ Vector((sx * .31, sy * .17, hz - .02)); a = M.inverted() @ a; p = Vector((sx * .34 + pas[i] + (.24 * eche * sx), sy * (.19 + .1 * eche), .06 + alz[i])); k = (a + p) / 2 + Vector((-sx * .11 * (1 - eche) + pas[i] * -.2, sy * .05, .05 + .1 * eche)); q = g + 1 + i * 2
         hueso_a(M, a, k, .058, q); hueso_a(M, k, p + Vector((0, 0, .03)), .046, q); esf(M, (p.x + .06, p.y, p.z - .02), (.115, .085, .055), 'hueso', q + 1); [esf(M, (p.x + .145, p.y + d * .045, p.z - .025), .035, 'negro', q + 1) for d in (-1, 0, 1)]
     for i in range(7): x = -.36 + i * .12; esf(C, (x, 0, hz + .12 + lomo * sen(i / 6 * math.pi)), (.075, .075, .07), 'hueso', g + 10 + i % 2); palo(C, (x, 0, hz + .15 + lomo * sen(i / 6 * math.pi)), (x - .03, 0, hz + .27 + lomo * sen(i / 6 * math.pi)), .035, 'hueso', g + 10 + i % 2, CONO)
-    esf(C, (.08, 0, hz - .06), (.25, .15, .14), 'negro', g + 12); [pon(ARO, C @ T(x - .27, 0, hz - .03) @ G(0, math.pi / 2, 0) @ S(.56, .5, 1), 'hueso', g + 13 + i % 2) for i, x in enumerate((-.08, .04, .16, .28))]
+    esf(C, (.08, 0, hz - .06), (.25, .15 if fino == 1 else .17, .14 if fino == 1 else .15), 'negro', g + 12); [pon(ARO, C @ T(x - .27, 0, hz - .03) @ G(0, math.pi / 2, 0) @ S(.56, .5, fino), 'hueso', g + 13 + i % 2) for i, x in enumerate(cos)]
     esf(C, (-.34, 0, hz + .02), (.13, .19, .13), 'hueso', g + 15); esf(C, (.34, 0, hz + .02), (.11, .2, .14), 'hueso', g + 15)
     Q = C @ T(-.44, 0, hz + .1) @ G(cola * .8, -.75, 0); [hueso_a(Q @ T(0, 0, .15 * i) @ G(0, -.18 * i, 0), (0, 0, .01), (0, 0, .13), .036 - .004 * i, g + 16) for i in range(4)]
     n0 = Vector((.38, 0, hz + .12)); H_ = C @ T(.62, 0, hz + .42 - .16 * eche) @ G(0, cab[1], cab[0]); n1 = C.inverted() @ (H_ @ Vector((-.16, 0, -.12))); palo(C, n0, n1, .085, 'hueso', g + 18); [esf(C, tuple(n0 + (n1 - n0) * k), .1, 'hueso', g + 18) for k in (.25, .7)]
@@ -85,8 +91,10 @@ def c_bata():
     for f in range(6): a = ol(f, 6); rey_bata(B @ T(0, 0, .02 * abs(a)) @ G(.05 * a, 0, 0), (.4, .4, .6 + .03 * a), (.36, -.4, .5 - .05 * a), (-.06 * a, .06), .12 if f in (2, 3) else 0, .1 if f == 4 else .62, .1 * a, (.13 * a, -.13 * a), (max(0, .09 * a), max(0, -.09 * a)), f=f); yield 'quieta', f
     for f in range(6):  # tira: el hueso, la pantufla
         q = [(.1, -.42, .8), (-.22, -.5, 1.12), (-.3, -.46, 1.22), (.62, -.12, .98), (.58, .06, .66), (.4, -.3, .5)][f]; w = [-.06, -.16, -.2, .16, .12, .02][f]; rey_bata(B @ G(0, w, [.1, .4, .45, -.3, -.24, 0][f]), (.38, .42, .56), q, (0, -w * .6), [.1, .3, .4, 1, .7, .2][f], [.62, .8, .9, 1.1, 1, .7][f], [0, .1, .1, -.1, 0, 0][f], [(0, 0), (.1, -.1), (.12, -.12), (-.1, .18), (-.06, .12), (0, 0)][f], f=f, conT=0); yield 'lanza', f
-    for f in range(6):  # hace girar la correa sobre la cabeza
-        an = f / 6 * TAU; h = (.12 * math.cos(an), -.1 + .12 * math.sin(an)); rey_bata(B @ G(.1 * math.sin(an), .1 * math.cos(an), 0), (h[0] + .04, h[1] + .14, 1.86), (h[0], h[1] - .06, 1.94), (.06 * math.sin(an), .1), .7, 1.1, .16 * math.sin(an), (.12 * ol(f, 3), -.12 * ol(f, 3)), (max(0, .1 * ol(f, 3)), max(0, -.1 * ol(f, 3))), conT=0, f=f); yield 'correa', f
+    for f in range(6):  # sujeta la correa con las dos manos, echado para atrás: el perro tira más que él
+        o = ol(f, 6); t = ol(f, 3); m1, m2 = (.8 + .03 * t, .12, .8 + .03 * o), (.78 + .03 * t, -.13, .7 + .03 * o)
+        M = B @ G(0, 0, .74) @ G(0, -.5 - .06 * o, 0) @ T(-.04, 0, 0); rey_bata(M, m1, m2, (0, .16 + .06 * o), 1, 1.15, -.12 + .1 * o, (.34 + .1 * max(0, t), .34 + .1 * max(0, -t)), (.05 * max(0, t), .05 * max(0, -t)), conT=0, f=f)
+        palo(M, (m1[0] + .03, m1[1] + .1, m1[2]), (m2[0] + .03, m2[1] - .1, m2[2]), .06, 'vRojo', 96); [pon(CINTO, M @ T(*m) @ S(.26, .26, .5), 'vRojo', 97) for m in (m1, m2)]; yield 'correa', f
     for f in range(6):  # enredado en la correa
         a = ol(f, 6); M = B @ G(.12 * a, .07 * ol(f, 6, 1.2), .2 * a); rey_bata(M, (.2, .34, .56), (.2, -.34, .5), (.16 * a, .1), .7, 'x', .35 + .1 * a, (.05 * a, -.05 * a), conT=0, f=f)
         for i, z in enumerate((.34, .48, .62, .76)): pon(CINTO, M @ G(.1 * (-1) ** i, .06 * (-1) ** i, 0) @ T(0, 0, z - .05) @ S([1.24, 1.14, 1.02, .92][i], [1.36, 1.26, 1.14, 1.04][i], .62), 'vRojo' if 0 else 'madera', 90 + i)
@@ -118,6 +126,9 @@ def c_femur():
     for f in range(6): an = f / 6 * TAU; p, a, z, i = GAL[f]; femur(G(0, 0, -.5 - an), [x * .7 for x in p], a, z, 0, (.75, .15), .8, 1.2, 1.3, .5, 0, .03); yield 'fem_cola', f
     for f in range(6): a = ol(f, 6); femur(B @ G(.1 * a, 0, .08 * a), (.12, -.12, -.1, .12), (0, 0, 0, 0), -.02, .05 * a, (.3 * a, .2 + .1 * ol(f, 6, 1)), .5, .15, 'x', -.12 * a, .3); [esf(B, (.95 + math.cos(f / 6 * TAU / 3 + i * TAU / 3) * .42, math.sin(f / 6 * TAU / 3 + i * TAU / 3) * .42, 1.95), .06, 'brillo', 99) for i in range(3)]; yield 'fem_mareo', f
     for f in range(6): q = [.5, 1, 1, .8, .4, .1][f]; femur(B @ T(-.1 * q, 0, 0), (.28 * q, .34 * q, .3 * q, .24 * q), (0, 0, 0, 0), .02, .2 * q, (.06 * ol(f, 3), .1 + .1 * q), .2, .2, 1.3, .5 * q, .2 * q); yield 'fem_frena', f
+    M = B @ S(.41)  # la montura de la Plaza: 2 cuadros quieto y 6 al galope, a la medida de quien lo monta
+    for f in range(2): femur(M, z=-.02 * f, cab=(.04, .06 * f), boca=.45, cola=[-.5, .5][f], ojos=1.5, orej=.05 * f, cos=(-.1, .08, .26), fino=.9); yield 'x-mont', f
+    for f in range(6): p, a, z, i = GAL[f]; femur(M, [k * .85 for k in p], a, z, i * .7, (0, .05 - i * .7), .55 + .4 * (f % 2), .5 * ol(f, 3), 1.5, .6, 0, .02, cos=(-.1, .08, .26), fino=.9); yield 'x-mont', f + 2
     for f in range(6): huesote(T(0, 0, 1) @ G(f / 6 * math.pi, 0, 0)); yield 'x-huesote', f
     for f in range(6): pantufla(T(0, 0, 1) @ G(0, f / 6 * TAU, 0) @ G(0, 0, 0) @ S(1.35) @ T(-.05, 0, -.1)); yield 'x-pantufla', f
 def r_bata():

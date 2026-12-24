@@ -62,6 +62,13 @@ test('la correa barre la sala: cierra justo, se enreda y deja al Rey abierto; en
   const P = pelea(); P.va('barre'); let tensa = 0; assert.ok(P.hasta(() => { if (P.j.tensa === 2) tensa++; return P.j.st !== 'barre'; }, 900)); assert.equal(P.j.st, 'enredo'); assert.ok(P.j.abierto && P.j.can.st === 'mareo' && tensa > 200);
   for (let g = 0; g < 6.28; g += 0.05) { const [x, y] = orilla(g); assert.ok(x >= X0 && x <= X1 && y >= Y0 && y <= Y1); }
 });
+test('quedarse quieto no salva de las pantuflas: todas cruzan donde estabas', () => {
+  for (const [x, y] of [[290, 150], [192, 190], [90, 120], [330, 200], [215, 135]]) for (const furia of [0, 1]) {
+    const {J, j, yo, paso} = pelea(furia ? {f2: 1, hp: 15} : {}); yo.x = x; yo.y = y; Object.assign(j, {st: 'pantufla', t: 0, hecho: 0, entrando: false, x: 192, y: 110, can: {x: 150, y: 128, st: 'anda', va: 0}, mont: 0, pan: []}); const cerca = new Map();
+    for (let i = 0; i < 60 * 6 && j.st === 'pantufla'; i++) { paso(); for (const p of j.pan || []) { const q = panEn(p, J.clock); if (q) cerca.set(p.n, Math.min(cerca.get(p.n) ?? 999, Math.hypot(q[0] - x, q[1] - y))); } }
+    assert.equal(cerca.size, (furia ? BATA.pantufla.tiros2 : BATA.pantufla.tiros).length, `lanza todas (${x},${y})`); for (const d of cerca.values()) assert.ok(d < BATA.pantufla.r + 5, `pasa a ${d.toFixed(1)} de (${x},${y})`);
+  }
+});
 test('las pantuflas van, dan la vuelta y vuelven a él', () => {
   const p = {t0: 0, ox: 100, oy: 100, a: 0.4, s: 1, l: 180}; assert.equal(panEn(p, -1), null); assert.equal(panEn(p, BATA.pantufla.ida + 1), null);
   const [x0, y0] = panEn(p, 0), [x1, y1] = panEn(p, BATA.pantufla.ida), [mx, my] = panEn(p, BATA.pantufla.ida / 2); assert.ok(Math.hypot(x0 - 100, y0 - 100) < 1 && Math.hypot(x1 - 100, y1 - 100) < 1); assert.ok(Math.hypot(mx - 100, my - 100) > 150);

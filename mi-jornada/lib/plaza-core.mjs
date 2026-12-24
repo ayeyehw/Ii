@@ -36,7 +36,8 @@ import {recordsDeSemana, anotarHondo, anotarTiempo, anotarGuarida, pubRecords, i
 import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, pubPueblo, importPueblo} from './plaza-pueblo.mjs';
 import {limpiarMasc, limpiarMascs, MASCOTA} from './plaza-mascotas.mjs';
 import {esMontura, limpiarMonts, BAJA_DE} from './plaza-monturas.mjs';
-import {limpiarTrofeos, sueltaJefe} from './plaza-trofeos.mjs';
+import {TROFEOS, limpiarTrofeos, sueltaJefe} from './plaza-trofeos.mjs';
+import {limpiarVencidos, limpiarVueltas, elegirVueltas, anotarVencido} from './calabozo-vueltas.mjs';
 import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, hojaCerca, cercaDeRemache} from './plaza-remache.mjs';
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
@@ -130,6 +131,7 @@ export function cleanProfile(x, seedLook) {
     mascs: limpiarMascs(p.mascs, limpiarMasc(p.masc)), // las otras mascotas que ganaste
     monts: limpiarMonts(p.monts), // las monturas que te ganaste
     trof: limpiarTrofeos(p.trof), // lo que ya te soltaron los jefes
+    jef: vencidosDe(p), // cuántas veces cayó cada jefe del calabozo: el de siempre y el de la segunda vuelta
     mascCasa: !!p.mascCasa, // la mascota se quedó en casa (guardada): no te sigue hasta que la saques
     pesca: limpiarPesca(p.pesca), // el Estanque de los espíritus: álbum, récords, cañas y lo pagado hoy
     picos: herrDe(p).pico, hachas: herrDe(p).hacha, // el nivel del pico y del hacha que forjó Bruni
@@ -1585,10 +1587,12 @@ function limpiarRun(r) {
     traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, ULTIMA * PISOS_ETAPA + 1)} : {}),
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)},
     ...(limpiarViandas(r.vian).length ? {vian: limpiarViandas(r.vian)} : {}),
-    ...(limpiarPlato(r.pl) ? {pl: limpiarPlato(r.pl)} : {}), ...(r.jun ? {jun: limpiarJunta(r.jun)} : {}), // el plato del fogón que va en la guata y lo que ya juntó en cada piso
+    ...(limpiarPlato(r.pl) ? {pl: limpiarPlato(r.pl)} : {}), ...(r.jun ? {jun: limpiarJunta(r.jun)} : {}), ...(r.vj ? {vj: limpiarVueltas(r.vj)} : {}), // qué etapas van en segunda vuelta; el plato del fogón que va en la guata y lo que ya juntó en cada piso
     caidas: Math.max(0, Math.min(CAIDAS_MAX, Math.floor(n(r.caidas))))}; // la Guarida larga: caídas de esta vuelta
 }
 // La partida de la Guarida larga solo vale dentro de su etapa.
+// Quien ya tiene algo que soltó un jefe lo venció antes de que se llevara la cuenta.
+function vencidosDe(p) { const v = limpiarVencidos(p.jef), t = limpiarTrofeos(p.trof); for (const [maz, l] of Object.entries(TROFEOS)) if (!v[maz] && l.some((x) => t.includes(x.id))) v[maz] = [1, 0]; return v; }
 const limpiarGu = (r) => { const x = limpiarRun(r); return x && x.etapa === ETAPAS.indexOf('guarida') ? x : null; };
 // Cada mensaje de la partida va a su lugar del perfil: la del grupo, la de la Guarida larga o la del descenso.
 const lugarRun = (msg) => (msg.g ? 'calRunG' : msg.gu ? 'calGu' : 'calRun');
@@ -1599,7 +1603,8 @@ const nuevaRun = (now, traida = null, maz = null) => { const e = Math.max(0, ETA
 const recordRun = (room, p, run, tipo, v, now) => (run.desde > 1 ? [] : recordCal(room, p, tipo, v, now));
 const runBase = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
 const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}});
+const conVueltas = (f, run) => Object.assign(run, {vj: elegirVueltas(f.jef, run.seedBase)});
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}, vj: run.vj || {}});
 // Lo de los puestos se gasta al empezar una bajada nueva.
 const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } if (f.fog?.pl) { run.pl = f.fog.pl; f.fog.pl = null; } return run; }; // y el plato del fogón
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
@@ -1608,7 +1613,7 @@ const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= h
 function cobrarJefeEtapa(room, p, f, run, msg, now) {
   const {etapa, maz} = etapaDe(run.piso), piso = (etapa + 1) * PISOS_ETAPA;
   if (run.piso < piso - 1 || now - run.pisoT0 < minTramo(run.seedBase, run.piso, piso)) return null; // a lo más un portal perdido antes del jefe
-  run.piso = piso; const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
+  run.piso = piso; anotarVencido(f.jef ||= {}, maz, run.vj?.[maz] === 2); const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
   run.jugadoMs += Math.max(0, now - run.tramoT0); run.cobrado = {etapa, piso, pago};
   const ok = armasPosibles(run.seedBase, piso, true);
   run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
@@ -1617,8 +1622,8 @@ function cobrarJefeEtapa(room, p, f, run, msg, now) {
 }
 const montMsg = (p) => ({to: 'map', map: p.map, msg: {t: 'mont', id: p.id, mont: p.mont || null}});
 // Lo que suelta el jefe: el arma y el mueble van a la mochila, la mascota se suma a las tuyas.
-function soltarTrofeo(room, p, f, maz, now) {
-  const s = sueltaJefe(maz, f.trof ||= [], (id) => canAdd(room, p.owner, id)); if (!s) return null;
+function soltarTrofeo(room, p, f, maz, now, vuelta = 0) {
+  const s = sueltaJefe(maz, f.trof ||= [], (id) => canAdd(room, p.owner, id), Math.random, vuelta); if (!s) return null;
   if (s.tipo === 'mascota') { f.mascs ||= []; if (f.masc?.id !== s.id && !f.mascs.some((m) => m.id === s.id)) f.mascs.push(limpiarMasc({id: s.id})); }
   else if (s.tipo === 'montura') { f.monts ||= []; if (!f.monts.includes(s.id)) f.monts.push(s.id); }
   else { const it = rollItem(s.id, {now, por: p.name, serials: room.serials}); if (!it || !addItem(room, p.owner, it)) return null; }
@@ -1857,7 +1862,7 @@ export function handle(room, connId, msg, now) {
         run.jugadoMs += Math.max(0, run.ultimoT - run.tramoT0);
         // la Guarida sigue en su última fogata (el piso donde iba); el descenso vuelve al inicio de su etapa
         Object.assign(run, {...(gu ? {} : {piso: run.etapa * PISOS_ETAPA + 1}), tramoT0: now, pisoT0: now, ultimoT: now, cobrado: null});
-      } else run = f[slot] = conViandas(f, gu ? {...nuevaRun(now, armaTraida(room, p.owner), 'guarida'), caidas: 0} : nuevaRun(now, armaTraida(room, p.owner), ETAPAS.includes(msg.maz) ? msg.maz : null));
+      } else run = f[slot] = conViandas(f, gu ? {...nuevaRun(now, armaTraida(room, p.owner), 'guarida'), caidas: 0} : conVueltas(f, nuevaRun(now, armaTraida(room, p.owner), ETAPAS.includes(msg.maz) ? msg.maz : null)));
       return done([...antes, {to: 'self', msg: {...runMsg(run), ...marca, tumbas: tumbasPara(room.tumbas, p.owner, now)}}, meMsg(room, p)]); // el 'me' hace que se guarde el perfil
     }
     case 'grupo': {
@@ -1873,11 +1878,11 @@ export function handle(room, connId, msg, now) {
       if (msg.a === 'bajar') { // todos bajan con la misma semilla; cada uno con su partida (en otro espacio: la guardada no se toca)
         const r = bajarGrupo(room, p.owner, Math.floor(Math.random() * 2 ** 31));
         if (r.err) return done([]);
-        const runs = [];
+        const runs = [], vj = elegirVueltas(f.jef, r.g.seed); // manda la cuenta de quien abrió el grupo: todos ven al mismo jefe
         for (const x of r.g.m) {
           const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
           if (!f2) continue;
-          f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed});
+          f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed, vj});
           runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1, tumbas: tumbasPara(room.tumbas, room.players.get(c)?.owner, now)}}, meMsg(room, room.players.get(c), 'conn'));
         }
         return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
@@ -1959,7 +1964,7 @@ export function handle(room, connId, msg, now) {
       const slot = lugarRun(msg), run = f[slot];
       if (!run || msg.id !== run.id) return done([]);
       let rec = [], suelta = null;
-      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); suelta = soltarTrofeo(room, p, f, etapaDe(run.cobrado.piso).maz, now); }
+      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); const m = etapaDe(run.cobrado.piso).maz; suelta = soltarTrofeo(room, p, f, m, now, run.vj?.[m]); }
       else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && !esFinal(etapa)) {

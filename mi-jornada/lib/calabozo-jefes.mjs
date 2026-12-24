@@ -197,7 +197,7 @@ export function cuadroDe(j, clock) { // [animación, cuadro]
   return j.hurt && clock - j.hurt < 100 && !j.entrando ? ['muere', 0] : ['quieta', v(125)];
 }
 export function dibujarJefe(ctx, im, maz, j, clock, izq, sombra, cosas) {
-  const Q = fichaDe(maz, j); j.hoja = Q.hoja; if (!im) return; if (j.mont || j.tira || j.st === 'bota') izq = !!j.izq;
+  const Q = fichaDe(maz, j); j.hoja = Q.hoja; if (!im) return; if (j.mont || j.tira || j.st === 'bota' || (j.var && (j.st === 'barre' || j.st === 'aulla'))) izq = !!j.izq;
   const pinta = (n, f, x, y, flip) => { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(x), Math.round(y + 2)); if (flip) ctx.scale(-1, 1); const [cw, ch, px, py] = Q.celda || [W, H, PX, PY]; ctx.drawImage(im, f * cw, (Q.filas.indexOf(n) + (j.f2 ? Q.filas.length : 0)) * ch, cw, ch, -px, -py, cw, ch); ctx.restore(); };
   const [n, f] = cuadroDe(j, clock), z = Math.round(j.muerto ? 0 : j.z || 0);
   ctx.save();

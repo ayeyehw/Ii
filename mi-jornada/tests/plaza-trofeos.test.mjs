@@ -52,3 +52,17 @@ test('la montura: solo la tuya, se ve en el mapa y te bajas al pegar', () => {
   assert.deepEqual(cleanProfile(JSON.parse(JSON.stringify(f))).monts, ['caballito']); assert.deepEqual(limpiarMonts(['caballito', 'x', 'caballito', '__proto__']), ['caballito']);
   assert.equal(siguienteMont(['caballito'], null), 'caballito'); assert.equal(siguienteMont(['caballito'], 'caballito'), null);
 });
+test('la segunda vuelta queda en el perfil: el Rey vuelve distinto, suelta a Fémur y todo sobrevive a guardar', () => {
+  const r = createRoom(), t0 = Date.UTC(2026, 11, 9, 15, 30); join(r, 'c1', {owner: 'ana', name: 'Ana', look: null, admin: false}, t0); if (r.jefe) { r.jefe.muerto = 1; r.jefe.hp = 0; }
+  const parte = (T) => handle(r, 'c1', {t: 'calabozo', nuevo: true}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg, f = () => r.profiles.get('ana');
+  const uno = mata(r, 'ana', 'c1', t0); assert.deepEqual(f().jef, {cripta: [1, 0]}); assert.ok(uno.a.suelta && uno.a.suelta.id !== 'femur', 'el de siempre no trae al perro');
+  let m = parte(uno.T); assert.deepEqual(m.vj, {cripta: 2}, 'la próxima vez vuelve distinto'); r.profiles.set('ana', cleanProfile(JSON.parse(JSON.stringify(f())), 1)); assert.deepEqual(f().calRun.vj, {cripta: 2}); assert.deepEqual(f().jef, {cripta: [1, 0]});
+  handle(r, 'c1', {t: 'calabozoFin', id: m.id}, uno.T(2000)); assert.deepEqual(f().jef, {cripta: [1, 0]}, 'caer no cuenta como vencerlo');
+  const dos = mata(r, 'ana', 'c1', uno.T(9000)); assert.equal(dos.a.suelta.id, 'femur', 'cae seguro la primera vez'); assert.ok(f().monts.includes('femur') && f().trof.includes('femur')); assert.deepEqual(f().jef, {cripta: [1, 1]});
+  m = parte(dos.T); assert.ok([1, 2].includes(m.vj.cripta), 'ya vencidos los dos, puede tocar cualquiera');
+  const vieja = cleanProfile({trof: ['huesito']}, 1); assert.deepEqual(vieja.jef, {cripta: [1, 0]}, 'quien ya tenía un premio ya lo había vencido');
+});
+test('en la segunda vuelta los premios que faltan salen más seguido, y lo del jefe distinto no sale del de siempre', () => {
+  const cabe = () => true; assert.equal(sueltaJefe('cripta', ['huesito'], cabe, () => 0.4, 0), null); assert.ok(sueltaJefe('cripta', ['huesito'], cabe, () => 0.4, 1)); assert.equal(sueltaJefe('cripta', ['huesito', 'corona_huesardo', 'trono_huesos'], cabe, () => 0, 1), null);
+  assert.equal(sueltaJefe('cripta', ['huesito'], cabe, () => 0.99, 2).id, 'femur'); for (let i = 0; i < 40; i++) assert.notEqual(sueltaJefe('cripta', [], cabe).id, 'femur');
+});

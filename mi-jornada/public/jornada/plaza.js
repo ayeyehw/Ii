@@ -22,7 +22,7 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=199';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=200';
 import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
@@ -57,7 +57,7 @@ import * as TZ from './plaza-tierras.js?v=54';
 import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
 import {MONTURAS} from './plaza-monturas.mjs';
-import * as MASC from './plaza-mascotas.js?v=11';
+import * as MASC from './plaza-mascotas.js?v=12';
 import {OBELISCOS, SANTUARIOS, BENDICIONES_MUNDO, DUNGEONS, zonaDe, nieblaEn, lunaRoja, esNoche, RUINAS, BRUMA} from './plaza-tierras.mjs';
 
 const $ = (id) => document.getElementById(id);

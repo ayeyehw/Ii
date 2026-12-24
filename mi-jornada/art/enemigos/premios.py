@@ -9,7 +9,7 @@ cs = [baja(f'{D}/cab/quieto{f}') for f in range(2)] + [baja(f'{D}/cab/anda{f}') 
 bs = [c.getbbox() for c in cs]; x0, x1 = min(b[0] for b in bs), max(b[2] for b in bs); y1 = bs[0][3]; print('caballito', x1 - x0, bs)
 h = Image.new('RGBA', (320, 40)); cx = (x0 + x1) // 2
 for i, c in enumerate(cs): h.paste(c.crop((cx - 20, y1 - 40, cx + 20, y1)), (i * 40, 0))
-h.save(JOR + '/plaza/monturas.png', optimize=True)
+v = Image.open(JOR + '/plaza/monturas.png').convert('RGBA'); t = Image.new('RGBA', (320, max(40, v.height))); t.paste(v, (0, 0)); t.paste(h, (0, 0)); t.save(JOR + '/plaza/monturas.png', optimize=True)  # las demás filas (Fémur: ../jefes/rey-bata.py) se quedan
 al = baja(f'{D}/alm/icono0'); al = al.crop(al.getbbox()); print('almena', al.size)
 def meter(png, js, nombre, im, ancho):  # agrega (o cambia en su lugar) un ícono del atlas
     a = Image.open(png).convert('RGBA'); m = json.load(open(js))
