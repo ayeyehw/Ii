@@ -13,6 +13,7 @@ export const NUM = {
   B: {zona: 'fortaleza', sale: [2, 0, 1, 0], tope: 1, vida: 8, vel: 74, r: 6, dano: 0.5, suelta: 'polvora', radio: 56, corre: 1.4, paso: 7, puntos: 30, prende: 640, chispa: 230, arde: 620, susto: 1000, espera: 1900, quema: 0.25}, // polvorilla; puntos: largo del reguero
   W: {zona: 'fortaleza', sale: [0, 2, 0, 1], tope: 1, vida: 12, vel: 30, r: 7, dano: 1, suelta: 'carne', cuenta: [1300, 2200], primera: 700, oye: 48, gira: 340, gracia: 170, mira: 950, tolera: 5, pilla: 240, bala: 330, abre: 0.62, largo: 190, espalda: 1.5}, // centinela; oye: a esta distancia te siente los pasos y se da vuelta antes; tolera: px que puedes moverte sin que te vea
   // ---- Infierno ----
+  p: {zona: 'infierno', sale: [0, 2, 0, 1], tope: 2, vida: 15, vel: 30, r: 8, dano: 0.5, suelta: 'aji', golpe: 0.17, enfria: 0.07, avisa: 700, vapor: 1800, giro: 2.1, largo: 78, abierta: 2400, tapada: 0.4, abierto: 2}, // olla; golpe: presión que suma cada golpe tuyo; tapada: parte del daño que le entra con la tapa puesta
 };
 export const PRIMERA = 550; // ms desde que está despierto hasta su primera jugada: que alcance a mostrar lo suyo antes de caer
 export const TAU = Math.PI * 2, W = 56, H = 44, PX = 28, PY = 35; // cuadros de calabozo/bichos/*.png, pie en (28, 35), mirando a la derecha
