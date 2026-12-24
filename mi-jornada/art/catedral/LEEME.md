@@ -9,3 +9,9 @@ Todo es propio y sale de código. Va a `public/jornada/calabozo/catedral/`.
 - El pilar vivo y el ojo alado están en `../enemigos` (`pilar`, `ojo`) y en la hoja de enemigos.
 
 Las voces de Kiki siguen siendo las del prototipo (`calabozo/temporal/catedral/voz-*.mp3`).
+
+## Ikik, el reflejo de Kiki (segunda vuelta; solo el arte, la pelea falta)
+
+- `ikik.py <1|2|retrato|espejo> lado <carpeta>/<1|2|retrato|espejo>`: usa el esqueleto y las poses de `kiki.py`. En la primera fase es de vitral (falda, coletas y halo en pedazos sueltos, sin piernas ni sombra);
+  en la segunda ya está entera y con alas de espejo. `SOLO=corte,rie` dibuja solo esas animaciones.
+- `pixelar_ikik.py <carpeta> <salida>`: `ikik.png` e `ikik-caras.png` (igual que las de Kiki), `espejo.png` (vidrio, marco y marco roto, 64×88 con los pies en 32,76), `esquirla.png`, `gato2.png` y `aro2.png`.
