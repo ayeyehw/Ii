@@ -42,7 +42,7 @@ import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=2';
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
 import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs'; // el patio de práctica
-import {crearMuerte, culpable, claveJefe, cuentas} from './calabozo-muerte.mjs?v=1'; // la pantalla de muerte: quién fue y qué llevabas
+import {crearMuerte, culpable, claveJefe, cuentas} from './calabozo-muerte.mjs?v=2'; // la pantalla de muerte: quién fue y qué llevabas
 import {crearTienda, BAZAR} from './calabozo-tienda.mjs?v=3'; // el bazar de Panchito
 import {PUESTA_DE, puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=2'; // las bendiciones se te ven encima
 // Catedral: arte propio (art/catedral). Un fondo por tipo de sala, lo suelto, y Kiki en una hoja de 72×64 con los pies en (36, 50)
@@ -4241,6 +4241,7 @@ export function iniciarCalabozo(dep) {
     });
     const cosas = Object.entries(bend).filter(([k, n]) => n && BENDICIONES[k] && A.reliq?.[k]).map(([k, n]) => { const b = BENDICIONES[k], nv = Math.min(b.v.length, n); return {k, nom: b.nom, txt: b.txt(b.v[nv - 1], nv), nivel: nv, ic: A.reliq[k], col: FAMILIAS[b.fam]?.col}; });
     for (const k of vian) { const p = perdido(k), f = p?.pide && ic(p.pide[0][0]); if (f) cosas.push({k, nom: p.nom, txt: `De ${p.nombre}. ${p.da.replace('en tu próxima bajada', 'en toda la bajada')}`, nivel: 0, ic: lienzoDe(f[2], f[3], (g) => g.drawImage(G.obj, ...f, 0, 0, f[2], f[3])), col: '#ffe08a'}); }
+    if (cosa && A.cachi?.[cosa.k]) cosas.unshift({k: 'c:' + cosa.k, nom: COSAS[cosa.k].nom, txt: COSAS[cosa.k].txt, nivel: 0, ic: A.cachi[cosa.k], col: '#ffd98a'}); // el cachivache va primero
     const dur = fin.t0 - (fin.inicio ?? 0), looks = [S.look?.c ?? 0, ...caidos.map((g) => g.look?.c ?? 0)];
     muerte.abre({clave: muerteDe, nom: muerteDe?.startsWith('j:') ? JEFE_NOM[maz] : ENEM[muerteDe]?.nom || null, maz, lugar: MAZMORRAS[maz]?.nombre || 'Calabozo', piso: `${E.etapa + 1}-${E.n}`, sala: ({...SALAS_CRIPTA, ...SALAS_FORTALEZA})[sa?.hecha]?.nom || null, foto, modelo: modeloMuerte(),
       nombres: [S.players.get(S.me)?.name || 'alguien', ...caidos.map((g) => g.name)], looks, armas: [mochila.armas[mochila.mano], mochila.armas[1 - mochila.mano]].filter(Boolean).map((id) => ({nom: TEMPLATES[id]?.name || '', q: TEMPLATES[id]?.q ?? 0, img: G.obj, fr: ic(id)})), cosas,
