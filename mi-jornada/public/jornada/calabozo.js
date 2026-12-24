@@ -894,8 +894,8 @@ export function iniciarCalabozo(dep) {
   // al levantar dedos, si ya no queda ninguno en la mitad izquierda, se suelta
   const sinDedos = (e) => { if (joy && ![...e.touches].some((t) => t.clientX < innerWidth * 0.6)) joy = null; if (apunta && ![...e.touches].some((t) => t.clientX >= innerWidth * 0.4)) { soltar(apunta.a); apunta = null; } };
   addEventListener('touchend', sinDedos, {passive: true}); addEventListener('touchcancel', sinDedos, {passive: true});
-  const soltarTodo = () => { joy = null; tirar = null; dedoEsp = null; man.corta(); if (apunta) { apunta = null; apretado = false; } keys.clear(); };
-  addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', () => { if (document.hidden) soltarTodo(); });
+  const soltarTodo = () => { joy = null; tirar = null; dedoEsp = null; man.corta(); apunta = null; apretado = false; if (yo) yo.carga = null; keys.clear(); }, alEsconder = () => { if (document.hidden) soltarTodo(); }; // al perder el foco nada queda apretado
+  addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', alEsconder);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- jugador ----------
@@ -3759,7 +3759,7 @@ export function iniciarCalabozo(dep) {
     if (PR) patio.hud(u); else if (A.cor) { const k = Math.max(2, Math.round(u * 0.42)), bajo = yo.hp <= 1 && Math.sin(clock / 90) > 0; let i = 0;
       for (; i < yo.max; i++) { const q = Math.round(Math.max(0, Math.min(1, yo.hp - i)) * 4); cor((i < yo.arm ? 5 : 0) + 4 - q, u * 2.5 + i * 15 * k, u * 2.5 - (q && bajo ? k : 0), k); }
       for (let c = 0; c < (yo.cristal || 0); c++, i++) cor(20, u * 2.5 + i * 15 * k, u * 2.5 + Math.round(Math.sin(clock / 400 + c) * k * 0.6), k);
-      { const px0 = pixelCalabozo(); ctx.imageSmoothingEnabled = false; for (let e = 0; e < yo.escMax; e++, i++) { const lleno = e < yo.esc, sube = lleno && e === yo.esc - 1 && clock - (yo.escSube || 0) < 300, ry = sube ? -Math.sin((clock - yo.escSube) / 300 * Math.PI) * 2 * k : 0;
+      { const px0 = pixelCalabozo(); ctx.imageSmoothingEnabled = false; for (let e = 0; e < yo.escMax; e++, i++) { const lleno = e < yo.esc, sube = lleno && e === yo.esc - 1 && clock - (yo.escSube || 0) < 300, ry = sube && yo.escSube ? -Math.sin((clock - yo.escSube) / 300 * Math.PI) * 2 * k : 0;
         ctx.drawImage(lleno ? px0.escudo : px0.escudoVacio, Math.round(u * 2.5 + i * 15 * k + k), Math.round(u * 2.5 + k + ry), 13 * k, 14 * k); } }
       if (yo.rompe && clock - yo.rompe < 360) { ctx.globalAlpha = 1 - (clock - yo.rompe) / 360; cor(clock - yo.rompe < 160 ? 21 : 22, u * 2.5 + i * 15 * k, u * 2.5 + (clock - yo.rompe) / 40 * k, k); ctx.globalAlpha = 1; } iHud = i; }
     else if (A.ui) { const k = Math.max(2, Math.round(u * 0.42)); for (let i = 0; i < yo.max; i++) { const hx = u * 2.5 + i * 15 * k, hy = u * 2.5 - (i < yo.hp && yo.hp <= 1 && Math.sin(clock / 90) > 0 ? k : 0); if (i < yo.arm && A.armado) ctx.drawImage(A.armado, Math.round(hx - k), Math.round(hy - k), A.armado.width * k, A.armado.height * k); ui(i < yo.hp ? 'lleno' : 'vacio', hx, hy, k); } }
@@ -3775,7 +3775,7 @@ export function iniciarCalabozo(dep) {
       if (rt >= 0) barraJefe(ctx, {x: cv.width / 2 - bw / 2, y: cv.height - u * 5.5 - k * 5, w: bw, P: k, frac, fantasma: jefe.fant, f2: jefe.semi ? jefe.hp < jefe.max / 2 : fase2(), aparece: Math.min(1, rt / 220), llena, nombre: jefe.semi ? SEMI_NOM[jefe.semi] : JEFE_NOM[maz], maz, font: FONT});
     }
     if (w?.fam === 'hacha' && tactil()) { miraTel(); hachaFuera(); }
-    if (tocando) { // controles táctiles
+    if (tactil()) { // controles táctiles: desde que entras, no desde el primer toque
       if (A.ui) { const k = Math.max(2, Math.floor(b.ataque.r * dpr * 2 / 26)), n = apunta ? 'espadaP' : 'espada', ax = Math.round(b.ataque.x * dpr - 12 * k), ay = Math.round(b.ataque.y * dpr - 13 * k + (apunta ? 2 * k : 0)); if (hacha) { teclaLisa(ax, ay, k, !!apunta); const p = 1.5 * k; glifo(PUNO, ax + 12 * k - 5 * p, ay + 11 * k - 4.5 * p, p, {o: '#1e2238', y: '#f6d2b0', m: '#d09a78'}); } else ui(n, ax, ay, k); }
       else for (const bt of [b.ataque]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
       if (w && !A.ui) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
@@ -3894,7 +3894,7 @@ export function iniciarCalabozo(dep) {
       const qq = TEMPLATES[id]?.q ?? 0; ctx.fillStyle = QCOL[qq] || QCOL[0]; ctx.fillRect(bx + 3 * k, by + sh - 4 * k, sw - 6 * k, k); // la rareza, como una rayita
     });
     if (mochila.armas.length > 1) { const p = Math.max(1, Math.round(k * 0.75)); glifo(CAMBIA, x - 4 * p, y - sh / 2 - 9 * p, p, {o: '#fff8e6'}); }
-    if (!tactil()) pixelText(ctx, 'Q', x, y + sh / 2 + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
+    if (!tactil()) pixelText(ctx, 'Q', x, Math.min(y + sh / 2 + 6 * k, cv.height - u * 1.45), u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
     if (armaBajo()) pixelText(ctx, tactil() ? 'Tomar' : 'Q: tomar', x, y - sh / 2 - 14 * k, u * 2.6, {fill: '#f7c548', stroke: '#10141a', px: u / 3});
   }
   // La especial: la estrella se llena de abajo arriba con cada golpe que aciertas, y late cuando está lista.
@@ -3931,7 +3931,7 @@ export function iniciarCalabozo(dep) {
     const seg = w?.fam !== 'hacha' && man.segunda(), listo = seg || man.recarga() >= 1;
     glifo(w?.fam === 'hacha' ? (hacha ? VUELVE_HACHA : LANZA_HACHA) : lleno && !seg ? ESTRELLA_ESP : GLIFOS[fam] || ESTRELLA_ESP, x + sw / 2 - 4.5 * p, y + sh / 2 - 4.5 * p, p, w?.fam === 'hacha' && !lleno ? (hacha || clock >= hachaT + HACHA.espera ? {o: '#1a1c2c', y: '#e8ecf8', m: '#b07a48'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'}) : lleno || seg ? {o: '#5a3210', y: '#f7c548', m: '#e0a030'} : listo ? {o: '#1a1c2c', y: '#e8ecf8', m: '#e0803a'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'});
     if (lleno && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - k, y - k, sw + 2 * k, k); ctx.fillRect(x - k, y + sh, sw + 2 * k, k); ctx.fillRect(x - k, y, k, sh); ctx.fillRect(x + sw, y, k, sh); }
-    if (!tactil()) pixelText(ctx, 'R', x + sw / 2, y + sh + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
+    if (!tactil()) pixelText(ctx, 'R', x + sw / 2, Math.min(y + sh + 6 * k, cv.height - u * 1.45), u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
   }
   // Kiki habla solo dos veces: al presentarse y al pasar a la fase 2. Retrato grande abajo a la izquierda y globo letra por letra.
   // Cuadros de kiki-caras.png (150x160 cada uno): 0-1 habla, 2-3 nya, 4 susto, 5-7 poseída, 8-9 grito, 10-11 grito quieta
@@ -4224,7 +4224,7 @@ export function iniciarCalabozo(dep) {
   raf = requestAnimationFrame(paso);
 
   function cerrar() {
-    cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir);
+    cancelAnimationFrame(raf); removeEventListener('keydown', tecla, true); removeEventListener('keyup', tecla, true); removeEventListener('resize', medir); removeEventListener('blur', soltarTodo); document.removeEventListener('visibilitychange', alEsconder); removeEventListener('touchend', sinDedos); removeEventListener('touchcancel', sinDedos);
     for (const a of Object.values(MUS)) a.pause(); Audio.callar(false);
     if (GR && run) send({t: 'calabozoFin', id: run}); // dejar el grupo a medias: se paga lo jugado y los demás siguen
     cv.remove(); alSalir?.();
