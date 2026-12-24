@@ -1,0 +1,31 @@
+// Lo que comparten los enemigos nuevos de cada zona (calabozo-b-*.mjs): TODOS sus números juntos, en NUM, y los ayudantes de siempre.
+// vida, vel (px/s), r (cuerpo), dano (corazones; el calabozo lo ajusta por piso). Los tiempos van en ms. suelta: ingrediente para el fogón.
+// zona y sale: cuántas veces entra a la bolsa de su zona desde cada uno de sus cuatro pisos (se estrena en el primero que no es 0 y sigue saliendo más abajo). tope: máximo por sala.
+export const NUM = {
+  // ---- Cripta ----
+  // ---- Catedral ----
+  // ---- Fortaleza ----
+  // ---- Infierno ----
+};
+export const PRIMERA = 550; // ms desde que está despierto hasta su primera jugada: que alcance a mostrar lo suyo antes de caer
+export const TAU = Math.PI * 2, W = 56, H = 44, PX = 28, PY = 35; // cuadros de calabozo/bichos/*.png, pie en (28, 35), mirando a la derecha
+export const pasa = (m, st, t) => { m.st = st; m.t = t; m.pego = 0; m.sono = 0; };
+export const lejos = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const camina = (J, m, o, v, dt) => { const r = J.rumbo(m, o, Math.atan2(o.y - m.y, o.x - m.x)); m.x += Math.cos(r) * v * dt; m.y += Math.sin(r) * v * dt; m.mueve = true; };
+// se aparta de o; si lo acorralas, se escurre por el costado
+export function huye(J, m, o, v, dt) {
+  const a = Math.atan2(o.y - m.y, o.x - m.x), x0 = m.x, y0 = m.y, q = v * dt; m.x -= Math.cos(a) * q; m.y -= Math.sin(a) * q; J.chocar(m, m.r); m.mueve = true;
+  if (Math.hypot(m.x - x0, m.y - y0) < q * 0.4) { const g = a + Math.PI / 2 * ((m.fase || 0) % 2 < 1 ? 1 : -1); m.x += Math.cos(g) * q; m.y += Math.sin(g) * q; }
+}
+// se queda entre cerca y lejos_ de o
+export function ronda(J, m, o, d, cerca, lejos_, v, dt) { if (d < cerca) huye(J, m, o, v, dt); else if (d > lejos_) camina(J, m, o, v, dt); }
+export const de = (e, ms, n) => Math.max(0, Math.min(n - 1, Math.floor(e / ms * n)));
+export const gira = (t, m, ms, n) => Math.floor((t + (m.fase || 0)) / ms) % n;
+export const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)); return Math.hypot(p.x - a.x - dx * k, p.y - a.y - dy * k); };
+export const px = (ctx, c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+// un polígono convexo pintado fila por fila, a píxel (nada de bordes suaves)
+export function llena(ctx, pts) {
+  const ys = pts.map((p) => p[1]), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  for (let y = y0; y <= y1; y++) { let a = 1e9, b = -1e9; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if ((p[1] <= y + 0.5) === (q[1] <= y + 0.5)) return; const x = p[0] + (q[0] - p[0]) * (y + 0.5 - p[1]) / (q[1] - p[1]); a = Math.min(a, x); b = Math.max(b, x); }); if (b > a) ctx.fillRect(Math.round(a), y, Math.round(b) - Math.round(a), 1); }
+}
+export const disco = (ctx, c, x, y, r) => { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = -Math.floor(r); j <= r; j++) { const w = Math.floor(Math.sqrt(Math.max(0, r * r - j * j))); if (w) ctx.fillRect(x - w, y + j, w * 2, 1); } };

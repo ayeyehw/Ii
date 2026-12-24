@@ -1,7 +1,8 @@
-import {mkdirSync,copyFileSync} from 'node:fs';
+import {mkdirSync,copyFileSync,readdirSync} from 'node:fs';
 const files=['core.mjs','geo-core.mjs','attendance.mjs','monthly.mjs','overtime-auto.mjs','excedentes.mjs'];
 mkdirSync('lib/domain',{recursive:true});
 for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);
+for(const f of readdirSync('lib').filter((f)=>/^calabozo-b(ichos|-.*)\.mjs$/.test(f)))copyFileSync('lib/'+f,'public/jornada/'+f); // los enemigos nuevos del calabozo, uno por archivo
 // La Plaza nace en el servidor: sus reglas se copian al navegador (opciones del personaje, límites del mundo).
 copyFileSync('lib/plaza-core.mjs','public/jornada/plaza-core.mjs');
 copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
