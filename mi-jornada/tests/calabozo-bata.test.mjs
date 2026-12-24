@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JEFES, CUADROS, VUELTAS, BATA, pensar, cuadroDe, cuadroCan, FILAS_CAN, panEn, huesoEn, mandarHueso, fichaDe} from '../lib/calabozo-jefes.mjs';
 import {orilla, vueltaDe} from '../lib/calabozo-bata.mjs';
-import {elegirVueltas, limpiarVencidos, limpiarVueltas, anotarVencido} from '../lib/calabozo-vueltas.mjs';
+import {elegirVueltas, limpiarVencidos, limpiarVueltas, anotarVencido, finalesDe, FINALES} from '../lib/calabozo-vueltas.mjs';
 
 const X0 = 26, X1 = 358, Y0 = 60, Y1 = 204, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const azarDe = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -79,10 +79,13 @@ test('a media vida se sube a Fémur, y al frenar en seco sale volando y queda en
   assert.ok(P.hasta(() => P.j.st === 'tumbado', 1200)); for (const [k, o] of P.sale.slice(n0)) if (k === 'marca' && o.tipo === 'carril') carriles++; assert.equal(carriles, BATA.carrera.pases, 'cada cruce avisa antes'); assert.equal(P.j.mont, 0); assert.equal(P.j.r, V.r); assert.ok(P.j.abierto);
   assert.ok(P.hasta(() => P.j.mont, 600), 'y se vuelve a subir');
 });
-test('la segunda vuelta: primero el de siempre, después el distinto hasta vencerlo, y luego a veces uno y a veces el otro', () => {
-  assert.deepEqual(elegirVueltas({}, 5), {}); assert.deepEqual(elegirVueltas(null, 5), {}); assert.deepEqual(elegirVueltas({cripta: [1, 0]}, 5), {cripta: 2}); assert.deepEqual(elegirVueltas({cripta: [9, 0]}, 77), {cripta: 2});
-  const dos = Array.from({length: 400}, (_, i) => elegirVueltas({cripta: [2, 1]}, i * 7919).cripta); const v = dos.filter((x) => x === 2).length; assert.ok(v > 140 && v < 260, `${v} de 400`); assert.ok(dos.every((x) => x === 1 || x === 2));
-  assert.equal(elegirVueltas({cripta: [2, 1]}, 123).cripta, elegirVueltas({cripta: [2, 1]}, 123).cripta, 'la misma semilla da lo mismo');
+test('la segunda vuelta se abre al pasarse el juego dos veces: antes, el Rey es el de siempre; después el distinto hasta vencerlo, y luego a veces uno y a veces el otro', () => {
+  const fin = [2, 0];
+  for (const v of [null, {}, {cripta: [1, 0]}, {cripta: [30, 0], catedral: [20, 0], fortaleza: [9, 0]}, {cripta: [30, 4], infierno: [1, 0]}, {cripta: [5, 0], grieta: [8, 0], guarida: [8, 0]}, {infierno: [2, 0]}]) assert.deepEqual(elegirVueltas(v, 5), {}, JSON.stringify(v));
+  assert.equal(FINALES, 2); assert.equal(finalesDe({infierno: [1, 1]}), 2, 'cuenta igual si el último jefe era el distinto'); assert.equal(finalesDe(null), 0);
+  assert.deepEqual(elegirVueltas({cripta: [2, 0], infierno: fin}, 5), {cripta: 2}); assert.deepEqual(elegirVueltas({cripta: [9, 0], infierno: [7, 0]}, 77), {cripta: 2}); assert.deepEqual(elegirVueltas({cripta: [2, 0], infierno: [1, 1]}, 77), {cripta: 2});
+  const dos = Array.from({length: 400}, (_, i) => elegirVueltas({cripta: [2, 1], infierno: fin}, i * 7919).cripta); const v = dos.filter((x) => x === 2).length; assert.ok(v > 140 && v < 260, `${v} de 400`); assert.ok(dos.every((x) => x === 1 || x === 2));
+  assert.equal(elegirVueltas({cripta: [2, 1], infierno: fin}, 123).cripta, elegirVueltas({cripta: [2, 1], infierno: fin}, 123).cripta, 'la misma semilla da lo mismo');
   assert.deepEqual(limpiarVencidos({cripta: [1, -3], x: [1, 1], fortaleza: 'no', infierno: [0, 0], '<b>': [1, 1]}), {cripta: [1, 0]}); assert.deepEqual(limpiarVencidos(null), {}); assert.deepEqual(limpiarVueltas({cripta: 2, otra: 2, fortaleza: 9}), {cripta: 2});
   assert.deepEqual(anotarVencido({}, 'cripta', 0), {cripta: [1, 0]}); assert.deepEqual(anotarVencido({cripta: [1, 0]}, 'cripta', 1), {cripta: [1, 1]});
 });
