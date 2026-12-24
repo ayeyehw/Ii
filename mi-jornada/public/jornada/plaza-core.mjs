@@ -43,6 +43,7 @@ import {especialDe, especialArma, cargaMax, zonaEspecial, tocaZona, danoEspecial
 import * as PEL from './plaza-pelea.mjs';
 import {sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, haySalida, nuevoParry, pasoParry, golpeParry} from './calabozo-combate.mjs';
 import {HACHA} from './calabozo-hacha.mjs';
+import {ESTADO, prende, reaccion, puedeHelar, pedazos} from './calabozo-estados.mjs';
 import {CULATA, pegado, danoCulata, RELEVO, cierraCombo} from './calabozo-combate.mjs';
 import {CARGADOR, RITMO, ARCO_JUSTO, tiroJusto} from './calabozo-maniobras.mjs';
 import {FAM, famDe, angulo, enCono, enLinea, danoPlaza, esperaDe, cargaLlena, nuevaBala, danoBala, posBala, segmentoToca, ENERGIA_REGEN, rodarEspera, RODAR_MS, INVULN_GOLPE, PROTEGE_APARECER, TRANQUILO_ESPERA, amparoHasta, retroceso} from './plaza-armas.mjs';
@@ -438,8 +439,8 @@ function mundoStep(room, now) {
     if (m.preso && now < m.preso) { anota(m); continue; } // alguien lo lleva en una maniobra
     if (now < (m.aturde || 0)) { cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) anota(m); continue; } // aturdido: no camina ni pega
     if (m.duerme) { const d = despierta(room, m, now, quieto); if (!d) continue; out.push(d); }
-    if (esBestia(m.k)) { m.turno = m.prep || (turnos.get(m.sigue) || 0) < 2; const av = m.prep; out.push(...bestiaStep(room, m, now, dt, quieto)); if (!av && m.prep && claseBestia(m.k) === 'melee') turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1); cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
-    const v = pasoSombra(m, inMap(room, m.map), now, dt, Math.random, quieto);
+    if (esBestia(m.k)) { m.turno = m.prep || (turnos.get(m.sigue) || 0) < 2; const av = m.prep; out.push(...bestiaStep(room, m, now, now < (m.lentoT || 0) ? dt * 0.5 : dt, quieto)); if (!av && m.prep && claseBestia(m.k) === 'melee') turnos.set(m.sigue, (turnos.get(m.sigue) || 0) + 1); cuerpo(m); if (Math.abs(m.x - x0) + Math.abs(m.y - y0) > 0.05) { if (!mov.has(m.map)) mov.set(m.map, []); mov.get(m.map).push([m.id, Math.round(m.x), Math.round(m.y)]); } continue; }
+    const v = pasoSombra(m, inMap(room, m.map), now, now < (m.lentoT || 0) ? dt * 0.5 : dt, Math.random, quieto);
     if (v) {
       const d = Math.hypot(v.x - m.x, v.y - m.y) || 1, r = damage(room, m, v, m.dano || SOMBRAS[m.k].dano, now, [(v.x - m.x) / d * 10, (v.y - m.y) / d * 10]);
       out.push({to: 'map', map: m.map, msg: {t: 'zarpazo', id: m.id, a: Math.atan2(v.y - m.y, v.x - m.x), hits: r.hit ? [r.hit] : []}}, ...r.out);
@@ -785,7 +786,7 @@ const blancosMundo = (room, map) => [...sombrasIn(room, map), ...cosasIn(room, m
 // Probabilidad de crítico: la de tus estadísticas, y afuera en las Tierras un 8 % de base para que se sienta.
 const critMundo = (p, cb) => (cb.crit || 0) + (p.map === 'tierras' ? 0.08 : 0);
 // peso: cuánto cansa el golpe (lib/calabozo-combate.mjs); al llenarse el aguante, el monstruo se quiebra.
-function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null, {peso = 1, aturde = 0} = {}) { // h: 'pico' o 'hacha' si es lo que lleva en la mano
+function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null, {peso = 1, aturde = 0, gota = false} = {}) { // h: 'pico' o 'hacha' si es lo que lleva en la mano
   const out = [], esSombra = room.sombras.has(o.id);
   if (!forzar && now < (o.inv || 0)) return {hit: null, out};
   // los recursos se trabajan con el pico o el hacha de Bruni, no con el arma: pega lo que dé su nivel (y la veta dura no cede)
@@ -814,13 +815,14 @@ function golpeMundo(room, p, o, dmg, now, push, forzar = false, h = null, {peso 
   // vetas: con la luz en el medio de la grieta es un golpe justo (doble y un mineral más); con la grieta apagada, se triza
   const pd = !esSombra && esVetaPD(o.k) ? juzgarGolpe(o.k, o.f0 || 0, now) : null;
   if (pd === 'justo') { dmg *= 2; o.justos = (o.justos || 0) + 1; } else if (pd === 'destiempo') o.triz = Math.min(TRIZ_MAX, (o.triz || 0) + 1);
-  dmg = PEL.r1(dmg); o.inv = now + 100; o.hp = Math.max(0, PEL.r1(o.hp - dmg));
+  dmg = PEL.r1(dmg); if (!gota) o.inv = now + 100; o.hp = Math.max(0, PEL.r1(o.hp - dmg));
   if (esSombra && push) { for (let i = 0; i < 4; i++) { const nx = o.x + push[0] / 4, ny = o.y + push[1] / 4; if (!pisaBestia(o, nx, ny)) break; o.x = nx; o.y = ny; } if (!avisando || quiebra) o.atk = Math.max(o.atk, now + 350); o.sigue = p.id; }
   if (esSombra && o.vuelve) { o.vuelve = 0; o.sigue = p.id; o.persigue = now; o.terco = now + 3500; out.push({to: 'map', map: o.map, msg: {t: 'bve', id: o.id, a: p.id}}); } // pegarle mientras se retira la hace volver a pelear
   if (esSombra && o.duerme) { o.duerme = 0; out.push({to: 'map', map: o.map, msg: {t: 'bdespierta', id: o.id}}); } // un golpe la despierta
   const hit = {id: o.id, hp: o.hp, x: Math.round(o.x), y: Math.round(o.y), mundo: 1, ...(quiebra && !contra ? {qb: 1} : {}), ...(o.aturde > now ? {at: o.aturde - now} : {}), ...(contra ? {crit: 1, contra: 1} : sorpresa ? {crit: 1, sorpresa: 1} : abierto ? {crit: 1, abierto: 1} : {}), ...(pd === 'justo' ? {justo: 1} : pd === 'destiempo' ? {triz: o.triz} : {}), ...(gh ? {hr: [gh.tipo, gh.nivel]} : {})};
-  if (p.owner) out.push(...progreso(room, p, 'golpes', 1, now));
+  if (p.owner && !gota) out.push(...progreso(room, p, 'golpes', 1, now));
   if (o.hp > 0) return {hit, out};
+  if (esSombra && o.vene) out.push(...contagia(room, p, o, now));
   (esSombra ? room.sombras : room.cosas).delete(o.id);
   if (COSAS[o.k]?.recurso) room.tierras?.rec.set(o.id, now + RECURSOS[o.k].vuelve);
   if (COSAS[o.k]?.recurso && !(p.owner && prof(room, p))) out.push({to: 'map', map: o.map, msg: {t: 'cae', id: o.id, k: o.k, by: p.id, x: Math.round(o.x), y: Math.round(o.y), n: 0}});
@@ -892,6 +894,7 @@ export function tick(room, now) {
   for (const [id, c] of room.chicks) if (now - c.born > CHICK_LIFE) room.chicks.delete(id);
   for (const it of [...room.items.values()]) if (it.vence && now > it.vence) { room.items.delete(it.id); out.push({to: 'map', map: it.map, msg: {t: 'gone', id: it.id, by: null}}); }
   out.push(...mundoStep(room, now), ...feriaStep(room, now), ...bosqueStep(room, now));
+  out.push(...estadosStep(room, now));
   if (room.golpes.length) {
     const due = room.golpes.filter((g) => g.at <= now); room.golpes = room.golpes.filter((g) => g.at > now);
     for (const g of due) { const p = [...room.players.values()].find((q) => q.id === g.por); if (!p || p.map !== g.map) continue; out.push(...(g.esp ? pasoEspecial(room, p, g, now) : g.turno !== undefined && g.turno !== p.turno ? [] : golpear(room, p, {...g, x: p.x, y: p.y}, now))); }
@@ -1276,12 +1279,71 @@ function cuerposDe(room, p, now, fx = p.x, fy = p.y) {
     ...(j ? [{o: j, tipo: 'j', x: pj.x, y: pj.y, cy: pj.y, r: 4}] : [])];
 }
 // Un golpe a uno de esos cuerpos. mult: veces lo que pega el arma (a un monstruo). pers: corazones a otra persona (0: no la toca).
-function pegarle(room, p, b, {base, mult, pers, push, peso = 1, aturde = 0, forzar = false, cb = null}, now) {
+function pegarle(room, p, b, {base, mult, pers, push, peso = 1, aturde = 0, forzar = false, cb = null, w = null, fuerte = false}, now) {
   if (b.tipo === 'p') return pers > 0 ? damage(room, p, b.o, pers, now, push, 0, forzar) : {hit: null, out: []};
   const crit = !!cb && Math.random() < cb.critProb + (p.map === 'tierras' ? 0.08 : 0), d = base * mult * (cb?.dano || 1) * (crit ? cb.critDano : 1);
-  const r = b.tipo === 'j' ? golpeJefe(room, p, PEL.r1(d), now) : golpeMundo(room, p, b.o, d, now, push, forzar, null, {peso, aturde});
+  const pega = (d) => (b.tipo === 'j' ? golpeJefe(room, p, PEL.r1(d), now) : golpeMundo(room, p, b.o, d, now, push, forzar, null, {peso, aturde}));
+  const r = b.tipo === 'c' ? pega(d) : conEstado(room, p, b.o, b.tipo === 'j', d, w, fuerte, now, pega);
   if (r.hit && crit) { r.hit.crit = 1; r.out.push(...curaPlata(p, now)); }
   return r;
+}
+// ---------- quemar, envenenar y congelar: las mismas reglas de abajo (lib/calabozo-estados.mjs) ----------
+// El arma con elemento deja su estado; dos juntos hacen otra cosa. Todo lo decide el servidor y lo avisa con 'est'.
+const avisaEst = (e, now, mas = {}) => ({to: 'map', map: e.map, msg: {t: 'est', l: [[e.id, e.quema ? e.quema.n * 450 : 0, e.vene ? e.vene.n * 450 : 0, Math.max(0, ((e.jefe ? e.frio : e.hielo) || 0) - now), Math.max(0, (e.lentoT || 0) - now)]], ...mas}});
+const delJefe = (room, j) => Object.assign((room.estJ ||= {jefe: 1}), {id: 'jefe', map: JEFE.map, hp: j.hp, max: j.max, x: j.x, y: j.y});
+function conEstado(room, p, o, esJ, d, w, fuerte, now, pega) {
+  if (!esJ && !room.sombras.has(o.id)) return pega(d);
+  const e = esJ ? delJefe(room, o) : o, fam = PEL.famArma(w), deja = ESTADO.deArma[PEL.elementoDe(w)], g = pedazos(e, d, fuerte || fam === 'martillo' || fam === 'hacha', now), mal = e.vene, r = pega(g ?? d);
+  if (!r.hit) return r;
+  if (g !== null) { // se hizo pedazos: los trozos cortan a los de al lado, y si estaba envenenado se lo pegan
+    e.hielo = e.frio = 0; if (!esJ) e.aturde = Math.min(e.aturde || 0, now + 250); if (r.hit.at) r.hit.at = Math.min(r.hit.at, 250);
+    r.out.push(...salpica(room, p, e, ESTADO.pedazos.r, g * ESTADO.pedazos.otros, now, 'anicos', (o2, e2) => (o2 === o ? null : mal && !e2.vene ? pone(room, p, e2, 'vene', {...mal, n: 4, sig: now + 400}, now) : [])));
+  }
+  if ((esJ ? o.muerto : !room.sombras.has(o.id)) || !deja || !prende(e, deja, Math.random())) return r;
+  r.out.push(...pone(room, p, e, deja, deja === 'quema' ? {n: 4, sig: now + 450, d: Math.max(0.3, d * 0.17), por: p.id, w} : deja === 'vene' ? {n: 6, sig: now + 600, d: Math.max(0.25, d * 0.13), por: p.id, w} : null, now));
+  return r;
+}
+// Le pone un estado; si ya tenía otro, reaccionan.
+function pone(room, p, e, k, q, now) {
+  const H = ESTADO.hielo;
+  if (k === 'hielo' && e.jefe) { e.frio = now + H.jefe; return [avisaEst(e, now)]; }
+  const rx = reaccion(e, k, now), w = q?.w || p.weapon, base = PEL.danoPelea(w) * PEL.combate(w, statsOf(room, p.owner)).dano;
+  if (rx === 'estalla') { e.vene = e.quema = null; if (now < (e.estT || 0)) return [avisaEst(e, now)]; e.estT = now + 1200; return salpica(room, p, e, 30, Math.max(1, base * 0.8), now, 'estalla', () => []); }
+  if (rx === 'vapor') { const V = ESTADO.vapor; e.hielo = 0; e.quema = null; e.aturde = Math.min(e.aturde || 0, now + 200); if (now < (e.estT || 0)) return [avisaEst(e, now)]; e.estT = now + 900; return salpica(room, p, e, V.r, Math.max(1, base * V.dano), now, 'vapor', (o, e2) => { if (!e2.jefe) { e2.lentoT = now + V.lento; return [avisaEst(e2, now)]; } return []; }); }
+  if (k === 'hielo') {
+    const helado = now < (e.hielo || 0); if (!helado && !puedeHelar(e, now)) return [];
+    e.hielo = Math.max(e.hielo || 0, now + H.ms); e.aturde = Math.max(e.aturde || 0, e.hielo); e.prep = 0; e.hieloD = e.hielo + H.descansa;
+  } else e[k] = q;
+  return [avisaEst(e, now)];
+}
+// Un estallido alrededor de e. tras: qué más le pasa a cada uno (null: a ese no le toca)
+function salpica(room, p, e, radio, d, now, fx, tras) {
+  const out = [], hits = [], x = e.x, y = e.y;
+  for (const b of cuerposDe(room, p, now, x, y)) {
+    if ((b.tipo !== 'm' && b.tipo !== 'j') || !(b.o.hp > 0) || Math.hypot(b.x - x, b.y - y) >= radio + b.r) continue;
+    const e2 = b.tipo === 'j' ? delJefe(room, b.o) : b.o, l = tras(b.o, e2); if (!l) continue; out.push(...l);
+    const aa = Math.atan2(b.y - y, b.x - x), r = b.tipo === 'j' ? golpeJefe(room, p, PEL.r1(d), now) : golpeMundo(room, p, b.o, d, now, [Math.cos(aa) * 5, Math.sin(aa) * 5], true, null, {peso: 0.3, gota: true});
+    if (r.hit) hits.push(r.hit); out.push(...r.out);
+  }
+  return [avisaEst(e, now, {id: p.id, fx: [fx, Math.round(x), Math.round(y)], hits}), ...out];
+}
+// El envenenado que cae se lo pega al vecino más cercano.
+function contagia(room, p, o, now) {
+  const v = o.vene; o.vene = null; let q = null, md = ESTADO.contagio;
+  for (const m of sombrasIn(room, o.map)) if (m !== o && m.hp > 0 && !m.vene) { const d = Math.hypot(m.x - o.x, m.y - o.y); if (d < md) { md = d; q = m; } }
+  return q ? pone(room, p, q, 'vene', {...v, n: 4, sig: now + 500}, now) : [];
+}
+// El fuego y el veneno muerden de a poco.
+function estadosStep(room, now) {
+  const out = [], j = room.jefe, l = [...room.sombras.values()].filter((m) => m.quema || m.vene);
+  if (room.estJ) { if (!j || j.muerto) room.estJ = null; else if (room.estJ.quema || room.estJ.vene) l.push(delJefe(room, j)); }
+  for (const e of l) for (const k of ['quema', 'vene']) {
+    const q = e[k]; if (!q || now < q.sig) continue; if (--q.n <= 0) e[k] = null; q.sig = now + 450;
+    const p = [...room.players.values()].find((o) => o.id === q.por && o.map === e.map); if (!p) { e[k] = null; continue; }
+    const r = e.jefe ? golpeJefe(room, p, Math.max(1, q.d), now) : golpeMundo(room, p, e, q.d, now, null, true, null, {peso: 0, gota: true});
+    if (r.hit) out.push({to: 'map', map: e.map, msg: {t: 'est', id: p.id, l: [], hits: [{...r.hit, gota: k}]}}); out.push(...r.out); if (!(e.hp > 0) || (!e.jefe && !room.sombras.has(e.id))) break;
+  }
+  return out;
 }
 // Golpe cuerpo a cuerpo desde g.x, g.y hacia g.a. La forma es la del calabozo (lib/calabozo-combate.mjs): lo que se ve es lo que pega.
 // g.paso: cuál de los momentos del ataque es (planGolpe); g.gracia: el tercero de la serie; g.salida: el que sale de un dash.
@@ -1294,7 +1356,7 @@ function golpear(room, p, g, now) {
     if (!PEL.tocaGolpe(geo, g.x, g.y - 9, g.a, b.x, b.cy, b.r)) continue;
     const emp = f.empuje * (g.gracia && f.combo ? 1.6 : 1) * (paso.emp || 1), aa = geo.t === 'ruedo' ? Math.atan2(b.y - g.y, b.x - g.x) : g.a;
     const cp = b.tipo === 'p' && !!cb.crit && Math.random() < cb.crit;
-    const r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult: fuerza, pers: paso.sin ? 0 : danoPlaza(g.fam, g.st, {crit: cp}), push: [Math.cos(aa) * emp, Math.sin(aa) * emp], peso, aturde: w.manos && g.gracia ? HACHA.puños.aturde : f.aturde && b.tipo === 'm' && Math.random() < 0.35 ? f.aturde : 0, cb: CB}, now);
+    const r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult: fuerza, pers: paso.sin ? 0 : danoPlaza(g.fam, g.st, {crit: cp}), push: [Math.cos(aa) * emp, Math.sin(aa) * emp], peso, aturde: w.manos && g.gracia ? HACHA.puños.aturde : f.aturde && b.tipo === 'm' && Math.random() < 0.35 ? f.aturde : 0, cb: CB, w, fuerte: !paso.sin && !!(g.gracia || g.salida || filo || g.relevo)}, now);
     if (r.hit && cp) r.hit.crit = 1; // el cliente lo muestra como ¡CRIT!
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
@@ -1312,7 +1374,7 @@ function culatazo(room, p, a, fam, w, st, now) {
   p.sit = false; p.swingA = a; p.swingAt = now; p.turno = (p.turno || 0) + 1; p.amparo = amparoHasta(p.amparo || 0, now, 'golpe');
   const filo = now < (p.filoHasta || 0) + 150; if (filo) p.filoHasta = 0;
   const relevo = usaRelevo(p, now), golpe = danoCulata(PEL.danoPelea(w), PEL.esperaPelea(w, {}), f.perdigones || 1) * (relevo ? RELEVO.fuerza : 1);
-  for (const b of cs) if (PEL.tocaGolpe(geo, p.x, p.y - 9, a, b.x, b.cy, b.r)) { const r = pegarle(room, p, b, {base: golpe, mult: filo ? ESQUIVE.fuerza : 1, pers: 1, push: [Math.cos(a) * CULATA.empuje, Math.sin(a) * CULATA.empuje], peso: CULATA.peso, cb: CB}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); }
+  for (const b of cs) if (PEL.tocaGolpe(geo, p.x, p.y - 9, a, b.x, b.cy, b.r)) { const r = pegarle(room, p, b, {base: golpe, mult: filo ? ESQUIVE.fuerza : 1, pers: 1, push: [Math.cos(a) * CULATA.empuje, Math.sin(a) * CULATA.empuje], peso: CULATA.peso, cb: CB, w, fuerte: relevo}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); }
   p.cuN = ((p.cuN || 0) + 1) % 2;
   return [{to: 'map', map: p.map, msg: {t: 'hit', id: p.id, a, fam, cu: 1, k: w?.k || null, q: w?.q ?? 0, set: w?.set || null, combo: p.cuN, hits, ...(filo ? {fi: 1} : {})}}, ...out, ...cargarEsp(room, p, hits)];
 }
@@ -1321,10 +1383,11 @@ function culatazo(room, p, a, fam, w, st, now) {
 function manoLargo(room, p, l, now) {
   const w = p.weapon && typeof p.weapon === 'object' ? p.weapon : null, st = statsOf(room, p.owner), CB = PEL.combate(w, st), out = [], hits = [], cs = cuerposDe(room, p, now); let carga = 0;
   for (const it of l.slice(0, PEL.MANO.lote)) {
-    if (!Array.isArray(it)) continue; const [id, m, a, emp, au, chico] = it, b = cs.find((q) => (q.tipo === 'j' ? 'jefe' : q.o.id) === id), aa = angulo(a);
+    if (!Array.isArray(it)) continue; const [id, m, a, emp, au, como] = it, chico = como & 1, b = cs.find((q) => (q.tipo === 'j' ? 'jefe' : q.o.id) === id), aa = angulo(a);
     if (!b || aa === null || (b.tipo !== 'p' && !(b.o.hp > 0)) || Math.hypot(b.x - p.x, b.y - p.y) > PEL.MANO.lejos) continue;
     const mult = PEL.gastaMano(p, Math.min(PEL.MANO.max, Number(m) || 0), now); if (!mult) continue;
-    const e = Math.max(0, Math.min(60, Number(emp) || 0)), r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult, pers: chico ? (mult >= 0.6 ? 1 : 0) : mult >= 2 ? 2 : 1, push: [Math.cos(aa) * e, Math.sin(aa) * e], peso: PEL.pesoGolpe(PEL.famArma(w), PEL.estiloDe(w), {gracia: mult >= 2}) * (chico ? 0.3 : 1), aturde: Math.max(0, Math.min(PEL.MANO.aturde, Number(au) || 0)), forzar: b.tipo !== 'p', cb: CB}, now);
+    const e = Math.max(0, Math.min(60, Number(emp) || 0)), r = pegarle(room, p, b, {base: PEL.danoPelea(w), mult, pers: chico ? (mult >= 0.6 ? 1 : 0) : mult >= 2 ? 2 : 1, push: [Math.cos(aa) * e, Math.sin(aa) * e], peso: PEL.pesoGolpe(PEL.famArma(w), PEL.estiloDe(w), {gracia: mult >= 2}) * (chico ? 0.3 : 1), aturde: Math.max(0, Math.min(PEL.MANO.aturde, Number(au) || 0)), forzar: b.tipo !== 'p', cb: CB, w, fuerte: !!(como & 2) || (!chico && mult >= 2)}, now);
+    if (r.hit && como & 4 && b.tipo === 'm' && room.sombras.has(b.o.id)) r.out.push(...pone(room, p, b.o, 'hielo', null, now)); // la ola de hielo del hacha
     if (r.hit) { r.hit.a = Math.round(aa * 100) / 100; hits.push(r.hit); if (!chico) carga++; } out.push(...r.out);
   }
   if (!hits.length) return out; p.espDev = 0;
@@ -1388,7 +1451,7 @@ function pasoEspecial(room, p, g, now) {
   for (const b of cuerposDe(room, p, now, c.x, c.y)) {
     const d = Math.hypot(b.x - c.x, b.y - c.y) || 1;
     if (!PEL.tocaPaso(c, b.x, b.y, b.cy, b.r)) { if (z.atrae && b.tipo === 'm' && d < z.atrae) { const nx = b.o.x - (b.o.x - c.x) / d * 5, ny = b.o.y - (b.o.y - c.y) / d * 5; if (pisaBestia(b.o, nx, ny)) { b.o.x = nx; b.o.y = ny; } } continue; } // el torbellino arrastra a los de cerca
-    const aa = c.a !== undefined ? c.a : Math.atan2(b.y - c.y, b.x - c.x), r = pegarle(room, p, b, {base, mult: z.mult, pers: z.pers, push: [Math.cos(aa) * z.emp, Math.sin(aa) * z.emp], aturde: z.aturde || 0, peso: z.chico ? 0.3 : 3, cb: CB}, now);
+    const aa = c.a !== undefined ? c.a : Math.atan2(b.y - c.y, b.x - c.x), r = pegarle(room, p, b, {base, mult: z.mult, pers: z.pers, push: [Math.cos(aa) * z.emp, Math.sin(aa) * z.emp], aturde: z.aturde || 0, peso: z.chico ? 0.3 : 3, cb: CB, w: p.weapon, fuerte: !z.chico}, now);
     if (r.hit) hits.push(r.hit); out.push(...r.out);
   }
   return hits.length ? [{to: 'map', map: p.map, msg: {t: 'espPega', id: p.id, fam, i: g.i, a: g.a, hits}}, ...out] : out;
@@ -1397,7 +1460,7 @@ function pasoEspecial(room, p, g, now) {
 function glaciar(room, p, a, now) {
   const e = especialDe('glaciar'), w = p.weapon, z = zonaEspecial('glaciar', p.x, p.y, a), base = PEL.baseEspecial(w), CB = PEL.combate(w, statsOf(room, p.owner)), out = [], hits = [];
   const picos = e.picos.map((d) => [Math.round(p.x + Math.cos(a) * d), Math.round(p.y + Math.sin(a) * d)]);
-  const pega = (zona, cx, cy, mult, pers, emp, aturde, forzar) => { for (const b of cuerposDe(room, p, now, cx, cy)) if (tocaZona(zona, b.x, b.y) && (b.tipo === 'p' || b.o.hp > 0)) { const d = Math.hypot(b.x - cx, b.y - cy) || 1, r = pegarle(room, p, b, {base, mult, pers, push: [(b.x - cx) / d * emp, (b.y - cy) / d * emp], aturde, peso: 3, forzar, cb: CB}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } };
+  const pega = (zona, cx, cy, mult, pers, emp, aturde, forzar) => { for (const b of cuerposDe(room, p, now, cx, cy)) if (tocaZona(zona, b.x, b.y) && (b.tipo === 'p' || b.o.hp > 0)) { const d = Math.hypot(b.x - cx, b.y - cy) || 1, r = pegarle(room, p, b, {base, mult, pers, push: [(b.x - cx) / d * emp, (b.y - cy) / d * emp], aturde, peso: 3, forzar, cb: CB, w, fuerte: !forzar}, now); if (r.hit) hits.push(r.hit); out.push(...r.out); } };
   pega(z, z.cx, z.cy, 3, danoEspecial('glaciar'), e.empuje, 650, false);
   for (const [x, y] of picos) pega({forma: 'circulo', cx: x, cy: y, r: e.rPico}, x, y, 1.2, e.danoPico, 6, 650, true);
   return [{to: 'map', map: p.map, msg: {t: 'especial', id: p.id, fam: PEL.famArma(w), ulti: 'glaciar', picos, a, x: p.x, y: p.y, cx: Math.round(z.cx), cy: Math.round(z.cy), hits}}, ...out];
@@ -1437,7 +1500,7 @@ function disparar(room, p, a, fam, w, st, msg, prev, now) {
     const ang = angulo(a + (n > 1 ? (i / (n - 1) - 0.5) * abre : 0) + (f.dispersion ? (Math.random() * 2 - 1) * f.dispersion : 0));
     const crit = Math.random() < (cb.crit || 0), dano = danoPlaza(fam, st, {carga, crit});
     const b = nuevaBala({id: newId(), por: p.id, map: p.map, x: p.x, y: p.y, ang, fam, q: w?.q ?? 0, set: w?.set || null, carga, now, dano}); if (crit) b.crit = 1;
-    b.v *= 1.25; b.alcance *= 1.4; b.CB = CB; b.base2 = fam === 'arco' ? PEL.danoFlecha(w, {lleno, justo}) : PEL.danoPelea(w); b.mult = bala * (filo ? ESQUIVE.fuerza : 1) * (relevo ? RELEVO.fuerza : 1); b.peso = PEL.pesoGolpe(fam, null, {lleno}) * (relevo ? RELEVO.peso : 1);
+    b.v *= 1.25; b.alcance *= 1.4; b.CB = CB; b.w = w; b.base2 = fam === 'arco' ? PEL.danoFlecha(w, {lleno, justo}) : PEL.danoPelea(w); b.mult = bala * (filo ? ESQUIVE.fuerza : 1) * (relevo ? RELEVO.fuerza : 1); b.peso = PEL.pesoGolpe(fam, null, {lleno}) * (relevo ? RELEVO.peso : 1);
     if (fam === 'arco' && !i && p.owner) { const nf = prof(room, p)?.nido; if (nf?.fl > 0) { nf.fl--; b.pluma = 1; } } // flecha con pluma del Pollo: pega más, menos a las personas
     room.balas.set(b.id, b); b.base = danoPlaza(fam, st); salen.push(b);
     if (!i) soltarPoderes(room, p, ang, b.base, [], now);
@@ -1451,7 +1514,8 @@ function balaPega(room, by, b, o, dano, empuja, now, d = 1e9) {
   if (!o.jefe && o.max === undefined) return damage(room, by, o, dano, now, empuja);
   const CB = b.CB || PEL.combate(by.weapon), crit = Math.random() < CB.critProb + (b.map === 'tierras' ? 0.08 : 0), cerca = FAM[b.fam].cerca && d <= FAM[b.fam].cerca ? 2 : 1;
   const dm = (b.base2 ?? b.dano) * (b.mult || 1) * cerca * (b.pluma ? FLECHA_PLUMA : 1) * CB.dano * (crit ? CB.critDano : 1);
-  const r = o.jefe ? golpeJefe(room, by, PEL.r1(dm), now) : golpeMundo(room, by, o, dm, now, empuja, !!b.esp || FAM[b.fam].perdigones > 1, null, {peso: b.peso || 1}); // los perdigones entran todos
+  const pega = (d) => (o.jefe ? golpeJefe(room, by, PEL.r1(d), now) : golpeMundo(room, by, o, d, now, empuja, !!b.esp || FAM[b.fam].perdigones > 1, null, {peso: b.peso || 1})); // los perdigones entran todos
+  const r = by.owner !== undefined && room.players ? conEstado(room, by, o.jefe ? room.jefe : o, !!o.jefe, dm, b.w, (b.peso || 0) >= 2.4, now, pega) : pega(dm);
   if (r.hit && crit) r.hit.crit = 1; return r;
 }
 // Avanza las balas: revisa el tramo recorrido desde la última vez contra los jugadores del mismo mapa.

@@ -107,6 +107,9 @@ export function tocaPaso(z, tx, ty, cy, r) {
 
 // ---------- las maniobras: las calcula el navegador de quien pelea y el servidor las revisa ----------
 // Cuánto puede pegar seguido una maniobra (en golpes del arma): un tope que se vacía y se vuelve a llenar.
+// el elemento del arma: el suyo o el de su juego (igual que ELEMENTO en plaza-armas-fx.js)
+export const ELEMENTO_JUEGO = {brasa: 'fuego', bosque: 'hojas', guardian: 'agua'};
+export const elementoDe = (w) => (w && !w.manos && (TEMPLATES[w.k]?.el || ELEMENTO_JUEGO[w.set || TEMPLATES[w.k]?.set])) || null;
 export const MANO = {tope: 26, porSeg: 8, max: 5.5, lejos: 270, lote: 14, aturde: 2200};
 export function gastaMano(p, mult, now) {
   const m = p.mhB ||= {n: MANO.tope, t: now}; m.n = Math.min(MANO.tope, m.n + (now - m.t) * MANO.porSeg / 1000); m.t = now;

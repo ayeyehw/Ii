@@ -9,7 +9,7 @@ import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-for
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {gastoBaston, createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=38';
+import {gastoBaston, createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=39';
 import {G, FONT, letra, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=30';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {CR, COLOR_Q, pinta, filigrana, cristal, casilla, boton as piezaBoton, barra as piezaBarra, rombo, romboLleno, separador} from './plaza-cristal.mjs';
@@ -27,7 +27,7 @@ import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=3'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
-import {crearPelea} from './plaza-pelea.js?v=1'; // la pelea del calabozo, también acá arriba
+import {crearPelea} from './plaza-pelea.js?v=2'; // la pelea del calabozo, también acá arriba
 import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=6';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
@@ -374,6 +374,7 @@ function onMsg(m) {
     case 'hit': onHit(m, t); break;
     case 'mh': PE.mh(m); applyHits(m.hits, t, '', m.id); break; // los golpes de una maniobra
     case 'mv': PE.mv(m); break;
+    case 'est': PE.est(m); if (m.hits) applyHits(m.hits, t, '', m.id); break; // quemar, envenenar, congelar
     case 'esquive': PE.esquive(m); if (m.id === S.me) soltarHerida(); break;
     case 'sinHerida': { const p = S.players.get(m.id); if (p) { p.hp = m.hp; p.hurtUntil = 0; if (m.id === S.me) { soltarHerida(); renderHearts(); } } break; }
     case 'para': PE.para(m); break;
@@ -1026,7 +1027,7 @@ function applyHits(hits, t, by, por, yaEsperó = false) {
   for (const h of hits) {
     if (h.jefe) { // el Pollo de Hule
       const j = S.jefe; if (!j) continue;
-      const lost = j.hp - h.hp; j.hp = h.hp; if (t - (j.blancoT ?? -1e9) > 280) { j.blanco = t + 70; j.blancoT = t; } j.hurtUntil = t + 220;
+      const lost = j.hp - h.hp; j.hp = h.hp; if (!h.gota && t - (j.blancoT ?? -1e9) > 280) { j.blanco = t + 70; j.blancoT = t; } j.hurtUntil = t + 220;
       if (lost > 0) numDano(lost, j.x + (Math.random() * 16 - 8), j.y - 62, h.crit, 'jefe');
       if (h.crit) critFx(j.x, j.y - 44, t, 0.8);
       if (por === S.me && lost > 0) { sumarRacha(1, t); if (Math.random() < 0.3) sonar('cloc', {vol: 0.5, rate: 1.6 + Math.random() * 0.4}); }
@@ -1034,12 +1035,12 @@ function applyHits(hits, t, by, por, yaEsperó = false) {
     }
     if (h.mundo) { // sombra o cosa del mundo
       const o = S.sombras.get(h.id) || S.cosas.get(h.id); if (!o) continue;
-      const lost = o.hp - h.hp; o.hp = h.hp; if (t - (o.blancoT ?? -1e9) > 280) { o.blanco = t + 70; o.blancoT = t; } o.hurtUntil = t + 260; // un destello corto por tanda, no uno por golpecito
+      const lost = o.hp - h.hp; o.hp = h.hp; if (!h.gota && t - (o.blancoT ?? -1e9) > 280) { o.blanco = t + 70; o.blancoT = t; } if (!h.gota) o.hurtUntil = t + 260; // un destello corto por tanda, no uno por golpecito
       if (S.sombras.has(h.id)) { o.tx = h.x; o.ty = h.y; }
       if (lost > 0) numDano(lost, o.x, o.y - 26, h.crit, o);
       // cada golpe deja algo: astillas, piedritas u hojas en los recursos; chispas en las bestias (más en un crítico)
       if (lost > 0 && TZ.TROZOS_RECURSO[o.k]) { golpeRecurso(o); trozos(o.x, o.y - 12, TZ.TROZOS_RECURSO[o.k], 9, 1); if (por === S.me) sonar(o.k === 'recHierba' ? 'recoger' : 'crack', {vol: 0.35, rate: (o.k === 'recCristal' ? 1.8 : o.k === 'recRoca' ? 0.9 : 1.2) + Math.random() * 0.2}); }
-      else if (lost > 0 && S.sombras.has(h.id)) trozos(o.x, o.y - 12, h.crit ? ['#ffd84a', '#ff9b2f', '#fff3a0'] : ['#fff3a0', '#ffffff'], h.crit ? 7 : 3, h.crit ? 1 : 0.6);
+      else if (lost > 0 && !h.gota && S.sombras.has(h.id)) trozos(o.x, o.y - 12, h.crit ? ['#ffd84a', '#ff9b2f', '#fff3a0'] : ['#fff3a0', '#ffffff'], h.crit ? 7 : 3, h.crit ? 1 : 0.6);
       if (h.justo) { // le pegaste con la luz en el medio de la grieta
         o.justoT = t + 200; trozos(o.x, o.y - 16, ['#ffee83', '#fff3a0', '#ffffff'], 8, 1);
         if (por === S.me) { floatText('¡Justo!', o.x, o.y - 44, '#ffee83'); S.stopUntil = Math.max(S.stopUntil, t + 60); sonar('brillo', {vol: 0.5, rate: 1.2}); }
@@ -3157,7 +3158,7 @@ function releaseAttack(a) { S.mantiene = false; PE.mantiene(false); if (!S.carga
 const rodar = () => PE.rodar();
 const llevaDos = () => S.bag.some((it) => it.lugar === 'equipo:arma2');
 function cambiarArma() { if (llevaDos() && PE.cambia()) { send({t: 'cambiar'}); sonar('click'); } }
-const PE = crearPelea({S, G, Audio, meP, send, SOMBRAS, COSAS, JEFE, MUNECOS, mecer, walkable, mapW, mapH, rodarEspera, gastoBaston, flushMove, shake, numDano, floatText, cerca, energiaAhora, ctx: () => ctx, posBala: posBalaCliente, dibujarBala, imgArma, estiloFlecha: () => estiloEfecto(S.weapon?.q ?? 1, S.weapon?.set, S.weapon || {}),
+const PE = crearPelea({S, G, trozos, Audio, meP, send, SOMBRAS, COSAS, JEFE, MUNECOS, mecer, walkable, mapW, mapH, rodarEspera, gastoBaston, flushMove, shake, numDano, floatText, cerca, energiaAhora, ctx: () => ctx, posBala: posBalaCliente, dibujarBala, imgArma, estiloFlecha: () => estiloEfecto(S.weapon?.q ?? 1, S.weapon?.set, S.weapon || {}),
   quieto: () => cuerpoQuieto(S) || tapadoMover() || S.warping || !!S.gacha, mira: () => aimAngle(), herramienta: conHerr, sacaArma: () => { if (conHerr()) ponerMano('arma'); const me = meP(); if (me?.mano) { me.mano = null; send({t: 'pesca', a: 'sostener', id: null}); } }, glaciar: (w) => especialArma(w) === 'glaciar', ocultarPista: () => ocultarPistaEsp(true),
   apunta: () => { if (S.actPress?.a != null) return S.actPress.a; const me = meP(); if (!S.mouseAim || !S.pointer || !me) return null; const [x, y] = toWorld(S.pointer[0], S.pointer[1]); return Math.hypot(x - me.x, y - me.y + 9) > 4 ? Math.atan2(y - me.y + 9, x - me.x) : null; },
   rumbo: () => { const q = teclasMover(); return q ? Math.atan2(q[1], q[0]) : null; }, camina: () => !!teclasMover() || !!S.path,

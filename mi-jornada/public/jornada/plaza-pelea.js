@@ -2,7 +2,7 @@
 // calabozo. Las reglas están en plaza-pelea.mjs (las usa también el servidor) y las maniobras son las mismas del calabozo
 // (calabozo-maniobra.mjs); aquí solo se les prestan las manos: quién está a tiro, cómo avisarle al servidor y cómo se dibuja.
 // El servidor decide los golpes, las balas y las especiales. Una maniobra la calcula quien la hace y el servidor la revisa ('mh').
-import * as PEL from './plaza-pelea.mjs?v=1';
+import * as PEL from './plaza-pelea.mjs?v=2';
 import {FAM, cargaLlena} from './plaza-armas.mjs';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {geoGolpe, tocaGolpe, pesoGolpe, vigente, ESQUIVE, SALIDA, haySalida, pausaGolpe, CULATA, pegado, danoCulata, RELEVO, cierraCombo, hayRelevo} from './calabozo-combate.mjs?v=4';
@@ -11,6 +11,7 @@ import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blan
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1';
 import {dibujarGolpe, dibujarEstallido, dibujarOnda} from './calabozo-golpe.mjs?v=6';
 import {dibujarEfecto as dibujarPieza, sumarPieza, piezasDe, dibujarHaz, css as cssFx, GAMAS} from './calabozo-efectos.mjs?v=1';
+import {dibujarHelado, dibujarQuema, dibujarVeneno} from './calabozo-estados.mjs?v=1';
 import * as SK from './plaza-sk.js?v=4';
 
 const ESTRELLA = ['....o....', '...oyo...', 'ooooyoooo', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '.oyyoyyo.', 'oyo...oyo', 'oo.....oo'];
@@ -82,16 +83,17 @@ export function crearPelea(D) {
   let lote = [], loteT = 0, evs = [], evT = 0, presos = new Set(), mlT = 0;
   function enviar() {
     const a = now0(); let mov = false; const flush = () => { if (!mov) { mov = true; D.flushMove(a, true); } };
-    if ((lote.length || gasto >= 4) && a - loteT >= 30) { flush(); loteT = a; const h = lote.splice(0, 14); send({t: 'mh', h: h.map((q) => [q.id, r2(q.d), r2(q.a), Math.round(q.emp), Math.round(q.au), q.ch ? 1 : 0]), ...(gasto >= 1 ? {en: Math.round(gasto)} : {})}); gasto = 0; }
+    if ((lote.length || gasto >= 4) && a - loteT >= 30) { flush(); loteT = a; const h = lote.splice(0, 14); send({t: 'mh', h: h.map((q) => [q.id, r2(q.d), r2(q.a), Math.round(q.emp), Math.round(q.au), (q.ch ? 1 : 0) | (q.fu ? 2 : 0) | (q.hi ? 4 : 0)]), ...(gasto >= 1 ? {en: Math.round(gasto)} : {})}); gasto = 0; }
     if ((evs.length || amAviso > a) && a - evT >= 32) { evT = a; const am = Math.round(amAviso - a); amAviso = 0; send({t: 'mv', e: evs.splice(0, 4), ...(am > 0 ? {am} : {})}); }
     if (a - mlT >= 60) { // los que llevas en andas o a rastras
       const van = [...S.sombras.values()].filter((o) => o.enMano), l = van.map((o) => [o.id, Math.round(o.x), Math.round(o.y)]); for (const o of presos) if (!o.enMano && !o.muerto) { l.push([o.id, Math.round(o.x), Math.round(o.y), 1]); o.tx = o.x; o.ty = o.y; o.sueltoT = a; }
       presos = new Set(van); if (l.length) { mlT = a; flush(); send({t: 'ml', l: l.slice(0, 4)}); }
     }
   }
+  let fuerteYa = false;
   function danar(e, d, a, emp = 0, chico = false) {
     if (!e || e.muerto || !(d > 0)) return; if (e.prac) { golpeMuneco(e, d, a, !chico && d >= 1.5); return; }
-    lote.push({id: e.id, d, a: a || 0, emp, au: 0, ch: chico}); 
+    lote.push({id: e.id, d, a: a || 0, emp, au: 0, ch: chico, fu: fuerteYa}); 
   }
   function aturde(e, ms) { if (!e || e.muerto || e.jefe) return; const q = lote.findLast((x) => x.id === e.id); if (q) q.au = Math.max(q.au, ms); }
   const evento = (o) => { if (evs.length < 24) evs.push(o); };
@@ -115,8 +117,8 @@ export function crearPelea(D) {
   function masCerca(max) { let o = null, md = max; for (const e of objetivos(false)) { if (e.enMano) continue; const d = Math.hypot(e.x - Y.x, e.y - Y.y) - (e.jefe ? 12 : 0) + (e.prac ? 40 : 0); if (d < md) { md = d; o = e; } } return o; }
   const man = crearManiobras({yo: () => Y, clock: () => t, fam: () => famA(), F: () => ({dano: 1}), mult: () => 1, gama: () => (GAMAS[elDe(arma())] ? elDe(arma()) : famA() === 'baston' ? 'arcano' : 'acero'), gamaHielo: () => (['fuego', 'veneno', 'rayo', 'sombra', 'luz'].includes(elDe(arma())) ? elDe(arma()) : 'hielo'),
     arma: () => arma()?.k || '', dt: () => dtF, ritmo: () => Math.min(1.2, ESPERA() / PEL.esperaPelea(wY(), {})), puede: () => vivo() && !hacha, llena: lleno, primero: () => true, mira: miraMan, objetivos: () => objetivos(), balas: balasMias, amigos: () => S.players.values(), choca,
-    X0: () => 0, X1: () => D.mapW(S.map), Y0: () => 0, Y1: () => D.mapH(S.map), danar, fuerte: (f) => f(), aturde, levanta, rompeEn, enLinea,
-    hiela: (e, ms) => { if (e.jefe || e.muerto) return; aturde(e, ms); brillo('bloqueHielo', e.x, e.y + 2, 0.75 * (e.esc || 1), {ms: 90, sigue: e}); },
+    X0: () => 0, X1: () => D.mapW(S.map), Y0: () => 0, Y1: () => D.mapH(S.map), danar, fuerte: (f) => { fuerteYa = true; try { f(); } finally { fuerteYa = false; } }, aturde, levanta, rompeEn, enLinea,
+    hiela: (e, ms) => { if (e.jefe || e.muerto) return; aturde(e, ms); const q = lote.findLast((x) => x.id === e.id); if (q) q.hi = true; if (e.prac) brillo('bloqueHielo', e.x, e.y + 2, 0.75 * (e.esc || 1), {ms: 90, sigue: e}); },
     flecha: (a, d, alDar) => { const f = {x: Y.x + Math.cos(a) * 8, y: Y.y + Math.sin(a) * 8, a, v: 285, t0: now0(), vida: 900, d, alDar}; flechas.push(f); evento({k: 'tiro', x: r1(f.x), y: r1(f.y), a: r2(a)}); },
     fogonazo: (a) => { const F = FAM[famA()]; SK.fogonazo(Y.x, Y.y - 9, a, famA(), arma()?.q ?? 0, now0(), F.vel * 1.25, F.alcance * 1.4); const me = meP(); if (me) { me.swingAt = now0(); me.swingA = a; } },
     corte: (a, geo) => fxAdd('corte', {x: Y.x, y: Y.y - 9, a, combo: 3, dur: 300, es: null, geo, fam: 'espada', q: arma()?.q ?? 0, el: elDe(arma())}), cae: (a, x, y) => aterrizar(a, false, x, y),
@@ -300,11 +302,30 @@ export function crearPelea(D) {
   }
   function marcas(hits, a, por) { // el quiebre, el aturdido y a dónde lo mandaste
     const ahora = now0(); for (const h of hits) { const o = S.sombras.get(h.id); if (!o) continue; preparar(o); o.ultA = h.a ?? a;
-      if (h.at) { o.aturdeT = ahora + h.at; if (h.at >= 380) o.prepAt = 0; if (h.at >= 900) vfx('mareo', o.x, o.y - 22 * o.esc, 0.6, {sigue: o, loop: true, hasta: () => now0() < o.aturdeT && !o.muerto}); }
+      if (h.at) { o.aturdeT = ahora + h.at; if (h.at >= 380) o.prepAt = 0; if (h.at >= 900 && !(o.helaH > ahora)) vfx('mareo', o.x, o.y - 22 * o.esc, 0.6, {sigue: o, loop: true, hasta: () => now0() < o.aturdeT && !o.muerto}); }
       if (h.qb) { o.prepAt = 0; fxAdd('quiebre', {x: o.x, y: o.y - 22 * o.esc, dur: 420, sigue: o}); conFoco(o.x, o.y, () => son('g-crack', 0.35, 1.5)); } }
   }
   function frena(hits, por, peso) { // la pausa al pegar, según cuánto pesa el golpe
     if (por !== S.me || !hits.length) return; let ms = 0, n = 0; for (const h of hits) { const o = S.sombras.get(h.id) || (h.jefe ? S.jefe : S.cosas.get(h.id)); if (!o) { ms = Math.max(ms, 30); continue; } ms = Math.max(ms, pausaGolpe(peso, h.crit, now0() - (o.golpeT ?? -1e9))); o.golpeT = now0(); n++; } pausa(ms); tiembla(1.5 + (hits.some((h) => h.crit) ? 2.5 : 0) + Math.min(2, n * 0.4));
+  }
+  // quemar, envenenar y congelar: el servidor dice quién tiene qué; aquí se ve igual que en el calabozo
+  function est(m) {
+    const ahora = now0(), de = (id) => (id === 'jefe' ? S.jefe : S.sombras.get(id));
+    for (const [id, qu, ve, he, le] of m.l || []) { const o = de(id); if (!o) continue; if (he > 0 && !(o.helaH > ahora)) { o.helaT = ahora; conFoco(o.x, o.y, () => son('g-crack', 0.4, 1.6)); } if (he > 0) { o.prepAt = 0; if (id !== 'jefe') o.aturdeT = ahora + he; } else if (o.helaH > ahora && id !== 'jefe') o.aturdeT = Math.min(o.aturdeT || 0, ahora + 250); o.quemaH = ahora + qu; o.veneH = ahora + ve; o.helaH = ahora + he; o.lentoH = ahora + le; }
+    if (!m.fx) return; const [k, x, y] = m.fx, oye = (n, v, r) => conFoco(x, y, () => son(n, v, r));
+    if (k === 'estalla') { ponPieza({pieza: 'explosion', gama: 'veneno', R: 22, dur: 460, x, y: y - 8}); ponPieza({pieza: 'onda', gama: 'fuego', R: 30, dur: 320, x, y}); oye('g-explosion', 0.4, 1.3); }
+    else if (k === 'vapor') { for (let i = 0; i < 5; i++) brillo('humo', x + Math.cos(i * 1.26) * 13, y - 8 + Math.sin(i * 1.26) * 8, 0.7, {ms: 44, tras: i * 35}); ponPieza({pieza: 'onda', gama: 'hielo', R: 36, dur: 340, x, y}); oye('g-hechizo', 0.45, 1.7); }
+    else { ponPieza({pieza: 'trozos', gama: 'hielo', R: 24, dur: 460, x, y: y - 8}); D.trozos(x, y - 8, ['#5fb8e8', '#bfe9ff', '#ffffff'], 12, 1.3); oye('g-crack', 0.8, 1.2); oye('corte_fuerte', 0.4, 1.7); }
+    if (m.id === S.me) tiembla(3);
+  }
+  function capaEstados(ctx, ahora, SX, SY, sc) {
+    for (const o of S.jefe && !S.jefe.muerto ? [...S.sombras.values(), S.jefe] : S.sombras.values()) {
+      const q = o.quemaH > ahora, v = o.veneH > ahora, h = o.helaH > ahora, l = o.lentoH > ahora; if (o.muerto || !(q || v || h || l)) continue; const jf = o === S.jefe, e = jf ? 1.7 : o.esc || 1, fa = ((o.x | 0) % 7 + 7) % 7;
+      ctx.save(); ctx.translate(SX(o.x), SY(o.y)); ctx.scale(sc, sc);
+      if (l) { ctx.fillStyle = '#e8e4f0'; for (let i = 0; i < 3; i++) ctx.fillRect(-5 + i * 4, -3 - (i % 2) * 2, 3, 1); }
+      if (v) dibujarVeneno(ctx, 0, 0, e, ahora, fa); if (q) dibujarQuema(ctx, 0, 0, e, ahora, fa); if (h) dibujarHelado(ctx, 0, 2, jf ? 1.1 : e, ahora, o.helaT || ahora - 200, o.helaH);
+      ctx.restore();
+    }
   }
   function hit(m, p) {
     const w = p.weapon, es = m.fam === 'puño' ? null : PEL.estiloDe(w), mio = m.id === S.me;
@@ -378,7 +399,7 @@ export function crearPelea(D) {
   }
   // ---------- dibujo ----------
   function capa(ctx, ahora, SX, SY, sc) { // en pixeles de pantalla, después de la luz: los efectos se leen igual de noche
-    const P = (x, y) => [SX(x), SY(y)];
+    const P = (x, y) => [SX(x), SY(y)]; capaEstados(ctx, ahora, SX, SY, sc);
     for (const f of fxs) {
       const e = ahora - f.t0; if ((e > f.dur && !f.loop) || (f.hasta && !f.hasta())) { f.fin = 1; continue; } if (e < 0) continue; let [x, y] = P(f.x, f.y); const k = e / f.dur;
       if (f.k === 'pieza') { if (f.sigue) [x, y] = P(f.sigue.x + f.dx, f.sigue.y + f.dy); dibujarPieza(ctx, {pieza: f.pieza, gama: f.gama, x, y, k: (e % f.dur) / f.dur, R: f.R, s: f.s, sc}); }
@@ -412,7 +433,7 @@ export function crearPelea(D) {
   }
   function glifo(g, filas, col) { filas.forEach((f, y) => [...f].forEach((q, x) => { if (col[q]) { g.fillStyle = col[q]; g.fillRect(x, y, 1, 1); } })); }
 
-  return {atacar, cambia, rodar, aprieta, suelta, toque, paso, freno, postura, brazo, capa, hit, prepara, mh, mv, esquive, para, especial, espPega, bala, pum, boton, glifo, objetivos, man, Y,
+  return {atacar, est, cambia, rodar, aprieta, suelta, toque, paso, freno, postura, brazo, capa, hit, prepara, mh, mv, esquive, para, especial, espPega, bala, pum, boton, glifo, objetivos, man, Y,
     mantiene: (on) => { apretado = on; }, ritmo: () => man.ritmo(), culata: () => { const e = aCulata(D.mira()); if (e) culatazo(e); return !!e; }, deSuelo: () => man.deSuelo(), fuera, esperaMia: ESPERA, rodarMs,
     corta() { man.corta(); tirar = null; apretado = false; }, limpiar() { man.limpiar(); hacha = null; tirar = null; guarda = null; fxs = []; difs = []; flechas = []; nubes = []; lote = []; evs = []; presos.clear(); gente.clear(); Y.lanzado = null; Y.quieto = 0; turno++; }, _hacha: () => hacha, _fxs: () => fxs};
 }

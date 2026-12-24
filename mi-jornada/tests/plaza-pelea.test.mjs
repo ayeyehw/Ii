@@ -1,5 +1,5 @@
 // La pelea de afuera es la del calabozo: mismas formas, mismos tiempos, mismos números; y el servidor revisa lo que le mandan.
-import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import test from 'node:test';import assert from 'node:assert/strict';
 import * as PEL from '../lib/plaza-pelea.mjs';
 import {PESO,estiloGolpe} from '../public/jornada/calabozo-golpe.mjs';
 import {TEMPLATES} from '../lib/plaza-catalog.mjs';
@@ -90,4 +90,26 @@ test('pelea: relevo, cambiar de arma al cerrar un combo hace que la que entra pe
   assert.ok(Math.abs(pega(3,250).d-base*RELEVO.fuerza)<0.2,'cerró el combo: sale al tiro con más fuerza');
   assert.equal(pega(1,100).d,0,'sin cerrar combo, cambiar no ahorra la espera');
   assert.ok(Math.abs(pega(3,1500).d-base)<0.2,'tarde: golpe normal');
+}));
+// ---------- estados ----------
+const arde=(el)=>Object.keys(TEMPLATES).find((k)=>TEMPLATES[k].fam==='espada'&&TEMPLATES[k].el===el);
+const conAzar=(v,f)=>{const R=Math.random;Math.random=()=>v;try{return f();}finally{Math.random=R;}};
+test('estados: el elemento del arma afuera es el mismo que tiñe sus efectos',()=>{
+  const m=fs.readFileSync(new URL('../public/jornada/plaza-armas-fx.js',import.meta.url),'utf8').match(/const ELEMENTO = (\{[^}]*\})/)[1];
+  assert.deepEqual(PEL.ELEMENTO_JUEGO,Function('return '+m)());assert.ok(arde('fuego')&&arde('hielo'));
+});
+test('estados: el fuego quema de a poco, y juntarlo con veneno estalla',()=>conAzar(0.2,()=>{
+  const {r,a}=sala();a.weapon={k:arde('fuego'),fam:'espada',q:0};const m=bicho(r,'grande',222,300,{hp:500,max:500}),v=bicho(r,'grande',240,300,{hp:500,max:500});
+  let o=handle(r,'c1',{t:'hit',a:0},1000);assert.ok(m.quema);assert.ok(o.some(x=>x.msg.t==='est'));const h=m.hp;handle(r,'c1',{t:'tic'},1500);assert.ok(m.hp<h,'muerde');for(let t=2000;t<5000;t+=100)handle(r,'c1',{t:'tic'},t);assert.ok(!m.quema,'se apaga');
+  m.vene={n:4,sig:9e9,d:1,por:a.id,w:a.weapon};m.x=222;v.x=236;const hv=v.hp;m.falla={};o=handle(r,'c1',{t:'hit',a:0},6000);assert.ok(o.some(x=>x.msg.t==='est'&&x.msg.fx?.[0]==='estalla'));assert.ok(v.hp<hv);assert.ok(!m.vene&&!m.quema);
+}));
+test('estados: el hielo congela, un golpe fuerte lo hace pedazos y los trozos cortan al de al lado',()=>conAzar(0.2,()=>{
+  const {r,a}=sala();a.weapon={k:arde('hielo'),fam:'espada',q:0};const m=bicho(r,'grande',222,300,{hp:500,max:500}),v=bicho(r,'grande',250,300,{hp:500,max:500});
+  handle(r,'c1',{t:'mh',h:[[m.id,1,0,0,0,0]]},1000);assert.ok(m.hielo>1000&&m.aturde>=m.hielo);v.x=235;v.y=318;const h=m.hp,hv=v.hp,base=PEL.danoPelea(a.weapon);
+  const o=handle(r,'c1',{t:'mh',h:[[m.id,2,0,0,0,2]]},1300);assert.ok(o.some(x=>x.msg.fx?.[0]==='anicos'));assert.ok(h-m.hp>base*2*1.9);assert.ok(v.hp<hv);assert.equal(m.hielo,0);
+  handle(r,'c1',{t:'mh',h:[[m.id,1,0,0,0,0]]},1700);assert.equal(m.hielo,0,'no se vuelve a congelar al tiro');
+}));
+test('estados: el envenenado que cae se lo pega al vecino, y las gotas no cuentan como golpes',()=>conAzar(0.99,()=>{
+  const {r,a}=sala(['espada_hierro']),m=bicho(r,'grande',222,300,{hp:1,max:50}),v=bicho(r,'grande',245,300,{hp:500,max:500});m.vene={n:2,sig:1100,d:2,por:a.id,w:a.weapon};
+  handle(r,'c1',{t:'tic'},1150);assert.ok(!r.sombras.has(m.id));assert.ok(v.vene);assert.equal(v.inv||0,0);
 }));
