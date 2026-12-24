@@ -3,6 +3,12 @@
 // La pelea del Rey está en calabozo-rey.mjs y la del Torreón en calabozo-torre.mjs. Todo lo que se ve en grupo vive en el objeto del jefe (viaja en la foto del anfitrión) o en balas, marcas, ondas y charcos.
 import {CELDA, pensarRey, esDelRey, limpiarRey, repuesto, pasarTumbas, caerHoyo, cuadroRey, dibujarTrono, asoma, recorte, memoriaRey as memoria_} from './calabozo-rey.mjs';
 import {TORRE, pensarTorre, esDeTorre, urge, bajar, pasarDesfiles, tapa} from './calabozo-torre.mjs';
+import {ayudas, barajar, aire, TAU} from './calabozo-ayudas.mjs';
+import {VUELTAS} from './calabozo-vueltas.mjs';
+import {pensarBata, cuadroBata} from './calabozo-bata.mjs';
+export {barajar} from './calabozo-ayudas.mjs';
+export {VUELTAS} from './calabozo-vueltas.mjs';
+export {BATA, panEn, huesoEn, mandarHueso, cuadroCan, FILAS_CAN, PEGA_CAN} from './calabozo-bata.mjs';
 export {TORRE, celdasDe, lugar, salidaDe, enPie, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-torre.mjs';
 export {hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA, MEMORIA} from './calabozo-memoria.mjs';
 export {SITIOS_BARRIL, aturdirRey, dejarHueso, dibujarTumba, dibujarPalma, REY} from './calabozo-rey.mjs';
@@ -19,18 +25,11 @@ export const JEFES = {
 };
 export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2}; // lo que tiran: cuadros de cada hoja
 export const memoriaRey = (m) => memoria_(m, JEFES.cripta);
-const W = 80, H = 72, PX = 40, PY = 58, TAU = Math.PI * 2;
+const W = 80, H = 72, PX = 40, PY = 58;
+// La ficha del jefe que está en la sala: la de siempre, o la de la segunda vuelta
+export const fichaDe = (maz, j) => (j?.var && VUELTAS[maz]) || JEFES[maz] || null;
+const OTRO = {cripta: pensarBata}, CUADRO_OTRO = {rey2: cuadroBata};
 
-// Baraja: salen todos los ataques antes de repetir la vuelta, en otro orden cada vez y nunca dos iguales seguidos.
-export function barajar(j, lista, azar = Math.random) {
-  if (!j.mazo?.length || j.mazo.some((k) => !lista.includes(k))) {
-    j.mazo = [...lista];
-    for (let i = j.mazo.length - 1; i > 0; i--) { const k = Math.floor(azar() * (i + 1)); [j.mazo[i], j.mazo[k]] = [j.mazo[k], j.mazo[i]]; }
-  }
-  let i = j.mazo.findIndex((k) => k !== j.ultimo);
-  if (i < 0) { j.mazo = lista.filter((k) => k !== j.ultimo); i = 0; }
-  return (j.ultimo = j.mazo.splice(i, 1)[0]);
-}
 // Baile con focos: círculos en damero que cubren la sala; en cada tiempo se prende el color contrario.
 export function focos(X0, X1, Y0, Y1, paso) {
   const out = [], nx = Math.round((X1 - X0) / 46), ny = Math.max(3, Math.round((Y1 - Y0) / 42)), dx = (X1 - X0) / nx, dy = (Y1 - Y0) / ny;
@@ -39,17 +38,10 @@ export function focos(X0, X1, Y0, Y1, paso) {
 }
 
 const AVISO = {corona: 850, huesos: 850}; // ms que el Rey prepara el golpe antes de soltarlo
-const aire = (e, dur, alto) => (e <= 0 || e >= dur ? 0 : Math.sin(e / dur * Math.PI) * alto);
 // Un paso del jefe (solo lo corre el anfitrión). J.yo es a quien persigue.
 export function pensar(J, maz, dt) {
-  const {j, yo, clock} = J, Q = JEFES[maz], p2 = !!j.f2, fu = j.hp < j.max / 4, e = clock - j.t, a = Math.atan2(yo.y - j.y, yo.x - j.x), d = Math.hypot(yo.x - j.x, yo.y - j.y);
-  const pasa = (st) => { j.st = st; j.t = clock; j.hecho = 0; j.abierto = 0; j.z = 0; };
-  const anda = (v, aa = a) => { j.x += Math.cos(aa) * v * dt; j.y += Math.sin(aa) * v * dt; J.chocar(j, j.r); };
-  const cansado = (st, ms) => { pasa(st); j.abierto = 1; j.dura = ms; }; // queda abierto: recibe el doble
-  const cae = (r, n) => { J.temblor(6); J.son('jpisa'); J.vfx('aterriza', j.x, j.y, 0.8); J.golpe(j.x, j.y, r); for (let i = 0; i < n; i++) J.onda(j.x, j.y, i * 420); };
-  // de un punto a otro por el aire en `dur` ms
-  const vuela = (e0, dur, alto) => { const k = Math.min(1, Math.max(0, (e - e0) / dur)); j.x = j.ox + (j.dx - j.ox) * k; j.y = j.oy + (j.dy - j.oy) * k; j.z = aire(e - e0, dur, alto); };
-  const apunta = (largo, dur, porAire) => { const l = Math.min(largo, d), p = {x: j.x + Math.cos(a) * l, y: j.y + Math.sin(a) * l}; J.chocar(p, j.r, porAire); j.ox = j.x; j.oy = j.y; j.dx = p.x; j.dy = p.y; J.marca({tipo: 'circulo', x: p.x, y: p.y, r: 26, dur, dano: 1, sinDano: true}); };
+  if (J.j.var && OTRO[maz]) { OTRO[maz](J, dt); return; }
+  const {j, yo, clock} = J, Q = JEFES[maz], p2 = !!j.f2, fu = j.hp < j.max / 4, {e, a, d, pasa, anda, cansado, cae, vuela, apunta} = ayudas(J, dt);
   if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { j.entrando = false; pasa('piensa'); } return; }
   if (J.intro) { j.t = clock; return; }
   if (maz === 'cripta') pasarTumbas(j, clock); if (maz === 'fortaleza') { pasarDesfiles(j, clock); if (!j.abierto && !(j.z > 6) && j.st !== 'muralla') J.tumba?.(j.x, j.y, j.r + 3); } // por donde camina, sus murallas se vienen abajo
@@ -178,6 +170,7 @@ export function tiron(j, yo, clock, muros = []) { // detrás de una muralla no t
 
 const largo = {salto: 420};
 export function cuadroDe(j, clock) { // [animación, cuadro]
+  if (j.var && CUADRO_OTRO[j.hoja]) return CUADRO_OTRO[j.hoja](j, clock);
   const e = clock - j.t, v = (ms, n = 6) => Math.floor(clock / ms) % n;
   if (j.muerto) return ['muere', Math.min(5, Math.floor((clock - j.muerto) / 170))];
   const deRey = esDelRey(j.st) && cuadroRey(j, clock); if (deRey) return deRey;
@@ -204,7 +197,7 @@ export function cuadroDe(j, clock) { // [animación, cuadro]
   return j.hurt && clock - j.hurt < 100 && !j.entrando ? ['muere', 0] : ['quieta', v(125)];
 }
 export function dibujarJefe(ctx, im, maz, j, clock, izq, sombra, cosas) {
-  const Q = JEFES[maz]; j.hoja = Q.hoja; if (!im) return;
+  const Q = fichaDe(maz, j); j.hoja = Q.hoja; if (!im) return; if (j.mont || j.tira || j.st === 'bota') izq = !!j.izq;
   const pinta = (n, f, x, y, flip) => { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(x), Math.round(y + 2)); if (flip) ctx.scale(-1, 1); const [cw, ch, px, py] = Q.celda || [W, H, PX, PY]; ctx.drawImage(im, f * cw, (Q.filas.indexOf(n) + (j.f2 ? Q.filas.length : 0)) * ch, cw, ch, -px, -py, cw, ch); ctx.restore(); };
   const [n, f] = cuadroDe(j, clock), z = Math.round(j.muerto ? 0 : j.z || 0);
   ctx.save();
@@ -212,7 +205,7 @@ export function dibujarJefe(ctx, im, maz, j, clock, izq, sombra, cosas) {
   if (j.cuerpo && !j.muerto) { sombra(j.cuerpo.x, j.cuerpo.y, 17); pinta('cuerpo', Math.floor(clock / 90) % 6, j.cuerpo.x, j.cuerpo.y, Math.cos(clock / 700) < 0); }
   const sale = j.muerto ? null : asoma(j, clock); // metido en una tumba: solo lo que asoma
   if (sale !== null) { if (j.hurt && clock - j.hurt < 90) ctx.filter = 'brightness(1.7)'; if (sale > 0) recorte(ctx, j.x, j.y, () => pinta(n, f, j.x, j.y + 20 + (1 - sale) * 62, izq)); ctx.restore(); return; }
-  sombra(j.x, j.y, n.startsWith('trono') ? 32 : Math.max(6, (n === 'cabeza' ? 8 : 14) * (Q.esc || 1) - z * 0.12));
+  sombra(j.x, j.y, n.startsWith('trono') || n === 'monta' ? 32 : Math.max(6, (n === 'cabeza' ? 8 : 14) * (Q.esc || 1) - z * 0.12));
   if (j.hurt && clock - j.hurt < 90 && !j.muerto) ctx.filter = 'brightness(1.7)';
   if (n.startsWith('trono')) dibujarTrono(ctx, cosas?.['rey-trono'], j, n, f, izq); else pinta(n, f, j.x, j.y - z, izq);
   ctx.restore();

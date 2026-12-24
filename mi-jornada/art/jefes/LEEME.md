@@ -18,3 +18,20 @@ El Rey Huesardo (Cripta), el Cabo Torreón (Fortaleza) y el Chef Tizón (Infiern
 - Cuadros de 128×116 como el Rey, con la fila nueva `muralla` (pega con los puños y suben las murallas).
 - `muralla.py <salida>`: los bloques del laberinto, uno por combinación de vecinos y cuatro estados.
 - La pelea vive en `lib/calabozo-torre.mjs`: planos del laberinto, desfiles y cómo se dibujan.
+
+## El Rey en bata y Fémur (segunda vuelta)
+
+`rey-bata.py` modela al Rey en bata, con gorro de dormir y pantuflas, y a Fémur, su perro esqueleto. La bata es la que cuelga en el lavadero de la Cripta
+("Una bata enorme. En la etiqueta dice: REY."): roja, con ribetes, cinto y botones de oro. El gorro es morado con pompón dorado para que no parezca navideño.
+
+- Dibujar en grande: `python3 -B rey-bata.py <rey1|rey2|reyr> lado <carpeta>/<rey1|rey2|reyr>`. `SOLO=lanza,vuela` dibuja solo esas animaciones y `SOLO=lanza3` un cuadro.
+- Pasar a pixel: `python3 -B rey-bata.py bajar <carpeta> ../../public/jornada/calabozo/jefes`.
+
+| Hoja | Cuadro | Filas |
+|---|---|---|
+| `rey2.png` | 128×116, pies en (64,92) | quieta, lanza, correa, enredo, tumbado, descalzo, vuela, salta, monta, muere; después las mismas en la segunda fase |
+| `femur.png` | 128×116, pies en (64,92) | anda, corre, roe, aulla, cola (seis miradas según el rumbo), mareo, frena |
+| `rey2-caras.png` | 150×160 | habla ×2, cansado, susto, segunda fase ×2 |
+| `huesote.png`, `pantufla.png` | 36×36 y 28×28 | seis cuadros girando |
+
+La pelea está en `lib/calabozo-bata.mjs` y la regla de cuándo vuelve cambiado, en `lib/calabozo-vueltas.mjs`.
