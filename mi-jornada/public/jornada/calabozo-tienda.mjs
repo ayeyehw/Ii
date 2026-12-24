@@ -7,7 +7,6 @@ const R = { // sombra → luz, el tono se corre: sombras hacia el violeta, luces
 };
 const TAU = Math.PI * 2, az = (i, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 export const BAZAR = {medio: 70, base: 22, separa: 56, fila: 20}; // medio ancho del mesón, su frente sobre el centro de la sala, distancia entre cojines y su fila
-export const cajaBazar = (x, cy) => [x - BAZAR.medio, 40, BAZAR.medio * 2, cy - BAZAR.base - 40];
 
 export function crearTienda(doc = document) {
   const lienzo = (w, h, f) => { const c = doc.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), p = (col, x, y, a = 1, b = 1) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), a, b); }; f(p, g); return c; };
@@ -104,16 +103,16 @@ export function crearTienda(doc = document) {
       im(ctx, fondo(), x - 78, y - 70); vendedor(x, y - 19); im(ctx, meson(), x - 78, y - 25);
       im(ctx, toldo(Math.floor(t / 150) % 8), x - 90, y - 89); im(ctx, luna(animo > 0.75 ? (t % 3400 < 130 ? 1 : 2) : animo > 0.2 ? 1 : 0), x - 20, y - 107 + Math.sin(t / 700) * 1.2 - animo * 2);
     },
-    // adornos a los lados; solo cuando el puesto va al centro
+    // adornos a los lados
     lados(ctx, x, cy, t) {
       const y = cy - BAZAR.base; ctx.fillStyle = 'rgba(16,6,30,.4)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + s * 104, y + 1, 19, 5, 0, 0, TAU); ctx.fill(); }
       im(ctx, baul(), x - 122, y - 28); im(ctx, baul(), x + 86, y - 28); im(ctx, gato(Math.floor(t / 900) % 2), x + 90, y - 34);
       if (animo < 0.3) for (let i = 0; i < 2; i++) { const k = (t / 2600 + i * 0.5) % 1, zx = Math.round(x + 96 + k * 8 + Math.sin(k * 9) * 2), zy = Math.round(y - 36 - k * 14); ctx.globalAlpha = 1 - k; ctx.fillStyle = R.crema[3]; for (const [a, b, w] of [[0, 0, 4], [2, 1, 1], [1, 2, 1], [0, 3, 4]]) ctx.fillRect(zx + a, zy + b, w, 1); ctx.globalAlpha = 1; }
     },
-    faroles(ctx, x, cy, t, angosto) {
-      const y = cy - BAZAR.base - 64; ctx.fillStyle = BORDE; const L = angosto ? FAROLES.slice(1, 3) : FAROLES;
-      if (!angosto) for (const s of [-1, 1]) for (let i = 0; i <= 44; i++) { const k = i / 44; ctx.fillRect(Math.round(x + s * (84 + k * 44)), Math.round(y + Math.sin(k * Math.PI) * 9 - k * 6), 1, 1); }
-      L.forEach(([dx, dy, k], i) => im(ctx, farol(R[k], k), x + dx * (angosto ? 0.95 : 1) - 5 + colgando(i, t), y + dy + (Math.abs(dx) < 80 ? 14 : 0)));
+    faroles(ctx, x, cy, t) {
+      const y = cy - BAZAR.base - 64; ctx.fillStyle = BORDE;
+      for (const s of [-1, 1]) for (let i = 0; i <= 44; i++) { const k = i / 44; ctx.fillRect(Math.round(x + s * (84 + k * 44)), Math.round(y + Math.sin(k * Math.PI) * 9 - k * 6), 1, 1); }
+      FAROLES.forEach(([dx, dy, k], i) => im(ctx, farol(R[k], k), x + dx - 5 + colgando(i, t), y + dy + (Math.abs(dx) < 80 ? 14 : 0)));
     },
     // un cojín con su mercancía. cerca: 0..1; dibuja(x, y, esc) pinta la cosa; precio(x, y) pinta la etiqueta
     mercancia(ctx, p, t, dibuja, precio, col) {
@@ -128,9 +127,9 @@ export function crearTienda(doc = document) {
       precio(x, y + 4);
     },
     // luces: van en la capa que aclara
-    luces(foco, x, cy, t, angosto) {
+    luces(foco, x, cy, t) {
       const y = cy - BAZAR.base; foco(x, y - 20, 110, 0.2, '255,196,130'); foco(x, y - 34, 40, 0.22, '255,214,140'); foco(x, cy + BAZAR.fila, 120, 0.22, '255,190,190');
-      const C = {rosa: '255,120,160', oro: '255,210,110', teal: '110,240,200', rojo: '255,120,100'}; (angosto ? FAROLES.slice(1, 3) : FAROLES).forEach(([dx, dy, k], i) => foco(x + dx + colgando(i, t), y - 54 + dy, 28 + Math.sin(t / 130 + i * 2) * 1.5, 0.26, C[k]));
+      const C = {rosa: '255,120,160', oro: '255,210,110', teal: '110,240,200', rojo: '255,120,100'}; FAROLES.forEach(([dx, dy, k], i) => foco(x + dx + colgando(i, t), y - 54 + dy, 28 + Math.sin(t / 130 + i * 2) * 1.5, 0.26, C[k]));
     },
   };
 }

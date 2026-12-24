@@ -38,7 +38,7 @@ import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=2';
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
 import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs'; // el patio de práctica
-import {crearTienda, BAZAR, cajaBazar} from './calabozo-tienda.mjs?v=1'; // el bazar de Panchito
+import {crearTienda, BAZAR} from './calabozo-tienda.mjs?v=2'; // el bazar de Panchito
 import {PUESTA_DE, puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=2'; // las bendiciones se te ven encima
 // Catedral: arte propio (art/catedral). Un fondo por tipo de sala, lo suelto, y Kiki en una hoja de 72×64 con los pies en (36, 50)
 const CAT_SALAS = ['nave', 'vitrales', 'biblioteca', 'campanario', 'abismo', 'jefe', 'fuente'];
@@ -529,8 +529,8 @@ export function iniciarCalabozo(dep) {
     portal = (sa.tipo === 'portal' || sa.tipo === 'semijefe') && limpias.has(id) ? {x: CX, y: CY, t0: clock - 1000, dentro: 1} : sa.tipo === 'jefe' && jefeFin ? {x: CX, y: CY - 20, t0: clock - 1000, jefe: true, dentro: 1} : null;
     deco = PR ? [] : maz === 'fortaleza' && sa.hecha ? decoCripta(sa, id) : maz === 'cripta' && !(COCINA && sa.tipo !== 'jefe') ? decoCripta(sa, id) : []; monedas = [];
     pedestal = !limpias.has(id) && ['altar', 'reto', 'trato'].includes(sa.tipo) ? {x: CX, y: CY - 20, r: {k: sa.tipo === 'altar' ? 'carta' : sa.tipo, q: sa.tipo === 'reto' ? 5 : 4}, t0: clock} : null;
-    if (sa.tipo === 'tienda') { bazarLado = !!(ps.n || secretaJunto().some(([d]) => d === 'n')); bazarX = bazarLado ? CX - 92 : CX; } // si hay puerta arriba, el puesto se corre a un lado
-    puestos = sa.tipo === 'tienda' ? abrirTienda(sa) : []; if (puestos.length) deco = [{tipo: 'bazar', y: 0, caja: bazarLado ? cajaBazar(bazarX, CY) : [CX - 122, 40, 244, CY - BAZAR.base - 40]}];
+    if (sa.tipo === 'tienda') bazarX = CX; // la tienda nunca trae puerta arriba (plaza-roguelike): el puesto va siempre al centro
+    puestos = sa.tipo === 'tienda' ? abrirTienda(sa) : []; if (puestos.length) deco = [{tipo: 'bazar', y: 0, caja: [CX - 122, 40, 244, CY - BAZAR.base - 40]}];
     ponerJaula(sa); if (sa.tipo !== 'rescate') habla = null;
     packsDespiertos = new Set(); packsTocados = new Set();
     const conPacks = !!sa.packs?.length && !limpias.has(id);
@@ -685,7 +685,7 @@ export function iniciarCalabozo(dep) {
     const tx = x + cara + fs * 1.2; pixelText(ctx, h.v.nombre, tx, y + fs * 1.45, fs * 0.86, {fill: '#d9c08a', stroke: null, align: 'left'});
     l.forEach((s, i) => { pixelText(ctx, s.slice(0, Math.max(0, n)), tx, y + fs * (2.8 + i * 1.3), fs, {fill: '#fff6e4', stroke: null, align: 'left'}); n -= s.length + 1; }); ctx.restore();
   }
-  let bazarX = 0, bazarLado = false; const bazar = crearTienda();
+  let bazarX = 0; const bazar = crearTienda();
   function abrirTienda(sa) {
     const P0 = precios(CAL_MONEDA_PISO * 3 * (MAZMORRAS[maz]?.monedas ?? 1), !!CAMINOS[camino]?.mitad);
     const V = sa.venta ||= {bend: ofrecerBend(azarCri((mapa?.seed || 1) * 41 + 7), bend, gustos())[0], cora: 1, arma: armaTienda(seed, piso)};
@@ -737,7 +737,7 @@ export function iniciarCalabozo(dep) {
   function dibujarBazar() {
     const atento = Math.hypot((yo.x - bazarX) * 0.6, yo.y - CY - 8) < 46, comprado = clock - oroPop < 900 && puestos.some((p) => p.vendido);
     bazar.puesto(ctx, bazarX, CY, clock, 1 / 60, atento, (x, y) => { const salta = comprado ? Math.abs(Math.sin((clock - oroPop) / 110)) * 7 : 0; drawChar(ctx, MERCADER.look, 0, Math.floor(clock / (atento ? 130 : 180)) % 8, x, y - salta, yo.x < x - 4, 1); });
-    if (!bazarLado) bazar.lados(ctx, bazarX, CY, clock); bazar.faroles(ctx, bazarX, CY, clock, bazarLado);
+    bazar.lados(ctx, bazarX, CY, clock); bazar.faroles(ctx, bazarX, CY, clock);
   }
   // cada sala optativa tiene su piso y sus velas: la alfombra del mercader, el ruedo del desafío y el círculo del trato
   const VELAS = {reto: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.round(Math.cos(i * Math.PI / 4 + 0.39) * 84), Math.round(-14 + Math.sin(i * Math.PI / 4 + 0.39) * 48)]), trato: [0, 1, 2, 3, 4].map((i) => [Math.round(Math.sin(i * 1.2566) * 46), Math.round(-14 - Math.cos(i * 1.2566) * 28)])};
@@ -755,7 +755,7 @@ export function iniciarCalabozo(dep) {
   function luzOptativa(L) {
     if (jaula) { const g = L.createRadialGradient(jaula.x, jaula.y - 16, 3, jaula.x, jaula.y - 16, 74); g.addColorStop(0, 'rgba(255,214,140,.34)'); g.addColorStop(1, 'rgba(255,214,140,0)'); L.fillStyle = g; L.fillRect(jaula.x - 74, jaula.y - 90, 148, 148); return; }
     const t = salaAct()?.tipo; if (!EXTRAS.includes(t) || (t !== 'tienda' && pedestal?.tomado && fase === 'libre') || (t !== 'tienda' && !pedestal)) return;
-    if (t === 'tienda') { bazar.luces((x, y, r0, a, c) => { const g = L.createRadialGradient(x, y, 2, x, y, r0); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); L.fillStyle = g; L.fillRect(x - r0, y - r0, r0 * 2, r0 * 2); }, bazarX, CY, clock, bazarLado); return; }
+    if (t === 'tienda') { bazar.luces((x, y, r0, a, c) => { const g = L.createRadialGradient(x, y, 2, x, y, r0); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); L.fillStyle = g; L.fillRect(x - r0, y - r0, r0 * 2, r0 * 2); }, bazarX, CY, clock); return; }
     const c = COL_SALA[t][0], foco = (x, y, r0, a) => { const g = L.createRadialGradient(x, y, 2, x, y, r0); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); L.fillStyle = g; L.fillRect(x - r0, y - r0, r0 * 2, r0 * 2); };
     foco(CX, CY - 14, 80, 0.22);
     VELAS[t].forEach(([dx, dy], i) => foco(CX + dx, CY + dy - 8, 26 + Math.sin(clock / 90 + i * 2) * 2, 0.32));
