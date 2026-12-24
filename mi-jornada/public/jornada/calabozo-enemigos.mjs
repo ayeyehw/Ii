@@ -221,16 +221,16 @@ export function cuadro(m, t) { // [animación, cuadro]
   if (m.k === 'H') return ['oculto', 0];
   return m.mueve && F.anda ? ['anda', g(110, 6)] : ['quieto', g(170, 6)];
 }
-function pega(ctx, img, m, an, f) {
+function pega(ctx, img, m, an, f, blanca) { // hojaCh: los de otra pasta traen su hoja teñida
   const [fila] = FILAS[m.k][an]; ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y)); const s = (m.esc || 1) / (m.k === 'G' ? 1.5 : 1); if (m.izq || s !== 1) ctx.scale(m.izq ? -s : s, s);
-  ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
+  const q = m.hojaCh; if (q) ctx.drawImage(blanca || q.c, f * W, (fila - q.f0) * H, W, H, -PX, -PY, W, H); else ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
 }
 export function dibujarNuevo(ctx, img, m, t, blanco) {
   if (!img) return; const [an, f] = cuadro(m, t); ctx.save(); if (m.k === 'T' && !m.muerto) m.izq = m.face === 3 || (m.face !== 1 && m.izq); // el duende mira hacia donde huye
   if (m.naciendo && m.k !== 'H') ctx.globalAlpha = Math.max(0, Math.min(1, (t - m.naciendo) / 450));
-  if (an === 'prepara' && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // parpadea para avisar
+  if (an === 'prepara' && !m.st2 && Math.floor(t / 45) % 2) ctx.translate(m.izq ? 1 : -1, 0); else if (an === 'prepara' && m.st2 && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // el que se te va a tirar encima tiembla, no destella; el que dispara sigue avisando con luz
   pega(ctx, img, m, an, f); ctx.filter = 'none';
-  if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pega(ctx, blanco(img), m, an, f); }
+  if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pega(ctx, m.hojaCh ? img : blanco(img), m, an, f, m.hojaCh && blanco(m.hojaCh.c)); }
   if (!m.muerto && m.campT && t - m.campT < 1000) { // aros dorados desde la campana
     const x = Math.round(m.x + (m.izq ? -11 : 11)), y = Math.round(m.y - 17); ctx.lineWidth = 1; ctx.strokeStyle = '#ffd660';
     for (let i = 0; i < 3; i++) { const k = (t - m.campT - i * 170) / 620; if (k <= 0 || k >= 1) continue; ctx.globalAlpha = (1 - k) * 0.9; ctx.beginPath(); ctx.ellipse(x, y, 4 + k * 26, 3 + k * 16, 0, 0, Math.PI * 2); ctx.stroke(); }
