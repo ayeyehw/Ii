@@ -75,7 +75,7 @@ def canal(L, m):  # canaleta de fierro; m: por dónde sigue (1 arriba, 2 derecha
         q = L.caja(8 - g, 8 - g, 8 + g, 8 + g)
         for b, c in ((1, (8 - g, 0, 8 + g, 8)), (2, (8, 8 - g, 16, 8 + g)), (4, (8 - g, 8, 8 + g, 16)), (8, (0, 8 - g, 8, 8 + g))): q |= L.caja(*c) if m & b else np.zeros(q.shape, bool)
         return q
-    L.pon(cruz(6.6), 'hierro', 3, tono=1); L.pon(cruz(5.8), 'hierro', 3, tono=2); a = cruz(4.4); L.pon(a, 'aceite', -3, tono=1)
+    L.pon(cruz(6.6), 'hierro', 3, tono=2); L.pon(cruz(5.8), 'hierro', 3, tono=3); a = cruz(4.4); L.pon(a, 'aceite', -3, tono=1)
     br = a & ~np.roll(np.roll(a, Z, 0), Z, 1); L.pon(br, 'aceite', tono=3); L.pon(a & ~br & (np.sin(L.x * .39 + L.y * .39) > .55), 'aceite', tono=2)  # el borde mojado y un brillo tibio; los reflejos vivos los pone el juego
 PZ = {'horno': (62, 56, horno), 'horno1': (62, 56, lambda L: horno(L, 1)), 'caldero': (64, 54, caldero), 'caldero1': (64, 54, lambda L: caldero(L, 1)), 'comedor': (112, 40, comedor), 'meson': (56, 36, meson), 'parrilla': (44, 32, parrilla), 'especiero': (48, 48, especiero), 'colgadero': (42, 50, colgadero), 'carbon': (22, 23, carbon), 'taburete': (16, 15, taburete)}
 if __name__ == '__main__':
