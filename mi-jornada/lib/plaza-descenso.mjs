@@ -7,6 +7,9 @@ import {tramoGuarida} from './plaza-guarida.mjs';
 import {salasExtra} from './plaza-roguelike.mjs';
 import {salasCripta} from './plaza-salas-cripta.mjs';
 import {salasFortaleza} from './plaza-salas-fortaleza.mjs';
+import {salasCatedral} from './plaza-salas-catedral.mjs';
+import {salasInfierno} from './plaza-salas-infierno.mjs';
+import {estrenar} from './calabozo-b-pisos.mjs';
 
 // La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
 // en cada piso. La Guarida de las Linternas (etapa 5) también va aparte: se entra por su arco en el Cementerio de los
@@ -27,17 +30,17 @@ export function etapaDe(piso) {
 }
 export const semillaPiso = (seedBase, piso) => (Math.imul(seedBase >>> 0, 2654435761) + pisoOk(piso) * 97) >>> 0;
 
-// Los monstruos se ponen más duros piso a piso (ni tu nivel ni tus stats de la plaza cuentan adentro): vida ×2,6 en el
-// piso 1 hasta ×5,2 en el 16, con el salto grande en el infierno. jefe: la escala de vida propia del jefe.
+// Los monstruos se ponen más duros piso a piso (ni tu nivel ni tus stats de la plaza cuentan adentro): vida ×2,7 en el
+// piso 1 hasta ×5,4 en el 16, con el salto grande en el infierno. jefe: la escala de vida propia del jefe.
 export function escalaPiso(piso) {
   const p = pisoOk(piso);
   // daño: en la cripta todo golpe quita medio corazón (como el primer piso de Isaac); sube de a cuarto después.
-  // vida: +0.12 por piso hasta la fortaleza, +0.32 por piso en el infierno; el jefe sigue su escala de antes
+  // vida, con la forma de Isaac: sube rápido los cuatro primeros (+0.25), se calma (+0.15) y el infierno sigue (+0.18): ahí lo difícil son los monstruos, no que sean esponjas; el jefe sigue su escala de antes
   const E = etapaDe(p);
   if (E.maz === 'grieta') return {hp: Math.round((3.2 + 0.4 * E.n) * 100) / 100, dano: 0.25, jefe: 1.7}; // se entra de cero: dura como la fortaleza alta
   if (E.maz === 'guarida') return {hp: Math.round((3.4 + 0.45 * E.n) * 100) / 100, dano: 0.25, jefe: 1.8}; // un poco más dura que la grieta
-  const hp = 2.6 + 0.12 * (Math.min(p, 12) - 1) + 0.32 * Math.max(0, p - 12);
-  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.5][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
+  const hp = 2.7 + 0.25 * Math.min(p - 1, 3) + 0.15 * Math.max(0, Math.min(p, 12) - 4) + 0.18 * Math.max(0, p - 12);
+  return {hp: Math.round(hp * 100) / 100, dano: [-0.5, 0, 0.25, 0.25][E.etapa], jefe: Math.round((1 + 0.06 * (p - 1)) * 100) / 100};
 }
 
 // El mapa de un piso: 5 o 6 salas más 1 o 2 optativas, un altar como mucho, sin tesoro (el cofre va a la entrada del piso siguiente).
@@ -45,7 +48,8 @@ export function generarPiso(seedBase, piso) {
   const p = pisoOk(piso), {maz, n} = etapaDe(p), semilla = semillaPiso(seedBase, p);
   if (maz === 'guarida' && n >= 1 && n <= 4) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1, 2 y 3 van por piezas y el 4 es el Coloso
   const m = generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
-  if (maz === 'cripta') salasCripta(m, seedBase, n); if (maz === 'fortaleza') salasFortaleza(m, seedBase, n); // las salas hechas a mano
+  if (maz === 'cripta') salasCripta(m, seedBase, n); if (maz === 'catedral') salasCatedral(m, seedBase, n); if (maz === 'infierno') salasInfierno(m, seedBase, n); if (maz === 'fortaleza') salasFortaleza(m, seedBase, n); // las salas hechas a mano
+  estrenar(m, maz, n, azar((semilla ^ 0x51ab) >>> 0)); // los enemigos que se estrenan en este piso
   return maz === 'guarida' ? m : salasExtra(m, semilla, n); // tienda, desafío o trato: desvíos que se visitan si quieres
 }
 

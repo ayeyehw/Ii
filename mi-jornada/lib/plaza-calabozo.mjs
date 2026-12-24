@@ -7,10 +7,10 @@ export const MIN_PACK = 3000; // la Guarida larga: tiempo mínimo creíble por c
 
 // Las 4 etapas del descenso son las mazmorras de siempre: cuánto pagan y la vida base de su jefe.
 export const MAZMORRAS = {
-  cripta: {nombre: 'Cripta', monedas: 0.5, xp: 1, jefeHp: 235},
-  catedral: {nombre: 'Catedral', monedas: 0.6, xp: 1.3, jefeHp: 195},
-  fortaleza: {nombre: 'Fortaleza', monedas: 1, xp: 2.5, jefeHp: 247},
-  infierno: {nombre: 'Infierno', monedas: 1.3, xp: 4, jefeHp: 390},
+  cripta: {nombre: 'Cripta', monedas: 0.5, xp: 1, jefeHp: 300},
+  catedral: {nombre: 'Catedral', monedas: 0.6, xp: 1.3, jefeHp: 275},
+  fortaleza: {nombre: 'Fortaleza', monedas: 1, xp: 2.5, jefeHp: 320},
+  infierno: {nombre: 'Infierno', monedas: 1.3, xp: 4, jefeHp: 430},
   grieta: {nombre: 'Grieta de los Mundos', monedas: 1.5, xp: 4.5, jefeHp: 360},
   guarida: {nombre: 'La Guarida de las Linternas', monedas: 1.6, xp: 4.8, jefeHp: 380},
 };

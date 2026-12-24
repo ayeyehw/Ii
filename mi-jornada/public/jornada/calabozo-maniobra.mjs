@@ -1,7 +1,7 @@
 // Las maniobras en el juego: lo que hacen, lo que dejan en la sala y cómo se ven. J son las manos del calabozo (calabozo.js).
-import {MANIOBRA, CARGADA, CARGADOR, RITMO, nivelCarga, tocaRecarga, enGuardia, enfoque, cercano, cadena, rebote, nudo, enFrente} from './calabozo-maniobras.mjs?v=1';
+import {MANIOBRA, CARGADA, CARGADOR, RITMO, nivelCarga, tocaRecarga, enGuardia, enfoque, cercano, cadena, rebote, nudo, enFrente} from './calabozo-maniobras.mjs?v=2';
 import {dibujarEfecto as pieza, GAMAS, css} from './calabozo-efectos.mjs?v=1';
-import {tocaGolpe, geoGolpe} from './calabozo-combate.mjs?v=2';
+import {tocaGolpe, geoGolpe, imparable} from './calabozo-combate.mjs?v=4';
 
 const B = '#1d2235', izqDe = (a) => (Math.cos(a) < 0 ? -1 : 1), sal = (k) => 1 - (1 - Math.max(0, Math.min(1, k))) ** 3;
 // ---------- qué hace el brazo y dónde va el arma ----------
@@ -282,7 +282,7 @@ export function crearManiobras(J) {
   function para(de) {
     const t = J.clock(), y = J.yo(); if (act?.k !== 'guardia' || !enGuardia(act.t, t)) return false; const M = MANIOBRA.espada, a = de && de.x != null ? Math.atan2(de.y - y.y, de.x - y.x) : act.a;
     pon('contra', a); y.golpeT = t; y.inv = Math.max(y.inv, t + 450); premia(M.premio); J.lento(0.25, 260); J.pausa(90); J.tiembla(6); J.son('g-desvio', 1, 1.2); J.son('corte_fuerte', 0.8, 1.1); J.brillo('estrellaOro', y.x + Math.cos(a) * 10, y.y - 10 + Math.sin(a) * 8, 0.9, {ms: 18}); J.corte(a, {...geoGolpe('hacha', null, {gracia: true}), adel: 0, alcance: M.radio}); avisa('contra', a);
-    const L = blancos(); for (const b of J.balas()) if (!b.mia && !b.fantasma && Math.hypot(b.x - y.x, b.y - y.y + 9) < 40) { const o = cercano(b.x, b.y, L), aa = o ? Math.atan2(o.y - b.y, o.x - b.x) : b.a + Math.PI, v = Math.max(200, Math.hypot(b.vx, b.vy) * 1.5); Object.assign(b, {mia: true, a: aa, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, dano: base() * 1.5, t0: t}); }
+    const L = blancos(); for (const b of J.balas()) if (!b.mia && !b.fantasma && !imparable(b) && Math.hypot(b.x - y.x, b.y - y.y + 9) < 40) { const o = cercano(b.x, b.y, L), aa = o ? Math.atan2(o.y - b.y, o.x - b.x) : b.a + Math.PI, v = Math.max(200, Math.hypot(b.vx, b.vy) * 1.5); Object.assign(b, {mia: true, a: aa, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, dano: base() * 1.5, t0: t}); }
     J.fuerte(() => enRadio(y.x, y.y - 8, M.radio, (e, aa) => { J.danar(e, base() * M.dano, aa, 22); J.aturde(e, 900); })); return true;
   }
   // un golpe de cerca también empuja la losa y revienta el barril

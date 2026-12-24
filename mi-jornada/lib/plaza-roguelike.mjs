@@ -6,19 +6,29 @@ export const EXTRAS = ['tienda', 'reto', 'trato'];
 const uno = (r, l) => l[Math.floor(r() * l.length)];
 const LADOS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
 
-// Una sala nueva colgada de UNA sola sala: siempre es un desvío, nunca el único paso, y no mueve nada del mapa de siempre.
-function colgar(r, m, tipo, n) {
-  const en = new Map(m.salas.map((s) => [s.gx + ',' + s.gy, s])), huecos = [];
-  for (let gx = 0; gx < GRILLA; gx++) for (let gy = 0; gy < GRILLA; gy++) {
-    if (en.has(gx + ',' + gy)) continue;
+// Dónde cabe una sala optativa: celdas vacías pegadas a UNA sola sala. A la tienda nunca se entra ni se sale por arriba:
+// el puesto ocupa todo ese muro, así que su celda no puede tener nada encima (y nada se le cuelga después).
+function huecosDe(m, tipo, fuera) {
+  const en = new Map(m.salas.filter((s) => s !== fuera).map((s) => [s.gx + ',' + s.gy, s])), huecos = [], b = tipo === 'tienda' ? 1 : 0; // b: también mira un paso fuera de la grilla
+  for (let gx = -b; gx < GRILLA + b; gx++) for (let gy = -b; gy < GRILLA + b; gy++) {
+    if (en.has(gx + ',' + gy) || (tipo === 'tienda' && en.has(gx + ',' + (gy - 1)))) continue;
     const v = LADOS.map(([dx, dy]) => en.get((gx + dx) + ',' + (gy + dy))).filter(Boolean);
     if (v.length === 1 && ['entrada', 'pelea', 'altar', 'elite'].includes(v[0].tipo)) huecos.push({gx, gy, dist: v[0].dist + 1});
   }
+  const dentro = huecos.filter((h) => h.gx >= 0 && h.gy >= 0 && h.gx < GRILLA && h.gy < GRILLA);
+  if (dentro.length || !b) return dentro;
+  const cabe = (e) => { const l = [...en.values()].map((s) => s[e]), lo = Math.min(...l), hi = Math.max(...l); return (h) => Math.max(hi, h[e]) - Math.min(lo, h[e]) < GRILLA; };
+  return huecos.filter(cabe('gx')).filter(cabe('gy')); // no queda sitio dentro: se corre el mapa entero un paso (centrar)
+}
+function centrar(m) { for (const e of ['gx', 'gy']) { const l = m.salas.map((s) => s[e]), d = Math.min(...l) < 0 ? 1 : Math.max(...l) >= GRILLA ? -1 : 0; if (d) for (const s of m.salas) s[e] += d; } }
+// Una sala nueva colgada de UNA sola sala: siempre es un desvío, nunca el único paso, y no mueve nada del mapa de siempre.
+function colgar(r, m, tipo, n) {
+  const huecos = huecosDe(m, tipo);
   if (!huecos.length) return null;
   const s = {id: m.salas.length, ...uno(r, huecos), tipo, tema: m.maz === 'catedral' ? 'nave' : 'piedra', pilares: [], jarrones: [], monstruos: []};
   if (tipo === 'reto') s.reto = monstruosReto(r, m.maz, s.dist, n);
   if (tipo === 'rescate') s.reto = monstruosJaula(r, m.maz, n);
-  m.salas.push(s); return s;
+  m.salas.push(s); centrar(m); return s;
 }
 // Quienes cuidan la jaula de un vecino: pocos, se vence en un momento.
 function monstruosJaula(r, maz, n) { const b = bandoDe(maz, n); return sumar([], Array.from({length: 6}, () => uno(r, b.pelea)), b.pelea[0]); }
@@ -64,7 +74,9 @@ export function aplicarCamino(m, k, semilla) {
   const r = azar(((semilla >>> 0) * 71 + 1301) >>> 0), b = bandoDe(m.maz, 2), peleas = m.salas.filter((s) => s.tipo === 'pelea');
   if (k === 'horda') for (const s of m.salas) { if (['pelea', 'elite', 'portal'].includes(s.tipo)) { const mas = Math.ceil(s.monstruos.length * 0.4); sumar(s.monstruos, Array.from({length: mas}, () => uno(r, b.pelea)), b.pelea[0]); } }
   if (k === 'caceria') for (const s of peleas.sort((x, y) => y.dist - x.dist).slice(0, 2)) { s.tipo = 'elite'; s.monstruos = [uno(r, b.elite), ...s.monstruos.slice(1)]; }
-  if (k === 'mercado' && !m.salas.some((s) => s.tipo === 'tienda') && !colgar(r, m, 'tienda')) { const s = m.salas.find((x) => x.tipo === 'reto' || x.tipo === 'trato'); if (s) { s.tipo = 'tienda'; delete s.reto; } }
+  if (k === 'mercado' && !m.salas.some((s) => s.tipo === 'tienda') && !colgar(r, m, 'tienda')) { // sin sitio: la feria reemplaza a otra optativa, mudada a donde la tienda no quede con puerta arriba
+    for (const s of m.salas) if (s.tipo === 'reto' || s.tipo === 'trato') { const h = huecosDe(m, 'tienda', s); if (h.length) { Object.assign(s, uno(r, h), {tipo: 'tienda'}); delete s.reto; centrar(m); break; } }
+  }
   return m;
 }
 export const esDesvio = (m, s) => (EXTRAS.includes(s.tipo) || s.tipo === 'rescate') && vecinos(m, s).length === 1;

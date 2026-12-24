@@ -81,7 +81,9 @@ body.en-juego .hud>*{pointer-events:auto}
 /* reloj de recarga del botón de rodar; la habilidad especial se llena pegando y, llena, brilla dorada */
 #rodarBtn,#espBtn{position:relative;overflow:hidden}
 #rodarBtn::after,#espBtn::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:conic-gradient(rgba(16,12,28,.55) calc((1 - var(--carga,1)) * 360deg),transparent 0)}
-#espBtn::after{background:conic-gradient(rgba(16,12,28,.6) calc((1 - var(--carga,0)) * 360deg),transparent 0)}
+#espBtn::after{background:conic-gradient(rgba(16,12,28,.6) calc((1 - var(--rec,1)) * 360deg),transparent 0)}
+#espBtn::before{content:'';position:absolute;left:22%;right:22%;bottom:5px;height:3px;background:linear-gradient(90deg,#f7c548 calc(var(--carga,0) * 100%),rgba(16,12,28,.45) 0)}
+#espBtn .glifo{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
 #rodarBtn.listo{animation:rodarListo .25s steps(2)}
 @keyframes rodarListo{50%{transform:scale(1.1)}}
 #espBtn.lleno{background:#f7c548;animation:espLleno .9s steps(2) infinite}

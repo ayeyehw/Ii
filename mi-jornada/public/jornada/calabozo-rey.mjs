@@ -1,6 +1,8 @@
 // La pelea del Rey Huesardo. Todo es de su casa: manos con anillo que salen del piso y te agarran para que él caiga encima, tumbas
 // donde se esconde (la corona que asoma lo delata) y los huesos que tira, que quedan en el piso y en la segunda fase se vuelven su
 // trono con patas. Lo que barras antes es trono que no tendrá. Lo corre el anfitrión; manos, tumbas y huesos viajan en el objeto del jefe.
+import {MEMORIA} from './calabozo-memoria.mjs';
+export {memoriaRey, SITIOS_BARRIL} from './calabozo-memoria.mjs';
 const TAU = Math.PI * 2;
 export const REY = {
   mano: {aviso: 700, cada: 250, vive: 5200, r: 13}, // ms de tierra que tiembla, entre manos, cuánto quedan de pie; r del agarrón
@@ -21,7 +23,7 @@ export const vidaTrono = (max, huesos) => max * (REY.trono.base + REY.trono.porH
 // Lo que deja a medias al cortarle un ataque: sale del hoyo, se cierran las tumbas y el trono se acaba
 export function limpiarRey(j, clock) { j.bajo = 0; j.hoyo = null; j.trono = 0; j.r = 17; for (const t of j.tumbas || []) t.fin ||= clock; }
 
-export const esDelRey = (st) => ['manos', 'tumbas', 'atora', 'junta', 'trono', 'pisa', 'quiebra'].includes(st);
+export const esDelRey = (st) => ['manos', 'tumbas', 'atora', 'junta', 'trono', 'pisa', 'quiebra', 'convoca'].includes(st);
 export function pensarRey(J, K) {
   const {j, yo, clock} = J, {pasa, anda, apunta, vuela, a, d, e, p2, fu} = K;
   if (j.st === 'manos') { // clava el cetro: brotan debajo de ti y alrededor. Al que agarran le cae el panzazo
@@ -62,6 +64,11 @@ export function pensarRey(J, K) {
     }
     return;
   }
+  if (j.st === 'convoca') { // llama a los que te guardó. Si no queda nadie, se queda esperando con el brazo en alto
+    if (!j.hecho) { j.hecho = 1; J.son('jrugido', 0.8); J.temblor(4); }
+    if (e >= 900 && j.hecho === 1) { j.hecho = 2; if (!J.convoca()) { pasa('duerme'); j.abierto = 1; j.dura = MEMORIA.plantado; J.son('jqueja', 0.8); J.flota('...', j.x, j.y - 74, '#d8dcef'); return; } }
+    if (e > 1500) pasa('piensa'); return;
+  }
   if (j.st === 'junta') { // los huesos del piso vuelven a él y le hacen un trono con patas
     if (!j.hecho) { j.hecho = 1; j.conH = Math.min(REY.huesos, J.quedan?.() ?? (j.huesos?.length || 0)); j.junta = clock; j.juntaN = j.huesoN || 0; j.huesos = []; J.son('g-crack', 0.8, 0.6); J.temblor(4); }
     if (e >= REY.trono.arma) { pasa('trono'); j.trono = j.tronoMax = vidaTrono(j.max, j.conH || 0); j.sube = clock; j.pisadas = 0; j.r = 22; J.son('jrugido', 0.8); J.temblor(6); J.onda(j.x, j.y, 0); }
@@ -78,6 +85,8 @@ export function pensarRey(J, K) {
     if (e > REY.trono.alza + 460) pasa('trono');
   }
 }
+// El panzazo cayó al borde de uno de los hoyos que hiciste tú: se queda metido hasta la cintura y lo deja tapado
+export function caerHoyo(J, h) { const {j, clock} = J; limpiarRey(j, clock); (j.tapados ||= []).push(h.i); j.x = h.x; j.y = h.y; j.z = 0; j.tumbas = [{x: h.x, y: h.y, t0: clock - 600}]; Object.assign(j, {st: 'atora', t: clock, hecho: 0, bajo: 0, abierto: 1, dura: MEMORIA.atora}); j.hoyo = {i: 0, t: clock, fase: 'atora'}; J.son('jqueja', 0.9); J.son('g-crack', 0.8, 0.6); J.temblor(7); }
 function atorar(J) { const {j, clock} = J, H = j.hoyo; Object.assign(j, {st: 'atora', t: clock, hecho: 0, bajo: 0, abierto: 1, dura: REY.tumba.atora}); if (H) j.hoyo = {i: H.i, t: clock, fase: 'atora'}; J.son('jqueja', 0.9); J.son('jchoque', 0.5); J.temblor(5); }
 function quebrar(J) { // el trono se desarma: los huesos vuelven al piso y él queda sentado
   const {j, clock} = J, roto = j.trono <= 0; limpiarRey(j, clock); Object.assign(j, {st: 'quiebra', t: clock, hecho: 0, z: 0, abierto: 1, dura: roto ? REY.trono.rompe : 1500});
@@ -88,16 +97,6 @@ function quebrar(J) { // el trono se desarma: los huesos vuelven al piso y él q
 export function repuesto(J) { const j = J.j; if (j.st === 'atora') { limpiarRey(j, J.clock); const p = {x: j.x, y: j.y + 22}; J.chocar(p, 17); j.x = p.x; j.y = p.y; } }
 export function pasarTumbas(j, clock) { if (j.tumbas?.length && j.tumbas[0].fin && clock > j.tumbas[0].fin + 800) j.tumbas = []; if (j.palmas?.length) j.palmas = j.palmas.filter((m) => clock < m.fin + 400); }
 
-// Se acuerda de su bodega: los barriles que dejaste sin reventar vuelven en su pelea, la mitad al empezar y el resto en la
-// segunda fase, y uno que le reviente cerca lo deja abierto. m = {visto, b: barriles vivos, veces: cuántas peleas con él llevas}
-export const SITIOS_BARRIL = [[74, 118], [310, 118], [192, 206], [310, 200], [74, 200], [192, 118]];
-export function memoriaRey(m, Q) {
-  const b = m?.visto ? Math.max(0, Math.min(6, m.b | 0)) : 0, antes = Math.ceil(b / 2);
-  if (!m?.visto) return {antes: 0, total: 0, intro: m?.veces ? 'Volviste. Traje una silla.' : Q.intro, f2: Q.f2, apodo: null};
-  return {antes, total: b, f2: b > antes ? '¡Me cansé de estar parado! ¡Y mis barriles también!' : Q.f2,
-    intro: b === 0 ? '¡Reventaste TODOS los barriles de mi bodega!' : b === 6 ? 'No tocaste ni un barril. Te los traje.' : b === 1 ? 'Te quedó un barril en mi bodega. Lo traje.' : `Te quedaron ${b} barriles en mi bodega. Los traje.`,
-    apodo: b === 0 ? 'Dueño de una bodega vacía' : b === 6 ? 'Dueño de una bodega impecable' : 'Dueño de lo que quedó en la bodega'};
-}
 // Un barril le reventó al lado: queda tirado y recibe el doble. Sin cabeza, primero la recupera; en el trono, se le desarma; asomado, se atora.
 export function aturdirRey(j, clock) {
   if (j.muerto || j.entrando || j.abierto || j.bajo || j.st === 'cambia' || j.st === 'entra') return false;
@@ -117,6 +116,7 @@ export function cuadroRey(j, clock) { // [animación, cuadro]; las del trono est
     case 'manos': return ['llama', e < 420 ? Math.min(3, Math.floor(e / 110)) : 2 + v(140, 2)];
     case 'tumbas': return j.hoyo ? ['huesos', j.hoyo.tiro ? 2 : 1] : e < REY.tumba.abre ? ['llama', Math.min(3, Math.floor(e / 130))] : ['salto', 2 + v(110, 2)];
     case 'atora': return ['muere', v(150, 2)];
+    case 'convoca': return ['llama', e < 420 ? Math.min(3, Math.floor(e / 110)) : 2 + v(140, 2)];
     case 'junta': return ['trono_arma', Math.min(5, Math.floor(e / REY.trono.arma * 6))];
     case 'trono': return ['trono_anda', v(85)];
     case 'pisa': return ['trono_pisa', e < REY.trono.alza ? Math.min(2, Math.floor(e / 150)) : e < REY.trono.alza + 160 ? 3 : 4];

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe, memoriaRey, aturdirRey, SITIOS_BARRIL, dejarHueso, REY} from '../lib/calabozo-jefes.mjs';
+import {JEFES, CUADROS, barajar, focos, pensar, tiron, cuadroDe, memoriaRey, aturdirRey, SITIOS_BARRIL, dejarHueso, REY, hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA} from '../lib/calabozo-jefes.mjs';
+import {SITIOS_TUMBA} from '../lib/calabozo-rey.mjs';
 
 const X0 = 24, X1 = 360, Y0 = 60, Y1 = 240, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const azarDe = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -85,4 +86,23 @@ test('mientras más huesos dejas en el piso, más aguanta el trono; al romperse 
   harto.j.trono = 0; harto.paso(); assert.equal(harto.j.st, 'quiebra'); assert.equal(harto.j.abierto, 1); assert.ok(harto.j.huesos.length >= 5);
   const b = vida(3); assert.ok(aturdirRey(b.j, b.J.clock)); b.paso(); assert.equal(b.j.st, 'quiebra', 'un barril desarma el trono');
   const l = {}; for (let i = 0; i < 40; i++) dejarHueso(l, i, i); assert.equal(l.huesos.length, REY.huesos);
+});
+test('el Rey se acuerda de las otras salas: cuenta cuánto hiciste, elige lo más notable y siempre cabe en el globo', () => {
+  const nada = {visto: 0, b: 0, veces: 0, r: null, a: null, w: null, z: null}, M = (o) => memoriaRey({...nada, ...o});
+  assert.equal(M({}).hoyos + M({}).manos + M({}).llama, 0, 'si no pasaste por una sala, esa parte no aparece'); assert.equal(M({}).viene, null);
+  assert.deepEqual([0, 1, 5, 6, 14, 32].map((r) => M({r}).hoyos), [0, 1, 1, 2, 3, 6]); assert.deepEqual([0, 1, 3, 9].map((a) => M({a}).manos), [0, 1, 3, 4]);
+  assert.equal(M({r: 20, a: 1}).manos, 0, 'hoyos o manos, no las dos cosas'); assert.equal(M({r: 2, a: 4}).hoyos, 0);
+  assert.equal(M({w: 6}).llama, 0, 'si despertaste a su guardia, queda solo'); assert.ok(M({w: 0}).llama > 0); assert.equal(M({z: 0}).viene, 'invocador'); assert.equal(M({z: 0}).llama, 0); assert.equal(M({z: 3}).llama, 3);
+  const dichos = new Set(); for (const visto of [0, 1]) for (const b of visto ? [0, 1, 3, 6] : [0]) for (const r of [null, 0, 1, 7, 32]) for (const a of [null, 0, 1, 3, 12]) for (const w of [null, 0, 5, 8]) for (const z of [null, 0, 2, 12]) {
+    const m = M({visto, b, r, a, w, z}); dichos.add(m.intro); dichos.add(m.f2); assert.ok(m.intro.length <= 50, m.intro); assert.ok(m.f2.length <= 60, m.f2); assert.ok(!/[¿~]/.test(m.intro + m.f2)); assert.ok(m.hoyos <= SITIOS_HOYO.length && m.manos <= SITIOS_MANO.length && m.llama <= SITIOS_GUARDIA.length); }
+  assert.ok(dichos.size >= 18, `${dichos.size} frases`);
+});
+test('los hoyos no pisan tumbas ni barriles, y el panzazo al borde lo deja atorado y tapa ese hoyo', () => {
+  for (const [x, y] of SITIOS_HOYO) { for (const [a, b] of SITIOS_BARRIL) assert.ok(Math.hypot(x - a, y - b) > 20); for (const [a, b] of SITIOS_TUMBA) assert.ok(Math.hypot(x - a, y - b) > 24, `${x},${y}`); }
+  const mem = {hoyos: 3}, P = reyEn('salto'); P.J.hoyoRey = (x, y) => cayoEn(hoyosDe(mem, P.j.tapados), x, y); P.j.y = 180; P.yo.x = SITIOS_HOYO[1][0]; P.yo.y = SITIOS_HOYO[1][1] + 15;
+  assert.ok(corre(P, 2000, () => P.j.st === 'atora')); assert.ok(P.j.abierto); assert.deepEqual(P.j.tapados, [1]); assert.equal(hoyosDe(mem, P.j.tapados).length, 2);
+  assert.ok(corre(P, 4000, () => P.j.st === 'piensa')); assert.equal(P.j.hoyo, null, 'sale solo');
+});
+test('en la segunda fase llama a los suyos: si no viene nadie se queda plantado y abierto', () => {
+  for (const [n, st] of [[0, 'duerme'], [3, 'piensa']]) { const P = reyEn('piensa', {f2: 1}); let llamo = 0; P.J.viene = () => 'invocador'; P.J.convoca = () => { llamo++; return n; }; assert.ok(corre(P, 3000, () => llamo)); corre(P, 700); assert.equal(P.j.st, st); assert.equal(!!P.j.abierto, !n); corre(P, 9000); assert.equal(llamo, 1, 'una sola vez'); }
 });

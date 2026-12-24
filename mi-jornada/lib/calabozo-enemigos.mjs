@@ -1,14 +1,16 @@
 // Cuatro enemigos del calabozo: M monaguillo con campana, V vitral roto (Catedral), S sepulturero y H mano de tumba (Cripta).
 // La tropa del Cabo Torreón: D guardia del portón, A artillero con su mortero y N corneta.
 // Aquí van sus números, cómo piensan y cómo se dibujan. El calabozo presta lo demás (choques, sonidos, daño) en J.
+import {DATOS, BICHOS, pensarBicho, cuadroBicho, dibujarBicho, dibujarQuedaBicho} from './calabozo-bichos.mjs';
 export const NUEVOS = {
   M: {hp: 5, vel: 30, r: 6, dano: 0},               // no ataca: su campana apura a los demás; si te acercas se asusta
-  V: {hp: 10, vel: 27, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
+  V: {hp: 10, vel: 36, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
   S: {hp: 11, vel: 26, r: 7, dano: 1},              // cava, viaja bajo tierra y sale donde estabas
   H: {hp: 5, vel: 0, r: 6, dano: 0.5, fijo: true},  // escondida en su montón: agarra las piernas un segundo
   D: {hp: 12, vel: 34, r: 7, dano: 0.5, escudo: true}, // se planta entre tú y su compañero: lo que cubre casi no recibe daño
   A: {hp: 8, vel: 36, r: 7, dano: 1},               // busca un puesto lejos, tira dos bombazos y se traslada
   N: {hp: 6, vel: 34, r: 6, dano: 0},               // toca y entran refuerzos; un golpe a tiempo le corta el toque
+  ...DATOS, // los de calabozo-bichos.mjs, cada uno en su archivo
 };
 // hoja calabozo/enemigos.png: cuadros de 56×44 con los pies en (28, 35), mirando a la derecha; [fila, cuadros]
 const W = 56, H = 44, PX = 28, PY = 35;
@@ -73,7 +75,7 @@ function vitral(J, m, dt, d) {
   if (m.st === 'golpe') {
     if (!m.sono && e > MS.lanza - 130) { m.sono = 1; J.son('e-v-lanza', 0.55); }
     const f = dx * (m.izq ? -1 : 1); if (!m.pego && e > MS.lanza && e < MS.lanza + 240 && f > -5 && f < 30 && Math.abs(dy) < 13) { m.pego = 1; J.herirme(NUEVOS.V.dano, m); }
-    if (e > MS.golpe) { pasa(m, 'anda', t); m.golT = t + 900; } J.chocar(m, m.r); return;
+    if (e > MS.golpe) { pasa(m, 'anda', t); m.golT = t + 550; } J.chocar(m, m.r); return;
   }
   if ((dx < 0) !== !!m.izq) { m.gira ??= t; if (t - m.gira > 650) { m.izq = dx < 0; m.gira = null; } } else m.gira = null; // le cuesta darse vuelta: se le puede ganar la espalda
   if (m.gira == null && Math.abs(dx) < 32 && Math.abs(dy) < 11 && t > (m.golT || 0)) { pasa(m, 'golpe', t); return; }
@@ -171,11 +173,12 @@ function corneta(J, m, dt, d, a) {
   J.chocar(m, m.r);
 }
 const IA = {M: monaguillo, V: vitral, S: sepulturero, H: mano, D: guardia, A: artillero, N: corneta};
-export const pensar = (J, m, dt, d, a) => IA[m.k](J, m, dt, d, a);
+export const pensar = (J, m, dt, d, a) => (BICHOS[m.k] ? pensarBicho : IA[m.k])(J, m, dt, d, a);
 
 // ---------- dibujo ----------
 const de = (e, ms, n) => Math.max(0, Math.min(n - 1, Math.floor(e / ms * n)));
 export function cuadro(m, t) { // [animación, cuadro]
+  if (BICHOS[m.k]) return cuadroBicho(m, t);
   const e = t - m.t, F = FILAS[m.k], g = (ms, n) => Math.floor((t + (m.fase || 0)) / ms) % n;
   if (m.muerto) return ['muere', de(t - m.muerto, MS.muere, 6)];
   if (m.k === 'P') { // salta 420 ms y descansa el resto del segundo
@@ -221,23 +224,24 @@ export function cuadro(m, t) { // [animación, cuadro]
   if (m.k === 'H') return ['oculto', 0];
   return m.mueve && F.anda ? ['anda', g(110, 6)] : ['quieto', g(170, 6)];
 }
-function pega(ctx, img, m, an, f) {
+function pega(ctx, img, m, an, f, blanca) { // hojaCh: los de otra pasta traen su hoja teñida
   const [fila] = FILAS[m.k][an]; ctx.save(); ctx.translate(Math.round(m.x), Math.round(m.y)); const s = (m.esc || 1) / (m.k === 'G' ? 1.5 : 1); if (m.izq || s !== 1) ctx.scale(m.izq ? -s : s, s);
-  ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
+  const q = m.hojaCh; if (q) ctx.drawImage(blanca || q.c, f * W, (fila - q.f0) * H, W, H, -PX, -PY, W, H); else ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
 }
 export function dibujarNuevo(ctx, img, m, t, blanco) {
+  if (BICHOS[m.k]) return dibujarBicho(ctx, m, t, blanco);
   if (!img) return; const [an, f] = cuadro(m, t); ctx.save(); if (m.k === 'T' && !m.muerto) m.izq = m.face === 3 || (m.face !== 1 && m.izq); // el duende mira hacia donde huye
   if (m.naciendo && m.k !== 'H') ctx.globalAlpha = Math.max(0, Math.min(1, (t - m.naciendo) / 450));
-  if (an === 'prepara' && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // parpadea para avisar
+  if (an === 'prepara' && !m.st2 && Math.floor(t / 45) % 2) ctx.translate(m.izq ? 1 : -1, 0); else if (an === 'prepara' && m.st2 && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // el que se te va a tirar encima tiembla, no destella; el que dispara sigue avisando con luz
   pega(ctx, img, m, an, f); ctx.filter = 'none';
-  if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pega(ctx, blanco(img), m, an, f); }
+  if (!m.muerto && m.hurt && t - m.hurt < 70) { ctx.globalAlpha = 0.9; pega(ctx, m.hojaCh ? img : blanco(img), m, an, f, m.hojaCh && blanco(m.hojaCh.c)); }
   if (!m.muerto && m.campT && t - m.campT < 1000) { // aros dorados desde la campana
     const x = Math.round(m.x + (m.izq ? -11 : 11)), y = Math.round(m.y - 17); ctx.lineWidth = 1; ctx.strokeStyle = '#ffd660';
     for (let i = 0; i < 3; i++) { const k = (t - m.campT - i * 170) / 620; if (k <= 0 || k >= 1) continue; ctx.globalAlpha = (1 - k) * 0.9; ctx.beginPath(); ctx.ellipse(x, y, 4 + k * 26, 3 + k * 16, 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   ctx.restore();
 }
-export function dibujarQueda(ctx, img, q, t) { if (img && t >= q.t0) pega(ctx, img, q.e || q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
+export function dibujarQueda(ctx, img, q, t) { if (BICHOS[q.k]) { if (t >= q.t0) dibujarQuedaBicho(ctx, q); return; } if (img && t >= q.t0) pega(ctx, img, q.e || q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
 export function dibujarPrisa(ctx, m, t) { // el que oyó la campana: dos rayitas doradas detrás y chispas a los pies
   const s = m.izq ? 1 : -1, k = Math.floor(t / 90) % 3; ctx.fillStyle = '#ffd660';
   for (let i = 0; i < 2; i++) ctx.fillRect(Math.round(m.x + s * (9 + k) - (s < 0 ? 4 : 0)), Math.round(m.y - 6 - i * 6), 4 - k, 1);

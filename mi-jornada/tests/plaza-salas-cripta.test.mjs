@@ -23,7 +23,7 @@ test('salas de la cripta: se llega a todas las puertas y a cada enemigo, tambié
     for (const [x, y] of s.grietas || []) assert.ok(x % 16 === 0 && y % 16 === 0);
   }
 });
-test('salas de la cripta: dos por piso, distintas, y cada una dos veces en la etapa', () => {
+test('salas de la cripta: dos por piso y ninguna se repite en toda la bajada', () => {
   const total = {}; let rituales = 0;
   for (let s = 1; s < 120; s++) {
     const van = {};
@@ -32,13 +32,13 @@ test('salas de la cripta: dos por piso, distintas, y cada una dos veces en la et
       assert.deepEqual(m, generarPiso(s * 7919, p));
       assert.equal(new Set(h).size, h.length); assert.ok(h.length >= (p === 4 ? 1 : 2), `semilla ${s} piso ${p}: ${h}`);
       for (const k of h) { van[k] = (van[k] || 0) + 1; total[k] = 1; }
-      const portal = m.salas.find((x) => x.tipo === 'portal'); assert.ok(portal?.hecha !== 'podrido'); // el portal se abre al centro
+      const portal = m.salas.find((x) => x.tipo === 'portal'); assert.ok(!SALAS_CRIPTA[portal?.hecha]?.centro); // el portal se abre al centro
       for (const x of m.salas) { if (x.tipo === 'elite') { assert.equal(x.hecha, 'ritual'); rituales++; } else assert.notEqual(x.hecha, 'ritual'); if (x.hecha) { assert.ok(x.lugares.length <= x.monstruos.length); if (p === 1 && x.tipo !== 'elite') assert.ok(!x.monstruos.includes('G')); } }
     }
-    assert.ok(Object.values(van).every((n) => n <= 2));
+    assert.ok(Object.values(van).every((n) => n === 1), JSON.stringify(van));
   }
-  assert.equal(Object.keys(total).length, 4); assert.ok(rituales > 20);
-  assert.ok(!generarPiso(5, 6).salas.some((s) => s.hecha)); // la Catedral no trae salas hechas a mano
+  assert.equal(Object.keys(total).length, 8); assert.ok(rituales > 20);
+  assert.ok(!generarPiso(5, 18).salas.some((s) => s.hecha)); // la Grieta no trae salas hechas a mano
 });
 test('salas de la cripta: los caminos con más monstruos o más élites siguen funcionando', () => {
   for (const c of ['horda', 'caceria']) for (let s = 1; s < 30; s++) for (const x of aplicarCamino(generarPiso(s, 2), c, s).salas) if (x.hecha) assert.ok(x.monstruos.length >= x.lugares.length && x.monstruos.every(Boolean));

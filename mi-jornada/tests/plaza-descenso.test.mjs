@@ -14,11 +14,11 @@ test('etapaDe reparte 4 pisos por etapa', () => {
   assert.equal(PISOS, 24); assert.deepEqual(ETAPAS, ['cripta', 'catedral', 'fortaleza', 'infierno', 'grieta', 'guarida']);
 });
 test('escalaPiso sube parejo', () => {
-  // estilo Isaac: el piso 1 ya pide 4-6 golpes, sube suave y el infierno pega el salto
-  assert.deepEqual(escalaPiso(1), {hp: 2.6, dano: -0.5, jefe: 1});
-  assert.deepEqual(escalaPiso(6), {hp: 3.2, dano: 0, jefe: 1.3});
-  assert.deepEqual(escalaPiso(12), {hp: 3.92, dano: 0.25, jefe: 1.66});
-  assert.deepEqual(escalaPiso(16), {hp: 5.2, dano: 0.5, jefe: 1.9});
+  // estilo Isaac: el piso 1 ya pide 4-6 golpes, sube rápido hasta el 4 y después parejo
+  assert.deepEqual(escalaPiso(1), {hp: 2.7, dano: -0.5, jefe: 1});
+  assert.deepEqual(escalaPiso(6), {hp: 3.75, dano: 0, jefe: 1.3});
+  assert.deepEqual(escalaPiso(12), {hp: 4.65, dano: 0.25, jefe: 1.66});
+  assert.deepEqual(escalaPiso(16), {hp: 5.37, dano: 0.25, jefe: 1.9});
 });
 test('semillaPiso: distinta por piso, entero sin signo', () => {
   const v = new Set(); for (let p = 1; p <= 16; p++) { const s = semillaPiso(42, p); assert.ok(Number.isInteger(s) && s >= 0); v.add(s); }

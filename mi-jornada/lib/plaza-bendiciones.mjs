@@ -41,7 +41,7 @@ export const BENDICIONES = {
   coraza: {nom: 'Coraza', fam: 'hueso', v: [0.25, 0.5, 0.75], txt: (v) => `Los golpes fuertes te quitan ${cora4(v)} menos (nunca menos de ½).`},
   segunda: {nom: 'Segunda vida', fam: 'hueso', peso: 0.4, v: [1, 2, 3], txt: (v) => `Al caer te levantas una vez con ${v === 1 ? '1 corazón' : `${v} corazones`}.`},
   costra: {nom: 'Costra', fam: 'sangre', v: [0.15, 0.25, 0.35], txt: (v) => `${pc(v)} % de que, al recibir un golpe, caiga medio corazón a tu lado.`},
-  desvio: {nom: 'Desvío', fam: 'escarcha', v: [8, 14, 20], txt: (v, n) => `Tus golpes devuelven las balas enemigas${n >= 2 ? ' desde más lejos' : ''}.`},
+  desvio: {nom: 'Desvío', fam: 'escarcha', v: [8, 14, 20], txt: (v, n) => `Un golpe a tiempo devuelve las balas enemigas${n >= 2 ? ' desde más lejos' : ''}.`},
   ceniza: {nom: 'Piel de ceniza', fam: 'fuego', v: [1, 2, 3], txt: (v, n) => `La lava y las explosiones no te dañan${n >= 2 ? '; el veneno tampoco' : ''}${n >= 3 ? '; las explosiones te curan ½' : ''}.`},
   estatua: {nom: 'Estatua', fam: 'hueso', v: [1.2, 0.9, 0.6], txt: (v) => `Si te quedas quieto ${coma(v)} s, te vuelves de piedra y el siguiente golpe no entra.`},
   // ---- movimiento ----
@@ -68,6 +68,8 @@ export const COMBOS = {
   medialuna: {nom: 'Media luna de fuego', par: ['tajo', 'estela'], txt: 'El tajo volador enciende a los que cruza y deja fuego al pasar.'},
   anicos: {nom: 'Añicos', par: ['escarcha', 'mazazo'], txt: 'Cada golpe tuyo revienta en trozos a los congelados.'},
   conductor: {nom: 'Hielo vivo', par: ['escarcha', 'chispa'], txt: 'La chispa salta doble y pega más desde un congelado.'},
+  mecha: {nom: 'Mecha', par: ['telarana', ['polvora', 'brasas', 'halo', 'orbita', 'estela']], txt: 'El fuego corre por la tela y prende al siguiente enredado.'},
+  boche: {nom: 'Boche', par: [['espanto', 'campanazo'], 'caraacara'], txt: 'Asustados y mareados le pegan al que se cruce, y es de los suyos.'},
 };
 // Familias: juntar 3 bendiciones distintas de una familia te transforma (aura de su color y un poder extra).
 export const FAMILIAS = {
@@ -155,7 +157,7 @@ export function fuerzaBend(tengo, lejos = false, critDano = 1.5) {
   f *= (1 + v('verdugo') * 0.6) * (1 + v('veneno') * 0.3) * (1 + v('embestida') * 0.04) * (1 + v('pisoton') * 0.04);
   f *= (1 + v('doble') * 0.6) * (1 + v('alborde') * 0.15) * (1 + v('rencor') * 0.5) * (1 + v('sangria') * 4);
   const fa = familiasDe(tengo); if (fa.includes('fuego')) f *= 1.05; if (fa.includes('sombra')) f *= 1 + 0.08 * (critDano - 1); if (fa.includes('rayo')) f *= 1.03; if (fa.includes('acero')) f *= 1.1;
-  if (c.includes('estallido')) f *= 1.06; if (c.includes('anicos')) f *= 1.06; if (c.includes('conductor')) f *= 1.03;
+  if (c.includes('estallido')) f *= 1.06; if (c.includes('anicos')) f *= 1.06; if (c.includes('conductor')) f *= 1.03; if (c.includes('mecha')) f *= 1.03; if (c.includes('boche')) f *= 1.03;
   if (lejos && tengo.rebote) { let extra = 0, k = 1; for (let i = 0; i < v('rebote'); i++) { k *= REBOTE_K; extra += k; } f *= 1 + extra * 0.7 * (c.includes('lluvia') ? 1.1 : 1); }
   return f;
 }

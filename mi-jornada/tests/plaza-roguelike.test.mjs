@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generarPiso, armaTienda, armasPosibles, armaValida, minPiso, semillaPiso} from '../lib/plaza-descenso.mjs';
 import {EXTRAS, CAMINOS, ofertaCaminos, aplicarCamino, esDesvio, precios} from '../lib/plaza-roguelike.mjs';
-import {vecinos} from '../lib/plaza-salas.mjs';
+import {vecinos, puertas, GRILLA} from '../lib/plaza-salas.mjs';
 
 const cada = (fn) => { for (let p = 1; p <= 20; p++) for (let s = 1; s <= 60; s++) fn(generarPiso(s * 101, p), p, s * 101); };
 test('cada piso trae 1 o 2 salas optativas distintas, siempre como desvío', () => {
@@ -14,6 +14,18 @@ test('cada piso trae 1 o 2 salas optativas distintas, siempre como desvío', () 
     m.salas.forEach((s, i) => assert.equal(s.id, i));
   });
   for (const t of EXTRAS) assert.ok(cuenta[t] > 100, t);
+});
+test('a la tienda nunca se entra ni se sale por arriba, y ninguna sala queda aislada', () => {
+  let tiendas = 0;
+  for (let p = 1; p <= 20; p++) for (let i = 1; i <= 150; i++) for (const k of [null, 'mercado']) {
+    const s = i * 7919 + p * 13, m = generarPiso(s, p); if (k) aplicarCamino(m, k, semillaPiso(s, p));
+    for (const t of m.salas.filter((x) => x.tipo === 'tienda')) { tiendas++; assert.equal(puertas(m, t).n, undefined, `semilla ${s}, piso ${p}`); assert.equal(vecinos(m, t).length, 1); }
+    if (k) assert.equal(m.salas.filter((x) => x.tipo === 'tienda').length, 1);
+    const ya = new Set([m.inicio]), cola = [m.salas[m.inicio]]; while (cola.length) for (const v of vecinos(m, cola.pop())) if (!ya.has(v.id)) { ya.add(v.id); cola.push(v); }
+    assert.equal(ya.size, m.salas.length, `sala aislada: semilla ${s}, piso ${p}`);
+    assert.ok(m.salas.every((x) => x.gx >= 0 && x.gy >= 0 && x.gx < GRILLA && x.gy < GRILLA)); assert.equal(new Set(m.salas.map((x) => x.gx + ',' + x.gy)).size, m.salas.length);
+  }
+  assert.ok(tiendas > 4000);
 });
 test('la Guarida larga queda igual: sin salas optativas ni tienda', () => { for (let p = 21; p <= 24; p++) { assert.ok(!generarPiso(5, p).salas.some((s) => EXTRAS.includes(s.tipo))); assert.equal(armaTienda(5, p), null); } });
 test('el arma de la tienda se puede llevar a la plaza y es siempre la misma', () => {

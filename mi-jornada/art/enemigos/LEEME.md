@@ -22,3 +22,11 @@ Los sonidos (`calabozo/x-e-*.mp3`) se hicieron con ElevenLabs; el de la mano que
 
 ## Premios de la Fortaleza
 `premios.py` arma el caballito (`plaza/monturas.png`), la almena (`casa/iconos.png`) y el cañón de mano (`plaza/pistolas.png`, fila 5, e ícono en `plaza/objetos.png`) desde los renders: `python3 art/enemigos/premios.py <renders> public/jornada`, con `cab/`, `alm/` y `can/` dentro de `<renders>`.
+
+## Los nuevos de cada zona
+`inquilino` (J), `carroza` (X) y `planidera` (Y) en la Cripta; `candelero` (U) y `hermanas` (t) en la Catedral; `polvorilla` (B) y `centinela` (W) en la Fortaleza; `olla` (p) y `pinche` (j) en el Infierno. Cada uno tiene su propia hoja y su propio archivo, para poder sacar uno sin tocar el resto.
+
+1. `python nuevos.py <nombre> lado <carpeta>/<nombre>`: los modelos y sus poses (usa el taller de `enemigos.py`).
+2. `python3 nuevos_px.py <carpeta> <nombre> ../../public/jornada/calabozo/bichos/<nombre>.png`: lo baja a píxel con las paletas de siempre e imprime las filas.
+
+Cómo pelea cada uno: `lib/calabozo-b-<nombre>.mjs`. Todos sus números, en qué pisos sale y qué suelta: `NUM`, en `lib/calabozo-b-comun.mjs`. Para sacar uno: su línea de `NUM` y las dos suyas de `lib/calabozo-bichos.mjs`.

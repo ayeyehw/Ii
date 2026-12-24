@@ -86,3 +86,48 @@ export function pausaGolpe(peso, crit, desde) {
 }
 // con qué familia se compara cada arma en el calabozo (para las pruebas de balance)
 export const esCerca = (fam) => !LEJOS.has(fam) && !!FAM[fam];
+
+// ---------- devolver balas ----------
+// Un golpe abre una ventana corta: lo que venga por donde pegas, vuelve. Si no devolviste nada hay que esperar, y cada golpe
+// dado mientras esperas la vuelve a correr: apretar sin parar no devuelve nada, pegar a tiempo sí.
+export const PARRY = {ventana: 170, espera: 620, cadena: 90};
+export const nuevoParry = () => ({abre: -1e9, lista: -1e9, dio: false, abierto: false});
+export function pasoParry(p, now) { // cierra la ventana cuando se acaba
+  if (p.abierto && now - p.abre > PARRY.ventana) { p.abierto = false; p.lista = now + (p.dio ? PARRY.cadena : PARRY.espera); }
+  return p.abierto;
+}
+export function golpeParry(p, now) { // cada golpe con un arma que devuelve
+  if (pasoParry(p, now)) return true;
+  if (now < p.lista) { p.lista = now + PARRY.espera; return false; }
+  Object.assign(p, {abierto: true, abre: now, dio: false}); return true;
+}
+// Lo grande no se devuelve ni se para: hay que moverse. Láseres, y lo que pesa más que tú.
+const GRANDES = new Set(['corona', 'canon', 'albondiga', 'aro']);
+export const imparable = (b) => !!b && (!!b.imparable || b.tipo === 'laser' || GRANDES.has(b.spr) || (b.r || 0) >= 8);
+
+// ---------- láser ----------
+// Primero la línea fina que avisa (ya no se mueve), después el rayo grueso que se queda un rato y va barriendo despacio.
+// l: {x, y, a, largo, ancho, t0, dur, vive, gira}. Todo sale del reloj, así en grupo se ve igual en cada pantalla.
+export const anguloLaser = (l, now) => l.a + (l.gira || 0) * Math.max(0, Math.min(l.vive, now - l.t0 - l.dur)) / 1000;
+export const laserVivo = (l, now) => now >= l.t0 + l.dur && now < l.t0 + l.dur + l.vive;
+export function tocaLaser(l, now, x, y, r = 4) {
+  if (!laserVivo(l, now)) return false; const a = anguloLaser(l, now), dx = x - l.x, dy = y - l.y, lo = dx * Math.cos(a) + dy * Math.sin(a);
+  return lo > 0 && lo < l.largo + r && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < l.ancho / 2 + r;
+}
+
+// ---------- con un arma de lejos y el enemigo pegado ----------
+// Le das con la misma arma, como un garrote. No gasta balas ni energía y lo empuja, pero pega menos que disparar.
+export const CULATA = {cerca: 13, espera: 430, tras: 160, alcance: 25, arco: 130, empuje: 15, peso: 2.4, k: 0.75, min: 2, max: 5, apunta: 1.45};
+// a: hacia dónde apuntas. Devuelve al enemigo pegado que tengas adelante, o null
+export function pegado(x, y, a, objs) {
+  let mejor = null, md = CULATA.cerca; for (const o of objs) { const d = Math.hypot(o.x - x, o.y - y) - o.r; if (d < md && (a == null || dif(Math.atan2(o.y - y, o.x - x), a) < CULATA.apunta)) { md = d; mejor = o; } } return mejor;
+}
+// dano: lo que pega un disparo; ms: cada cuánto disparas; n: perdigones
+export const danoCulata = (dano, ms, n = 1) => Math.max(CULATA.min, Math.min(CULATA.max, dano * n * CULATA.k * CULATA.espera / Math.max(250, ms)));
+
+// ---------- relevo ----------
+// Cambias de arma justo al terminar un combo y el primer golpe de la que entra sale al tiro y pega más.
+// Terminar un combo: el golpe de gracia, el tercer disparo seguido o el arco lleno.
+export const RELEVO = {desde: 750, dura: 1300, fuerza: 1.7, peso: 1.8};
+export const cierraCombo = ({gracia = false, lejos = false, seguidos = 0, lleno = false}) => gracia || lleno || (lejos && seguidos > 0 && seguidos % 3 === 0);
+export const hayRelevo = (now, cierreT) => now - cierreT >= 0 && now - cierreT <= RELEVO.desde;

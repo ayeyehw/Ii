@@ -1,7 +1,8 @@
-import {mkdirSync,copyFileSync} from 'node:fs';
+import {mkdirSync,copyFileSync,readdirSync} from 'node:fs';
 const files=['core.mjs','geo-core.mjs','attendance.mjs','monthly.mjs','overtime-auto.mjs','excedentes.mjs'];
 mkdirSync('lib/domain',{recursive:true});
 for(const file of files)copyFileSync('public/jornada/'+file,'lib/domain/'+file);
+for(const f of readdirSync('lib').filter((f)=>/^calabozo-b(ichos|-.*)\.mjs$/.test(f)))copyFileSync('lib/'+f,'public/jornada/'+f); // los enemigos nuevos del calabozo, uno por archivo
 // La Plaza nace en el servidor: sus reglas se copian al navegador (opciones del personaje, límites del mundo).
 copyFileSync('lib/plaza-core.mjs','public/jornada/plaza-core.mjs');
 copyFileSync('lib/plaza-maps.mjs','public/jornada/plaza-maps.mjs');
@@ -13,7 +14,8 @@ copyFileSync('lib/plaza-bosque.mjs','public/jornada/plaza-bosque.mjs');
 copyFileSync('lib/plaza-catalog.mjs','public/jornada/plaza-catalog.mjs');
 copyFileSync('lib/plaza-items.mjs','public/jornada/plaza-items.mjs');
 copyFileSync('lib/plaza-armas.mjs','public/jornada/plaza-armas.mjs');
-for (const f of ['plaza-armas-lista.mjs', 'plaza-botin.mjs', 'plaza-forja.mjs', 'plaza-armaduras.mjs', 'plaza-legendarias.mjs', 'plaza-descenso.mjs', 'plaza-roguelike.mjs', 'plaza-vecinos.mjs', 'plaza-patio.mjs', 'plaza-parcela.mjs', 'plaza-feria.mjs', 'plaza-rastros.mjs', 'plaza-robo.mjs', 'plaza-cocina.mjs', 'plaza-usos.mjs', 'plaza-salas-cripta.mjs', 'plaza-salas-fortaleza.mjs', 'plaza-grupos.mjs', 'plaza-monturas.mjs', 'calabozo-enemigos.mjs', 'calabozo-jefes.mjs', 'calabozo-rey.mjs', 'calabozo-torre.mjs', 'calabozo-hacha.mjs', 'calabozo-maniobras.mjs', 'calabozo-combate.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f);
+for (const f of ['plaza-armas-lista.mjs', 'plaza-botin.mjs', 'plaza-forja.mjs', 'plaza-armaduras.mjs', 'plaza-legendarias.mjs', 'plaza-descenso.mjs', 'plaza-roguelike.mjs', 'plaza-vecinos.mjs', 'plaza-patio.mjs', 'plaza-parcela.mjs', 'plaza-feria.mjs', 'plaza-rastros.mjs', 'plaza-robo.mjs', 'plaza-cocina.mjs', 'plaza-usos.mjs', 'plaza-salas-cripta.mjs', 'plaza-salas-fortaleza.mjs', 'plaza-salas-catedral.mjs', 'plaza-salas-infierno.mjs', 'plaza-grupos.mjs', 'plaza-monturas.mjs', 'calabozo-enemigos.mjs', 'calabozo-jefes.mjs', 'calabozo-rey.mjs', 'calabozo-memoria.mjs', 'calabozo-estados.mjs', 'calabozo-cosas.mjs', 'calabozo-dureza.mjs', 'plaza-tumbas.mjs', 'calabozo-torre.mjs', 'calabozo-hacha.mjs', 'calabozo-maniobras.mjs', 'calabozo-combate.mjs', 'plaza-pelea.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f);
+copyFileSync('lib/plaza-fogon.mjs','public/jornada/plaza-fogon.mjs');
 copyFileSync('lib/plaza-calabozo.mjs','public/jornada/plaza-calabozo.mjs');
 copyFileSync('lib/plaza-salas.mjs','public/jornada/plaza-salas.mjs');
 copyFileSync('lib/plaza-guarida.mjs','public/jornada/plaza-guarida.mjs');

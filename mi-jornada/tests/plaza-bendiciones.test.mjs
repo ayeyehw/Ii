@@ -5,7 +5,7 @@ const rng = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 test('bendiciones: hay 48 y siete combinaciones', () => {
   assert.equal(Object.keys(BENDICIONES).length, 48);
-  assert.equal(Object.keys(COMBOS).length, 7);
+  assert.equal(Object.keys(COMBOS).length, 9);
   for (const c of Object.values(COMBOS)) assert.ok(c.par.flat().every((k) => BENDICIONES[k]));
   for (const [k, b] of Object.entries(BENDICIONES)) { assert.equal(b.v.length, BEND_MAX, k); for (let n = 1; n <= 3; n++) assert.ok(b.txt(b.v[n - 1], n).length > 5); }
 });
@@ -125,4 +125,8 @@ test('las de espada solo salen si llevas una espada, y tajo con estela se combin
   }
   for (const k of E) assert.ok(vistas.has(k), k);
   assert.equal(cartaBend({tajo: 1}, 'estela').combo, 'medialuna'); assert.equal(cartaBend({veneno: 1}, 'estela').combo, 'estallido');
+});
+test('Mecha y Boche: se abren con sus dos partes y no antes', () => {
+  assert.ok(combosDe({telarana: 1, halo: 1}).includes('mecha')); assert.ok(!combosDe({telarana: 1, tormenta: 1}).includes('mecha'));
+  assert.ok(combosDe({campanazo: 1, caraacara: 1}).includes('boche')); assert.ok(combosDe({espanto: 2, caraacara: 1}).includes('boche')); assert.ok(!combosDe({espanto: 1, campanazo: 1}).includes('boche'));
 });
