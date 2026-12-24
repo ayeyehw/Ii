@@ -3751,7 +3751,7 @@ export function iniciarCalabozo(dep) {
       if (rt >= 0) barraJefe(ctx, {x: cv.width / 2 - bw / 2, y: cv.height - u * 5.5 - k * 5, w: bw, P: k, frac, fantasma: jefe.fant, f2: jefe.semi ? jefe.hp < jefe.max / 2 : fase2(), aparece: Math.min(1, rt / 220), llena, nombre: jefe.semi ? SEMI_NOM[jefe.semi] : JEFE_NOM[maz], maz, font: FONT});
     }
     if (w?.fam === 'hacha' && tactil()) { miraTel(); hachaFuera(); }
-    if (tocando) { // controles táctiles
+    if (tactil()) { // controles táctiles: desde que entras, no desde el primer toque
       if (A.ui) { const k = Math.max(2, Math.floor(b.ataque.r * dpr * 2 / 26)), n = apunta ? 'espadaP' : 'espada', ax = Math.round(b.ataque.x * dpr - 12 * k), ay = Math.round(b.ataque.y * dpr - 13 * k + (apunta ? 2 * k : 0)); if (hacha) { teclaLisa(ax, ay, k, !!apunta); const p = 1.5 * k; glifo(PUNO, ax + 12 * k - 5 * p, ay + 11 * k - 4.5 * p, p, {o: '#1e2238', y: '#f6d2b0', m: '#d09a78'}); } else ui(n, ax, ay, k); }
       else for (const bt of [b.ataque]) { ctx.fillStyle = 'rgba(255,248,230,.18)'; ctx.beginPath(); ctx.arc(bt.x * dpr, bt.y * dpr, bt.r * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,248,230,.55)'; ctx.lineWidth = dpr * 2; ctx.stroke(); }
       if (w && !A.ui) { const tpl = TEMPLATES[w.k], fr = tpl?.icon && G.objMap?.[tpl.icon]; if (fr && G.obj) { const s = b.ataque.r * dpr / 10; ctx.drawImage(G.obj, fr[0], fr[1], fr[2], fr[3], b.ataque.x * dpr - fr[2] * s / 2, b.ataque.y * dpr - fr[3] * s / 2, fr[2] * s, fr[3] * s); } }
