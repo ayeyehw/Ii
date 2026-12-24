@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import test,{beforeEach} from 'node:test';import assert from 'node:assert/strict';
 import {EMOTES,CHARACTER_COUNT,MAX_HP,WISH_COST,START_COINS,RARITY,STARTERS,validLook,firstName,cleanText,cleanProfile,createRoom,join,leave,handle,kick,isBanned,tick,EV_COST,EV_INTRO,EV_PRIZE,EV_WARN,EV_SOLO,RACE_BETS,RACE_PAY,EGG_INTRO,EGG_TIME,EGG_PRIZE,EGG_FALL,today} from '../lib/plaza-core.mjs';
 import {MAPS,SWORD,FOUNTAIN,BOARD,EGG_SIGN,SECRETS,CASAS_DOOR,ASIENTOS,walkable,exitAt,findPath} from '../lib/plaza-maps.mjs';
 import {TEMPLATES,PRIZE_POOL} from '../lib/plaza-catalog.mjs';
@@ -13,6 +13,7 @@ const self=(out,t)=>out.find(o=>o.to==='self'&&o.msg.t===t)?.msg;
 const enter=(r,c,o,now=0,prof)=>{const res=join(r,c,who(o),now,prof);if(r.jefe&&!r.jefe.muerto){r.jefe.muerto=1;r.jefe.hp=0;}return res;};
 const P=(r,c)=>r.players.get(c);
 const F=(r,o)=>r.profiles.get(o);
+const sinCajas=(r)=>{r.cosas.clear();r.mundoNext.set('c:plaza',Infinity);}; // las cajas nacen al azar y podían quedar en medio del duelo
 
 test('mapas: inicio, llegadas y lugares de ítems se pueden pisar; hay camino a cada salida',()=>{
  for(const [id,m] of Object.entries(MAPS)){
@@ -369,7 +370,7 @@ test('equiparse y desequiparse no cura de más',()=>{
 });
 
 // ── Armas: golpe en 360°, familias cuerpo a cuerpo, hacha y cambio de arma ──
-const duelo=(armaTpl)=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
+const duelo=(armaTpl)=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');sinCajas(r);const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:300});Object.assign(b,{x:212,y:300});
  if(armaTpl){const it=give(r,'ana',armaTpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);}return {r,a,b};};
 const golpe=(out)=>out.find(o=>o.msg.t==='hit')?.msg;
 test('armas: golpe con ángulo pega hacia arriba',()=>{
@@ -384,11 +385,11 @@ test('armas: ángulo basura no hace nada',()=>{
 });
 test('armas: la lanza llega a 44 px en línea; el puño no',()=>{
  let {r,b}=duelo();Object.assign(b,{x:244,y:300});assert.equal(golpe(handle(r,'c1',{t:'hit',a:0},1000)).hits.length,0);
- ({r,b}=duelo('lanza_cana'));Object.assign(b,{x:244,y:300});const h=golpe(handle(r,'c1',{t:'hit',a:0},1000));assert.equal(h.fam,'lanza');assert.equal(h.hits.length,1);assert.equal(h.k,'lanza_cana');
+ ({r,b}=duelo('lanza_cana'));Object.assign(b,{x:244,y:300});handle(r,'c1',{t:'hit',a:0},1000);const h=golpe(handle(r,'c1',{t:'tic'},1070));assert.equal(h.fam,'lanza');assert.equal(h.hits.length,1);assert.equal(h.k,'lanza_cana');
 });
 test('armas: espada, el tercer golpe seguido es combo 2 y empuja más',()=>{
  const {r,a,b}=duelo('espada_hierro');const xs=[];let T=1000;
- for(let i=0;i<3;i++){Object.assign(b,{x:212,y:300});Object.assign(a,{x:200,y:300});const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=500));assert.equal(h.combo,i);xs.push(b.x-212);}
+ for(let i=0;i<3;i++){Object.assign(b,{x:212,y:300});Object.assign(a,{x:200,y:300});let h=golpe(handle(r,'c1',{t:'hit',a:0},T+=500));if(i===2){assert.equal(h,undefined,'el de gracia salta: cae un momento después');h=golpe(handle(r,'c1',{t:'tic'},T+240));assert.equal(h.g,1);}assert.equal(h.combo,i);xs.push(b.x-212);}
  assert.ok(xs[2]>xs[0],'el tercero empuja más');
  const h=golpe(handle(r,'c1',{t:'hit',a:0},T+=2000));assert.equal(h.combo,0,'vuelve a empezar');
 });
@@ -408,7 +409,7 @@ test('armas: en casa no se golpea',()=>{
 });
 
 // ── Armas: balas ──
-const tiro=(tpl,{bx=300,by=440}={})=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:440});Object.assign(b,{x:bx,y:by});
+const tiro=(tpl,{bx=300,by=440}={})=>{const r=createRoom();enter(r,'c1','ana');enter(r,'c2','beto');sinCajas(r);const a=P(r,'c1'),b=P(r,'c2');Object.assign(a,{x:200,y:440});Object.assign(b,{x:bx,y:by});
  const it=give(r,'ana',tpl,{st:{}});handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},10);return {r,a,b};};
 const msgOf=(out,t)=>out.find(o=>o.msg.t===t)?.msg;
 test('balas: la flecha avanza con tic y daña al llegar',()=>{
@@ -441,19 +442,20 @@ test('balas: bastón sin energía no dispara; con energía explota alrededor',()
 });
 test('balas: carga imposible se recorta',()=>{
  const {r}=tiro('arco_rama');handle(r,'c1',{t:'hit',a:0},1000);for(let t=1100;t<4000;t+=100)handle(r,'c2',{t:'tic'},t);handle(r,'c1',{t:'hit',a:0},4000);
- const s=msgOf(handle(r,'c1',{t:'hit',a:0,carga:1e9},4300),'bala');assert.ok(s.v<200,'solo 300 ms desde el último tiro: no sale cargada');
- const k=msgOf(handle(r,'c1',{t:'hit',a:0,carga:-5},9000),'bala');assert.equal(Math.round(k.v),120);
+ const s=msgOf(handle(r,'c1',{t:'hit',a:0,carga:1e9},4460),'bala');assert.ok(s.v<235,'solo 460 ms desde el último tiro: no sale cargada');
+ const k=msgOf(handle(r,'c1',{t:'hit',a:0,carga:-5},9000),'bala');assert.equal(Math.round(k.v),150,'como abajo, vuela un cuarto más rápido');
 });
 test('balas: la espada desvía una flecha si corta a tiempo; si corta tarde recibe el daño',()=>{
  const run=(cuando)=>{const {r,a,b}=tiro('arco_rama');const e=give(r,'beto','espada_hierro');handle(r,'c2',{t:'equip',uid:e.uid,slot:'arma'},10);
-  handle(r,'c1',{t:'hit',a:0},1000);handle(r,'c2',{t:'tic'},1700);handle(r,'c2',{t:'hit',a:Math.PI},cuando);
-  let out=[];for(let t=1800;t<4000;t+=100)out.push(...handle(r,'c1',{t:'tic'},t));return {b,out};};
- let {b,out}=run(1760);assert.ok(out.some(o=>o.msg.t==='desvio'));assert.equal(b.hp,MAX_HP);
+  handle(r,'c1',{t:'hit',a:0},1000);handle(r,'c2',{t:'tic'},1500);handle(r,'c2',{t:'hit',a:Math.PI},cuando);
+  let out=[];for(let t=1700;t<4000;t+=100)out.push(...handle(r,'c1',{t:'tic'},t));return {b,out};};
+ let {b,out}=run(1610);assert.ok(out.some(o=>o.msg.t==='desvio'));assert.equal(b.hp,MAX_HP);
  ({b,out}=run(1300));assert.ok(!out.some(o=>o.msg.t==='desvio'));assert.ok(b.hp<MAX_HP);
 });
 
 // ── Armas: rodada, invulnerabilidad, protección y modo tranquilo ──
-const pega=(r,t)=>golpe(handle(r,'c1',{t:'hit',a:0},t))?.hits.length;
+const aGente=(m)=>m?.hits.filter(h=>!h.mundo).length; // sin contar una caja que haya nacido justo al lado
+const pega=(r,t)=>aGente(golpe(handle(r,'c1',{t:'hit',a:0},t)));
 test('rodar: rodando no se recibe daño; al terminar sí',()=>{
  const {r}=duelo();const out=handle(r,'c2',{t:'rodar',a:0},1000);assert.ok(out.find(o=>o.msg.t==='rodar'));
  assert.equal(pega(r,1100),0);assert.equal(pega(r,1600),1);
@@ -463,7 +465,7 @@ test('rodar: no se puede rodar seguido (1 s de espera; menos con Velocidad)',()=
  assert.ok(rod(1000));assert.ok(!rod(1500));assert.ok(rod(2100));assert.ok(!rod(2200));
 });
 test('después de un golpe hay 450 ms sin daño (no se mata en cadena)',()=>{
- const {r}=duelo();assert.equal(pega(r,1000),1);assert.equal(pega(r,1430),0);assert.equal(pega(r,1900),1);
+ const {r}=duelo();assert.equal(pega(r,1000),1);assert.equal(pega(r,1430),0);r.players.get('c1').serie=0;assert.equal(pega(r,1900),1);
 });
 test('al reaparecer tras un KO hay 3 s de protección',()=>{
  const {r,a,b}=duelo();let t=1000,ko;
@@ -472,7 +474,7 @@ test('al reaparecer tras un KO hay 3 s de protección',()=>{
 });
 test('tranquilo: no recibe ni hace daño a jugadores',()=>{
  const {r,a,b}=duelo();const o=handle(r,'c2',{t:'tranquilo',on:true},1000);assert.ok(o.find(m=>m.msg.t==='tranquilo'&&m.msg.on));
- assert.equal(pega(r,1100),0);Object.assign(a,{x:224,y:300});assert.equal(golpe(handle(r,'c2',{t:'hit',a:0},1200)).hits.length,0);
+ assert.equal(pega(r,1100),0);Object.assign(a,{x:224,y:300});assert.equal(aGente(golpe(handle(r,'c2',{t:'hit',a:0},1200))),0);
  assert.equal(a.hp,MAX_HP);
 });
 test('tranquilo: activarlo justo después de un golpe tarda 5 s; apagarlo es inmediato',()=>{
@@ -532,6 +534,8 @@ test('fuente más dura: 50 el deseo, 10 por 450 con raro asegurado, legendario a
 // ── Armas: jefe, cofres, forja y armería ──
 import {RANGO_Q,armasDelDia,precioArma} from '../lib/plaza-botin.mjs';
 import {costoForja} from '../lib/plaza-forja.mjs';
+// el azar arranca igual en cada prueba: un golpe crítico de verdad (1 de cada tantos) no puede hacerlas fallar a veces
+beforeEach(()=>{let a=7;Math.random=()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};});
 test('forja: sube +1 cobrando monedas y cristales; sin plata no; el arma en la mano muestra su forja',()=>{
  const r=createRoom();enter(r,'c1','ana');const f=F(r,'ana');
  const it=give(r,'ana','hx044');handle(r,'c1',{t:'equip',uid:it.uid,slot:'arma'},100);

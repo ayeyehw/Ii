@@ -196,14 +196,14 @@ test('con el menú de pausa abierto las bestias no pegan, y moverse suelta la pa
   assert.equal(p.pausa, false);
 });
 
-test('pegarle a una bestia mientras avisa su golpe es un contragolpe: crítico, le corta el ataque y la deja quieta', () => {
+test('pegarle a una bestia mientras avisa su golpe es un contragolpe: si se quiebra, crítico, le corta el ataque y la deja quieta', () => {
   const {room, p} = entrar(); let now = T0;
   [p.x, p.y] = PRADERA(); p.prot = 0;
   for (let i = 0; i < 400 && ![...room.sombras.values()].some((m) => m.map === 'tierras'); i++) { now += 100; core.tick(room, now); }
   const m = [...room.sombras.values()].find((o) => o.map === 'tierras');
   assert.ok(m, 'apareció una bestia');
   for (const o of room.sombras.values()) if (o !== m && o.map === 'tierras') o.x = o.y = 6000; // las demás, lejos
-  m.k = 'zombi'; m.x = p.x + 10; m.y = p.y; m.hp = m.max = 999; m.prep = now + 400; m.inv = 0;
+  p.weapon = {k: 'espada_hierro', fam: 'espada', q: 1}; m.k = 'zombi'; m.x = p.x + 10; m.y = p.y; m.hp = m.max = 999; m.prep = now + 400; m.inv = 0;
   const out = core.handle(room, 'c1', {t: 'hit', a: 0}, now + 1);
   const hit = out.flatMap((o) => o.msg?.t === 'hit' ? o.msg.hits : []).find((h) => h.id === m.id);
   assert.ok(hit, 'el golpe le llegó');

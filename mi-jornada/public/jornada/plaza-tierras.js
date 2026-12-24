@@ -101,7 +101,7 @@ export function cargarTierras() {
   return A.pide;
 }
 
-const esBestia = (k) => !!SOMBRAS[k]?.prep;
+const esBestia = (k) => !!SOMBRAS[k]?.prep && !SOMBRAS[k].sil;
 const COFRES = [...COFRES_ESCONDIDOS, ...COFRES_CAMPO], cofrePorId = (i) => COFRES.find((c) => c.id === i);
 export {esBestia, COFRES, cofrePorId, CAMPOS, SECRETOS_TIERRAS};
 // La Grieta y la Guarida esperan su visto bueno: en el juego publicado no se ven; con ?prueba sí (para revisarlas).
