@@ -7,6 +7,17 @@ import {FILAS, cuadro} from './calabozo-enemigos.mjs?v=3';
 export const GRANDE = 0.58;
 export const vidaBase = (hp) => (hp >= 11 ? GRANDE : 1);
 
+// ---------- jefes ----------
+// Como los jefes del final de Isaac: hay un ritmo de daño que entra completo, y lo que pasa de ahí entra a un tercio. Un arma rota sigue
+// ganando antes, pero no se salta la pelea. Cuando el jefe queda abierto (mareado, dormido) entra todo: leerlo vale más que apretar.
+export const CORAZA = {seg: 34, aire: 2.2, pasa: 0.33, cambio: 0.1}; // seg: a ese ritmo caería en 34 s; aire: segundos de golpes que perdona de una; cambio: lo que entra mientras cambia de fase
+export function corazaJefe(e, d, now, abierto = false) {
+  if (e.st === 'cambia' || e.st === 'rie') return d * CORAZA.cambio;
+  if (!abierto) { const cap = e.max / CORAZA.seg, lleno = cap * CORAZA.aire; e.cz = Math.max(0, (e.cz || 0) - cap * Math.max(0, now - (e.czT ?? now)) / 1000); e.czT = now; const libre = Math.max(0, lleno - e.cz), entra = Math.min(d, libre); e.cz = Math.min(lleno, e.cz + d); d = entra + (d - entra) * CORAZA.pasa; }
+  if (!e.f2 && !e.semi && e.hp > e.max / 2 && e.hp - d < e.max / 2) d = e.hp - e.max / 2 + 0.1; // ningún golpe se salta la segunda fase
+  return d;
+}
+
 // ---------- zarpazo ----------
 // El zombi y los suyos ya no esperan a tenerte pegado: se agachan un poco antes, fijan hacia dónde y se tiran. Si te corres, pasan de largo.
 export const ZARPA = {desde: 34, fija: 0.62, ms: 170, vel: 235, roce: 8, descansa: 900, firme: 0.3}; // firme: cuánto los mueve un golpe mientras se preparan

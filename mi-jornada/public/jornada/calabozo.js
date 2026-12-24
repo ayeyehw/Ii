@@ -24,7 +24,7 @@ import {dibujarEfecto as dibujarPieza, sumarPieza, piezasDe, dibujarFranja, dibu
 import {crearSonidoArmas, sonidoSale} from './armas-sonido.mjs?v=1'; // lo que suena al pegar y disparar: grabaciones reales por tipo de arma
 import * as SK from './plaza-sk.js?v=4'; // las armas de fuego: en la mano, balas, fogonazos e impactos
 import {NUEVOS, CLASICOS, pensar, devuelve, dibujarNuevo, dibujarQueda, dibujarPrisa, PRISA, cubierto} from './calabozo-enemigos.mjs?v=3';
-import {JEFES, CUADROS, pensar as pensarJefe, tiron, dibujarJefe as dibujarPropio, caraDe, barajar, focos, memoriaRey, hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA, aturdirRey, SITIOS_BARRIL, REY, dejarHueso, dibujarTumba, dibujarPalma, TORRE, celdasDe, lugar, salidaDe, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-jefes.mjs?v=5'; // el Rey Huesardo, el Cabo Torreón y el Chef Tizón
+import {JEFES, CUADROS, pensar as pensarJefe, tiron, dibujarJefe as dibujarPropio, caraDe, barajar, focos, memoriaRey, hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA, aturdirRey, SITIOS_BARRIL, REY, dejarHueso, dibujarTumba, dibujarPalma, TORRE, celdasDe, lugar, salidaDe, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-jefes.mjs?v=6'; // el Rey Huesardo, el Cabo Torreón y el Chef Tizón
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=3';
 import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujarGolpe} from './calabozo-golpe.mjs?v=6';
@@ -37,7 +37,7 @@ import * as MASC from './plaza-mascotas.js?v=11';
 import {MASCOTA, nuevaMascota, seguir as seguirMasc} from './plaza-mascotas.mjs?v=6';
 import {ESTADO, prende, reaccion, puedeHelar, pedazos, dibujarHelado, dibujarQuema, dibujarVeneno} from './calabozo-estados.mjs?v=1'; // quemar, envenenar, congelar y lo que pasa cuando se juntan
 import {COSAS, SUERTE_COSA, cualCosa, nuevaCosa, listaCosa, cargarCosa, pintarCosas, dibujarParaguas, dibujarSello} from './calabozo-cosas.mjs?v=1'; // cachivaches de la oficina: el objeto que se usa con un botón
-import {vidaBase, ZARPA, zarpea, turnosZarpa, avisoZarpa, PASTA, tocaPasta, hacerDe, hojaDe, dibujarPasta, dibujarTinta} from './calabozo-dureza.mjs?v=1'; // vida, zarpazo y los de otra pasta
+import {corazaJefe, vidaBase, ZARPA, zarpea, turnosZarpa, avisoZarpa, PASTA, tocaPasta, hacerDe, hojaDe, dibujarPasta, dibujarTinta} from './calabozo-dureza.mjs?v=1'; // vida, zarpazo y los de otra pasta
 import {dibujarLaser, puas} from './calabozo-laser.mjs?v=1';
 import {crearManiobras, poseManiobra, poseArma, GLIFOS} from './calabozo-maniobra.mjs?v=2'; // lo que hace cada familia con el botón de la especial
 import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=2';
@@ -1554,6 +1554,7 @@ export function iniciarCalabozo(dep) {
     const remate = puedeCrit && bend.verdugo && !e.jefe && e.hp - d > 0 && (e.hp - d) / e.max < bv('verdugo');
     if (remate) { d = Math.ceil(e.hp * 10) / 10; flotar('¡Remate!', e.x, e.y - 30 * (e.esc || 1), '#ff6a6a'); brillo('nubeR', e.x, e.y - 10, 0.6, {ms: 26}); son('corte_fuerte', 0.6, 0.8); }
     if (e.trono > 0) { if (soyHost) e.trono -= d; d = Math.round(d * REY.trono.cuerpo * 100) / 100; if (puedeCrit) { son('g-crack', 0.45, 1.4); esquirlas(e.x + (Math.random() - 0.5) * 18, e.y - 14, 2); } } // sentado, el trono recibe el golpe
+    if (e.jefe && soyHost && !e.coloso && !e.prac) d = Math.round(corazaJefe(e, d, clock, e.st === 'aturdido' || !!e.abierto) * 100) / 100;
     const ex0 = puedeCrit ? estadosBend(e, d, a, crit) : null;
     e.hp -= d; e.hurt = clock; e.ultA = a; if (e.prac) patio.golpe(e, d, crit, a);
     if (!usandoEsp && !sinCarga && puedeCrit && espN < espMax()) { espN++; if (espN === espMax()) { son('estrella', 0.6); flotar('¡Especial lista!', yo.x, yo.y - 34, '#fff3a0'); } }
@@ -3086,7 +3087,7 @@ export function iniciarCalabozo(dep) {
   // golpe de un invitado a un monstruo del anfitrión
   function dañarRed(e, d, a, emp, qu, au, ex, pz, ve) {
     if (!e || e.muerto) return; if (+pz > 0) cansar(e, Math.min(12, +pz));
-    if (e.trono > 0) e.trono -= d / REY.trono.cuerpo;
+    if (e.trono > 0) e.trono -= d / REY.trono.cuerpo; if (e.jefe && !e.coloso) d = corazaJefe(e, d, clock, e.st === 'aturdido' || !!e.abierto);
     e.hp -= d; e.hurt = clock;
     if (!e.jefe) { e.kx = Math.cos(a) * emp * 12; e.ky = Math.sin(a) * emp * 12; }
     if (qu && typeof qu === 'object') e.quema = {n: qu.n | 0, sig: clock + 450, d: +qu.d || 0.3};

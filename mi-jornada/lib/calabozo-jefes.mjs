@@ -58,7 +58,7 @@ export function pensar(J, maz, dt) {
   if (j.st === 'piensa') {
     const lejos = maz === 'infierno' ? 70 : 90; anda((fu ? 40 : 28) * (maz === 'fortaleza' ? (d > 58 ? 1 : 0) : d < lejos - 20 ? -0.7 : d > lejos ? 1 : 0)); anda(16 * Math.sin(clock / 900), a + Math.PI / 2);
     if (maz === 'cripta' && p2 && !j.convoco && !(j.trono > 0) && J.convoca && e > 300) { j.convoco = 1; if (J.viene?.()) { pasa('convoca'); return; } }
-    if (e > (fu ? 380 : p2 ? 520 : 800)) { const st = (maz === 'fortaleza' && urge(j)) || barajar(j, p2 ? Q.ataques2 : Q.ataques, J.azar); pasa(st); j.dir = a; j.n++; }
+    if (e > (fu ? 340 : p2 ? 460 : 720)) { const st = (maz === 'fortaleza' && urge(j)) || barajar(j, p2 ? Q.ataques2 : Q.ataques, J.azar); pasa(st); j.dir = a; j.n++; }
     return;
   }
   if (j.abierto) { if (e > j.dura) { if (maz === 'cripta') repuesto(J); pasa('piensa'); } return; }

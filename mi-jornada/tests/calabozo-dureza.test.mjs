@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ZARPA, zarpea, turnosZarpa, avisoZarpa, vidaBase, PASTA, PASTAS, tocaPasta, suertePasta, POR_SALA, hacerDe} from '../lib/calabozo-dureza.mjs';
+import {corazaJefe, CORAZA, ZARPA, zarpea, turnosZarpa, avisoZarpa, vidaBase, PASTA, PASTAS, tocaPasta, suertePasta, POR_SALA, hacerDe} from '../lib/calabozo-dureza.mjs';
 import {escalaPiso} from '../lib/plaza-descenso.mjs';
 
 test('dureza: la vida sube cada piso, más rápido en los cuatro primeros que en los del medio', () => {
@@ -19,3 +19,9 @@ test('dureza: los de otra pasta son raros arriba y más seguidos abajo, y nunca 
   const p1 = new Set(); for (let i = 0; i < 50; i++) p1.add(tocaPasta('z', 1, () => i / 50, 0, true)); assert.ok(!p1.has('brasa') && !p1.has('cera'), 'los enredados, más abajo');
 });
 test('dureza: hacerDe cambia la vida según el material', () => { for (const p of PASTAS) { const m = hacerDe({max: 10, hp: 10, esc: 1}, p); assert.equal(m.hp, Math.round(100 * PASTA[p].hp) / 10); assert.equal(m.ch, p); } });
+test('jefes: un arma normal pega completo; una rota gana antes, pero no se salta la pelea ni la segunda fase', () => {
+  const pelea = (dps, extra = {}) => { const e = {hp: 300, max: 300, st: 'piensa', ...extra}; let t = 0, media = 0; while (e.hp > 0 && t < 200000) { t += 250; const d = corazaJefe(e, dps / 4, t); if (!e.f2 && e.hp - d < 150) { media++; e.f2 = 1; } e.hp -= d; } return [t / 1000, media]; };
+  assert.ok(Math.abs(pelea(6)[0] - 50) < 2, 'sin coraza'); const [t2] = pelea(20), [t3] = pelea(60); assert.ok(t2 > 21 && t2 < 32, `${t2}`); assert.ok(t3 > 10 && t3 < t2, `${t3}`);
+  const e = {hp: 200, max: 300, st: 'piensa'}; assert.ok(200 - corazaJefe(e, 9999, 0, true) < 150 && 200 - corazaJefe(e, 9999, 0, true) > 149, 'queda justo bajo la mitad');
+  assert.equal(corazaJefe({hp: 100, max: 300, f2: 1, st: 'mareo'}, 40, 0, true), 40, 'abierto entra todo'); assert.ok(corazaJefe({hp: 149, max: 300, f2: 1, st: 'cambia'}, 40, 0) <= 40 * CORAZA.cambio + 1e-9);
+});
