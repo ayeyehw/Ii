@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2a1c28">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>La Plaza · Mi Jornada</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./plaza-cristal.css?v=1">
+<link rel="stylesheet" href="./plaza.css?v=43">
+<link rel="stylesheet" href="./plaza-inv.css?v=6">
+</head>
+<body class="en-menu">
+<canvas id="world" aria-label="La Plaza"></canvas>
+
+<div class="hud" id="hud">
+  <div class="hud-tl">
+    <button class="px-btn px-icon" id="menuBtn" type="button" aria-label="Menú" data-icon="menu"></button>
+    <div class="px-panel hud-stats"><span class="nivel" id="nivelBox" aria-label="Nivel"><b id="nvN">1</b></span><span id="hearts" aria-label="Vida"></span><span class="energia" id="energia" aria-label="Energía" hidden><i id="energiaBar"></i></span><span class="coins"><canvas id="coinIcon" width="16" height="16"></canvas><b id="coins">0</b></span><span class="xp" aria-hidden="true"><i id="xpBar"></i></span></div><div class="px-panel plato" id="plato" hidden></div>
+  </div>
+  <div class="hud-tr">
+    <button class="px-btn px-icon" id="montBtn" type="button" aria-label="Tu montura" hidden></button>
+    <button class="px-btn px-icon" id="mascBtn" type="button" aria-label="Tu mascota" hidden></button>
+    <button class="px-btn" id="onlineBtn" type="button" aria-label="Quién está conectado"><i data-icon="gente"></i><b id="onlineCount">1</b><span class="dot" id="netDot"></span></button>
+    <button class="px-btn px-icon" id="chatBtn" type="button" aria-label="Escribir en el chat" data-icon="chat"></button>
+  </div>
+  <div class="hud-bl"><button class="px-btn" id="bagBtn" type="button" aria-label="Inventario" hidden><canvas id="bagIcon" width="32" height="32"></canvas></button><div class="inv" id="inv" aria-label="Tu mochila"></div></div>
+  <div class="hud-br">
+    <div class="gestos" id="gestos" hidden></div>
+    <button class="px-btn px-round small" id="gestoBtn" type="button" aria-label="Gestos" data-icon="gesto"></button>
+    <div class="combate"><button class="px-btn px-round small" id="cambiarBtn" type="button" aria-label="Cambiar de arma" data-icon="cambiar" hidden></button><button class="px-btn px-round small" id="rodarBtn" type="button" aria-label="Rodar" data-icon="rodar"></button><button class="px-btn px-round small" id="espBtn" type="button" aria-label="Habilidad especial del arma" data-icon="estrellita"></button></div>
+    <button class="px-btn px-round big" id="actBtn" type="button" aria-label="Acción"><canvas id="actIcon" width="48" height="48"></canvas><small id="actLabel">Golpe</small></button>
+  </div>
+  <form class="chatbar" id="chat" autocomplete="off" hidden>
+    <input id="chatText" maxlength="80" placeholder="Di algo…" enterkeyhint="send">
+    <button class="px-btn" type="submit">Enviar</button>
+  </form>
+  <div class="aim" id="aim" hidden><span id="aimText">Toca dónde lanzar</span> <button class="px-btn" type="button" id="aimCancel">Cancelar</button></div>
+</div>
+
+<div class="avisos" id="toasts" role="status" aria-live="polite"></div>
+
+<div class="itempop" id="itemPop" hidden>
+  <div class="itempop-head"><canvas id="itemPopIcon" width="32" height="32"></canvas><div><b id="itemPopName"></b><p id="itemPopHint"></p></div></div>
+  <div class="row"><button class="px-btn" type="button" id="itemDrop">Soltar</button><button class="px-btn primary" type="button" id="itemUse">Usar</button></div>
+</div>
+
+<section class="sheet" id="coleccion" hidden aria-label="Tu colección">
+  <div class="vent">
+    <header class="cab"><h2>Colección <small id="colCount"></small></h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo dos">
+      <div class="col-yo"><canvas id="colCv" width="60" height="60"></canvas><span class="est" id="colEst"></span></div>
+      <div class="col-grid rueda" id="colGrid"></div>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="fuente" hidden aria-label="Fuente de los deseos">
+  <div class="vent">
+    <header class="cab"><h2>Fuente de los deseos</h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo dos">
+      <div class="fue-agua"><canvas id="fueCv" width="124" height="114"></canvas></div>
+      <div class="fue-lado rueda">
+        <ul class="odds" id="odds"></ul>
+        <p class="muted" id="pity"></p>
+        <div id="fraBox" hidden><div class="fra-fila" id="fraFila"></div><p class="muted" id="fraTxt"></p><div class="fra-poc" id="fraPoc"></div></div>
+        <div class="fila-extra"><p>Dicen que alguien vive adentro, y que se enoja.</p><button class="px-btn danger" type="button" id="lluviaBtn"></button></div>
+      </div>
+    </div>
+    <footer class="pie"><button class="px-btn" type="button" id="wishBtn"></button><button class="px-btn primary" type="button" id="wish10Btn"></button></footer>
+  </div>
+</section>
+<section class="sheet" id="encargos" hidden aria-label="Encargos">
+  <div class="vent">
+    <header class="cab"><h2>Encargos <small>de hoy</small></h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><p class="dice" id="encSaludo" hidden></p><ul class="arma-lista" id="encLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="grupo" hidden aria-label="Bajar al calabozo">
+  <div class="vent media">
+    <header class="cab"><h2>Calabozo <small id="grupoSub"></small></h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><ul class="arma-lista" id="grupoLista"></ul></div>
+    <footer class="pie" id="grupoAcc"></footer>
+  </div>
+</section>
+<section class="sheet" id="mercader" hidden aria-label="Comerciante">
+  <div class="vent">
+    <header class="cab"><h2>Panchito <small id="mercHasta"></small></h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><ul class="arma-lista" id="mercLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="rastros" hidden aria-label="Libreta del guardabosques">
+  <div class="vent">
+    <header class="cab"><h2>Libreta del guardabosques</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><p class="dice">«Camina lento. Cuando se asome, no te muevas. Si se arranca, que sea hacia la red.»</p><p class="muted" id="raCebo"></p><ul class="arma-lista" id="raLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="cocina" hidden aria-label="Horno caracol">
+  <div class="vent">
+    <header class="cab"><h2>Horno caracol</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <p class="dice" id="coDice"></p>
+      <div class="co-olla"><div id="coOlla"></div><button class="px-btn primary" type="button" id="coHornear">Hornear</button></div>
+      <div class="co-ing" id="coIng"></div><p class="muted" id="coVacio" hidden>No traes nada que se pueda comer.</p>
+      <ul class="arma-lista" id="coLista"></ul>
+      <div class="co-falta" id="coFalta"></div>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="feria" hidden aria-label="Puesto del Mercadillo">
+  <div class="vent">
+    <header class="cab"><h2 id="feNom"></h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><p class="dice"><span id="feCara"></span><span id="feDice"></span></p><ul class="arma-lista" id="feLista"></ul></div>
+    <footer class="pie" id="fePie"></footer>
+  </div>
+</section>
+<section class="sheet" id="siembra" hidden aria-label="Sembrar">
+  <div class="vent">
+    <header class="cab"><h2>Sembrar</h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><ul class="arma-lista" id="siLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="puesto" hidden aria-label="Puesto">
+  <div class="vent">
+    <header class="cab"><h2 id="puNom"></h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><p class="dice"><span id="puCara"></span><span id="puDice"></span></p><p class="muted" id="puPide"></p><ul class="arma-lista" id="puLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="pueblo" hidden aria-label="Obra del Mercadillo">
+  <div class="vent">
+    <header class="cab"><h2>Obra del Mercadillo</h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <div class="pb-meta"><span class="enc-barra"><i id="pbBarra"></i></span><span id="pbCuenta"></span></div>
+      <ul class="pb-mejoras" id="pbMejoras"></ul>
+      <h3 class="tit" id="pbTopTit" hidden>Los que más han dado</h3>
+      <ol class="pb-top" id="pbTop"></ol>
+    </div>
+    <footer class="pie" id="pbDones"></footer>
+  </div>
+</section>
+<section class="sheet" id="semana" hidden aria-label="Tablón del nido">
+  <div class="vent media">
+    <header class="cab"><h2>Tablón del nido <small>semana pasada</small></h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <ol class="sem-podio" id="semPodio"></ol>
+      <p class="muted" id="semVacio" hidden></p>
+      <h3 class="tit" id="semAhoraTit" hidden>Esta semana</h3>
+      <ol class="pb-top sem-ahora" id="semAhora"></ol>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="records" hidden aria-label="Récords del calabozo">
+  <div class="vent">
+    <header class="cab"><h2>Récords</h2><div class="pest" id="recTabs"></div><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <div class="rec-fams" id="recFams" hidden></div>
+      <ol class="rec-lista" id="recLista"></ol>
+      <p class="muted" id="recVacio" hidden></p>
+      <p class="muted" id="recFin"></p>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="herrero" hidden aria-label="Herrero">
+  <div class="vent">
+    <header class="cab"><h2>Herrero</h2><div class="pest"><button class="pes" type="button" data-tab="armeria">Armería</button><button class="pes" type="button" data-tab="forja">Forja</button><button class="pes" type="button" data-tab="taller">Taller</button></div><span class="bolsa" data-bolsa="c"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><ul class="arma-lista" id="herLista"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="carrera" hidden aria-label="Carrera de gallinas">
+  <div class="vent">
+    <header class="cab"><h2>Carrera de gallinas</h2><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <p class="muted" id="raceStatus"></p>
+      <div class="race-pick" id="racePick"></div>
+      <div class="race-amt" id="raceAmt"></div>
+    </div>
+    <footer class="pie"><button class="px-btn primary" type="button" id="raceBtn"></button></footer>
+  </div>
+</section>
+<section class="sheet" id="huevos" hidden aria-label="Atrapa los huevos">
+  <div class="vent chica">
+    <header class="cab"><h2>Atrapa los huevos</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <p>Caen huevos durante 40 segundos. Párate en su sombra.</p>
+      <div class="pide" id="eggVale"></div>
+      <p class="muted" id="eggTip"></p>
+    </div>
+    <footer class="pie"><button class="px-btn primary" type="button" id="eggBtn"></button></footer>
+  </div>
+</section>
+<section class="sheet" id="opciones" hidden aria-label="Opciones">
+  <div class="vent media">
+    <header class="cab"><h2>Opciones</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo">
+      <div class="opc"><button class="px-btn" type="button" id="optMusic"></button><button class="px-btn" type="button" id="optSfx"></button><button class="px-btn" type="button" id="optFull">Pantalla completa</button><a class="px-btn" href="./">Volver a Mi Jornada</a></div>
+      <p class="credito">Arte: Pixel Plains por SnowHex · Cortes: Frostwindz · Gallinas: Sprout Lands por Cup Nooble · Música del menú: “Chaotic Periods”. El chat no se guarda.</p>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="online" hidden aria-label="Conectados">
+  <div class="vent chica">
+    <header class="cab"><h2>Conectados</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo"><ul class="list" id="onlineList"></ul></div>
+  </div>
+</section>
+<section class="sheet" id="novedades" hidden aria-label="Novedades">
+  <div class="vent">
+    <header class="cab"><h2>Novedades</h2><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo dos nov"><div class="nov-lista rueda" id="novLista"></div><div class="nov-texto rueda" id="novTexto"></div></div>
+  </div>
+</section>
+<section class="sheet tz-velo" id="fragmento" hidden aria-label="Fragmento de historia">
+  <div class="tz-txt">
+    <p id="fragText"></p>
+    <small id="fragN"></small>
+    <button class="tz-seguir" type="button" data-close>Seguir ▸</button>
+  </div>
+</section>
+<section class="sheet tz-velo" id="viaje" hidden aria-label="Viajar entre obeliscos">
+  <div class="tz-txt">
+    <h3>¿A qué obelisco?</h3>
+    <div id="viajeLista" class="tz-lista"></div>
+    <button class="tz-seguir" type="button" data-close>Quedarme aquí</button>
+  </div>
+</section>
+<section class="sheet" id="leer" hidden aria-label="Cartel">
+  <div class="vent chica leer">
+    <div class="cuerpo"><p id="leerText"></p></div>
+    <footer class="pie"><button class="px-btn primary" type="button" data-close>Seguir</button></footer>
+  </div>
+</section>
+
+<section class="sheet" id="mochila" hidden aria-label="Mochila">
+  <div class="vent">
+    <header class="cab"><h2>Mochila <small id="moCuenta"></small></h2><div class="pest iconos" id="moTabs"></div><span class="bolsa" data-bolsa="c"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo dos mo">
+      <div class="mo-izq" id="moIzq"><div class="rueda" id="moLista"><div class="mo-grid" id="moGrid"></div></div><button class="px-btn" type="button" id="moAlbum" hidden>Ver álbum</button></div>
+      <div class="mo-yo" id="moYo">
+        <div class="mo-lado" id="mo-a"></div>
+        <div class="mo-centro"><canvas id="moCv"></canvas><span id="moNivel"></span><span class="enc-barra"><i id="moXp"></i></span></div>
+        <div class="mo-lado" id="mo-b"></div>
+        <div class="mo-stats" id="moStats"></div>
+        <div class="mo-armas" id="mo-c"></div>
+      </div>
+      <article class="mo-ficha" id="moFicha" hidden></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="pesca" hidden aria-label="Pesca">
+  <div class="vent">
+    <header class="cab"><h2><span id="peTit"></span> <small id="peCuenta"></small></h2><div class="pest" id="peTabs"></div><span class="bolsa" data-bolsa="m"></span><button class="cerrar" type="button" data-close aria-label="Cerrar"></button></header>
+    <div class="cuerpo dos mo pe"><div class="mo-izq" id="peIzq"></div><article class="mo-ficha" id="peFicha"></article></div>
+  </div>
+</section>
+
+<div class="rotate" id="rotate" aria-label="Gira tu celular"><canvas id="rotateIcon" width="96" height="96"></canvas></div>
+<audio id="music" src="./temporal/gt/m-plaza.mp3?v=1" loop preload="auto"></audio>
+<script src="./casa/ui.js?v=4"></script>
+<script type="importmap">{"imports":{"./calabozo-estados.mjs":"./calabozo-estados.mjs?v=1","./plaza-pelea.mjs":"./plaza-pelea.mjs?v=2","./calabozo-combate.mjs":"./calabozo-combate.mjs?v=4","./calabozo-maniobras.mjs":"./calabozo-maniobras.mjs?v=2","./calabozo-hacha.mjs":"./calabozo-hacha.mjs?v=2","./plaza-cristal.mjs":"./plaza-cristal.mjs?v=1","./plaza-cocina.mjs":"./plaza-cocina.mjs?v=1","./plaza-usos.mjs":"./plaza-usos.mjs?v=1","./horno-cocina.mjs":"./horno-cocina.mjs?v=2","./plaza-robo.mjs":"./plaza-robo.mjs?v=1","./nido-robo.mjs":"./nido-robo.mjs?v=1","./plaza-jefe.mjs":"./plaza-jefe.mjs?v=3","./plaza-rastros.mjs":"./plaza-rastros.mjs?v=1","./bosque-rastros.mjs":"./bosque-rastros.mjs?v=2","./plaza-feria.mjs":"./plaza-feria.mjs?v=1","./feria-puestos.mjs":"./feria-puestos.mjs?v=2","./plaza-parcela.mjs":"./plaza-parcela.mjs?v=1","./huerto-parcela.mjs":"./huerto-parcela.mjs?v=2","./plaza-patio.mjs":"./plaza-patio.mjs?v=1","./calabozo-patio.mjs":"./calabozo-patio.mjs?v=1","./plaza-vecinos.mjs":"./plaza-vecinos.mjs?v=1","./calabozo-jaula.mjs":"./calabozo-jaula.mjs?v=1","./calabozo-rey.mjs":"./calabozo-rey.mjs?v=2","./calabozo-memoria.mjs":"./calabozo-memoria.mjs?v=1","./plaza-guarida.mjs":"./plaza-guarida.mjs?v=c33","./plaza-forja.mjs":"./plaza-forja.mjs?v=t4","./plaza-armas-propias.mjs":"./plaza-armas-propias.mjs?v=1","./plaza-especial.mjs":"./plaza-especial.mjs?v=c17","./plaza-catalog.mjs":"./plaza-catalog.mjs?v=c17","./plaza-items.mjs":"./plaza-items.mjs?v=c7","./plaza-armas.mjs":"./plaza-armas.mjs?v=c8","./plaza-calabozo.mjs":"./plaza-calabozo.mjs?v=c22","./plaza-nivel.mjs":"./plaza-nivel.mjs?v=c13","./plaza-stats.mjs":"./plaza-stats.mjs?v=c6","./plaza-maps.mjs":"./plaza-maps.mjs?v=c18","./plaza-plano.mjs":"./plaza-plano.mjs?v=4","./plaza-nido.mjs":"./plaza-nido.mjs?v=1","./plaza-mercadillo.mjs":"./plaza-mercadillo.mjs?v=1","./plaza-huerto.mjs":"./plaza-huerto.mjs?v=1","./plaza-bosque.mjs":"./plaza-bosque.mjs?v=2","./plaza-tierras.mjs":"./plaza-tierras.mjs?v=18","./tierras-geo.mjs":"./tierras-geo.mjs?v=4","./plaza-mundo.mjs":"./plaza-mundo.mjs?v=t14","./plaza-core.mjs":"./plaza-core.mjs?v=t56","./plaza-mascotas.mjs":"./plaza-mascotas.mjs?v=6","./plaza-cliente.mjs":"./plaza-cliente.mjs?v=1","./plaza-casas.mjs":"./plaza-casas.mjs?v=c6","./casa-core.mjs":"./casa-core.mjs?v=c6","./plaza-botin.mjs":"./plaza-botin.mjs?v=c13","./plaza-salas.mjs":"./plaza-salas.mjs?v=c20","./plaza-descenso.mjs":"./plaza-descenso.mjs?v=c37","./plaza-roguelike.mjs":"./plaza-roguelike.mjs?v=2","./plaza-salas-cripta.mjs":"./plaza-salas-cripta.mjs?v=2","./plaza-salas-fortaleza.mjs":"./plaza-salas-fortaleza.mjs?v=1","./plaza-records.mjs":"./plaza-records.mjs?v=c15","./plaza-poderes.mjs":"./plaza-poderes.mjs?v=c13","./plaza-bendiciones.mjs":"./plaza-bendiciones.mjs?v=8","./plaza-monturas.mjs":"./plaza-monturas.mjs?v=1","./plaza-trofeos.mjs":"./plaza-trofeos.mjs?v=2","./plaza-grupos.mjs":"./plaza-grupos.mjs?v=1","./plaza-herramientas.mjs":"./plaza-herramientas.mjs?v=3","./plaza-criaturas.mjs":"./plaza-criaturas.mjs?v=2","./plaza-rutas.mjs":"./plaza-rutas.mjs?v=1","./plaza-remache.mjs":"./plaza-remache.mjs?v=1"}}</script>
+<script type="module" src="./plaza.js?v=380"></script>
+<div class="esp-tip" id="espTip" hidden></div>
+</body>
+</html>

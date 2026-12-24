@@ -210,7 +210,7 @@ for (const n of ['portal', 'ola', 'zgru1', 'zgru2', 'zgru3', 'ogru1', 'ogru2', '
 for (const n of ['c-pdespierta', 'c-psalta', 'c-pdispara', 'c-pmuere', 'c-golpe1', 'c-golpe2', 'c-oaro', 'c-opunta', 'c-opica', 'c-omuere', 'c-varita', 'c-corte', 'c-bomba', 'c-aros', 'c-rayo', 'c-bombota', 'c-bombota-sale', 'c-campana', 'g-hechizo', 'g-crack', 'g-curar', 'g-alarma']) SFX[n] = `./calabozo/x-${n}.mp3?v=5`;
 for (const n of ['p-carga', 'p-impacto', 'e-m-toca', 'e-m-susto', 'e-m-muere', 'e-v-refleja', 'e-v-golpe', 'e-v-lanza', 'e-v-muere', 'e-s-cava', 'e-s-tiembla', 'e-s-sale', 'e-s-muere', 'e-h-sale', 'e-h-agarra', 'e-h-muere']) SFX[n] = `./calabozo/x-${n}.mp3?v=1`;
 for (const n of Object.keys(SFX)) { const m = n.match(/^(.*\D)\d$/); if (m) (VAR[m[1]] ??= []).push(n); }
-export const precargarCalabozo = (Audio) => { if (!Audio?.ctx) return false; crearSonidoArmas(Audio).cargar(); for (const [n, url] of Object.entries(SFX)) if (Audio.files['cal:' + n] === undefined) { Audio.files['cal:' + n] = 0; Audio.loadFile('cal:' + n, url); } return true; };
+export const precargarCalabozo = (Audio, solo) => { if (!Audio?.ctx) return false; crearSonidoArmas(Audio).cargar(); for (const [n, url] of Object.entries(SFX)) if ((!solo || solo.includes(n)) && Audio.files['cal:' + n] === undefined) { Audio.files['cal:' + n] = 0; Audio.loadFile('cal:' + n, url); } return true; };
 
 export function iniciarCalabozo(dep) {
   const {S, Audio, G, drawChar, pixelText, pixelBox, FONT, FAM, TEMPLATES, fx, alSalir} = dep;
@@ -659,9 +659,8 @@ export function iniciarCalabozo(dep) {
   let voces = 0, tema = null;
   // las armas suenan aparte (armas-sonido.mjs); los nombres viejos que usan especiales y maniobras caen en la grabación que toca
   const SONA = crearSonidoArmas(Audio); let sonoT = -1, pegaCon = null; // sonoT: el turno cuyo silbido ya salió con el aviso. pegaCon: el arma de la bala que llega
-  const DE_ARMA = {corte: (vol, rate) => SONA.toca(deLejos() ? 'espada' : sonidoSale(fam, ESG), {vol: vol * 1.3, rate, antes: 22}), corte_fuerte: (vol, rate) => SONA.toca(fam === 'hacha' ? 'hacha' : 'pesada', {vol: vol * 1.2, rate, antes: 30}), carne: (vol) => SONA.pega(fam, ESG, {vol}), aflecha: (vol, rate) => SONA.toca('arco', {vol, rate}), cuerda: (vol) => SONA.tensa(vol), 'g-desvio': (vol, rate) => SONA.choque(vol, rate), 'g-explosion': (vol, rate) => SONA.toca('revienta', {vol, rate})};
   const son = (n, vol = 1, rate = 1) => {
-    if (DE_ARMA[n]) { DE_ARMA[n](vol, rate); return; }
+    if (SONA.viejo(n, vol, rate, fam, ESG)) return;
     if (!SFX[n] && VAR[n]) n = VAR[n][Math.floor(Math.random() * VAR[n].length)];
     const b = Audio.files['cal:' + n], c = Audio.ctx, ahora = performance.now();
     if (!Audio.sfxOn || !b || c?.state !== 'running' || ahora - (ultimo[n] ?? -1e9) < 70 || voces >= 10) return;
