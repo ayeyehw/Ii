@@ -34,7 +34,7 @@ export const SALAS_CRIPTA = {
     hoyos: [[80, 80, 32, 32], [272, 80, 32, 32], [80, 160, 32, 32], [272, 160, 32, 32]], muros: [[144, 96, 96, 16], [144, 160, 96, 16]], deco: [bra(128, 80), bra(240, 80, 1), bra(128, 152, 2), bra(240, 152, 3)], jarrones: [[48, 74], [336, 74]],
     e: [['v', 192, 142, 1], ['z', 60, 120, 1], ['z', 324, 120, 1], ['z', 150, 200, 1], ['z', 234, 200, 1], ['G', 192, 86, 2], ['r', 60, 150, 2], ['r', 324, 150, 2]]},
 };
-const MUEBLES = {sarcofago: {w: 48, h: 32, caja: [3, 14, 42, 16]}, brasero: {w: 16, h: 32, caja: [3, 22, 10, 8]}};
+export const MUEBLES = {sarcofago: {w: 48, h: 32, caja: [3, 14, 42, 16]}, brasero: {w: 16, h: 32, caja: [3, 22, 10, 8]}};
 
 // Convierte una sala del mapa en la sala k. flip: la misma, vista en un espejo.
 export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, muebles = MUEBLES} = {}) {

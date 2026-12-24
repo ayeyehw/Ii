@@ -1,6 +1,7 @@
 // Lo que hace distinta cada partida del descenso: salas que se visitan si quieres (tienda, desafío y trato) y el camino
 // que eliges al terminar cada piso. Reglas puras: con la misma semilla, el servidor y todos los del grupo arman lo mismo.
 import {azar, vecinos, bandoDe, sumar, GRILLA} from './plaza-salas.mjs';
+import {vestirSalas} from './plaza-salas-especiales.mjs';
 
 export const EXTRAS = ['tienda', 'reto', 'trato'];
 const uno = (r, l) => l[Math.floor(r() * l.length)];
@@ -77,6 +78,6 @@ export function aplicarCamino(m, k, semilla) {
   if (k === 'mercado' && !m.salas.some((s) => s.tipo === 'tienda') && !colgar(r, m, 'tienda')) { // sin sitio: la feria reemplaza a otra optativa, mudada a donde la tienda no quede con puerta arriba
     for (const s of m.salas) if (s.tipo === 'reto' || s.tipo === 'trato') { const h = huecosDe(m, 'tienda', s); if (h.length) { Object.assign(s, uno(r, h), {tipo: 'tienda'}); delete s.reto; centrar(m); break; } }
   }
-  return m;
+  return vestirSalas(m); // si una sala cambió de oficio o de lugar, se arma otra vez
 }
 export const esDesvio = (m, s) => (EXTRAS.includes(s.tipo) || s.tipo === 'rescate') && vecinos(m, s).length === 1;
