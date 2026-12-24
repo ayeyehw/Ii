@@ -64,7 +64,7 @@ test('falta() lo dice en palabras y los textos de Remache no repiten frases', ()
   assert.equal(new Set(todas).size, todas.length);
 });
 
-test('armas de cristal: gastan energía, no patean, la escopeta suelta perdigones y el fusil atraviesa', () => {
+test('armas de cristal: llevan cargador, no patean, la escopeta suelta perdigones y el fusil atraviesa', () => {
   for (const fam of ['pistola', 'escopeta', 'fusil']) { assert.equal(FAM[fam].tipo, 'disparo'); assert.ok(FAM[fam].energia > 0, fam); assert.ok(ESPECIALES[fam], fam); }
   for (const tpl of [PREMIO, ...RECETAS_REMACHE.map((r) => r.tpl)]) { const t = TEMPLATES[tpl]; assert.ok(t && FAM[t.fam] && t.propia && Number.isInteger(t.tiro), tpl); }
   assert.ok(nuevaBala({id: 1, por: 'a', map: 'tierras', x: 0, y: 0, ang: 0, fam: 'fusil', now: 0}).atraviesa);
@@ -74,7 +74,8 @@ test('armas de cristal: gastan energía, no patean, la escopeta suelta perdigone
   assert.equal(p.weapon?.fam, 'escopeta');
   const out = core.handle(room, 'c1', {t: 'hit', a: 0}, T0 + 2000);
   assert.equal(out.filter((o) => o.msg?.t === 'bala').length, FAM.escopeta.perdigones);
-  assert.ok(out.some((o) => o.msg?.t === 'energia'), 'gasta energía');
+  let t = T0 + 2000, tiros = 1; while (tiros < 9 && core.handle(room, 'c1', {t: 'hit', a: 0}, t += 910).some((o) => o.msg?.t === 'bala')) tiros++;
+  assert.equal(tiros, 4, 'cuatro tiros y hay que recargar, como en el calabozo');
 });
 
 test('las lunares de mano sueltan el Tajo del Glaciar y deja picos de hielo', () => {

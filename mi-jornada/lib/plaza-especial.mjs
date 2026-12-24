@@ -22,7 +22,7 @@ export const ESPECIALES = {
 export const HIELO = new Set(['bruni_espada_lunar', 'bruni_lanza_lunar', 'bruni_martillo_lunar']);
 export const especialArma = (w) => (w && HIELO.has(w.k) ? 'glaciar' : w?.fam && ESPECIALES[w.fam] ? w.fam : 'puño');
 // Golpes que hay que acertar para cargarla, según la calidad del arma (0 = sin arma o común; 5 = legendaria).
-const CARGA = [16, 14, 12, 10, 8, 6];
+const CARGA = [14, 12, 11, 10, 8, 6]; // las mismas del calabozo
 export const cargaMax = (q) => CARGA[Math.max(0, Math.min(5, Number.isInteger(q) ? q : 0))];
 export const especialDe = (fam) => ESPECIALES[fam] || ESPECIALES['puño'];
 export const danoEspecial = (fam) => Math.min(TOPE_PLAZA, especialDe(fam).dano);

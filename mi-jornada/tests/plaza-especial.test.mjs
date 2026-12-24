@@ -45,7 +45,8 @@ test('especial: sin carga no sale; con carga pega en la zona, se vacía y lo ven
   armar(r, 'a', 'ana', 'espada_hierro'); const max = cargaMax(P(r, 'a').weapon.q);
   P(r, 'a').esp = max; const hpB = P(r, 'b').hp, hpC = P(r, 'c').hp;
   const out = handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000);
-  const m = msgs(out, 'especial')[0]; assert.ok(m); assert.equal(m.fam, 'espada');
+  const m = msgs(out, 'especial')[0]; assert.ok(m); assert.equal(m.fam, 'espada'); assert.ok(msgs(out, 'bala')[0].luna, 'la media luna cruza');
+  for (let t = 40; t <= 600; t += 40) handle(r, 'a', {t: 'tic'}, DIA + 5000 + t);
   assert.ok(out.some((o) => o.to === 'map' && o.msg.t === 'especial'));
   assert.ok(P(r, 'b').hp < hpB, 'el de al lado recibe'); assert.equal(P(r, 'c').hp, hpC, 'el de lejos no');
   assert.ok(hpB - P(r, 'b').hp <= TOPE_PLAZA);
@@ -53,15 +54,15 @@ test('especial: sin carga no sale; con carga pega en la zona, se vacía y lo ven
   assert.equal(msgs(out, 'esp')[0].n, 0);
   assert.equal(handle(r, 'a', {t: 'especial', a: 0}, DIA + 6000).length, 0, 'hay que cargarla de nuevo');
 });
-test('especial: la lluvia de flechas suelta varias flechas en abanico', () => {
+test('especial: la lluvia de flechas cae dieciséis veces sobre la diana', () => {
   const r = duelo(); armar(r, 'a', 'ana', 'arco_rama'); P(r, 'a').esp = 99;
   const out = handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000);
-  assert.equal(msgs(out, 'bala').length, ESPECIALES.arco.n); assert.equal(r.balas.size, ESPECIALES.arco.n);
+  assert.equal(msgs(out, 'especial')[0].pts.length, 16); assert.equal(r.golpes.length, 16);
 });
-test('especial: la embestida te lleva hacia adelante sin atravesar paredes', () => {
-  const r = duelo(); armar(r, 'a', 'ana', 'lanza_cana'); P(r, 'a').esp = 99; Object.assign(P(r, 'b'), {x: 400, y: 100});
-  const x0 = P(r, 'a').x; handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000);
-  assert.ok(P(r, 'a').x > x0 + 20); assert.ok(walkable('plaza', P(r, 'a').x, P(r, 'a').y));
+test('especial: el rayo de la lanza perfora a 230 px en línea y no toca al del lado', () => {
+  const r = duelo(); armar(r, 'a', 'ana', 'lanza_cana'); P(r, 'a').esp = 99; const a = P(r, 'a'), b = P(r, 'b'); Object.assign(b, {x: a.x + 230, y: a.y}); const hp = b.hp;
+  handle(r, 'a', {t: 'especial', a: 0}, DIA + 5000); assert.ok(b.hp < hp); assert.ok(hp - b.hp <= TOPE_PLAZA);
+  const y = b.hp; Object.assign(b, {x: a.x + 100, y: a.y + 60, inv: 0}); a.esp = 99; handle(r, 'a', {t: 'especial', a: 0}, DIA + 9000); assert.equal(b.hp, y);
 });
 test('especial: le pega al Pollo de Hule y cuenta para el premio', () => {
   const r = createRoom(); join(r, 'a', who('ana'), DIA); const p = P(r, 'a');
