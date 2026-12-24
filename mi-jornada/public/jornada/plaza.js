@@ -27,7 +27,7 @@ import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=3'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
-import {crearPelea} from './plaza-pelea.js?v=2'; // la pelea del calabozo, también acá arriba
+import {crearPelea} from './plaza-pelea.js?v=3'; // la pelea del calabozo, también acá arriba
 import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=6';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
@@ -1115,12 +1115,11 @@ function onBala(m, t) {
   if (SK.esTiro(m.fam)) { // las de fuego: un solo fogonazo por disparo (la escopeta suelta cinco balas a la vez)
     const f = (S.fogonazo ||= {}); if (f[m.por] && t - f[m.por] <= 40) return; f[m.por] = t;
     SK.fogonazo(m.x, m.y - 9, am, m.fam, m.q ?? 1, t, m.v, m.alcance);
-    const [son, rate, tiembla] = {pistola: ['disparo', 1.25, 0], escopeta: ['disparo', 0.72, 3], fusil: ['hechizo', 1.6, 2], trabuco: ['explosion_chica', 1.35, 5]}[m.fam];
-    sonar(son, {vol: cerca(m.x, m.y), rate}); if (m.por === S.me && tiembla) shake(tiembla, 40 + tiembla * 30);
+    const tiembla = {pistola: 0, escopeta: 3, fusil: 2, trabuco: 5}[m.fam]; PE.tiro(m); if (m.por === S.me && tiembla) shake(tiembla, 40 + tiembla * 30);
     if (m.fam === 'trabuco') addFx('polvo', m.x - Math.cos(m.a) * 8, m.y, 380);
     return;
   }
-  sonar(m.fam === 'arco' ? 'flecha' : m.fam === 'baston' ? 'hechizo' : 'disparo', {vol: cerca(m.x, m.y)});
+  PE.tiro(m);
 }
 function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b.t0) * b.v / 1000)); return [b.x + Math.cos(b.a) * d, b.y + Math.sin(b.a) * d, d >= b.alcance]; }
 function onPum(m, t) {
@@ -1129,7 +1128,7 @@ function onPum(m, t) {
   PE.pum(m, b); if (b?.luna) { applyHits(m.hits, t, '', b.por); return; }
   if (b && SK.esTiro(b.fam)) {
     SK.impacto(m.x, m.y - (b.radio ? 6 : 9), b.a, b.fam, b.q ?? 1, t, !m.hits.length);
-    if (b.radio) { trozos(m.x, m.y - 4, ['#ff962c', '#ffdc64', '#575066'], 14, 1.2); addFx('polvo', m.x, m.y, 420); const v = cerca(m.x, m.y); sonar('explosion_chica', {vol: v, rate: 0.85}); if (v > 0.4) shake(4, 200); }
+    if (b.radio) { trozos(m.x, m.y - 4, ['#ff962c', '#ffdc64', '#575066'], 14, 1.2); addFx('polvo', m.x, m.y, 420); const v = cerca(m.x, m.y); PE.revienta(m.x, m.y, 0.9); if (v > 0.4) shake(4, 200); }
   } else if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); sonar('explosion_chica', {vol: cerca(m.x, m.y)}); }
   else if (m.hits.length) { addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260); const a = b?.a ?? 0; if (b?.fam === 'arco') pvFx('flecha', m.x, m.y - 9, {esc: 0.55, flip: Math.cos(a) < 0}); else if (b?.fam === 'baston') pvFx('magia', m.x, m.y - 9, {esc: 0.6}); }
   applyHits(m.hits, t, '', b?.por);
@@ -3145,7 +3144,7 @@ const usaArco = () => { const me = meP(); return !conHerr() && famMia() === 'arc
 function pressAttack() {
   const me = meP(), pelea = !conHerr() && !(me && libreParaPicar(me)); if (pelea && PE.ritmo()) { PE.mantiene(true); return; } // recargando: apretar a tiempo da la bala dorada
   if (usaArco()) {
-    if (PE.culata()) return; if (!S.carga) { S.carga = {t0: now0()}; sonar('cuerda', {vol: 0.7}); } return; }
+    if (PE.culata()) return; if (!S.carga) { S.carga = {t0: now0()}; PE.tensa(); } return; }
   S.mantiene = true; if (pelea) PE.mantiene(true); attack();
 }
 // mantener el ataque: sigue golpeando al ritmo del arma (el pesado más lento)

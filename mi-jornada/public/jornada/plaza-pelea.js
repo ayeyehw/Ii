@@ -12,12 +12,13 @@ import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1';
 import {dibujarGolpe, dibujarEstallido, dibujarOnda} from './calabozo-golpe.mjs?v=6';
 import {dibujarEfecto as dibujarPieza, sumarPieza, piezasDe, dibujarHaz, css as cssFx, GAMAS} from './calabozo-efectos.mjs?v=1';
 import {dibujarHelado, dibujarQuema, dibujarVeneno} from './calabozo-estados.mjs?v=1';
+import {crearSonidoArmas, sonidoSale, sonidoDuro} from './armas-sonido.mjs?v=1'; // las grabaciones del calabozo, por tipo de arma
 import * as SK from './plaza-sk.js?v=4';
 
 const ESTRELLA = ['....o....', '...oyo...', 'ooooyoooo', 'oyyyyyyyo', '.oyyyyyo.', '..oyyyo..', '.oyyoyyo.', 'oyo...oyo', 'oo.....oo'];
 const LANZA = ['.oooo....', 'oyyyyoo..', 'oyyyymmo.', 'oyyyommmo', '.oyoommo.', '..oommo..', '..ommo...', '.ommo....', '.ooo.....'];
 const VUELVE = ['...o.....', '..oyo....', '.oyyoooo.', 'oyyyyyyyo', '.oyyoooyo', '..oyo.oyo', '...o..oyo', '..ooooyyo', '..oyyyoo.'];
-const LEJANAS = new Set(['hl', 'hc', 'hv', 'hp', 'ha']), VOCES = {carne: ['carne1', 'carne2'], corte: ['corte1', 'corte2', 'corte3'], aflecha: ['aflecha1', 'aflecha2']};
+const LEJANAS = new Set(['hl', 'hc', 'hv', 'hp', 'ha']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, sal = (k) => 1 - (1 - clamp(k, 0, 1)) ** 3;
 
 // D: lo que presta plaza.js (estado, dibujo, sonido, avisos y red). Ver dónde se crea.
@@ -38,8 +39,12 @@ export function crearPelea(D) {
   const brillo = (n, x, y, esc = 1, o = {}) => { for (const p of piezasDe('b', n, esc, o.crece)) ponPieza({...p, gama: n === 'lunaAzul' ? gamaEl() : p.gama, dur: p.dur || Math.max(400, (o.ms || 80) * 5), x, y, t0: now0() + (o.tras || 0), sigue: o.sigue, dx: o.sigue ? x - o.sigue.x : 0, dy: o.sigue ? y - o.sigue.y : 0}); };
   const vfx = (n, x, y, esc = 1, o = {}) => { for (const p of piezasDe('v', n, esc)) ponPieza({...p, x, y, sigue: o.sigue, dx: o.sigue ? x - o.sigue.x : 0, dy: o.sigue ? y - o.sigue.y : 0, loop: !!o.loop, hasta: o.hasta}); };
   const ultimo = {}; let voces = 0, foco = 1; // foco: qué tan cerca está lo que suena
+  const SONA = crearSonidoArmas(D.Audio), oye = (o = {}) => ({...o, vol: (o.vol ?? 1) * foco}), calla = () => S.cal || foco < 0.03;
+  const suena = {sale: (fam, es, o) => { if (!calla()) SONA.sale(fam, es, oye(o)); }, pega: (fam, es, o) => { if (!calla()) SONA.pega(fam, es, oye(o)); }, toca: (n, o) => { if (!calla()) SONA.toca(n, oye(o)); }, muro: (fam) => { if (!calla()) SONA.muro(fam, foco); }, tensa: () => { if (!calla()) SONA.tensa(); }};
+  // los nombres viejos que usan las especiales y las maniobras caen en la grabación que toca
+  const DE_ARMA = {corte: (vol, rate) => suena.toca(PEL.esDeLejos(famY()) ? 'espada' : sonidoSale(famY(), PEL.estiloDe(arma())), {vol: vol * 1.3, rate, antes: 22}), corte_fuerte: (vol, rate) => suena.toca(famY() === 'hacha' ? 'hacha' : 'pesada', {vol: vol * 1.2, rate, antes: 30}), aflecha: (vol, rate) => suena.toca('arco', {vol, rate}), cuerda: () => suena.tensa(), 'g-desvio': (vol, rate) => suena.toca('choque', {vol, rate}), 'g-explosion': (vol, rate) => suena.toca('revienta', {vol, rate})};
   function son(n, vol = 1, rate = 1) {
-    if (S.cal) return; if (VOCES[n]) n = VOCES[n][Math.floor(Math.random() * VOCES[n].length)]; const A = D.Audio, b = A.files?.['cal:' + n], c = A.ctx, ahora = now0(); vol *= foco;
+    if (S.cal) return; if (DE_ARMA[n]) { DE_ARMA[n](vol, rate); return; } const A = D.Audio, b = A.files?.['cal:' + n], c = A.ctx, ahora = now0(); vol *= foco;
     if (!A.sfxOn || !b || c?.state !== 'running' || vol < 0.02 || ahora - (ultimo[n] ?? -1e9) < 70 || voces >= 10) return; ultimo[n] = ahora; voces++;
     const src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.playbackRate.value = rate; g.gain.value = Math.min(1, vol); src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start();
   }
@@ -99,10 +104,10 @@ export function crearPelea(D) {
   const evento = (o) => { if (evs.length < 24) evs.push(o); };
   function rompeEn(x, y, r) { for (const c of S.cosas.values()) if (!COSAS[c.k]?.recurso && Math.hypot(c.x - x, c.y - 6 - y) < r + 6 && now0() - (c.romT || 0) > 250) { c.romT = now0(); lote.push({id: c.id, d: 1, a: 0, emp: 0, au: 0, ch: true}); } }
   // los muñecos del patio: no se rompen, pero acusan el golpe y dicen cuánto pegaste
-  function golpeMuneco(m, mult, a, fuerte = false) {
+  function golpeMuneco(m, mult, a, fuerte = false, culata = false) {
     const CB = PEL.combate(arma(), S.stats || {}), crit = Math.random() < CB.critProb, d = r1(PEL.danoPelea(wY()) * mult * CB.dano * (crit ? CB.critDano : 1)), y = m.y - 9;
     D.mecer(m.k); D.numDano(d, m.x + (Math.random() - 0.5) * 6, m.y - 26, crit, m); fxAdd('estallido', {x: m.x - Math.cos(a) * 3, y, dur: crit || fuerte ? 230 : 160, a, q: arma()?.q ?? 0, el: elDe(arma()), fuerte: crit || fuerte, s: 1, sem: Math.random() * 6});
-    ponPieza({pieza: 'trozos', gama: 'polvo', R: 9, dur: 360, x: m.x, y: m.y - 14}); son('jpisa', crit ? 0.6 : 0.4, 1.35 + Math.random() * 0.3); pausa(pausaGolpe(pesoGolpe(famY(), PEL.estiloDe(arma())), crit, now0() - (m.golpeT || 0))); m.golpeT = now0();
+    ponPieza({pieza: 'trozos', gama: 'polvo', R: 9, dur: 360, x: m.x, y: m.y - 14}); suena.pega(culata ? 'culata' : famY(), PEL.estiloDe(arma()), {fuerte, crit}); pausa(pausaGolpe(pesoGolpe(famY(), PEL.estiloDe(arma())), crit, now0() - (m.golpeT || 0))); m.golpeT = now0();
   }
 
   // ---------- las maniobras: las mismas del calabozo ----------
@@ -198,8 +203,8 @@ export function crearPelea(D) {
   function culatazo(e) {
     if (t - culataT < CULATA.espera || t - Y.golpeT < CULATA.tras) return; const me = meP(), a = Math.atan2(e.y - Y.y, e.x - Y.x), w = arma();
     const relevo = usaRelevo(a); culataT = Y.golpeT = t; guarda = null; turno++; S.carga = null; Y.lado *= -1; Y.a = a; Y.flip = Math.cos(a) < 0; me.swingAt = t; mover(a, 5, 100);
-    D.flushMove(t, true); send({t: 'hit', cu: 1, a: r2(a)}); dibujaCulata(me, a, Y.lado, w); son('corte', 0.6, 0.75); son('jpisa', 0.3, 1.6);
-    if (e.prac) golpeMuneco(e, danoCulata(PEL.danoPelea(w), PEL.esperaPelea(w, {}), FAM[famA()].perdigones || 1) / PEL.danoPelea(w) * (relevo ? RELEVO.fuerza : 1), a);
+    D.flushMove(t, true); send({t: 'hit', cu: 1, a: r2(a)}); dibujaCulata(me, a, Y.lado, w); suena.toca('puno', {vol: 1.2, rate: 0.85, antes: 22});
+    if (e.prac) golpeMuneco(e, danoCulata(PEL.danoPelea(w), PEL.esperaPelea(w, {}), FAM[famA()].perdigones || 1) / PEL.danoPelea(w) * (relevo ? RELEVO.fuerza : 1), a, relevo, true);
   }
   function dibujaCulata(p, a, lado, w) { fxAdd('corte', {x: p.x, y: p.y - 9, a, combo: lado > 0 ? 1 : 2, dur: 210, es: null, geo: {t: 'cono', alcance: CULATA.alcance, arco: CULATA.arco, grosor: 6}, fam: 'martillo', q: w?.q ?? 0, el: elDe(w)}); p.tajo = {t0: now0(), a, lado, mitad: CULATA.arco * Math.PI / 360, linea: false}; p.alza = null; }
   function atacar(a, carga = 0) {
@@ -221,21 +226,21 @@ export function crearPelea(D) {
   }
   // El cuerpo y los cortes de un ataque, con sus tiempos. Lo que duele lo decide el servidor con la misma lista (planGolpe).
   function coreografia(p, fam, es, a, {gracia = false, salida = false, regreso = false, relevo = false, w = null, mio = null, filo = false, lado = Y.lado}) {
-    const plan = PEL.planGolpe(fam, es, {gracia, salida}), geo = geoGolpe(fam, es, {gracia, salida}), mv = PEL.movimiento(fam, es), sigue = () => (mio === null ? S.players.has(p.id) : mio === turno && vivo()), cu = {w, fam, es, a, geo, gracia, lado, mio, relevo};
-    const sec = (ms, f) => { if (ms) despues(ms, () => { if (sigue()) f(); }); else f(); }, alza = (ms) => { p.alza = {t0: now0(), ms, lado, a, linea: geo.t === 'linea'}; p.tajo = null; };
+    const plan = PEL.planGolpe(fam, es, {gracia, salida}), geo = geoGolpe(fam, es, {gracia, salida}), mv = PEL.movimiento(fam, es), sigue = () => (mio === null ? S.players.has(p.id) : mio === turno && vivo()), cu = {w, fam, es, a, geo, gracia, lado, mio, relevo, salida};
+    const sec = (ms, f) => { if (ms) despues(ms, () => { if (sigue()) f(); }); else f(); }, alza = (ms) => { cu.sono = true; const f = () => suena.sale(fam, es, {fuerte: gracia, en: ms}); if (mio === null) conFoco(p.x, p.y, f); else f(); p.alza = {t0: now0(), ms, lado, a, linea: geo.t === 'linea'}; p.tajo = null; };
     const salto = !salida && gracia && PEL.saltoDe(fam, es), primero = plan[0].en;
     if (salida) { mover(a, SALIDA.paso, 110, 0, p); son('rodar', 0.5, 1.4); }
     else if (salto) { const [px, ms, al, pes] = salto; sec(Math.max(0, primero - ms), () => { alza(ms); mover(a, px, ms, al, p); son('rodar', 0.45, 0.8); }); sec(primero, () => aterrizar(a, !!pes, undefined, undefined, p, mio === null)); }
     else if (mv === 'sable') p.giro = {t0: now0(), ms: gracia ? 330 : 160}; else if (mv === 'hacha' && gracia) p.giro = {t0: now0(), ms: 400};
     else if (mv === 'estoque' && gracia) { mover(a, 8, 150, 0, p); son('rodar', 0.5, 1.3); } else if (primero && mv !== 'hoja') alza(primero);
     if (mv === 'tridente' && gracia) sec(primero, () => mover(a, 6, 120, 0, p));
-    plan.forEach((paso, n) => sec(paso.en, () => { corta(p, cu, paso, n); if (paso.en && mio !== null) despues(12, () => tic()); }));
+    plan.forEach((paso, n) => sec(paso.en, () => { corta(p, cu, paso, cu); cu.sono = false; if (paso.en && mio !== null) despues(12, () => tic()); }));
     if (filo && mio !== null) son('corte_fuerte', 0.6, 1.3); if (regreso) tiembla(4);
   }
-  function corta(p, {w, fam, es, a, geo, gracia, lado, mio, relevo}, paso) {
+  function corta(p, {w, fam, es, a, geo, gracia, lado, mio, relevo, sono, salida}, paso, cu = null) {
     const cx = p.x, cy = p.y - 9;
     if (!paso.sin) { fxAdd('corte', {x: cx, y: cy, a, combo: gracia ? 3 : lado > 0 ? 1 : 2, dur: geo.t === 'ruedo' ? 300 : gracia ? 270 : 220, es, geo, fam, q: w?.q ?? 0, el: elDe(w)}); p.tajo = {t0: now0(), a, lado, mitad: geo.t === 'cono' ? geo.arco * Math.PI / 360 : geo.t === 'ruedo' ? 1.9 : 0, linea: geo.t === 'linea'}; p.alza = null; if (geo.t === 'linea' && gracia && mio !== null) mover(a, 8, 90, 0, p); }
-    const son2 = () => son(FAM[fam].tipo === 'giro' || (w?.q ?? 0) >= 4 || gracia ? 'corte_fuerte' : 'corte', 0.7); if (mio === null) conFoco(p.x, p.y, son2); else son2();
+    const son2 = () => { if (!sono) suena.sale(fam, es, {fuerte: gracia || !!salida, vol: paso.sin ? 0.6 : 1}); }; if (mio === null) conFoco(p.x, p.y, son2); else son2();
     if (mio === null) return; man.golpe(geo, cx, cy, a); if (fam === 'martillo') tiembla(3);
     if (S.map === 'plaza') for (const m of muñecos) if (tocaGolpe(geo, cx, cy, a, m.x, m.y - 9, m.r)) golpeMuneco(m, paso.mult * (gracia ? PEL.FUERZA_GRACIA : 1) * (relevo ? RELEVO.fuerza : 1), a, gracia || relevo);
   }
@@ -295,10 +300,10 @@ export function crearPelea(D) {
 
   // ---------- lo que avisa el servidor ----------
   const pesoDe = (m) => pesoGolpe(m.fam, m.es, {gracia: !!m.g, salida: !!m.sa});
-  function chispas(hits, a, w, fuerte, por) { // un solo efecto por golpe, del color del arma y hacia donde va
+  function chispas(hits, a, w, fuerte, por, fam = PEL.famArma(w)) { // un solo efecto por golpe, del color del arma y hacia donde va
     for (const h of hits) { const o = h.jefe ? S.jefe && {x: S.jefe.x, y: S.jefe.y - 6, esc: 1.4} : S.sombras.get(h.id) || S.cosas.get(h.id) || S.players.get(h.id), aa = h.a ?? a; if (!o || h.mal || h.dura) continue; const e = o.esc || 1, f = fuerte || !!h.crit;
       fxAdd('estallido', {x: o.x - Math.cos(aa) * 3, y: o.y - 9 * e, dur: f ? 230 : 160, a: aa, q: w?.q ?? 0, el: elDe(w), fuerte: f, s: 1, sem: Math.random() * 6});
-      if (h.crit && S.sombras.has(h.id)) vfx('sangre', o.x, o.y - 8, 0.45); conFoco(o.x, o.y, () => son(h.jefe ? 'jgolpe' : 'carne', por === S.me ? 0.7 : 0.4)); }
+      if (h.crit && S.sombras.has(h.id)) vfx('sangre', o.x, o.y - 8, 0.45); conFoco(o.x, o.y, () => { const v = por === S.me ? 1 : 0.5, es = fam === 'culata' ? null : PEL.estiloDe(w); if (h.jefe) son('jgolpe', 0.6 * v); if (S.cosas.has(h.id)) suena.toca(sonidoDuro(fam, es), {vol: 0.85 * v}); else suena.pega(fam, es, {fuerte, crit: !!h.crit, duro: !!h.jefe, vol: v}); }); }
   }
   function marcas(hits, a, por) { // el quiebre, el aturdido y a dónde lo mandaste
     const ahora = now0(); for (const h of hits) { const o = S.sombras.get(h.id); if (!o) continue; preparar(o); o.ultA = h.a ?? a;
@@ -333,7 +338,7 @@ export function crearPelea(D) {
       if (m.cu) dibujaCulata(p, m.a, m.combo ? 1 : -1, w);
       else if (!m.n || !p.coreo || now0() - p.coreo > 1200) { p.ladoG = -(p.ladoG || 1); const geo = geoGolpe(m.fam, es, {gracia: !!m.g, salida: !!m.sa}); if (m.sa) mover(m.a, SALIDA.paso, 110, 0, p); if (m.g && PEL.movimiento(m.fam, es) === 'hacha') p.giro = {t0: now0(), ms: 400}; else if (PEL.movimiento(m.fam, es) === 'sable') p.giro = {t0: now0(), ms: m.g ? 330 : 160}; corta(p, {w, fam: m.fam, es, a: m.a, geo, gracia: !!m.g, lado: p.ladoG, mio: null}, {sin: m.sin}); if (m.g && PEL.saltoDe(m.fam, es)) aterrizar(m.a, !!PEL.saltoDe(m.fam, es)[3], undefined, undefined, p, true); } }
     if (m.fi && mio) brillo('estrellaOro', p.x + Math.cos(m.a) * 14, p.y - 9 + Math.sin(m.a) * 12, 0.4, {ms: 14});
-    chispas(m.hits, m.a, w, !!(m.g || m.sa || m.fi) && !m.sin, m.id); marcas(m.hits, m.a, m.id); frena(m.hits, m.id, m.cu ? CULATA.peso : pesoDe({...m, es}) * (m.sin ? 0.3 : 1));
+    chispas(m.hits, m.a, w, !!(m.g || m.sa || m.fi) && !m.sin, m.id, m.cu ? 'culata' : m.fam); marcas(m.hits, m.a, m.id); frena(m.hits, m.id, m.cu ? CULATA.peso : pesoDe({...m, es}) * (m.sin ? 0.3 : 1));
   }
   function prepara(m, p) { // otro levanta el arma: si es el de gracia, salta
     if (m.id === S.me) return; const es = PEL.estiloDe(p.weapon), s = m.g && PEL.saltoDe(m.fam, es); p.swingA = m.a; p.flip = Math.cos(m.a) < 0; p.alza = {t0: now0(), ms: m.ms, lado: p.ladoG || 1, a: m.a, linea: geoGolpe(m.fam, es, {}).t === 'linea'}; if (s) mover(m.a, 0, Math.min(m.ms, s[1]), s[2], p);
@@ -380,7 +385,7 @@ export function crearPelea(D) {
   }
   function espPega(m) { const w = S.players.get(m.id)?.weapon; chispas(m.hits, m.a, w, true, m.id); marcas(m.hits, m.a, m.id); if (m.fam === 'lanza' || m.fam === 'arco') for (const h of m.hits) { const o = S.sombras.get(h.id); if (o) vfx('crit', o.x, o.y - 8, 0.5); } frena(m.hits, m.id, 3); }
   function bala(m) { if (Y.relevo && m.por === S.me) { const b = S.balas.get(m.id); if (b) b.relevo = 1; } if (!m.justo) return; const k = m.por + '|' + Math.round(now0() / 60); if (bala.ult === k) return; bala.ult = k; const a = m.a0 ?? m.a; fxAdd('estallido', {x: m.x + Math.cos(a) * 16, y: m.y - 9 + Math.sin(a) * 16, dur: 200, a, q: m.q, el: null, fuerte: true, s: 1, sem: 1}); brillo('estrellaOro', m.x + Math.cos(a) * 12, m.y - 9 + Math.sin(a) * 12, 0.6, {ms: 16}); if (m.por === S.me) { son('estrella', 0.6, 1.5); tiembla(3); } }
-  function pum(m, b) { const w = S.players.get(b?.por)?.weapon; chispas(m.hits, b?.a ?? 0, w, !!b?.esp, b?.por); marcas(m.hits, b?.a ?? 0, b?.por); if (b) frena(m.hits, b.por, pesoGolpe(b.fam, null, {})); }
+  function pum(m, b) { const w = S.players.get(b?.por)?.weapon; chispas(m.hits, b?.a ?? 0, w, !!b?.esp, b?.por, b?.fam); if (!m.hits.length && b && !b.radio && !m.pasa) conFoco(m.x, m.y, () => suena.muro(b.fam)); marcas(m.hits, b?.a ?? 0, b?.por); if (b) frena(m.hits, b.por, pesoGolpe(b.fam, null, {})); }
 
   // ---------- cómo se ve el cuerpo ----------
   function giroArma(p) {
@@ -433,7 +438,7 @@ export function crearPelea(D) {
   }
   function glifo(g, filas, col) { filas.forEach((f, y) => [...f].forEach((q, x) => { if (col[q]) { g.fillStyle = col[q]; g.fillRect(x, y, 1, 1); } })); }
 
-  return {atacar, est, cambia, rodar, aprieta, suelta, toque, paso, freno, postura, brazo, capa, hit, prepara, mh, mv, esquive, para, especial, espPega, bala, pum, boton, glifo, objetivos, man, Y,
+  return {tensa: () => suena.tensa(), revienta: (x, y, r) => conFoco(x, y, () => suena.toca('revienta', {rate: r})), tiro: (m) => conFoco(m.x, m.y, () => suena.sale(m.fam, null, {fuerte: !!m.justo})), atacar, est, cambia, rodar, aprieta, suelta, toque, paso, freno, postura, brazo, capa, hit, prepara, mh, mv, esquive, para, especial, espPega, bala, pum, boton, glifo, objetivos, man, Y,
     mantiene: (on) => { apretado = on; }, ritmo: () => man.ritmo(), culata: () => { const e = aCulata(D.mira()); if (e) culatazo(e); return !!e; }, deSuelo: () => man.deSuelo(), fuera, esperaMia: ESPERA, rodarMs,
     corta() { man.corta(); tirar = null; apretado = false; }, limpiar() { man.limpiar(); hacha = null; tirar = null; guarda = null; fxs = []; difs = []; flechas = []; nubes = []; lote = []; evs = []; presos.clear(); gente.clear(); Y.lanzado = null; Y.quieto = 0; turno++; }, _hacha: () => hacha, _fxs: () => fxs};
 }
