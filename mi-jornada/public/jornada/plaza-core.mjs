@@ -1436,7 +1436,7 @@ const nuevaRun = (now, traida = null, maz = null) => { const e = Math.max(0, ETA
 const recordRun = (room, p, run, tipo, v, now) => (run.desde > 1 ? [] : recordCal(room, p, tipo, v, now));
 const runBase = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
 const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null});
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}});
 // Lo de los puestos se gasta al empezar una bajada nueva.
 const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } if (f.fog?.pl) { run.pl = f.fog.pl; f.fog.pl = null; } return run; }; // y el plato del fogón
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
@@ -1712,8 +1712,9 @@ export function handle(room, connId, msg, now) {
       return done([ack(), ...recordRun(room, p, run, 'hondo', run.piso, now), meMsg(room, p)]);
     }
     case 'calabozoJunta': { // lo que soltaron los monstruos del piso msg.piso, para el fogón: llega el total, se suma solo lo nuevo
-      const run = f[lugarRun(msg)]; if (!run || msg.id !== run.id || !Number.isInteger(msg.piso) || msg.piso < 1) return done([]);
-      const ok = msg.piso <= run.piso + 1 && msg.piso >= run.piso - PISOS_ETAPA, eco = {to: 'self', msg: {t: 'calabozoJunta', piso: msg.piso}}; if (!ok) return done([eco]);
+      if (!Number.isInteger(msg.piso) || msg.piso < 1) return done([]);
+      const run = f[lugarRun(msg)], eco = {to: 'self', msg: {t: 'calabozoJunta', piso: msg.piso, n: Object.values(msg.l || {}).reduce((a, n) => a + (+n || 0), 0)}}; // siempre contesta: así el teléfono deja de reintentar
+      if (!run || msg.id !== run.id || msg.piso > run.piso + 1 || msg.piso < run.piso - PISOS_ETAPA) return done([eco]);
       const n = juntar(f.fog, run.jun ||= {}, msg.piso, msg.l, msg.piso % PISOS_ETAPA === 0); run.jun = limpiarJunta(run.jun);
       return done([eco, ...(Object.keys(n).length ? [meMsg(room, p)] : [])]);
     }

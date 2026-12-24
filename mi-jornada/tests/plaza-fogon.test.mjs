@@ -55,3 +55,22 @@ test('de punta a punta: juntas abajo, cocinas, comes y el plato vale una sola ba
 test('se llega caminando al fogón y no tapa la boca del árbol', () => {
   assert.ok(walkable(FOGON.map, FOGON.x, FOGON.y + 14)); assert.ok(!walkable(FOGON.map, FOGON.x, FOGON.y - 4)); assert.ok(Math.abs(FOGON.x - 372) > 50); for (const x of [372, 380, 390]) assert.ok(walkable(FOGON.map, x, 236));
 });
+test('si se corta y vuelves, el plato y lo juntado siguen ahí, y no se junta dos veces', () => {
+  const r = sala(); F(r).pl = {k: 'reclamo', g: 0}; const m = msg(pide(r, {t: 'calabozo'}), 'calabozo'); assert.equal(m.pl.k, 'reclamo'); assert.equal(F(r).pl, null);
+  const e = msg(pide(r, {t: 'calabozoJunta', id: m.id, piso: 1, l: {carne: 2, hueso: 1}}), 'calabozoJunta'); assert.deepEqual([e.piso, e.n], [1, 3]);
+  const v = msg(pide(r, {t: 'calabozo', seguir: true}), 'calabozo'); assert.deepEqual([v.pl.k, v.jun], ['reclamo', {1: {hueso: 1, carne: 2}}]);
+  assert.equal(msg(pide(r, {t: 'calabozoJunta', id: 'vieja', piso: 1, l: {ojo: 2}}), 'calabozoJunta').n, 2, 'contesta aunque ya no exista, para que deje de reintentar'); assert.deepEqual(F(r).d, {hueso: 1, carne: 2});
+});
+test('abajo: cada plato hace lo suyo, una sola vez lo que es de una vez', async () => {
+  globalThis.Image ||= class {}; const red = globalThis.fetch; globalThis.fetch = () => Promise.reject(new Error('sin red'));
+  const {crearPlato, pideCorazon} = await import('../public/jornada/calabozo-plato.mjs'); const env = [], yo = {x: 0, y: 0, hp: 3, max: 3, cristal: 0}, nada = () => {}; let oro = 30, t = 0;
+  const P = crearPlato(new Proxy({clock: () => t, yo: () => yo, vivo: () => yo.hp > 0, practica: () => false, host: () => true, run: () => 'r', piso: () => 4, peleando: () => false, objetivos: () => [], oro: () => oro, paga: (n) => { oro -= n; }, enviar: (k, m) => env.push(m)}, {get: (o, k) => o[k] || nada}));
+  const con = (k, g = 0) => { Object.assign(yo, {hp: 3, max: 3, cristal: 0}); P.empieza({pl: {k, g}}, true, true); };
+  assert.equal(pideCorazon({k: 'reclamo'}), 1); assert.equal(pideCorazon(null), 0);
+  P.empieza({pl: null}, true, true); assert.deepEqual([P.dano(), P.monedas(), P.espera(), P.balas(), P.contra({}), P.cura('medio'), P.golpe(), P.levanta()], [1, 1, 1, 1, 1, 1, 0, false], 'sin plato no cambia nada');
+  con('nadie', 1); assert.equal(yo.cristal, 1, 'de muerte'); yo.hp = 0; assert.equal(P.levanta(), true); assert.equal(yo.hp, 1); yo.hp = 0; assert.equal(P.levanta(), false); assert.equal(P.cura('corazon'), 0.5);
+  con('siempre'); assert.equal(yo.hp, 0.5); con('sencillo'); P.herido(); P.herido(); P.herido(); assert.equal(oro, 0); con('paila'); P.especial(); assert.equal(yo.hp, 2.5); yo.hp = 0.5; P.especial(); assert.equal(yo.hp, 0.5, 'nunca el último');
+  con('hambre'); yo.hp = 1; for (let i = 0; i < PLATOS.hambre.ef.hambre; i++) { const e = {k: 'z'}; P.marca(e); P.baja(e); } assert.equal(yo.hp, 1.5); assert.ok(P.ayuna('medio')); assert.ok(!P.ayuna('cristal')); con('jefe'); assert.ok(P.contra({jefe: 1}) > 1 && P.contra({}) < 1);
+  env.length = 0; P.empieza({pl: null, jun: {4: {hueso: 1}}}, true, false); P.baja({k: 'x', jefe: true, x: 0, y: 0}); P.baja({k: 'x', jefe: true, x: 0, y: 0}); assert.deepEqual(env.map((m) => m.l), [{hueso: 1, sal: 1}], 'una sal por jefe, y se cuenta desde lo que ya había');
+  const pend = {junta4: {m: env[0]}}; P.recibido({piso: 4, n: 1}, pend); assert.ok(pend.junta4); P.recibido({piso: 4, n: 2}, pend); assert.ok(!pend.junta4); globalThis.fetch = red;
+});

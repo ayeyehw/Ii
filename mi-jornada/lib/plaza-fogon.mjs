@@ -19,8 +19,8 @@ export const INGREDIENTES = {
 };
 export const ING = Object.keys(INGREDIENTES);
 export const ingDe = (k) => ING.find((i) => INGREDIENTES[i].de.includes(k)) || null;
-// Cuánto cae: los grandes casi la mitad de las veces; los demás, cada vez más probable mientras no caiga nada.
-export const CAE = {grande: 0.45, base: 0.05, racha: 0.012, grandes: 'GdouPOF'};
+// Cuánto cae: los grandes una de cada tres veces; los demás, cada vez más probable mientras no caiga nada.
+export const CAE = {grande: 0.35, base: 0.05, racha: 0.012, grandes: 'GdouPOF'};
 export function suelta(k, sequia, rng = Math.random) {
   const i = ingDe(k); if (!i) return null;
   return rng() < (CAE.grandes.includes(k) ? CAE.grande : CAE.base + CAE.racha * sequia) ? i : null;
@@ -43,7 +43,7 @@ export const PLATOS = {
     ef: {revienta: 1}, bien: () => 'Lo que matas revienta.', mal: () => 'La explosión no sabe quién eres tú.'},
   hambre: {nom: 'Cazuela del que vuelve', q: 2, pide: ['carne', 'hueso', 'baba'], txt: 'Llena un rato. Después pide otra cosa.',
     pista: 'Un poco de cada cosa que encuentras en la Cripta sin buscar.',
-    ef: {hambre: 9, ayuno: 1}, bien: (e) => `Cada ${e.hambre} monstruos que matas, recuperas medio corazón.`, mal: () => 'Los corazones del suelo ya no te sirven.'},
+    ef: {hambre: 5, ayuno: 1}, bien: (e) => `Cada ${e.hambre} monstruos que matas, recuperas medio corazón.`, mal: () => 'Los corazones del suelo ya no te sirven.'},
   vitral: {nom: 'Flan de vitral', q: 3, pide: ['vidrio', 'vidrio', 'baba'], txt: 'Se corta solo. Y a ti también.',
     pista: 'Dos santos rotos y algo que los pegue.',
     ef: {cristalPiso: 1, golpe: 0.5}, bien: () => 'Un corazón de cristal al llegar a cada piso.', mal: (e) => `Cada golpe te quita ${cora(e.golpe)} más.`},
