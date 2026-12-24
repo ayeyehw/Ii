@@ -47,7 +47,7 @@ test('el invocador llama bestias de su bioma y no pasa de su tope', () => {
   const p = room.players.get('c1'); p.x = 172; p.y = 148; core.handle(room, 'c1', {t: 'warp'}, T0); p.x = 320; p.y = 143; core.handle(room, 'c1', {t: 'warp'}, T0); // plaza → fragua → torii
   const [x0, y0] = punto('cementerio', 520, 1500);
   let now = T0 + 1000;
-  const k = BESTIAS_ZONA.cementerio.find((b) => claseBestia(b) === 'invocador'), s = SOMBRAS[k];
+  const k = 'nigromante', s = SOMBRAS[k]; // en el Cementerio ahora levanta muertos la plañidera; el nigromante sigue en la Fosa de zombis
   for (const o of [...room.sombras.keys()]) room.sombras.delete(o);
   const m = nuevaSombra('inv', 'tierras', k, x0, y0, now); m.atk = 0; m.t = 1; m.dano = 1; m.noPisa = () => false; room.sombras.set(m.id, m);
   p.prot = 0;
