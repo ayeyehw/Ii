@@ -7,6 +7,7 @@ export const NUM = {
   X: {zona: 'cripta', sale: [0, 2, 0, 1], tope: 1, vida: 13, vel: 34, r: 8, dano: 0.5, suelta: 'hueso', avisa: 720, corre: 255, choque: 1500, estrella: 1, atropella: 0.3, espera: 1500, abierto: 2}, // carroza; estrella: lo que duele chocar adentro; atropella: parte de la vida que le quita a otro monstruo
   Y: {zona: 'cripta', sale: [0, 0, 1, 1], tope: 1, vida: 9, vel: 26, r: 7, dano: 0.5, suelta: 'ojo', llora: 2500, susto: 1000, revive: 4, vuelve: 0.5, grita: 800, espera: 2600, gotas: 11}, // plañidera; vuelve: con cuánta vida se levanta el caído
   // ---- Catedral ----
+  U: {zona: 'catedral', sale: [1, 0, 1, 0], tope: 1, vida: 12, vel: 28, r: 7, dano: 1, suelta: 'aji', avisa: 620, sopla: 380, vuela: 88, dura: 3400, papa: 3000, pasa: 0.45, espera: 2600, huye: 60}, // candelero; papa: cuánto te queda con la llama encima; pasa: parte de la vida que le quita al que se la pegas
   // ---- Fortaleza ----
   // ---- Infierno ----
 };
