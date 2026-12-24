@@ -22,12 +22,12 @@ import {dibujarGolpe, dibujarEstallido, dibujarNumero, estiloGolpe} from './cala
 import {nivelDe, xpPara} from './plaza-nivel.mjs';
 import {estiloEfecto, claveCorte, dibujarCorte, dibujarCorteSprite, dibujarBala, dibujarImpacto, dibujarArmaEnMano} from './plaza-armas-fx.js?v=9';
 import {apilarNombres, subirHastaLibre, suavizar} from './plaza-nombres.js?v=1';
-import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=181';
+import {iniciarCalabozo, precargarCalabozo} from './calabozo.js?v=182';
 import {abrirAntesala} from './antesala.js?v=10';
 import {abrirColado} from './plaza-colado.js?v=9';
 import * as FR from './plaza-fragua.js?v=17'; // la Fragua del Portón: zona, luz, estanque y pesca
 import * as RM from './plaza-remache.js?v=3'; // el taller de Remache (oeste de Las Afueras): zona, robot, trato y conversación
-import {crearPelea} from './plaza-pelea.js?v=3'; // la pelea del calabozo, también acá arriba
+import {crearPelea} from './plaza-pelea.js?v=4'; // la pelea del calabozo, también acá arriba
 import * as SK from './plaza-sk.js?v=4'; // balas, fogonazos y el Tajo del Glaciar al estilo Soul Knight
 import {PESCAR, PESCADERA} from './plaza-fragua.mjs?v=6';
 import {cargarPv, dibujarPv, durPv} from './plaza-pvfx.js?v=2';
@@ -372,20 +372,20 @@ function onMsg(m) {
     case 'atajo': { const p = S.players.get(m.id), a = ATAJOS.find((q) => q.k === m.k); if (!p || !a) return; p.salto = {k: a.k, x: p.x, y: p.y, t0: t}; p.x = p.tx = a.tx; p.y = p.ty = a.ty; p.sit = false; if (a.k.startsWith('hongo')) S.hongoT = t; if (a.map === 'huerto') S.bodegaT = t; if (m.id === S.me) { S.path = null; S.goal = null; S.sentX = a.tx; S.sentY = a.ty; } sonar(a.k.startsWith('hongo') ? 'lanzar' : 'viaje', {vol: 0.35 * cerca(a.x, a.y), rate: a.k.startsWith('hongo') ? 1.7 : 1.5}); break; }
     case 'sit': { const p = S.players.get(m.id); if (!p) return; p.x = p.tx = m.x; p.y = p.ty = m.y; p.sit = true; if (m.id === S.me) { S.path = null; S.sentX = m.x; S.sentY = m.y; } sonar('sentarse', {vol: 0.6}); break; }
     case 'hit': onHit(m, t); break;
-    case 'mh': PE.mh(m); applyHits(m.hits, t, '', m.id); break; // los golpes de una maniobra
+    case 'mh': PE.mh(m); applyHits(m.hits, t, 'arma', m.id); break; // los golpes de una maniobra
     case 'mv': PE.mv(m); break;
     case 'est': PE.est(m); if (m.hits) applyHits(m.hits, t, '', m.id); break; // quemar, envenenar, congelar
     case 'esquive': PE.esquive(m); if (m.id === S.me) soltarHerida(); break;
     case 'sinHerida': { const p = S.players.get(m.id); if (p) { p.hp = m.hp; p.hurtUntil = 0; if (m.id === S.me) { soltarHerida(); renderHearts(); } } break; }
     case 'para': PE.para(m); break;
-    case 'espPega': PE.espPega(m); applyHits(m.hits, t, '', m.id); break;
+    case 'espPega': PE.espPega(m); applyHits(m.hits, t, 'arma', m.id); break;
     case 'prepara': { const p = S.players.get(m.id); if (p) PE.prepara(m, p); break; }
     case 'bala': onBala(m, t); break;
     case 'pum': onPum(m, t); break;
     case 'desvio': {
       const b = S.balas.get(m.id); if (b) Object.assign(b, {x: m.x, y: m.y, a: m.a, t0: t, por: m.por});
       const p = S.players.get(m.por); if (p) { addGolpeFx('impacto', m.x, m.y - 8, t, estiloEfecto(4), 220); }
-      sonar('desvio', {vol: cerca(m.x, m.y)}); break;
+      PE.SONA.choque(cerca(m.x, m.y)); break;
     }
     case 'rodar': { const p = S.players.get(m.id); if (p && m.id !== S.me) { p.rodar = {a: m.a, t0: t}; sonar('rodar', {vol: 0.5 * cerca(p.x, p.y)}); } break; }
     case 'tranquilo': {
@@ -1051,7 +1051,7 @@ function applyHits(hits, t, by, por, yaEsperó = false) {
       if (h.triz) { o.triz = h.triz; if (por === S.me) floatText(h.triz >= 3 ? 'trizada' : 'se trizó', o.x, o.y - 42, '#a7a0b8'); trozos(o.x, o.y - 14, ['#6e6a80', '#4a4660'], 3, 0.5); }
       if (h.contra) { // cortaste su ataque: el aviso se apaga, golpe seco y un respiro
         o.prepAt = 0; floatText('¡Contra!', o.x, o.y - 40, '#8fe6ff');
-        if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 110); S.stopT = t; shake(4, 240); sonar('corte_fuerte', {vol: 0.7}); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
+        if (por === S.me) { S.stopUntil = Math.max(S.stopUntil, t + 110); S.stopT = t; shake(4, 240); PE.SONA.toca('crit'); pvFx('crit', o.x, o.y - 12, {esc: 0.55}); }
       } else if (h.sorpresa) floatText('¡SORPRESA!', o.x, o.y - 40, '#c9b8ff', true); // la pillaste durmiendo
       else if (h.crit) critFx(o.x, o.y - 12, t);
       
@@ -1067,7 +1067,7 @@ function applyHits(hits, t, by, por, yaEsperó = false) {
     if (h.id === S.me) { S.empujon = h.e ? {x: h.e[0], y: h.e[1], t} : null; S.sentX = h.x; S.sentY = h.y; shake(3, 250); sonar('dolor'); renderHearts(); if (lost > 0) perderRacha(); }
     else if (por === S.me && lost > 0) sumarRacha(1, t);
   }
-  if (hits.length) sonar(by === 'espada' ? 'espadazo' : Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
+  if (by !== 'arma' && hits.some((h) => !h.gota)) sonar(Math.random() < 0.5 ? 'golpe' : 'golpe2', {vol: hits.some((h) => h.id === S.me) || by === 'mine' ? 1 : 0.6});
 }
 // El crítico, como en el calabozo: el estallido del golpe fuerte y la nube dorada encima (el número ya sale grande).
 function critFx(x, y, t, esc = 0.55) { cargarPoderFx(); pvFx('crit', x, y, {esc}); }
@@ -1096,7 +1096,7 @@ function onHit(m, t) {
     if (m.id === S.me && m.hits.some((h) => !h.mal && !h.dura)) { S.stopUntil = Math.max(S.stopUntil, t + 40); S.stopT = t; shake(m.hits.some((h) => h.justo) ? 4 : 2, 130); }
     applyHits(m.hits, t, '', m.id); return;
   }
-  PE.hit({...m, a, fam}, p); applyHits(m.hits, t, '', m.id); // el corte, el cuerpo y la pausa son los del calabozo (plaza-pelea.js)
+  PE.hit({...m, a, fam}, p); applyHits(m.hits, t, 'arma', m.id); // el corte, el cuerpo y la pausa son los del calabozo (plaza-pelea.js)
   for (const c of S.chicks.values()) if (Math.hypot(c.x - (p.x + Math.cos(a) * 14), c.y - (p.y + Math.sin(a) * 10)) < 18) { c.hopAt = t; c.tx = c.x + Math.cos(a) * 30; c.ty = c.y + Math.sin(a) * 20; sonar('cloc', {vol: 0.5}); }
 }
 // Pausa del golpe (hit-stop) y temblor, solo si me toca a mí (pegar o recibir).
@@ -1115,23 +1115,24 @@ function onBala(m, t) {
   if (SK.esTiro(m.fam)) { // las de fuego: un solo fogonazo por disparo (la escopeta suelta cinco balas a la vez)
     const f = (S.fogonazo ||= {}); if (f[m.por] && t - f[m.por] <= 40) return; f[m.por] = t;
     SK.fogonazo(m.x, m.y - 9, am, m.fam, m.q ?? 1, t, m.v, m.alcance);
-    const tiembla = {pistola: 0, escopeta: 3, fusil: 2, trabuco: 5}[m.fam]; PE.tiro(m); if (m.por === S.me && tiembla) shake(tiembla, 40 + tiembla * 30);
+    const tiembla = {pistola: 0, escopeta: 3, fusil: 2, trabuco: 5}[m.fam];
+    PE.SONA.sale(m.fam, null, {fuerte: !!m.esp, vol: cerca(m.x, m.y)}); if (m.por === S.me && tiembla) shake(tiembla, 40 + tiembla * 30);
     if (m.fam === 'trabuco') addFx('polvo', m.x - Math.cos(m.a) * 8, m.y, 380);
     return;
   }
-  PE.tiro(m);
+  PE.SONA.sale(m.fam, null, {fuerte: !!m.esp, vol: cerca(m.x, m.y)});
 }
 function posBalaCliente(b, t) { const d = Math.min(b.alcance, Math.max(0, (t - b.t0) * b.v / 1000)); return [b.x + Math.cos(b.a) * d, b.y + Math.sin(b.a) * d, d >= b.alcance]; }
 function onPum(m, t) {
   const b = S.balas.get(m.id); if (!m.pasa) S.balas.delete(m.id); // pasa: la que atraviesa toca y sigue
   const estilo = b?.estilo || estiloEfecto(1);
-  PE.pum(m, b); if (b?.luna) { applyHits(m.hits, t, '', b.por); return; }
+  PE.pum(m, b); if (b?.luna) { applyHits(m.hits, t, 'arma', b.por); return; }
   if (b && SK.esTiro(b.fam)) {
     SK.impacto(m.x, m.y - (b.radio ? 6 : 9), b.a, b.fam, b.q ?? 1, t, !m.hits.length);
-    if (b.radio) { trozos(m.x, m.y - 4, ['#ff962c', '#ffdc64', '#575066'], 14, 1.2); addFx('polvo', m.x, m.y, 420); const v = cerca(m.x, m.y); PE.revienta(m.x, m.y, 0.9); if (v > 0.4) shake(4, 200); }
-  } else if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); sonar('explosion_chica', {vol: cerca(m.x, m.y)}); }
+    if (b.radio) { trozos(m.x, m.y - 4, ['#ff962c', '#ffdc64', '#575066'], 14, 1.2); addFx('polvo', m.x, m.y, 420); const v = cerca(m.x, m.y); PE.SONA.toca('revienta', {vol: v}); if (v > 0.4) shake(4, 200); }
+  } else if (b?.radio) { addGolpeFx('impacto', m.x, m.y - 6, t, estilo, 420, {radio: b.radio}); pvFx('arcano', m.x, m.y - 6, {esc: Math.max(0.4, b.radio * 2.2 / 72)}); PE.SONA.toca('g-brasa', {vol: cerca(m.x, m.y)}); }
   else if (m.hits.length) { addGolpeFx('impacto', m.x, m.y - 9, t, estilo, 260); const a = b?.a ?? 0; if (b?.fam === 'arco') pvFx('flecha', m.x, m.y - 9, {esc: 0.55, flip: Math.cos(a) < 0}); else if (b?.fam === 'baston') pvFx('magia', m.x, m.y - 9, {esc: 0.6}); }
-  applyHits(m.hits, t, '', b?.por);
+  applyHits(m.hits, t, 'arma', b?.por);
 }
 // ---------- lluvia de bombas ----------
 function evSync(e, t) {
@@ -3054,24 +3055,24 @@ function onEspecial(m, t) {
   const r = e.r || e.alcance || e.largo || 30, col = ['#fff3a0', '#f7c548', '#ffffff'];
   if (e.forma === 'circulo' || e.forma === 'meteoro') { S.ondas.push({x: m.cx, y: m.cy, r, t0: t, dur: 420}); trozos(m.cx, m.cy - 4, m.fam === 'martillo' ? ['#8a6a4a', '#b49070', '#5a4a3a'] : col, m.fam === 'martillo' ? 22 : 14, 1.2); }
   const tiro = SK.esTiro(m.fam);
-  if (tiro) { SK.ulti(m.x, m.y, m.a, m.fam, p?.weapon?.q ?? 1, t, e.largo); const [son, rate] = {pistola: ['disparo', 0.8], escopeta: ['crack', 0.9], fusil: ['hechizo', 0.6], trabuco: ['explosion', 1.1]}[m.fam]; sonar(son, {vol, rate}); if (m.fam === 'fusil') sonar('explosion_chica', {vol: vol * 0.8, rate: 1.5}); }
+  if (tiro) { SK.ulti(m.x, m.y, m.a, m.fam, p?.weapon?.q ?? 1, t, e.largo); }
   if (m.fam === 'hacha') pvFx('giro', m.x, m.y - 8, {esc: r / 60});
   if (m.ulti === 'glaciar') { SK.glaciar(m.x, m.y, m.a, m.picos, t); trozos(m.x + Math.cos(m.a) * 20, m.y - 8, ['#e0fffc', '#9af5ec', '#ffffff'], 12, 0.9); setTimeout(() => sonar('crack', {vol: vol * 0.7, rate: 1.3}), 260); }
   else if (m.fam === 'espada') { cargarPoderFx(); const el = TEMPLATES[p?.weapon?.k]?.el, ca = Math.cos(m.a), sa = Math.sin(m.a); brillo(el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul', m.x + ca * 14, m.y - 9 + sa * 14, 1.25, {rot: m.a, ms: 25, va: [ca * 90, sa * 90]}, t); }
   if (m.fam === 'baston') pvFx('explota', m.cx, m.cy - 6, {esc: 0.8});
   if (m.fam === 'lanza') { pvFx('lanza', m.x + Math.cos(m.a) * 10, m.y - 9 + Math.sin(m.a) * 10, {esc: 1, rot: m.a}); addFx('polvo', m.x - Math.cos(m.a) * 10, m.y, 380); }
   if (m.fam === 'puño') { addFx('puño', m.x, m.y - 10, 320, {a: m.a}); S.ondas.push({x: m.x + Math.cos(m.a) * 14, y: m.y + Math.sin(m.a) * 10, r: 26, t0: t, dur: 300}); }
-  if (!tiro) sonar(m.fam === 'martillo' || m.fam === 'baston' ? 'explosion' : m.fam === 'hacha' ? 'giro' : e.forma === 'balas' ? 'corte_leyenda' : 'corte_fuerte', {vol});
+  PE.SONA.sale(m.fam, tiro ? null : 'pesada', {fuerte: true, vol});
   if (mio || m.hits.some((h) => h.id === S.me)) { shake(m.fam === 'martillo' || m.fam === 'baston' ? 7 : 4, 300); S.stopUntil = Math.max(S.stopUntil, t + 90); S.stopT = t; }
   for (const h of m.hits) golpePv(h.x, h.y, m.a, estiloEfecto(4, null, {}), true, 'golpe');
-  applyHits(m.hits, t, 'espada', m.id);
+  if (m.hits.length) PE.SONA.pega(m.fam || p?.weapon?.fam, null, {fuerte: true, vol}); applyHits(m.hits, t, 'arma', m.id);
 }
 // Poderes de las legendarias: el servidor ya decidió a quién le pegó; aquí se ve y se oye.
 const PODER_GRITO = {nova: 'Invierno Eterno', luz: 'Rayo del Alba', arcoiris: 'Arcoíris'};
 function onPoder(m, t) {
   cargarPoderFx(); precargarCalabozo(Audio);
   const p = S.players.get(m.id), w = p?.weapon || {}, el = TEMPLATES[w.k]?.el, vol = cerca(m.x, m.y), mio = m.id === S.me;
-  const a = m.a || 0, ca = Math.cos(a), sa = Math.sin(a), x0 = m.x + ca * 10, y0 = m.y - 9 + sa * 10, son = (n, v = 1) => sonarArchivo('cal:' + n, {vol: v * vol});
+  const a = m.a || 0, ca = Math.cos(a), sa = Math.sin(a), x0 = m.x + ca * 10, y0 = m.y - 9 + sa * 10, son = (n, v = 1) => PE.SONA.viejo(n, v * vol, 1, w.fam) || sonarArchivo('cal:' + n, {vol: v * vol});
   if (PODER_GRITO[m.k]) floatText('¡' + PODER_GRITO[m.k] + '!', m.x, m.y - 34, m.k === 'arcoiris' ? '#ffd0f0' : '#bfe6ff', true);
   if (m.k === 'tajo') { // media luna que cruza
     const luna = el === 'fuego' ? 'lunaFuego' : el === 'rosa' || el === 'sombra' ? 'lunaRosa' : 'lunaAzul';
@@ -3099,7 +3100,7 @@ function onPoder(m, t) {
   const estilo = estiloEfecto(5, null, w);
   for (const h of m.hits) { golpePv(h.x, h.y, a, estilo, true, 'golpe'); if (m.k === 'luz' || m.k === 'arcoiris') brillo('estrellaAzul', h.x, h.y - 12, 0.8, {ms: 20}, t); }
   acerto(m.hits, m.id, t, 70, estilo);
-  applyHits(m.hits, t, 'espada', m.id);
+  if (m.hits.length) PE.SONA.pega(m.fam || p?.weapon?.fam, null, {fuerte: true, vol}); applyHits(m.hits, t, 'arma', m.id);
 }
 function drawOndas(t) {
   S.ondas = S.ondas.filter((o) => t - o.t0 < o.dur);
@@ -3144,7 +3145,7 @@ const usaArco = () => { const me = meP(); return !conHerr() && famMia() === 'arc
 function pressAttack() {
   const me = meP(), pelea = !conHerr() && !(me && libreParaPicar(me)); if (pelea && PE.ritmo()) { PE.mantiene(true); return; } // recargando: apretar a tiempo da la bala dorada
   if (usaArco()) {
-    if (PE.culata()) return; if (!S.carga) { S.carga = {t0: now0()}; PE.tensa(); } return; }
+    if (PE.culata()) return; if (!S.carga) { S.carga = {t0: now0()}; PE.SONA.tensa(); } return; }
   S.mantiene = true; if (pelea) PE.mantiene(true); attack();
 }
 // mantener el ataque: sigue golpeando al ritmo del arma (el pesado más lento)
@@ -3159,7 +3160,7 @@ function releaseAttack(a) { S.mantiene = false; PE.mantiene(false); if (!S.carga
 const rodar = () => PE.rodar();
 const llevaDos = () => S.bag.some((it) => it.lugar === 'equipo:arma2');
 function cambiarArma() { if (llevaDos() && PE.cambia()) { send({t: 'cambiar'}); sonar('click'); } }
-const PE = crearPelea({S, G, trozos, Audio, meP, send, SOMBRAS, COSAS, JEFE, MUNECOS, mecer, walkable, mapW, mapH, rodarEspera, gastoBaston, flushMove, shake, numDano, floatText, cerca, energiaAhora, ctx: () => ctx, posBala: posBalaCliente, dibujarBala, imgArma, estiloFlecha: () => estiloEfecto(S.weapon?.q ?? 1, S.weapon?.set, S.weapon || {}),
+const PE = crearPelea({precarga: (solo) => precargarCalabozo(Audio, solo), S, G, trozos, Audio, meP, send, SOMBRAS, COSAS, JEFE, MUNECOS, mecer, walkable, mapW, mapH, rodarEspera, gastoBaston, flushMove, shake, numDano, floatText, cerca, energiaAhora, ctx: () => ctx, posBala: posBalaCliente, dibujarBala, imgArma, estiloFlecha: () => estiloEfecto(S.weapon?.q ?? 1, S.weapon?.set, S.weapon || {}),
   quieto: () => cuerpoQuieto(S) || tapadoMover() || S.warping || !!S.gacha, mira: () => aimAngle(), herramienta: conHerr, sacaArma: () => { if (conHerr()) ponerMano('arma'); const me = meP(); if (me?.mano) { me.mano = null; send({t: 'pesca', a: 'sostener', id: null}); } }, glaciar: (w) => especialArma(w) === 'glaciar', ocultarPista: () => ocultarPistaEsp(true),
   apunta: () => { if (S.actPress?.a != null) return S.actPress.a; const me = meP(); if (!S.mouseAim || !S.pointer || !me) return null; const [x, y] = toWorld(S.pointer[0], S.pointer[1]); return Math.hypot(x - me.x, y - me.y + 9) > 4 ? Math.atan2(y - me.y + 9, x - me.x) : null; },
   rumbo: () => { const q = teclasMover(); return q ? Math.atan2(q[1], q[0]) : null; }, camina: () => !!teclasMover() || !!S.path,
