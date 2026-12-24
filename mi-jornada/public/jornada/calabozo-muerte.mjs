@@ -54,6 +54,7 @@ export const QUIEN = {
   't:fuego': {n: 'El fuego del suelo', t: 'Estaba ahí, quieto. El que se acercó fuiste tú.'},
   't:roca': {n: 'Una roca', t: 'La sombra crecía debajo de ti. Era un dato.'},
   't:bola': {n: 'Una bola de energía', t: 'Va y viene por el mismo carril hace siglos. Hoy le tocó alguien.'},
+  't:aceite': {n: 'El aceite', t: 'Lo viste venir por la canaleta. Te pareció bonito.'},
   't:caida': {n: 'El piso', t: 'Crujió. Te quedaste a escuchar.'},
   't:geiser': {n: 'Un géiser', t: 'Burbujeó antes. Siempre burbujea antes.'},
   't:plato': {n: 'Tu propia cena', t: 'Albóndigas de mecha. Te las sirvió la parca y no sospechaste.'},
@@ -218,6 +219,7 @@ export const TRAMPAS = {
   geiser(g, x, y0, t) { g.fillStyle = '#120a0c'; g.fillRect(x - 13, y0 - 3, 27, 4); g.fillStyle = '#5a3028'; g.fillRect(x - 12, y0 - 4, 25, 2); g.fillStyle = '#8a4c3a'; g.fillRect(x - 11, y0 - 5, 6, 1); g.fillRect(x + 4, y0 - 5, 7, 1); TRAMPAS.fuego(g, x, y0 - 4, t * 1.6); for (let n = 0; n < 9; n++) { const k = (t / 700 + n / 9) % 1; g.fillStyle = k < 0.5 ? '#ffd45c' : '#d8401c'; g.fillRect(Math.round(x + Math.sin(n * 2.4) * k * 22), Math.round(y0 - 20 - Math.sin(k * 2.6) * 26), 2, 2); } },
   caida(g, x, y0, t, P) { const L = P.l; for (let i = -22; i <= 22; i++) { const h = Math.round(12 - Math.abs(i) * 0.36 + ((i * 7 + 40) % 5) * 0.6); g.fillStyle = '#030208'; g.fillRect(x + i, y0 - 2, 1, h + 2); g.fillStyle = L[3]; g.fillRect(x + i, y0 - 3, 1, 1); g.fillStyle = L[1]; g.fillRect(x + i, y0 - 2, 1, 1 + (Math.abs(i * 3) % 3)); }
     for (const [dx, dy, a, w, s] of [[-13, -9, 9, 5, 0], [2, -17, 11, 6, 700], [13, -8, 7, 4, 1400], [-5, -26, 6, 4, 300]]) { const v = Math.round(y0 + dy + Math.sin((t + s) / 600) * 2); g.fillStyle = '#0a0812'; g.fillRect(x + dx - 1, v - 1, a + 2, w + 2); g.fillStyle = L[3]; g.fillRect(x + dx, v, a, w); g.fillStyle = L[5]; g.fillRect(x + dx, v, a - 2, 1); g.fillStyle = L[1]; g.fillRect(x + dx + 1, v + w - 1, a - 1, 1); g.fillStyle = L[2]; g.fillRect(x + dx + a - 2, v + 1, 2, w - 2); } },
+  aceite(...a) { TRAMPAS.fuego(...a); },
 };
 
 /**

@@ -8,7 +8,7 @@ export const nuevosDe = (maz, piso = 0) => (POR_PISO[maz] || []).slice(0, piso).
 
 // Las salas hechas a mano traen su lista fija: aquí uno o dos de los comunes le dejan su lugar (y su oleada) a los nuevos.
 // Después se revisa que lo que se estrena en este piso salga por lo menos una vez. Con la misma semilla, siempre igual.
-const COMUNES_DE = {catedral: 'Pc'}, DE_SIEMPRE = 'zrok';
+const COMUNES_DE = {catedral: 'Pc', infierno: 'zbig'}, DE_SIEMPRE = 'zrok';
 export function estrenar(m, maz, n, azar) {
   if (!POR_PISO[maz]) return m; const COMUNES = COMUNES_DE[maz] || DE_SIEMPRE;
   const bolsa = [...nuevosDe(maz, n)], hoy = [...new Set(POR_PISO[maz][n - 1])], peleas = m.salas.filter((s) => s.tipo === 'pelea' && s.monstruos?.length);

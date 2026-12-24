@@ -41,6 +41,7 @@ export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, m
   const P = tabla[k], fx = (x) => (flip ? 384 - x : x), rect = ([x, y, w, h]) => [flip ? 384 - x - w : x, y, w, h];
   for (const c of ['hoyos', 'muros', 'grietas', 'pinchos', 'troneras']) delete s[c];
   if (P.tema) { s.tema = P.tema; delete s.hoyo; delete s.campanas; delete s.luz; for (const c of ['hoyo', 'campanas', 'luz']) if (P[c]) s[c] = P[c]; } // propias de la Catedral
+  if (P.aceite) { s.aceite = P.aceite.map(([x, y]) => [flip ? 368 - x : x, y]); if (P.charcos) s.charcos = P.charcos.map(([x, y]) => ({x: flip ? 326 - x : x, y})); if (P.horno) s.horno = true; } // propias del Infierno
   s.hecha = k; s.pilares = (P.pilares || []).map(([x, y]) => [fx(x), y]);
   if (P.hoyos) s.hoyos = P.hoyos.map(rect);
   if (P.muros) s.muros = P.muros.map(rect);
