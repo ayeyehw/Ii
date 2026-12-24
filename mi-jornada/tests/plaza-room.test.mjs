@@ -331,3 +331,10 @@ test('un grupo que espera quieto no se deshace cuando la sala se duerme',async()
   ctx.store.set('grupos',[{id:'viejo',host:0,jugando:false,seed:0,n0:0,t0:0,m:[{owner:'ana',name:'ana',look:null},null,null,null]}]);const c5=again(ctx),r5=new PlazaRoom(c5,{});await enter(r5,c5,'ana');assert.deepEqual(ctx.store.get('grupos'),[]);
  }finally{Date.now=t0;}
 });
+test('grupo: si la red se atrasa y los mensajes llegan todos juntos, no se bota ninguno',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto'),di=(ws,m)=>room.webSocketMessage(ws,JSON.stringify(m)),t0=Date.now;
+ try{
+  await di(a,{t:'grupo',a:'crear'});await di(b,{t:'grupo',a:'unir',id:a.last('grupo').g.id});Date.now=()=>t0()+1000;await di(a,{t:'grupo',a:'bajar'});
+  for(let i=0;i<90;i++)await di(a,{t:'g',d:{k:'p',i}});assert.equal(b.sent.filter(m=>m.t==='g').length,90);
+ }finally{Date.now=t0;}
+});
