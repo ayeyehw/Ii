@@ -3098,13 +3098,8 @@ export function iniciarCalabozo(dep) {
   function herirAmigo(g, d, de, suelo, est) { evento({k: 'hr', a: g.puesto, d, x: de ? r1(de.x) : g.x, y: de ? r1(de.y) : g.y, id: de?.id, suelo: suelo ? 1 : 0, est, q: culpable({de, est, jefe, turno: quienVa, maz}) || undefined}); return false; }
   // golpe de un invitado a un monstruo del anfitrión
   function dañarRed(e, d, a, emp, qu, au, ex, pz, ve) {
-<<<<<<< HEAD
-    if (!e || e.muerto) return; if (+pz > 0) cansar(e, Math.min(12, +pz));
-    if (e.trono > 0) e.trono -= d / REY.trono.cuerpo; if (e.jefe && !e.coloso) d = corazaJefe(e, d, clock, e.st === 'aturdido' || !!e.abierto);
-=======
     if (!e || e.muerto) return; if (NUEVOS[e.k]) { d = recibeBicho(JN, e, d, a, pz != null); if (!d) return; } if (+pz > 0) cansar(e, Math.min(12, +pz));
-    if (e.trono > 0) e.trono -= d / REY.trono.cuerpo;
->>>>>>> f564b40162cffaf2429a0451b8e70e9ae438f047
+    if (e.trono > 0) e.trono -= d / REY.trono.cuerpo; if (e.jefe && !e.coloso) d = corazaJefe(e, d, clock, e.st === 'aturdido' || !!e.abierto);
     e.hp -= d; e.hurt = clock;
     if (!e.jefe) { e.kx = Math.cos(a) * emp * 12; e.ky = Math.sin(a) * emp * 12; }
     if (qu && typeof qu === 'object') e.quema = {n: qu.n | 0, sig: clock + 450, d: +qu.d || 0.3};
