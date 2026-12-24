@@ -4,7 +4,7 @@
 export const NUM = {
   // ---- Cripta ----
   J: {zona: 'cripta', sale: [0, 2, 1, 0], tope: 2, vida: 6, vel: 34, r: 6, dano: 0.5, suelta: 'hueso', casa: 2, corre: 66, asoma: 540, tira: 520, tiros: 3, abre: 0.24, bala: 138, espera: 1500, rondas: 2}, // inquilino; casa: golpes que aguanta el jarrón
-  X: {zona: 'cripta', sale: [0, 2, 0, 1], tope: 1, vida: 13, vel: 34, r: 8, dano: 0.5, suelta: 'hueso', avisa: 720, corre: 255, choque: 1500, estrella: 1, atropella: 0.3, espera: 1500, abierto: 2}, // carroza; estrella: lo que duele chocar adentro; atropella: parte de la vida que le quita a otro monstruo
+  X: {zona: 'cripta', sale: [0, 1, 1, 1], tope: 1, vida: 13, vel: 34, r: 8, dano: 0.5, suelta: 'hueso', avisa: 720, corre: 255, choque: 1500, estrella: 1, atropella: 0.3, espera: 1500, abierto: 2}, // carroza; estrella: lo que duele chocar adentro; atropella: parte de la vida que le quita a otro monstruo
   Y: {zona: 'cripta', sale: [0, 0, 1, 1], tope: 1, vida: 9, vel: 26, r: 7, dano: 0.5, suelta: 'ojo', llora: 2500, susto: 1000, revive: 4, vuelve: 0.5, grita: 800, espera: 2600, gotas: 11}, // plañidera; vuelve: con cuánta vida se levanta el caído
   // ---- Catedral ----
   U: {zona: 'catedral', sale: [1, 0, 1, 0], tope: 1, vida: 12, vel: 28, r: 7, dano: 1, suelta: 'aji', avisa: 620, sopla: 380, vuela: 88, dura: 3400, papa: 3000, pasa: 0.45, espera: 2600, huye: 60}, // candelero; papa: cuánto te queda con la llama encima; pasa: parte de la vida que le quita al que se la pegas
@@ -13,7 +13,7 @@ export const NUM = {
   B: {zona: 'fortaleza', sale: [2, 0, 1, 0], tope: 1, vida: 8, vel: 74, r: 6, dano: 0.5, suelta: 'polvora', radio: 56, corre: 1.4, paso: 7, puntos: 30, prende: 640, chispa: 230, arde: 620, susto: 1000, espera: 1900, quema: 0.25}, // polvorilla; puntos: largo del reguero
   W: {zona: 'fortaleza', sale: [0, 2, 0, 1], tope: 1, vida: 12, vel: 30, r: 7, dano: 1, suelta: 'carne', cuenta: [1300, 2200], primera: 700, oye: 48, gira: 340, gracia: 170, mira: 950, tolera: 5, pilla: 240, bala: 330, abre: 0.62, largo: 190, espalda: 1.5}, // centinela; oye: a esta distancia te siente los pasos y se da vuelta antes; tolera: px que puedes moverte sin que te vea
   // ---- Infierno ----
-  p: {zona: 'infierno', sale: [0, 2, 0, 1], tope: 2, vida: 12, vel: 30, r: 8, dano: 0.5, suelta: 'aji', golpe: 0.17, enfria: 0.07, avisa: 700, vapor: 1800, giro: 2.1, largo: 78, abierta: 2400, tapada: 0.4, abierto: 2}, // olla; golpe: presión que suma cada golpe tuyo; tapada: parte del daño que le entra con la tapa puesta
+  p: {zona: 'infierno', sale: [0, 2, 0, 1], tope: 2, vida: 12, vel: 30, r: 8, dano: 0.5, suelta: 'aji', golpe: 0.17, enfria: 0.07, avisa: 700, vapor: 1800, giro: 2.1, largo: 78, abierta: 2400, tapada: 0.55, abierto: 2}, // olla; golpe: presión que suma cada golpe tuyo; tapada: parte del daño que le entra con la tapa puesta
   j: {zona: 'infierno', sale: [2, 0, 1, 0], tope: 2, vida: 8, vel: 38, r: 6, dano: 0.5, suelta: 'vidrio', platos: 4, avisa: 400, lanza: 280, vuela: 200, vuelve: 235, silba: 720, espera: 1700, dura: 5200}, // pinche
 };
 export const PRIMERA = 550; // ms desde que está despierto hasta su primera jugada: que alcance a mostrar lo suyo antes de caer

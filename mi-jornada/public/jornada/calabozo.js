@@ -99,7 +99,7 @@ const ENEM = {
   o: {hp: 12, gru: 'ogru', grita: 'ogolpe', muere: 'omuere', vel: 26, r: 7, dano: 1, spr: 'orco', prep: 480, alcance: 22},              // bruto: hachazo
   a: {hp: 5, gru: 'agru', muere: 'amuere', vel: 32, r: 6, dano: 1, tirador: true},                      // guarda distancia y dispara flechas
   b: {hp: 6, gru: 'bgru', grita: 'bchillido', muere: 'bmuere', vel: 40, r: 6, dano: 0.5, spr: 'sangre', prep: 520, embiste: true},           // se lanza en línea recta
-  d: {hp: 20, gru: 'dgru', grita: 'dcarga', muere: 'dmuere', vel: 24, r: 8, dano: 1.5, spr: 'demonio', prep: 650, alcance: 26, area: 30}, // élite: corte en círculo
+  d: {hp: 16, gru: 'dgru', grita: 'dcarga', muere: 'dmuere', vel: 24, r: 8, dano: 1.5, spr: 'demonio', prep: 650, alcance: 26, area: 30}, // élite: corte en círculo
   P: {hp: 10, vel: 30, r: 7, dano: 0.5},  // pilar vivo: duerme como columna, sale y avanza a saltos
   O: {hp: 14, vel: 30, r: 9, dano: 1}, // ojo alado: aros, puntas y picada
   i: {hp: 7, gru: 'agru', muere: 'amuere', vel: 30, r: 6, dano: 1, tirador: true, abanico: 3},                 // brujo: tres bolas de fuego en abanico
@@ -2692,7 +2692,7 @@ export function iniciarCalabozo(dep) {
       if (m.st2 && (!D.franco || clock - m.st2 < 850)) m.apuntaA = a; // sigue apuntando hasta soltar (el francotirador fija la mira al final)
       if (m.st2 && clock - m.st2 > (D.franco ? 1150 : 700)) {
         m.st2 = 0;
-        if (D.abanico) { const a0 = m.apuntaA, x0 = m.x, y0 = m.y - 9; brillo('sol', x0 + Math.cos(a0) * 8, y0 + Math.sin(a0) * 8, 0.5, {ms: 14}); for (let w = 0; w < 1; w++) despues(w * 220, () => { for (let i = 0; i < 5; i++) orbe(x0, y0, a0 + (i - 2 + w * 0.5) * 0.26, 165 - w * 20, {orbe: D.orbe || 'fuego'}); }); son('g-hechizo', 0.7); }
+        if (D.abanico) { const a0 = m.apuntaA, x0 = m.x, y0 = m.y - 9; brillo('sol', x0 + Math.cos(a0) * 8, y0 + Math.sin(a0) * 8, 0.5, {ms: 14}); for (let w = 0; w < 1; w++) despues(w * 220, () => { const nA = D.abanico + (maz === 'infierno' && piso < 16 ? 0 : 2); for (let i = 0; i < nA; i++) orbe(x0, y0, a0 + (i - (nA - 1) / 2 + w * 0.5) * 0.26, 165 - w * 20, {orbe: D.orbe || 'fuego'}); }); son('g-hechizo', 0.7); }
         else { const v = D.franco ? 400 : 230; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true, imparable: D.franco ? 1 : undefined}); son('aflecha', 0.8); }
       }
     } else if (D.invoca) { // invocador: se aleja, levanta los brazos y llama dos zombis
@@ -2970,7 +2970,7 @@ export function iniciarCalabozo(dep) {
     if (cambio) { const k = (clock - cambio.t0) / 260; if (k >= 1 && !cambio.hecho) { cambio.hecho = true; if (cambio.piso) { entrarPiso(cambio.piso); musica('calabozo'); entrarSala(mapa.inicio, null); premioCamino(); plato.entra(); } else { entrarSala(cambio.id, cambio.por); if (cambio.lugar) { [yo.x, yo.y] = cambio.lugar; camSnap = true; } } } if (k >= 2) cambio = null; else return; }
     if (fase === 'cerrando') { rejas = Math.min(1, (clock - faseT) / 400); if (rejas >= 1) { if (salaAct().tipo === 'jefe') { fase = 'jefe'; if (soyHost) nacerJefe(); } else if (salaAct().tipo === 'semijefe') { fase = 'jefe'; if (soyHost) nacerSemijefe(salaAct().semi); } else { fase = 'olas'; if (soyHost) empezarOla(); } } } // en grupo los monstruos los crea el anfitrión
     if (fase === 'olas' && soyHost) {
-      let vivos = ene.filter((e) => !e.muerto).length; const topeVivos = maz === 'catedral' ? 7 : maz === 'infierno' ? 8 : 9; // horda: entran de a poco, nunca más de 9 a la vez
+      let vivos = ene.filter((e) => !e.muerto).length; const topeVivos = maz === 'catedral' ? 7 : maz === 'infierno' ? 6 : 9; // horda: entran de a poco, nunca más de 9 a la vez
       if (salaAct().lugares) pasoOleadas(ene.filter((e) => !e.muerto && e.k !== 'H').length); // las manos escondidas no frenan la oleada siguiente
       for (const s of spawnCola) if (!s.hecho && clock >= s.at && vivos < topeVivos) { const n0 = ene.length; if (s.x != null) { if (!nacerEnLugar(s)) continue; } else nacer(s.k); s.hecho = 1; if (s.oi != null && ene.length > n0) ene.at(-1).oi = s.oi; if (ene.length > n0) otraPasta(ene.at(-1)); vivos++; }
       if (spawnCola.every((s) => s.hecho) && ene.every((e) => e.muerto) && !(salaAct().interruptor && !llaves.has(salaId))) { if (!pausa) pausa = clock; if (clock - pausa > 500) { pausa = 0; limpiarSala(); } } // el pasillo del interruptor además espera el interruptor
