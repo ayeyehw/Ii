@@ -1477,7 +1477,7 @@ export function iniciarCalabozo(dep) {
   // ---- reacciones: el fuego hace estallar al envenenado, el golpe pesado revienta al congelado ----
   const congelado = (e) => clock < (e.hielo || 0);
   function prender(e, q) { if (e.vene) return estallar(e); e.quema = q; }
-  function envenenar(e, q) { if (e.quema) return estallar(e); e.vene = q; }
+  function emponzonar(e, q) { if (e.quema) return estallar(e); e.vene = q; }
   function llamear(e) { if (e.vene) estallar(e); } // fuego que solo roza: brasas, halo, luciérnagas y pólvora
   function estallar(e) {
     e.vene = e.quema = null; if (clock < (e.estT || 0)) return; e.estT = clock + 1200; const x = e.x, y = e.y, d = Math.max(1, F.dano * mult * CB.dano * 0.8);
@@ -1492,7 +1492,7 @@ export function iniciarCalabozo(dep) {
   function estadosBend(e, d, a, crit) {
     const ex = {}, r = () => Math.random();
     if (bend.escarcha && !e.jefe && r() < bv('escarcha')) { e.aturde = Math.max(e.aturde || 0, clock + 1200); e.hielo = clock + 1200; ex.h = 1; brillo('bloqueHielo', e.x, e.y + 2, 0.7 * (e.esc || 1), {ms: 80, sigue: e}); son('g-crack', 0.4, 1.6); }
-    if (bend.veneno && r() < bv('veneno')) { envenenar(e, {n: 4, sig: clock + 500, d: Math.max(0.2, d * 0.15)}); vfx('hojas', e.x, e.y - 8, 0.4); }
+    if (bend.veneno && r() < bv('veneno')) { emponzonar(e, {n: 4, sig: clock + 500, d: Math.max(0.2, d * 0.15)}); vfx('hojas', e.x, e.y - 8, 0.4); }
     if (bend.telarana && !e.jefe && r() < bv('telarana')) { e.lentoT = clock + 2000; ex.l = 1; }
     if (bend.espanto && !e.jefe && r() < bv('espanto')) { e.miedoT = clock + 2000; ex.m = 1; flotar('!', e.x, e.y - 26 * (e.esc || 1), '#ffe07a'); }
     if (bend.campanazo && !e.jefe && r() < bv('campanazo')) { e.mareoT = clock + 1500; ex.z = 1; son('campana', 0.35, 1.3); vfx('mareo', e.x, e.y - 22 * (e.esc || 1), 0.5, {sigue: e, loop: true, hasta: () => clock < e.mareoT && !e.muerto}); }
@@ -1587,7 +1587,7 @@ export function iniciarCalabozo(dep) {
     const r = Math.random();
     if (F.aturde && !e.jefe && r < 0.35) { e.aturde = clock + F.aturde; vfx('mareo', e.x, e.y - 22 * (e.esc || 1), 0.5, {sigue: e, loop: true, hasta: () => clock < e.aturde && !e.muerto}); }
     if (EL === 'fuego' && r < 0.3) prender(e, {n: 3, sig: clock + 450, d: Math.max(0.3, d * 0.15)});
-    else if (EL === 'veneno' && r < 0.35) envenenar(e, {n: 4, sig: clock + 600, d: Math.max(0.2, d * 0.12)});
+    else if (EL === 'veneno' && r < 0.35) emponzonar(e, {n: 4, sig: clock + 600, d: Math.max(0.2, d * 0.12)});
     else if (EL === 'hielo' && !e.jefe && r < 0.25) { e.aturde = Math.max(e.aturde || 0, clock + 650); e.hielo = Math.max(e.hielo || 0, clock + 650); vfx('agua', e.x, e.y - 6, 0.5); }
     else if (EL === 'sombra' && r < 0.12 && yo.hp < yo.max && clock > chupaT) { chupaT = clock + 6000; yo.hp = Math.min(yo.max, yo.hp + 0.5); vfx('magia', yo.x, yo.y - 12, 0.4); flotar('+½', yo.x, yo.y - 24, '#c9b6e8'); }
     else if (EL === 'rosa' && r < 0.1 && yo.hp < yo.max && clock > chupaT) { chupaT = clock + 6000; yo.hp = Math.min(yo.max, yo.hp + 0.5); vfx('magia', yo.x, yo.y - 12, 0.4); flotar('+½', yo.x, yo.y - 24, '#ff9ccb'); }
