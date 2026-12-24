@@ -3,7 +3,9 @@
 // Un enemigo trae: k (letra), nombre, filas {animación: [fila, cuadros]}, pensar(J, m, dt, d, a), cuadro(m, t) y, si quiere, recibe (cambia el golpe que le entra),
 // cae (al morir), suelo y encima (lo que dibuja fuera de su cuerpo). Todo lo que se ve vive en m, así en grupo viaja solo.
 import {NUM, PRIMERA, W, H, PX, PY} from './calabozo-b-comun.mjs';
+import inquilino from './calabozo-b-inquilino.mjs';
 const LISTA = [
+  inquilino,
 ];
 export const BICHOS = Object.fromEntries(LISTA.map((b) => [b.k, b]));
 export const DATOS = Object.fromEntries(LISTA.map((b) => { const n = NUM[b.k]; return [b.k, {hp: n.vida, vel: n.vel, r: n.r, dano: n.dano, suelta: n.suelta}]; }));

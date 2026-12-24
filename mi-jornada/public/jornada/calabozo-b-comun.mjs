@@ -3,6 +3,7 @@
 // zona y sale: cuántas veces entra a la bolsa de su zona desde cada uno de sus cuatro pisos (se estrena en el primero que no es 0 y sigue saliendo más abajo). tope: máximo por sala.
 export const NUM = {
   // ---- Cripta ----
+  J: {zona: 'cripta', sale: [1, 1, 0, 0], tope: 2, vida: 6, vel: 34, r: 6, dano: 0.5, suelta: 'hueso', casa: 2, corre: 66, asoma: 540, tira: 520, tiros: 3, abre: 0.24, bala: 138, espera: 1500, rondas: 2}, // inquilino; casa: golpes que aguanta el jarrón
   // ---- Catedral ----
   // ---- Fortaleza ----
   // ---- Infierno ----
