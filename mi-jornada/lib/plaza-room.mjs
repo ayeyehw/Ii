@@ -7,6 +7,7 @@ import {createRoom, join, leave, handle, kick, isBanned, exportWorld, importWorl
 import {bagOf} from './plaza-items.mjs';
 import {registrar, isCasa} from './plaza-casas.mjs';
 import {exportGrupos, importGrupos} from './plaza-grupos.mjs';
+import {Visitas} from './plaza-visitas.mjs';
 
 const MAX_MSG = 1000, MAX_MSG_GRUPO = 16000; // los del grupo llevan los monstruos de la sala
 // Regalos de la administración: un compañero que alguien ganó y no le quedó guardado. Se entrega al entrar, una sola vez.
@@ -33,6 +34,7 @@ export class PlazaRoom {
       for (const r of this.sql.exec('SELECT tpl, n FROM serials').toArray()) this.room.serials.set(r.tpl, r.n);
       for (const r of this.sql.exec('SELECT data FROM casas').toArray()) { try { registrar(this.room, JSON.parse(r.data)); } catch {} }
     }
+    this.visitas = new Visitas(this.sql); // cuánto juega cada quien: solo lo lee la administración
     const conectados = new Set();
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
@@ -41,6 +43,7 @@ export class PlazaRoom {
       this.room.players.set(a.conn, {hp: 5, lastHit: 0, sit: false, ...a.p, map: a.p.map || 'plaza', moves: [], lastSay: -Infinity, lastAct: {}});
       if (a.prof) this.room.profiles.set(a.p.owner, a.prof);
       conectados.add(a.p.owner);
+      this.visitas.retomar(a.conn, a.p.owner, a.v);
       this.loadItems(a.p.owner);
       this.loadCasa(a.p.map);
     }
@@ -59,6 +62,8 @@ export class PlazaRoom {
   }
 
   async fetch(request) {
+    // Solo desde el servidor: lo público entra siempre por /api/plaza/ws. Quién puede mirar lo decide app/api/admin/visitas.
+    if (new URL(request.url).pathname === '/visitas') return this.libro(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba WebSocket', {status: 426});
     const h = request.headers, pair = new WebSocketPair(), [client, server] = Object.values(pair);
     let look = null;
@@ -68,6 +73,16 @@ export class PlazaRoom {
       owner: h.get('X-Plaza-Owner'), name: decodeURIComponent(h.get('X-Plaza-Name') || ''), look, admin: h.get('X-Plaza-Admin') === '1', casa,
     });
     return new Response(null, {status: 101, webSocket: client});
+  }
+
+  async libro(request) {
+    await this.ready;
+    if (request.method === 'DELETE') { this.visitas.olvidar(request.headers.get('X-Plaza-Owner') || ''); return Response.json({ok: true}); }
+    const perfiles = new Map(), dentro = new Map();
+    for (const [k, f] of (await this.ctx.storage?.list?.({prefix: 'pl:'})) || []) perfiles.set(k.slice(3), f);
+    for (const [owner, f] of this.room.profiles) perfiles.set(owner, f); // lo vivo manda sobre lo guardado
+    for (const [c, p] of this.room.players) if (this.socks.has(c)) dentro.set(p.owner, {abajo: !!p.abajo, casa: isCasa(p.map)});
+    return Response.json(this.visitas.informe(Date.now(), perfiles, dentro));
   }
 
   // Trae a memoria los objetos de una persona (una sola vez por sala viva).
@@ -95,17 +110,19 @@ export class PlazaRoom {
       ws.send(JSON.stringify({t: 'kicked'})); ws.close(4001, 'Fuera de la plaza por ahora');
       return;
     }
-    let stored;
+    let stored, nuevo = false;
     if (!this.room.profiles.has(who.owner)) {
       stored = (await this.ctx.storage?.get('pl:' + who.owner)) ?? null;
       if (!stored) { const inv = await this.ctx.storage?.get('inv:' + who.owner); if (Array.isArray(inv)) stored = {inv}; }
-      if (stored === null) stored = undefined; // perfil nuevo
+      if (stored === null) { stored = undefined; nuevo = true; } // perfil nuevo
     }
     this.loadItems(who.owner);
     if (who.casa) this.loadCasa(who.casa);
     const conn = newConn(), {replaced, out} = join(this.room, conn, {...who, regalos}, Date.now(), stored);
     if (replaced) { const old = this.socks.get(replaced); this.socks.delete(replaced); try { old?.close(4000, 'Abriste la plaza en otro lugar'); } catch {} }
     this.socks.set(conn, ws);
+    if (replaced) this.visitas.cierra(replaced, Date.now());
+    this.visitas.entra(conn, who.owner, Date.now(), {nuevo, abajo: !!this.room.players.get(conn)?.abajo});
     await this.persist(conn, out, true);
     this.send(conn, out);
   }
@@ -113,8 +130,9 @@ export class PlazaRoom {
   save(conn) {
     const p = this.room.players.get(conn), ws = this.socks.get(conn);
     if (!p || !ws) return;
-    try { ws.serializeAttachment({conn, p: snapshot(p), prof: this.room.profiles.get(p.owner)}); }
-    catch { try { ws.serializeAttachment({conn, p: snapshot(p)}); } catch {} } // el adjunto tiene tope: sin el perfil, que igual vuelve del almacenamiento
+    const v = this.visitas.adjunto(conn);
+    try { ws.serializeAttachment({conn, p: snapshot(p), prof: this.room.profiles.get(p.owner), v}); }
+    catch { try { ws.serializeAttachment({conn, p: snapshot(p), v}); } catch {} } // el adjunto tiene tope: sin el perfil, que igual vuelve del almacenamiento
   }
 
   // Guarda los perfiles que cambiaron (los que reciben un mensaje 'me') y actualiza el adjunto de cada conexión tocada.
@@ -176,7 +194,7 @@ export class PlazaRoom {
     if (msg?.t === 'kick') {
       const owners = new Map([...this.room.players].map(([c, p]) => [c, p.owner])), {target, out} = kick(this.room, conn, String(msg.id || ''), Date.now());
       if (!target) return;
-      const tws = this.socks.get(target); this.socks.delete(target);
+      const tws = this.socks.get(target); this.socks.delete(target); this.visitas.cierra(target, Date.now());
       this.send(conn, out);
       try { tws?.send(JSON.stringify({t: 'kicked'})); tws?.close(4001, 'Fuera de la plaza por ahora'); } catch {}
       if (this.ctx.storage) await Promise.all([this.ctx.storage.put('bans', Object.fromEntries(this.room.bans)), this.repasar(owners.get(target))]);
@@ -185,12 +203,24 @@ export class PlazaRoom {
     const me = this.room.players.get(conn);
     if (me) this.loadCasa(me.map);
     if (msg?.t === 'casa' && typeof msg.id === 'string') this.loadCasa(msg.id);
+    const morir = msg?.t === 'calabozoFin' && me && this.room.profiles.get(me.owner)?.[msg.g ? 'calRunG' : msg.gu ? 'calGu' : 'calRun']?.piso;
     const out = handle(this.room, conn, msg, Date.now());
+    this.anotar(conn, msg, out, morir);
     if (msg?.t === 'g' && out.every((o) => o.msg.t === 'g')) { this.send(conn, out); return; } // reenvío del grupo: nada que guardar
     if (out.length && ['move', 'warp', 'sit', 'emote', 'sentar', 'casa'].includes(msg?.t)) this.save(conn);
     this.agendar();
     await this.persist(conn, out);
     this.send(conn, out);
+  }
+
+  // El libro de visitas: se mira lo que ya se contestó, sin cambiar nada de la partida.
+  anotar(conn, msg, out, morir) {
+    const R = this.room, now = Date.now(), owner = R.players.get(conn)?.owner;
+    if (this.visitas.toca(conn, msg?.t, !!R.players.get(conn)?.abajo, now)) this.save(conn); // lo ya escrito no puede quedar también en el adjunto
+    for (const o of out) {
+      if (o.msg.t === 'calabozo' || o.msg.t === 'calabozoPiso') { const de = o.to === 'conn' ? R.players.get(o.conn)?.owner : owner; if (de) this.visitas.partida(de, o.msg, now, !!msg?.seguir); }
+      else if (o.msg.t === 'calabozoPremio' && o.msg.muerto && msg.tu && owner) this.visitas.muere(owner, morir);
+    }
   }
 
   async webSocketClose(ws) { await this.drop(ws); }
@@ -200,7 +230,7 @@ export class PlazaRoom {
     const conn = ws.deserializeAttachment()?.conn;
     if (!conn || this.socks.get(conn) !== ws) return; // ya reemplazada o expulsada
     const owner = this.room.players.get(conn)?.owner;
-    this.socks.delete(conn);
+    this.socks.delete(conn); this.visitas.cierra(conn, Date.now());
     this.send(conn, leave(this.room, conn));
     if (owner) await this.repasar(owner); // que nadie se vaya con algo sin guardar
   }

@@ -27,6 +27,7 @@ Luego cambia `database_id` en `vite.config.ts` por el de la base restaurada y vu
   - Tabla `casas(id, owner, data)`: la casa de cada persona (nombre de pila, abierta o cerrada, corazones). Sus muebles, paredes y suelos son filas de `items` con lugar `casa`, `pared` o `piso`.
 - Cloudflare guarda 30 días de historial de los Durable Objects con SQLite (Point-in-Time Recovery). Se restaura desde el código con `ctx.storage.getBookmarkForTime()` y `onNextSessionRestoreBookmark()`.
 - El chat de la plaza nunca se guarda.
+- Libro de visitas (`/jornada/visitas.html`, solo la cuenta de `ADMIN_OWNER_ID`): tablas `visitas_dia` (minutos por persona y día) y `visitas_gente` (piso más hondo y últimas muertes) en la misma base del objeto. Se crean solas al publicar: no hay migración de D1. Se borran con la cuenta de cada persona.
 
 ## Modelos 3D de la casa
 - Los muebles básicos (cama de campamento, mesa, silla, repisa, baúl, lámpara de mesa, tazón, planta chica, alfombra trenzada y cuadro) se modelan en Blender con los scripts de `arte/blender/`. Los del catálogo (Gato, Musgo, Gallina) se hacen en código en `public/jornada/casa/muebles3d.js`.

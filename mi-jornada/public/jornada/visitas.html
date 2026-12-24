@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c16">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Libro de visitas · Mi Jornada</title>
+<link rel="icon" href="./icon.svg">
+<style>
+@font-face{font-family:Adoquin;src:url(./plaza/adoquin.woff2?v=1) format("woff2");font-weight:400 700;font-display:block}
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;background:#0b0c16;color:#ece5d8;font:400 22px/1.4 Adoquin,ui-monospace,monospace;-webkit-tap-highlight-color:transparent}
+#libro{position:relative;margin:0 auto}
+.hoja{position:relative}
+.hoja[hidden]{display:none}
+canvas{display:block;image-rendering:pixelated}
+.ancho #libro{display:flex;justify-content:center;align-items:flex-start}
+.ancho #torre{position:sticky;top:0}
+#pie{position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:#0b0c16}
+.hoja button{position:absolute;padding:0;border:0;background:none;cursor:pointer}
+.hoja button:focus-visible{outline:2px solid #fff6d8;outline-offset:2px}
+#cartel{max-width:30ch;margin:0 auto;padding:22vh 20px 0;text-align:center}
+#cartel b{display:block;color:#f0dfae;font-weight:400}
+#cartel a{color:#9fe0ff}
+.lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<h1 class="lector">Libro de visitas</h1>
+<p id="cartel" role="status" aria-live="polite">Abriendo el libro…</p>
+<main id="libro" hidden>
+  <div class="hoja" id="torre"><canvas aria-hidden="true"></canvas></div>
+  <div class="hoja" id="lista"><canvas aria-hidden="true"></canvas></div>
+</main>
+<nav class="hoja" id="pie" hidden aria-label="Qué mirar"><canvas aria-hidden="true"></canvas></nav>
+<div class="lector" id="tabla"></div>
+<script type="module" src="./visitas.js?v=1"></script>
+</body>
+</html>

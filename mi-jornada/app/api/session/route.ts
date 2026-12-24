@@ -33,6 +33,7 @@ export async function DELETE(r){
     env.DB.prepare('DELETE FROM calendar_tokens WHERE owner_id=?').bind(u.journal_owner),
     env.DB.prepare('DELETE FROM feedback WHERE owner_id=?').bind(u.journal_owner),
    ]);
+   try{if(env.PLAZA)await env.PLAZA.get(env.PLAZA.idFromName('plaza')).fetch('https://plaza/visitas',{method:'DELETE',headers:{'X-Plaza-Owner':u.journal_owner}});}catch{} // su rastro en el libro de visitas
    for(const m of media)await photoStore(env).delete(m.id);
   }else{const s=cookie(r,COOKIE);if(s)await env.DB.prepare('DELETE FROM mj_sessions WHERE id=?').bind(await hash(s)).run();}
   return json({ok:true},200,{'Set-Cookie':sessionCookie(COOKIE,'',0)});
