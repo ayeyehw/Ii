@@ -60,8 +60,16 @@ export function crearSonidoArmas(Audio, {azar = Math.random, reloj = () => perfo
     if (salta > 0) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + Math.min(0.006, falta * 0.6)); } else g.gain.value = v;
     src.connect(g).connect(c.destination); src.onended = () => { voces--; }; src.start(t0, salta); return true;
   }
-  return {
+  // los nombres que usan las especiales y las maniobras, cada uno en la grabación que le toca al arma que llevas
+  const VIEJOS = {
+    corte: (vol, rate, fam, es) => toca(AL_DAR[fam] ? 'espada' : sonidoSale(fam, es), {vol: vol * 1.3, rate, antes: 22}),
+    corte_fuerte: (vol, rate, fam) => toca(fam === 'hacha' ? 'hacha' : 'pesada', {vol: vol * 1.2, rate, antes: 30}),
+    carne: (vol, rate, fam, es) => S.pega(fam, es, {vol}), aflecha: (vol, rate) => toca('arco', {vol, rate}), cuerda: (vol) => toca('tensa', {vol}),
+    'g-desvio': (vol, rate) => toca('choque', {vol, rate}), 'g-explosion': (vol, rate) => toca('revienta', {vol, rate}),
+  };
+  const S = {
     cargar, toca,
+    viejo(n, vol, rate, fam, es) { if (!VIEJOS[n]) return false; VIEJOS[n](vol, rate, fam, es); return true; },
     // el arma sale: silbido o disparo. fuerte: el golpe de gracia, un poco más grave y más alto
     sale: (fam, es, {fuerte = false, vol = 1, ...o} = {}) => toca(sonidoSale(fam, es), {vol: vol * (fuerte ? 1.12 : 1), rate: fuerte ? 0.92 : 1, antes: 22, ...o}),
     // el arma da. duro: piedra, mármol o armadura; suave: daño que no es de tu mano (fuego, luciérnagas)
@@ -74,4 +82,5 @@ export function crearSonidoArmas(Audio, {azar = Math.random, reloj = () => perfo
     tensa: (vol = 1) => toca('tensa', {vol}),
     choque: (vol = 1, rate = 1) => toca('choque', {vol, rate}),
   };
+  return S;
 }
