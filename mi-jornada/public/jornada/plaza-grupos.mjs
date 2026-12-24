@@ -87,3 +87,13 @@ export const listaGrupos = (room) => [...mapa(room).values()].filter((g) => !g.j
 export function destinos(g, owner, puesto) {
   return g.m.map((x, i) => (x && !x.fuera && x.owner !== owner && (puesto === undefined || puesto === i) ? x.owner : null)).filter(Boolean);
 }
+// La sala se duerme cuando nadie manda nada (por ejemplo, un grupo esperando quieto a un amigo). Los grupos se guardan y
+// vuelven al despertar, con quienes sigan conectados; los demás quedan fuera como si se hubieran desconectado.
+export const exportGrupos = (room) => [...mapa(room).values()];
+export function importGrupos(room, l, aqui, now) {
+  const sirve = (g) => g && typeof g.id === 'string' && Array.isArray(g.m) && g.m.length === GRUPO_MAX && Number.isInteger(g.host);
+  for (const g of Array.isArray(l) ? l : []) if (sirve(g) && !mapa(room).has(g.id)) {
+    g.m = g.m.map((x) => (!x?.owner ? null : aqui.has(x.owner) ? x : g.jugando ? {...x, fuera: x.fuera || now} : null)); mapa(room).set(g.id, g);
+  }
+  limpiarGrupos(room, now);
+}

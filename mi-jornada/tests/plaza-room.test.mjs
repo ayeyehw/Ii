@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {PlazaRoom,REGALOS} from '../lib/plaza-room.mjs';
 import {DatabaseSync} from 'node:sqlite';
-import {rollItem,addItem} from '../lib/plaza-items.mjs';
+import {rollItem,addItem} from '../lib/plaza-items.mjs';import {MUELLE} from '../lib/plaza-pesca.mjs';
 
 class FakeWS{constructor(){this.sent=[];this.closed=null;this.att=null;}send(s){this.sent.push(JSON.parse(s));}close(code){this.closed=code;}serializeAttachment(a){this.att=structuredClone(a);}deserializeAttachment(){return this.att;}last(t){return this.sent.filter(m=>m.t===t).at(-1);}}
 function fakeCtx(){const socks=[];return {socks,acceptWebSocket(ws){socks.push(ws);},getWebSockets(){return socks.filter(s=>s.closed===null);},storage:null};}
@@ -283,5 +283,51 @@ test('calabozo: si la sala se duerme a mitad de partida, la partida sigue guarda
   assert.equal(a.last('calabozoGuardada').etapa,0);
   await dormida.webSocketMessage(a,JSON.stringify({t:'calabozoFin',id}));
   assert.equal(a.last('calabozoPremio').coins,4);
+ }finally{Date.now=t0;}
+});
+// La sala se duerme a los segundos de silencio. Antes de eso siempre corre el repaso, que aquí se llama a mano.
+test('dormir no pierde lo que no avisa con un "me": la caña echada, el pez, el patio, el asiento y quien está abajo',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto');
+ const de=(r,o)=>[...r.room.players.values()].find(p=>p.owner===o),di=(r,ws,m)=>r.webSocketMessage(ws,JSON.stringify(m)),t0=Date.now;
+ try{
+  Object.assign(de(room,'ana'),{map:'fragua',x:MUELLE.x,y:MUELLE.y});
+  await di(room,a,{t:'pesca',a:'lanzar',fuerza:0.5,dir:0});assert.equal(a.last('pesca').a,'lanzado');
+  await di(room,b,{t:'sit'});await di(room,b,{t:'abajo',on:true});await room.repasar();
+  const r2=new PlazaRoom(ctx,{});await r2.ready;
+  assert.equal(de(r2,'beto').abajo,true);assert.equal(!!de(r2,'beto').sit,!!de(room,'beto').sit);
+  Date.now=()=>t0()+15000;await di(r2,a,{t:'pesca',a:'atrapar'});assert.equal(a.last('pesca').a,'captura');
+  const album=JSON.stringify(r2.room.profiles.get('ana').pesca);await r2.repasar();
+  assert.equal(JSON.stringify(ctx.store.get('pl:ana').pesca),album);
+  await di(r2,a,{t:'patio',k:'va',fam:'espada'});await r2.repasar();
+  const r3=new PlazaRoom(ctx,{});await r3.ready;assert.equal(de(r3,'ana').patio.fam,'espada');assert.equal(JSON.stringify(r3.room.profiles.get('ana').pesca),album);
+ }finally{Date.now=t0;}
+});
+test('al irse se guarda lo último que cambió, tuyo y del mundo, aunque no haya pasado el rato',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana');
+ room.room.profiles.get('ana').cristales=3;room.room.jefeSucio=true;room.room.jefePasado=null;room.jefeT=Date.now();ctx.store.delete('world');
+ await room.webSocketClose(a,1000);
+ assert.equal(ctx.store.get('pl:ana').cristales,3);assert.ok(ctx.store.get('world'));
+});
+test('el repaso no escribe si no cambió nada, y si el adjunto no cabe se guarda sin el perfil',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana');let n=0;const put=ctx.storage.put;ctx.storage.put=(k,v)=>{n++;return put(k,v);};
+ await room.repasar();assert.equal(n,0);room.room.profiles.get('ana').coins++;await room.repasar();assert.equal(n,1);
+ const ser=a.serializeAttachment;a.serializeAttachment=function(x){if(x.prof)throw new Error('16 KB');ser.call(this,x);};
+ [...room.room.players.values()][0].x=333;await room.repasar();assert.equal(a.att.p.x,333);assert.equal(a.att.prof,undefined);
+});
+test('un grupo que espera quieto no se deshace cuando la sala se duerme',async()=>{
+ const ctx=dbCtx(),room=new PlazaRoom(ctx,{});const a=await enter(room,ctx,'ana'),b=await enter(room,ctx,'beto'),di=(r,ws,m)=>r.webSocketMessage(ws,JSON.stringify(m)),t0=Date.now;
+ try{
+  await di(room,a,{t:'grupo',a:'crear'});const id=a.last('grupo').g.id;
+  const r2=new PlazaRoom(ctx,{});await r2.ready;Date.now=()=>t0()+30000;
+  await di(r2,b,{t:'grupo',a:'unir',id});assert.equal(b.last('grupo').g?.id,id);assert.equal(b.last('grupo').yo,1);
+  const r3=new PlazaRoom(ctx,{});await r3.ready;Date.now=()=>t0()+60000;
+  await di(r3,a,{t:'grupo',a:'bajar'});assert.equal(b.last('grupo').g.jugando,true);assert.equal(b.last('grupo').g.n0,2);
+  // beto se corta mientras duerme: en partida conserva su puesto dos minutos
+  b.closed=1006;const r4=new PlazaRoom(ctx,{});await r4.ready;assert.ok([...r4.room.grupos.values()][0].m[1].fuera);
+  const b2=await enter(r4,ctx,'beto');assert.equal(b2.last('grupo').yo,1);assert.equal(b2.last('grupo').g.m[1].fuera,false);
+  // todos se van: no queda guardado nada
+  await r4.webSocketClose(a,1000);await r4.webSocketClose(b2,1000);assert.deepEqual(ctx.store.get('grupos'),[]);
+  // y uno viejo que quedó de una sala que se cortó entera no reaparece
+  ctx.store.set('grupos',[{id:'viejo',host:0,jugando:false,seed:0,n0:0,t0:0,m:[{owner:'ana',name:'ana',look:null},null,null,null]}]);const c5=again(ctx),r5=new PlazaRoom(c5,{});await enter(r5,c5,'ana');assert.deepEqual(ctx.store.get('grupos'),[]);
  }finally{Date.now=t0;}
 });
