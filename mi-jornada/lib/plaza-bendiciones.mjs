@@ -41,7 +41,7 @@ export const BENDICIONES = {
   coraza: {nom: 'Coraza', fam: 'hueso', v: [0.25, 0.5, 0.75], txt: (v) => `Los golpes fuertes te quitan ${cora4(v)} menos (nunca menos de ½).`},
   segunda: {nom: 'Segunda vida', fam: 'hueso', peso: 0.4, v: [1, 2, 3], txt: (v) => `Al caer te levantas una vez con ${v === 1 ? '1 corazón' : `${v} corazones`}.`},
   costra: {nom: 'Costra', fam: 'sangre', v: [0.15, 0.25, 0.35], txt: (v) => `${pc(v)} % de que, al recibir un golpe, caiga medio corazón a tu lado.`},
-  desvio: {nom: 'Desvío', fam: 'escarcha', v: [8, 14, 20], txt: (v, n) => `Tus golpes devuelven las balas enemigas${n >= 2 ? ' desde más lejos' : ''}.`},
+  desvio: {nom: 'Desvío', fam: 'escarcha', v: [8, 14, 20], txt: (v, n) => `Un golpe a tiempo devuelve las balas enemigas${n >= 2 ? ' desde más lejos' : ''}.`},
   ceniza: {nom: 'Piel de ceniza', fam: 'fuego', v: [1, 2, 3], txt: (v, n) => `La lava y las explosiones no te dañan${n >= 2 ? '; el veneno tampoco' : ''}${n >= 3 ? '; las explosiones te curan ½' : ''}.`},
   estatua: {nom: 'Estatua', fam: 'hueso', v: [1.2, 0.9, 0.6], txt: (v) => `Si te quedas quieto ${coma(v)} s, te vuelves de piedra y el siguiente golpe no entra.`},
   // ---- movimiento ----

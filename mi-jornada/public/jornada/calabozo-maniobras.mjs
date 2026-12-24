@@ -3,7 +3,7 @@
 // espera: ms entre una y otra. dano: veces el golpe del arma. El hacha tiene la suya aparte (calabozo-hacha.mjs).
 export const MANIOBRA = {
   'puño': {nombre: 'Agarrón', espera: 2200, alcance: 34, sostiene: 900, dano: 2, otros: 2.4, vel: 300, largo: 150},
-  espada: {nombre: 'Contragolpe', espera: 1700, ventana: 420, dano: 2.4, radio: 46, premio: 300}, // si te pegan en la ventana, no te duele y contestas
+  espada: {nombre: 'Contragolpe', espera: 2300, ventana: 260, dano: 2.4, radio: 46, premio: 300}, // si te pegan en la ventana, no te duele y contestas; si fallas, esperas
   lanza: {nombre: 'Garrocha', espera: 2400, planta: 110, vuelo: 330, largo: 82, alto: 26, dano: 1.8, radio: 32},
   martillo: {nombre: 'Losa', espera: 2600, sale: 26, sube: 150, vive: 7000, tope: 2, dano: 2.4, golpe: 0.8, vel: 310, cerca: 48},
   arco: {nombre: 'Flechas con cuerda', espera: 2800, atras: 46, flechas: 3, abre: 0.42, dano: 0.8, tiron: 1.3, dura: 5000},

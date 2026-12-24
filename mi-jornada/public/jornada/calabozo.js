@@ -26,14 +26,15 @@ import {JEFES, CUADROS, pensar as pensarJefe, tiron, dibujarJefe as dibujarPropi
 import {limpio, bufPush, bufEn, ajustarReloj, RETRASO, CADA_MS, YO_MS} from './calabozo-red.mjs?v=1';
 import {INTRO, capaIntro, barraJefe, letrasEn} from './calabozo-intro.mjs?v=3';
 import {dibujarEstallido, dibujarNumero, dibujarOnda, estiloGolpe, PESO, dibujarGolpe} from './calabozo-golpe.mjs?v=6';
-import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS} from './calabozo-combate.mjs?v=2';
+import {geoGolpe, tocaGolpe, movDe, danoMaz, danoEspecial, ARCO_LLENO, vigente, pesoGolpe, sumaAguante, AGUANTE, topeAguante, ESQUIVE, esquivePerfecto, SALIDA, haySalida, pausaGolpe, LEJOS, nuevoParry, pasoParry, golpeParry, imparable, laserVivo, tocaLaser, anguloLaser, CULATA, pegado, danoCulata} from './calabozo-combate.mjs?v=3';
 import {HACHA, lanzarHacha, llamarHacha, clavarHacha, pasoHacha, imanHacha, blancoHacha, caeHacha, presaHacha, saltarHacha} from './calabozo-hacha.mjs?v=2'; // el hacha que se lanza y vuelve
 import {BENDICIONES, COMBOS, FAMILIAS, familiasDe, combosDe, pactosDe, ofrecerBend, tomarBend, valorBend, cartaBend, parDe, REBOTE_K, RAYO_K} from './plaza-bendiciones.mjs?v=6';
 import {MONTURAS} from './plaza-monturas.mjs';
 import * as MASC from './plaza-mascotas.js?v=11';
 import {MASCOTA, nuevaMascota, seguir as seguirMasc} from './plaza-mascotas.mjs?v=6';
-import {crearManiobras, poseManiobra, poseArma, GLIFOS} from './calabozo-maniobra.mjs?v=1'; // lo que hace cada familia con el botón de la especial
-import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=1';
+import {dibujarLaser, puas} from './calabozo-laser.mjs?v=1';
+import {crearManiobras, poseManiobra, poseArma, GLIFOS} from './calabozo-maniobra.mjs?v=2'; // lo que hace cada familia con el botón de la especial
+import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=2';
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
 import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs'; // el patio de práctica
@@ -903,7 +904,7 @@ export function iniciarCalabozo(dep) {
     return best ? Math.atan2(best.y - 8 - (yo.y - 10), best.x - yo.x) : yo.a;
   }
   let apretado = false; // mantener el ataque: sigue golpeando a su ritmo mientras no lo sueltes
-  function presionar() { if (!vivo()) return; if (man.ritmo()) { apretado = true; return; } if (fam === 'arco') { if (!yo.carga) { yo.carga = {t0: clock}; Audio.play('cuerda', {vol: 0.7}); } return; } apretado = true; atacar(mira()); }
+  function presionar() { if (!vivo()) return; { const e = aCulata(mira()); if (e) { culatazo(e); apretado = fam !== 'arco'; return; } } if (man.ritmo()) { apretado = true; return; } if (fam === 'arco') { if (!yo.carga) { yo.carga = {t0: clock}; Audio.play('cuerda', {vol: 0.7}); } return; } apretado = true; atacar(mira()); }
   let guarda = null, turno = 0, esquivoT = -1e9, filoHasta = -1e9, golpeFuerte = false; // guarda: el botón apretado un poco antes de tiempo; turno: cambia con cada ataque o dash, y corta lo que quedaba del anterior
   function soltar(a) { apretado = false; if (fam !== 'arco' || !yo.carga) return; const ms = clock - yo.carga.t0; yo.carga = null; atacar(a ?? mira(), ms * ESPERA0 / ESPERA); }
   const vivo = () => yo.hp > 0 && !fin && run;
@@ -917,6 +918,7 @@ export function iniciarCalabozo(dep) {
   }
   function atacar(a, carga = 0) {
     if (hacha?.st === 'alza') return;
+    { const e = aCulata(a); if (e && !carga) { culatazo(e); return; } }
     if (eleccion || man.cargando() || man.ocupa() || man.recargando()) return; a = man.apuntaMoneda(a);
     const cuerpo = F.tipo !== 'disparo' && F.tipo !== 'hechizo', salida = cuerpo && !hacha && haySalida(clock, yo.rodarT) && yo.salidaT !== yo.rodarT;
     if ((clock - yo.golpeT < ESPERA && !salida) || clock < (yo.quieto || 0) || (cuerpo && yo.rodar && !salida)) { guarda = {que: 'ataque', t: clock, a, carga}; return; }
@@ -983,8 +985,8 @@ export function iniciarCalabozo(dep) {
       for (let i = 0; i < (salaAct()?.campanas || 0); i++) { const [px, py] = PILARES[i]; if (Math.hypot(px - cx, py - 12 - cy) < F.alcance + 12) tocarCampana(i); }
       // muro agrietado de una sala secreta: tres golpes y se abre
       if (mapa && salaId >= 0) for (const [d, id] of secretaJunto()) { const p = DIR_PUERTA[d]; if (Math.hypot(p.x - yo.x, p.y - yo.y) < 40) { const k = Math.min(id, salaId) + '-' + Math.max(id, salaId), n2 = (golpesMuro.get(k) || 0) + 1; golpesMuro.set(k, n2); temblor = Math.max(temblor, 2); vfx('vasija', p.x, p.y, 0.4); if (n2 >= 3) { abiertas.add(k); evento({k: 'muro', id: k}); son('crack'); decir('¡Un pasadizo!', 1200); } else son('g-crack', 0.5); } }
-      // la espada desvía piedras enemigas
-      if (F.desvia || bend.desvio) for (const b of balas) if (!b.mia && !b.fantasma && Math.hypot(b.x - cx, b.y - cy) < alc + 6 + bv('desvio')) { b.mia = true; b.vx *= -1.3; b.vy *= -1.3; b.a += Math.PI; b.dano = base; if (bend.reflejo && fam === 'espada') contraataque(b, base); son('g-desvio'); fxAdd('impacto', {x: b.x, y: b.y, dur: 220}); }
+      // devolver balas: el golpe abre la ventana y desde ahí manda pasoDevolver
+      if ((F.desvia || bend.desvio) && !o.sinCorte && golpeParry(parry, clock)) { parry.geo = {...geo, alcance: alc + 5 + bv('desvio')}; parry.a = a; parry.base = base; devolver(); }
       son(F.tipo === 'giro' || q >= 4 || yo.combo === 2 ? 'corte_fuerte' : 'corte', 0.7);
       poder(a, cx, cy, base);
       if (fam === 'espada' && !o.sinCorte) { if (bend.estela) dejarEstela(cx, cy, a, geo); if (bend.tajo && gracia && !yaTajo) { yaTajo = true; tajoVolador(cx, cy, a, base * bv('tajo')); } }
@@ -1022,6 +1024,33 @@ export function iniciarCalabozo(dep) {
       default: // espada: el de gracia salta y cae
         if (gracia) salto(6, 230, 16, () => aterrizar(a, false)); else conPrep();
     }
+  }
+  // la ventana del golpe: devuelve lo que entre por donde pegaste. Lo grande (imparable) pasa de largo: hay que moverse
+  const parry = nuevoParry();
+  function devolver() {
+    if (!pasoParry(parry, clock) || !vivo()) return; const cx = yo.x, cy = yo.y - 9;
+    for (const b of balas) if (!b.mia && !b.fantasma && !b.fin && !(b.espera && clock < b.espera) && !imparable(b) && tocaGolpe(parry.geo, cx, cy, parry.a, b.x, b.y, (b.r || 4) + 1)) {
+      b.mia = true; b.vx *= -1.3; b.vy *= -1.3; b.a += Math.PI; b.dano = parry.base; b.t0 = clock; parry.dio = true; if (bend.reflejo && fam === 'espada') contraataque(b, parry.base);
+      son('g-desvio'); fxAdd('impacto', {x: b.x, y: b.y, dur: 220}); stopHasta = Math.max(stopHasta, performance.now() + 28); temblor = Math.max(temblor, 2);
+    }
+  }
+  // con un arma de lejos y alguien pegado: le das con la misma arma. No gasta balas ni energía
+  let culataT = -1e9;
+  const deLejos = () => F.tipo === 'disparo' || F.tipo === 'hechizo';
+  function aCulata(a) { // ¿hay alguien a quien darle así? La escopeta vive de cerca: solo cuando se queda sin cartuchos
+    if (!deLejos() || !vivo() || eleccion || yo.rodar || clock < (yo.quieto || 0) || man.cargando() || man.ocupa() || (fam === 'escopeta' && !man.recargando())) return null;
+    return pegado(yo.x, yo.y, a, objetivos());
+  }
+  function culatazo(e) {
+    if (clock - culataT < CULATA.espera || clock - yo.golpeT < CULATA.tras) return true; // todavía viene de vuelta
+    culataT = clock; guarda = null; turno++; yo.carga = null; const a = Math.atan2(e.y - yo.y, e.x - yo.x), lado = (yo.serie = ((yo.serie || 0) + 1) % 2) ? 1 : -1, geo = {t: 'cono', alcance: CULATA.alcance, arco: CULATA.arco, grosor: 6}, cx = yo.x, cy = yo.y - 9;
+    yo.golpeT = clock; yo.a = a; yo.flip = Math.cos(a) < 0; yo.amparo = amparoHasta(yo.amparo, clock, 'golpe'); impulso(a, 5, 100);
+    evento({k: 'at', a: Math.round(a * 100) / 100, fam: 'puño', q, cb: yo.serie, es: null});
+    fxAdd('corte', {x: cx, y: cy, a, combo: lado > 0 ? 1 : 2, dur: 210, es: null, geo, fam: 'martillo', q, el: EL}); yo.tajo = {t0: clock, a, lado, mitad: CULATA.arco * Math.PI / 360, linea: false}; yo.alza = null;
+    const d = danoCulata(F.dano * mult, ESPERA0, F.perdigones || 1), filo = clock < filoHasta; if (filo) filoHasta = -1e9;
+    for (const o of objetivos()) if (tocaGolpe(geo, cx, cy, a, o.x, o.y - 8 * (o.esc || 1), o.r)) { golpePeso = CULATA.peso; dañar(o, d * (filo ? ESQUIVE.fuerza : 1), Math.atan2(o.y - yo.y, o.x - yo.x), CULATA.empuje); golpePeso = null; }
+    for (const j of jarrones) if (j.hp > 0 && tocaGolpe(geo, cx, cy, a, j.x, j.y - 6, 8)) romper(j);
+    son('corte', 0.6, 0.75); son('jpisa', 0.3, 1.6); acerto(0); return true;
   }
   function girar(ms) { yo.giro = {t0: clock, ms}; }
   // movimiento del cuerpo al pegar, solo en los golpes de gracia y siempre hacia donde pegas (alto = altura del salto en px).
@@ -1675,7 +1704,7 @@ export function iniciarCalabozo(dep) {
   function herirmeYo(d, de, inv = 750, suelo = false) {
     if (!suelo && yo.hp > 0 && !yo.dios && clock >= yo.inv && esquivePerfecto(clock, yo.rodarT, esquivoT)) esquivar();
     if (yo.hp <= 0 || yo.dios || clock < yo.inv || clock < yo.amparo || clock - yo.rodarT < Math.max(suelo ? 300 : RODAR_MS, bv('fantasma'))) return false; // Fantasma alarga lo que dura el dash
-    if (!suelo && man.para(de)) return false; // la espada en guardia lo devuelve
+    if (!suelo && !imparable(de) && man.para(de)) return false; // la espada en guardia lo devuelve
     d = Math.max(0.5, Math.min(3, d + (jefe ? Math.max(0, ESC.dano) : ESC.dano))); // la cripta pega medio corazón y más hondo se pega más (el jefe no se ablanda); ningún golpe pasa de 3 corazones
     if (bend.coraza && d > 0.5) d = Math.max(0.5, d - bv('coraza'));
     if (yo.piedra) { yo.piedra = false; quietoT = clock; yo.inv = clock + 650; temblor = 3; son('g-crack', 0.8, 0.7); astillas(yo.x, yo.y - 10, 6); flotar('¡Piedra!', yo.x, yo.y - 26, '#d8d4ea'); return true; } // Estatua
@@ -2505,7 +2534,7 @@ export function iniciarCalabozo(dep) {
       if (m.st2 && clock - m.st2 > (D.franco ? 1150 : 700)) {
         m.st2 = 0;
         if (D.abanico) { const a0 = m.apuntaA, x0 = m.x, y0 = m.y - 9; brillo('sol', x0 + Math.cos(a0) * 8, y0 + Math.sin(a0) * 8, 0.5, {ms: 14}); for (let w = 0; w < 1; w++) despues(w * 220, () => { for (let i = 0; i < 5; i++) orbe(x0, y0, a0 + (i - 2 + w * 0.5) * 0.26, 165 - w * 20, {orbe: D.orbe || 'fuego'}); }); son('g-hechizo', 0.7); }
-        else { const v = D.franco ? 400 : 230; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true}); son('aflecha', 0.8); }
+        else { const v = D.franco ? 400 : 230; balas.push({x: m.x, y: m.y - 9, vx: Math.cos(m.apuntaA) * v, vy: Math.sin(m.apuntaA) * v, a: m.apuntaA, dano: 1, mia: false, vida: 3000, t0: clock, r: 3, flecha: true, imparable: D.franco ? 1 : undefined}); son('aflecha', 0.8); }
       }
     } else if (D.invoca) { // invocador: se aleja, levanta los brazos y llama dos zombis
       const quiere = m.st2 ? 0 : d < 110 ? -1 : d > 170 ? 1 : 0.2 * Math.sin(clock / 700 + m.fase);
@@ -2513,12 +2542,13 @@ export function iniciarCalabozo(dep) {
       if (!m.st2 && clock > m.tiro && ene.filter((o) => !o.muerto).length < 12) { m.st2 = clock; m.tiro = clock + 5200 + Math.random() * 1500; son('g-hechizo', 0.6); brillo('morada', m.x, m.y - 12, 0.7, {ms: 30}); }
       if (m.st2 && clock - m.st2 > 820) { m.st2 = 0; for (let i = 0; i < 2; i++) { const aa = Math.random() * 7, c = {x: m.x + Math.cos(aa) * 22, y: m.y + Math.sin(aa) * 16}; chocar(c, 6); const hp = Math.round(ENEM.z.hp * hpEsc(ENEM.z.hp) * 10) / 10; ene.push({k: 'z', x: c.x, y: c.y, hp, max: hp, r: 6, esc: 1, st: 'anda', t: clock, naciendo: clock, kx: 0, ky: 0, face: 0, fase: Math.random() * 1000, tiro: clock + 2000, llamado: true}); vfx('tumba', c.x, c.y, 0.6); } son('zgru', 0.8); }
     } else if (m.k === 'c') { // cráneo: flota a media distancia, brilla morado y suelta almas
-      const quiere = m.st2 ? 0 : d < 85 ? -1 : d > 150 ? 1 : 0.2 * Math.sin(clock / 650 + m.fase);
+      const quiere = m.st2 || clock < (m.firme || 0) ? 0 : d < 85 ? -1 : d > 150 ? 1 : 0.2 * Math.sin(clock / 650 + m.fase);
       const r = quiere > 0.5 ? rumbo(m, yo, a) : a; m.x += Math.cos(r) * D.vel * quiere * dt + Math.cos(a + Math.PI / 2) * 12 * dt * Math.sin(clock / 800 + m.fase); m.y += Math.sin(r) * D.vel * quiere * dt; m.mueve = quiere !== 0;
       if (!m.st2 && clock > m.tiro) { m.st2 = clock; m.tiro = clock + 2900 + Math.random() * 900; brillo('morada', m.x, m.y - 12, 0.6, {ms: 30}); son('g-hechizo', 0.4); }
-      if (m.st2 && clock - m.st2 > 620) { m.st2 = 0; m.patron = ((m.patron || 0) + 1) % 3; const x0 = m.x, y0 = m.y - 9, g0 = Math.random() * 7, alma = {orbe: 'alma'};
-        if (m.patron === 0) for (let i = 0; i < 8; i++) orbe(x0, y0, g0 + i / 8 * Math.PI * 2, 85, alma); // anillo lento
-        else if (m.patron === 1) for (let w2 = 0; w2 < 4; w2++) despues(w2 * 150, () => { if (!m.muerto) for (let i = 0; i < 3; i++) orbe(x0, y0, g0 + w2 * 0.35 + i / 3 * Math.PI * 2, 100, alma); }); // espiral
+      if (m.st2 && clock - m.st2 > 620) { m.st2 = 0; m.patron = ((m.patron || 0) + 1) % 4; const x0 = m.x, y0 = m.y - 9, g0 = Math.random() * 7, alma = {orbe: 'alma'};
+        if (m.patron === 1) { const aa = Math.atan2(yo.y - 6 - y0, yo.x - x0); m.firme = clock + 1180; m.tiro += 900; lanzarLaser(x0, y0, aa, {gira: (Math.random() < 0.5 ? -1 : 1) * 0.42}, m); } // láser: no se devuelve, hay que correrse
+        else if (m.patron === 0) for (let i = 0; i < 8; i++) orbe(x0, y0, g0 + i / 8 * Math.PI * 2, 85, alma); // anillo lento
+        else if (m.patron === 2) for (let w2 = 0; w2 < 4; w2++) despues(w2 * 150, () => { if (!m.muerto) for (let i = 0; i < 3; i++) orbe(x0, y0, g0 + w2 * 0.35 + i / 3 * Math.PI * 2, 100, alma); }); // espiral
         else { const aa = Math.atan2(yo.y - 8 - y0, yo.x - x0); for (let w2 = 0; w2 < 3; w2++) despues(w2 * 110, () => { if (!m.muerto) orbe(x0, y0, aa + (w2 - 1) * 0.18, 140, alma); }); } // ráfaga apuntada
         son('gescupe', 0.5); }
     } else if (m.k === 'm') { // limo: se arrastra hacia ti dejando veneno en el suelo
@@ -2545,6 +2575,18 @@ export function iniciarCalabozo(dep) {
   // ---------- catedral: pilar vivo, ojo alado y Kiki ----------
   const orbe = (x, y, aa, v, o = {}) => balas.push({x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 4200, t0: clock, r: 4, orbe: 'rojo', ...o});
   const anillo = (x, y, n, v, gir = 0) => { for (let i = 0; i < n; i++) orbe(x, y, gir + i / n * Math.PI * 2, v); };
+  // láser: corre desde (x, y) hasta el primer muro o pilar. Lo suelta alguien (de): si cae o se le quiebra la guardia, se corta
+  const duenoLaser = new Map(); let laserN = 0;
+  function lanzarLaser(x, y, a, o = {}, de = null) {
+    let largo = 0; const fin = (px, py) => px < X0 - 7 || px > X1 + 7 || py < T - 6 || py > Y1 + 6 || PILARES.some(([qx, qy]) => Math.hypot(px - qx, py - (qy - 8)) < 8) || murosAct().some((q) => enRect([px, py + 4], q));
+    while (largo < 460 && !fin(x + Math.cos(a) * largo, y + Math.sin(a) * largo)) largo += 4;
+    const l = {tipo: 'laser', n: ++laserN, x: r1(x), y: r1(y), a, largo, ancho: 11, t0: clock, dur: 560, vive: 620, gira: 0, dano: 1, imparable: 1, ...o}; marcas.push(l); if (de) duenoLaser.set(l.n, de); son('g-alarma', 0.35, 1.5); return l;
+  }
+  function pasoLaser(l) {
+    const de = duenoLaser.get(l.n); if (de && (de.muerto || (de.quiebre || -1) > l.t0)) { duenoLaser.delete(l.n); l.vive = 0; l.dur = 0; evento({k: 'lx', n: l.n}); return; }
+    if (!l.sono && clock >= l.t0 + l.dur) { l.sono = 1; son('c-rayo', 0.6, 0.8); temblor = Math.max(temblor, 3); }
+    if (tocaLaser(l, clock, yo.x, yo.y - 6, 3)) herirme(l.dano, {x: l.x, y: l.y, imparable: 1}, 700);
+  }
   const despues = (ms, f) => diferidos.push({t: clock + ms, f});
   const tiro = (x, y, aa, v, spr, o = {}) => balas.push({x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, a: aa, dano: 1, mia: false, vida: 4000, t0: clock, r: 4, spr, ...o});
   function morirCatedral(e) {
@@ -2758,8 +2800,9 @@ export function iniciarCalabozo(dep) {
     if (piloto) pilotear();
     if (!run && fase === 'abriendo') return;
     tickEspecial(); dtMan = dt; man.tick(dt); tickHacha(dt); for (const g of amigos.values()) pasoHachaAmigo(g, dt); tickEstados(); pasoGrupo(dt);
+    if (parry.abierto) devolver();
     if (guarda) { const g = guarda; if (!vigente(g, clock, g.que)) guarda = null; else if (!eleccion && vivo()) { if (g.que === 'rodar') { if (clock - yo.rodarT >= rodarMs()) rodar(); } else if (g.que === 'especial') { if (clock - yo.golpeT >= 120) especialYa(); } else if (clock - yo.golpeT >= ESPERA || haySalida(clock, yo.rodarT)) { const t = g.t; atacar(fam === 'arco' || (tocando && g.a != null) ? g.a : mira(), g.carga); if (guarda) guarda.t = t; } } }
-    if (apretado && !eleccion && vivo() && !yo.rodar && fam !== 'arco' && clock - yo.golpeT >= ESPERA) atacar(mira());
+    if (apretado && !eleccion && vivo() && !yo.rodar && fam !== 'arco' && (clock - yo.golpeT >= ESPERA || (deLejos() && clock - culataT >= CULATA.espera && aCulata(mira())))) atacar(mira());
     // fases
     if (PR && fase === 'libre') patio.paso(dt);
     if (fase === 'abriendo' && run && mapa) { musica('calabozo'); entrarSala(mapa.inicio, null); if (PR) { yo.y = 194; yo.a = -Math.PI / 2; patio.entrar(); }
@@ -2855,6 +2898,7 @@ export function iniciarCalabozo(dep) {
     pasoGrietas(); trampasPaso(dt); pasoFractura();
     // marcas del jefe (avisos que pegan)
     for (const mk of marcas) {
+      if (mk.tipo === 'laser') { pasoLaser(mk); continue; }
       if (mk.sigue && !mk.fijo && clock >= mk.t0) { mk.fijo = 1; mk.x = clamp(yo.x + (yo.kx || 0) * 0.05, X0, X1); mk.y = yo.y; }
       if (!mk.pego && clock >= mk.t0 + mk.dur) { mk.pego = clock; { const inf = maz === 'infierno';
         if (mk.tipo === 'rayo') brillo('pilar', mk.x, mk.y + 4, 1, {ms: 42});
@@ -2865,7 +2909,7 @@ export function iniciarCalabozo(dep) {
         else if (mk.tipo === 'salsa') { vfx('fuego', mk.x, mk.y - 4, 0.45, {desde: 250}); son('g-explosion', 0.25, 1.8); }
         else if (mk.tipo === 'bomba') { brillo('nubeR', mk.x, mk.y, 0.8, {ms: 30}); brillo('ondaFuego', mk.x, mk.y, 0.4, {crece: 1, ms: 16}); } } if (!mk.sinDano && Math.hypot(yo.x - mk.x, yo.y - mk.y) < mk.r + 4) { if ((mk.tipo === 'circulo' || mk.tipo === 'pilar' || mk.tipo === 'arco') && clock - yo.rodarT < 380) flotar('¡Esquivado!', yo.x, yo.y - 26, '#bfe3ff'); else herirme(mk.dano, mk, 600, mk.tipo === 'circulo' || mk.tipo === 'pilar' || mk.tipo === 'arco', mk.est); } if (mk.tipo === 'bomba') { efc.push({k: 'estalla', x: mk.x, y: mk.y + 8, t0: clock, dur: 400, esc: 1}); son('c-bomba', 0.6); temblor = Math.max(temblor, 2); } if (mk.tipo === 'rayo') { efc.push({k: 'rayo', x: mk.x, y: mk.y + 6, t0: clock, dur: 420, esc: 1}); son('c-rayo', 0.8); temblor = Math.max(temblor, 3); } if (mk.tipo === 'roca') { vfx('vasija', mk.x, mk.y, 0.5); vfx('aterriza', mk.x, mk.y, 0.4); } if (mk.tipo === 'arco') { fxAdd('impacto', {x: mk.x, y: mk.y - 4, dur: 240}); brillo('humo', mk.x, mk.y - 2, 0.5, {ms: 30}); } if (mk.tipo === 'pilar') vfx('pico', mk.x, mk.y + 2, 0.32); if (mk.tipo !== 'circulo' && mk.tipo !== 'bomba' && mk.tipo !== 'rayo') { son(mk.tipo === 'roca' ? 'jroca' : mk.tipo === 'pilar' ? 'jpilar' : 'jgolpe', 0.6); temblor = Math.max(temblor, 2); } }
     }
-    marcas = marcas.filter((mk) => !mk.pego || clock - mk.pego < (mk.tipo === 'pilar' ? 450 : 250));
+    marcas = marcas.filter((mk) => mk.tipo === 'laser' ? clock < mk.t0 + mk.dur + mk.vive : !mk.pego || clock - mk.pego < (mk.tipo === 'pilar' ? 450 : 250));
     // anillos del golpe: si ruedas cuando te alcanzan (o justo antes), los cruzas sin daño
     ondas = ondas.filter((o) => !o.fin);
     temblor *= 0.88;
@@ -3014,6 +3058,7 @@ export function iniciarCalabozo(dep) {
         else if (!lista) { const k = ev.s + ':' + ev.i; rotosLejos.set(k, (rotosLejos.get(k) || 0) + 1); } } break;
       case 'oh': if (ev.s === salaId) abrirOla(ev.n | 0); break;
       case 'pz': if (ev.p === piso) { if (ev.s === salaId) { if (!trampas.rotas.has(ev.q) && !trampas.pisa.has(ev.q)) trampas.pisa.set(ev.q, clock); } else { if (!rotasDe.has(ev.s)) rotasDe.set(ev.s, new Set()); rotasDe.get(ev.s).add(ev.q); } } break;
+      case 'lx': for (const l of marcas) if (l.n === ev.n) l.vive = l.dur = 0; break;
       case 'at': if (!g.lejos) { const FF = FAM[ev.fam] || F; if (FF.tipo !== 'disparo' && FF.tipo !== 'hechizo') fxAdd('corte', {x: g.x, y: g.y - 9, a: ev.a, combo: ev.g ? 3 : (ev.cb || 0) % 2 + 1, dur: 240, fam: ev.fam, q: ev.q, es: ev.es, geo: geoGolpe(ev.fam, ev.es, {gracia: !!ev.g, salida: !!ev.sa})}); son('corte', 0.35); } break;
       case 'tiro': if (!g.lejos) balas.push({x: ev.x, y: ev.y, ox: ev.x, oy: ev.y, vx: ev.vx, vy: ev.vy, a: ev.a, fam: ev.fam, q: ev.q, mia: true, fantasma: true, vida: ev.vida, t0: clock, r: 4, radio: 0, ...(ev.u === 't' ? {tajo: new Set(), chico: 0.8} : ev.u === 'h' ? {hoja: true} : {})}); break;
       case 'mn': case 'mo': case 'mu': if (!g.lejos) man.red(g, ev); break;
@@ -3406,7 +3451,7 @@ export function iniciarCalabozo(dep) {
     for (const b of babas) { const v = Math.min(1, (clock - b.t0) / 200, (b.hasta - clock) / 500); if (b.fuego) { charcoFuego(b, v); continue; } if (v > 0) dibujarPieza(ctx, {pieza: 'charco', gama: 'veneno', x: b.x, y: b.y, k: (clock / 900) % 1, R: b.r * v, s: 2, sc: 1}); }
     ctx.globalAlpha = 1;
     for (const mk of marcas) {
-      if (clock < mk.t0) continue;
+      if (clock < mk.t0 || mk.tipo === 'laser') continue;
       const k = Math.min(1, (clock - mk.t0) / mk.dur);
       if (!mk.pego) {
         dibujarPieza(ctx, {pieza: 'peligro', gama: mk.sinDano ? 'humo' : 'peligro', x: mk.x, y: mk.y, k: Math.min(0.999, k), R: mk.r, sc: 1}); if (mk.tipo === 'foco') continue;
@@ -3573,7 +3618,8 @@ export function iniciarCalabozo(dep) {
     }
     man.capa(ctx, P, sc);
     if (hacha) dibujarHacha(hacha, TEMPLATES[w?.k], estilo.borde); for (const g of amigos.values()) if (g.hacha && !g.lejos) dibujarHacha(g.hacha, TEMPLATES[g.w], '#ffe9b0');
-    for (const b of balas) { if (b.espera && clock < b.espera) continue; if (b.tajo || b.alma || b.hoja) { const [x, y] = P(b.x, b.y), tt = clock - b.t0; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(b.a);
+    for (const l of marcas) if (l.tipo === 'laser') dibujarLaser(ctx, P, sc, l, clock);
+    for (const b of balas) { if (b.espera && clock < b.espera) continue; if (!b.mia && !b.tajo && !b.alma && !b.hoja && imparable(b)) puas(ctx, P, sc, b.x, b.y, Math.max(4, Math.min(9, b.r)), clock); if (b.tajo || b.alma || b.hoja) { const [x, y] = P(b.x, b.y), tt = clock - b.t0; ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(b.a);
         if (b.grande || b.chico) ctx.scale(b.grande || b.chico, b.grande || b.chico);
         if (b.hoja) dibujarHoja(b); else if (b.tajo) { for (const [col, rr, gr] of [[b.fuego2 ? '#ec5a34' : estilo.borde, 13, 4], [b.fuego2 ? '#ffc044' : estilo.centro, 12, 2], ['#ffffff', 11, 1]]) { ctx.fillStyle = col; for (let i = -9; i <= 9; i++) { const aa = i / 9 * 1.25, g2 = Math.max(1, Math.round(gr * (1 - Math.abs(i) / 11))); ctx.fillRect(Math.round(Math.cos(aa) * rr * sc - 10 * sc), Math.round(Math.sin(aa) * rr * sc), g2 * sc, sc * 2); } } ctx.globalAlpha = 0.35; ctx.fillStyle = estilo.borde; for (let i = 1; i < 4; i++) ctx.fillRect(Math.round(-10 * sc - i * 6 * sc), Math.round(-8 * sc + i * sc), sc * 2, 16 * sc - i * 2 * sc); }
         else { const fl = Math.floor(tt / 90) % 2; ctx.fillStyle = '#3b2d5a'; ctx.fillRect(-3 * sc, -3 * sc, 6 * sc, 6 * sc); ctx.fillStyle = fl ? '#c9b6e8' : '#8a74b8'; ctx.fillRect(-2 * sc, -2 * sc, 4 * sc, 4 * sc); ctx.fillStyle = '#ffffff'; ctx.fillRect(-sc, -sc, sc * 2, sc * 2); ctx.globalAlpha = 0.5; ctx.fillStyle = '#8a74b8'; for (let i = 1; i < 5; i++) ctx.fillRect(-3 * sc - i * 3 * sc, Math.round(Math.sin(tt / 80 + i) * sc), sc * 2, sc * 2); }
@@ -4099,7 +4145,7 @@ export function iniciarCalabozo(dep) {
     cosas.sort((a, b) => a.y - b.y).forEach((c) => c.d());
     if (cat) for (const ef of efc) if (ef.suelo !== false) dibujarEfecto(ef);
     luz(); dibujarVestido.luces(ctx); dibujarAlza();
-    for (const mk of marcas) if (clock >= mk.t0 && !mk.pego && !mk.sinDano) dibujarPieza(ctx, {pieza: 'borde', gama: 'peligro', x: mk.x, y: mk.y, k: Math.min(0.999, (clock - mk.t0) / mk.dur), R: mk.r, sc: 1});
+    for (const mk of marcas) if (clock >= mk.t0 && !mk.pego && !mk.sinDano && mk.tipo !== 'laser') dibujarPieza(ctx, {pieza: 'borde', gama: 'peligro', x: mk.x, y: mk.y, k: Math.min(0.999, (clock - mk.t0) / mk.dur), R: mk.r, sc: 1});
     for (const o of ondas) { const r = (clock - o.t0) / 1000 * o.vel; if (r > 3 && r < o.max) dibujarPieza(ctx, {pieza: 'aro', gama: 'peligro', x: o.x, y: o.y, k: 0, R: r, sc: 1}); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (clock - flashT < 220) { ctx.save(); ctx.globalAlpha = 0.75 * (1 - (clock - flashT) / 220); ctx.fillStyle = '#fffbea'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); } // flash de la turista
@@ -4154,7 +4200,7 @@ export function iniciarCalabozo(dep) {
     },
     cerrar,
     // solo para pruebas automáticas
-    prueba: {patio: () => patio, efecto(t, ...a) { return t === 'v' ? vfx(...a) : t === 'b' ? brillo(...a) : fxAdd(...a); }, bala(o) { orbe(o.x, o.y, o.a, o.v, o); }, marca(o) { marcas.push({t0: clock, ...o}); }, onda(o) { ondas.push({t0: clock, ...o}); }, cuantos: () => fxs.length, pone(k, x, y) { nacerEn(k, x, y); return ene.length; }, estados: () => ene.map((e) => ({k: e.k, st: e.st, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp, m: !!e.muerto, prisa: e.prisaT > clock, izq: !!e.izq})), agarrado: () => !!agarre, balas: () => balas.map((b) => ({x: Math.round(b.x), y: Math.round(b.y), mia: !!b.mia, orbe: b.orbe})), hechas: () => mapa.salas.filter((x) => x.hecha).map((x) => [x.id, x.hecha]), semilla: (n) => { seed = n; }, puestos: () => puestos.map((p) => ({...p})), sala: () => { const s = salaAct(); return {id: salaId, hecha: s.hecha || null, tipo: s.tipo, fase, ene: ene.filter((e) => !e.muerto).map((e) => [e.k, Math.round(e.x), Math.round(e.y)]), faltan: spawnCola.filter((q) => !q.hecho).length, rotas: trampas.rotas.size}; }, yoEn: () => [yo.x, yo.y, yo.hp], bolsa: (n) => { if (n != null) oro = n; return oro; }, bend: () => ({...bend}), camino: () => camino, maximo: () => yo.max, fxs: () => fxs.map((f) => ({k: f.k, es: f.es, combo: f.combo, x2: f.x2})), combo: () => yo.combo, grupo: () => ({soyHost, host: GR?.host, piso, salaId, fase, run, clock: Math.round(clock), ene: ene.length, vivos: ene.filter((e) => !e.muerto).length, hpEne: ene.map((e) => Math.round(e.hp * 10) / 10), jefe: jefe && {hp: jefe.hp, muerto: !!jefe.muerto},
+    prueba: {ataca(a, c) { atacar(a, c); }, laser: (...a) => lanzarLaser(...a), apunta(a) { yo.a = a; }, crudos: () => ene, tiros: () => balas, patio: () => patio, efecto(t, ...a) { return t === 'v' ? vfx(...a) : t === 'b' ? brillo(...a) : fxAdd(...a); }, bala(o) { orbe(o.x, o.y, o.a, o.v, o); }, marca(o) { marcas.push({t0: clock, ...o}); }, onda(o) { ondas.push({t0: clock, ...o}); }, cuantos: () => fxs.length, pone(k, x, y) { nacerEn(k, x, y); return ene.length; }, estados: () => ene.map((e) => ({k: e.k, st: e.st, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp, m: !!e.muerto, prisa: e.prisaT > clock, izq: !!e.izq})), agarrado: () => !!agarre, balas: () => balas.map((b) => ({x: Math.round(b.x), y: Math.round(b.y), mia: !!b.mia, orbe: b.orbe})), hechas: () => mapa.salas.filter((x) => x.hecha).map((x) => [x.id, x.hecha]), semilla: (n) => { seed = n; }, puestos: () => puestos.map((p) => ({...p})), sala: () => { const s = salaAct(); return {id: salaId, hecha: s.hecha || null, tipo: s.tipo, fase, ene: ene.filter((e) => !e.muerto).map((e) => [e.k, Math.round(e.x), Math.round(e.y)]), faltan: spawnCola.filter((q) => !q.hecho).length, rotas: trampas.rotas.size}; }, yoEn: () => [yo.x, yo.y, yo.hp], bolsa: (n) => { if (n != null) oro = n; return oro; }, bend: () => ({...bend}), camino: () => camino, maximo: () => yo.max, fxs: () => fxs.map((f) => ({k: f.k, es: f.es, combo: f.combo, x2: f.x2})), combo: () => yo.combo, grupo: () => ({soyHost, host: GR?.host, piso, salaId, fase, run, clock: Math.round(clock), ene: ene.length, vivos: ene.filter((e) => !e.muerto).length, hpEne: ene.map((e) => Math.round(e.hp * 10) / 10), jefe: jefe && {hp: jefe.hp, muerto: !!jefe.muerto},
       yo: {x: Math.round(yo.x), y: Math.round(yo.y), hp: yo.hp, caido: !!yo.caido}, amigos: [...amigos.values()].map((g) => ({p: g.puesto, x: Math.round(g.x), y: Math.round(g.y), hp: g.hp, cai: !!g.cai, lejos: !!g.lejos})), portal: portal && {x: portal.x, y: portal.y, jefe: !!portal.jefe}, salidas: mapa && salaAct() ? salidas() : {}, menu: eleccion && eleccion.titulo}),
       man: () => man.estado(), manAmigo: () => [...amigos.values()].map((g) => g.man?.k).join(), botones: () => botones(), manAprieta() { apretarEsp(); }, manSuelta() { man.suelta(); }, listo() { man.listo(); }, pega(d = 0.5, de = null) { return herirme(d, de); }, reloj: () => clock, rueda() { rodar(); }, comb: () => ({golpeT: yo.golpeT, rodarT: yo.rodarT, guarda: guarda?.que || null, filo: clock < filoHasta, espera: ESPERA, rodando: !!yo.rodar, espN, x: yo.x}), pega1(d = 0.5) { return herirme(d, null); }, pant: (x, y) => P(x, y), usar(id) { mochila = {armas: [id], mano: 0}; equipar(enMano()); }, saco(x, y, k = 'o') { nacerEn(k, x, y); const e = ene.at(-1); Object.assign(e, {naciendo: 0, hp: 1e6, max: 1e6}); return e; }, apreta(v) { if (v) presionar(); else soltar(); }, apunta(a) { mouse = null; yo.a = a; },
       ir(x, y) { yo.x = x; yo.y = y; }, hacha() { return hacha && {st: hacha.st, x: Math.round(hacha.x), y: Math.round(hacha.y), en: hacha.en?.k || (hacha.en ? 'jefe' : null), fam}; }, manoDe: () => ({fam, dano: F.dano, espera: Math.round(ESPERA)}), suelta: (id, tipo) => soltarTrofeo({id, tipo}), dondeSuelta: () => suelta && {x: suelta.x, y: suelta.y}, miraJefe() { mouse = null; if (jefe) yo.a = Math.atan2(jefe.y - 8 - yo.y + 9, jefe.x - yo.x); }, llevaJefe(q) { const o = jarrones[q]; if (jefe && o) { jefe.x = o.x; jefe.y = o.y - 12; } }, jarros: () => jarrones.map((j) => (j.tipo || 'j')[0] + j.hp).join(' '), romperJ(i) { const j = jarrones.find((o) => o.i === i); if (j && j.hp > 0) romper(j); }, blanco() { const e = ene.find((e) => !e.muerto && !e.nace) || (jefe && !jefe.muerto && jefe); return e ? {x: Math.round(e.x), y: Math.round(e.y), hp: e.hp} : null; }, dios(on = true) { yo.dios = !!on; }, golpe(a) { atacar(a); }, herir(d, de = null) { yo.dios = false; yo.inv = 0; return herirme(d, de); }, dondeYo: () => [yo.x, yo.y], sana() { yo.hp = yo.max; }, limpia() { ene.length = 0; balas = []; }, puerta(d) { const ps = salidas(); if (ps[d] != null) pedirSala(ps[d], OPUESTA[d]); },
