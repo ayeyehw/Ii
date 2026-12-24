@@ -42,7 +42,7 @@ import {CARGADOR, tiroJusto, ARCO_JUSTO} from './calabozo-maniobras.mjs?v=2';
 import {crearBrazo, poseHacha} from './calabozo-brazo.mjs?v=1'; // el brazo que lanza, llama y atrapa
 import {pintarIconos} from './calabozo-iconos.mjs?v=1'; // medallas de las bendiciones
 import {crearPatio, SALA_PATIO, MUNECO} from './calabozo-patio.mjs'; // el patio de práctica
-import {crearMuerte, culpable, claveJefe, cuentas} from './calabozo-muerte.mjs?v=1'; // la pantalla de muerte: quién fue y qué llevabas
+import {crearMuerte, culpable, claveJefe, cuentas} from './calabozo-muerte.mjs?v=2'; // la pantalla de muerte: quién fue y qué llevabas
 import {crearTienda, BAZAR} from './calabozo-tienda.mjs?v=3'; // el bazar de Panchito
 import {PUESTA_DE, puestasDe, limpiarPuestas, crearVestidor} from './calabozo-puestas.mjs?v=2'; // las bendiciones se te ven encima
 // Catedral: arte propio (art/catedral). Un fondo por tipo de sala, lo suelto, y Kiki en una hoja de 72×64 con los pies en (36, 50)
@@ -862,11 +862,11 @@ export function iniciarCalabozo(dep) {
     const p0 = piso, abre = () => { bendJefe = null; if (piso === p0 && jefeFin) abrirEleccion(salaId * 7 + 991, 2); }; bendJefe = abre;
     const espera = (n) => { if (bendJefe !== abre) return; if (n && (suelta || alza)) despues(250, () => espera(n - 1)); else abre(); }; despues(1300, () => espera(40)); // primero levantas lo que soltó; después eliges
   }
-  let bendJefe = null;
+  let bendJefe = null, luegoPortal = false;
   let traida = null;
   const op = (id, nom, txt, col = '#fff8e6', o = {}) => ({k: 'op', id, nom, txt, col, ...o});
   function menuJefe() {
-    if (bendJefe) { bendJefe(); return; }
+    if (bendJefe) { bendJefe(); luegoPortal = !!GR; return; } // en grupo el portal se pisa una sola vez: la pregunta sale apenas eliges la bendición
     const E = etapaDe(piso), ult = esFinal(E.etapa);
     if (ult) { elegirQueLlevar(false); return; }
     abrirMenu('Etapa superada', [op('seguir', 'Seguir bajando', `Etapa ${E.etapa + 2}: ${MAZMORRAS[etapaDe(piso + 1).maz].nombre}. Si caes, vuelves al inicio de esa etapa.`, '#9be7a0'),
@@ -3067,7 +3067,7 @@ export function iniciarCalabozo(dep) {
     fxAdd('estallido', {x: e.x, y: e.y - 9 * (e.esc || 1), dur: 160, a, s: 0.9, sem: Math.random() * 6});
     if (e.hp <= 0) morir(e);
   }
-  function irSalaGrupo(id, por) { if (cambio || fase !== 'libre') return; evento({k: 'sala', id, por}); cambio = {t0: clock, id, por, hecho: false}; son('paso', 0.5); }
+  function irSalaGrupo(id, por) { if (cambio || fase !== 'libre' || id === salaId) return; evento({k: 'sala', id, por}); cambio = {t0: clock, id, por, hecho: false}; son('paso', 0.5); }
   function pedirSala(id, por) {
     if (soyHost) irSalaGrupo(id, por);
     else if (clock - pidioSala > 600) { pidioSala = clock; evento({k: 'pu', id, por}); }
@@ -3088,13 +3088,14 @@ export function iniciarCalabozo(dep) {
       const de = [...(YO.hp > 0 ? [YO] : []), ...amigosVivos()], encima = (g) => (g === YO ? !eleccion && Math.hypot(yo.x - portal.x, yo.y - portal.y) < 13 : g.po);
       if (de.length && de.every(encima)) { portal.usado = 1; if (portal.jefe || maz === 'guarida') evento({k: 'portal'}); cruzarPortal(); }
     }
+    if (luegoPortal && !eleccion && !cambio && !fin) { luegoPortal = false; if (portal) cruzarPortal(); }
     // tras el jefe: bajan cuando todos los que siguen eligieron seguir
     if (soyHost && yo.sigo && amigosVivos().every((g) => g.sigo) && [...amigos.values()].every((g) => g.sigo || g.cai)) { evento({k: 'baja'}); bajarJuntos(); }
     const t = performance.now();
     if (t - ultYo > YO_MS || evs.length > 20) {
       ultYo = t;
       gsend({k: 'p', c0: Math.round(clock), x: r1(yo.x), y: r1(yo.y), a: Math.round(yo.a * 100) / 100, f: yo.flip ? 1 : 0, hp: yo.hp, mx: yo.max, r: yo.rodar && clock - yo.rodar.t0 < 250 ? 1 : 0, rd: yo.rodar ? Math.sign(yo.rodar.dx) : 0, bp: puestasDe(bend, famAct),
-        c: yo.corre ? 1 : 0, w: w?.k || null, g: Math.round(yo.golpeT), cb: yo.combo, cai: yo.caido ? 1 : 0, po: portal && !eleccion && Math.hypot(yo.x - portal.x, yo.y - portal.y) < 13 ? 1 : 0, sigo: yo.sigo ? 1 : 0, s: salaId, p: piso, ev: evs});
+        c: yo.corre ? 1 : 0, w: w?.k || null, g: Math.round(yo.golpeT), cb: yo.combo, cai: yo.caido ? 1 : 0, po: portal && !eleccion && Math.hypot(yo.x - portal.x, yo.y - portal.y) < 13 ? 1 : 0, sigo: yo.sigo ? 1 : 0, s: salaId, p: piso, ev: evs, ...(soyHost ? {cm: camino || 0, li: [...limpias], pj: portal?.jefe && portal.usado ? 1 : 0} : {})});
       evs = [];
     }
     if (soyHost && t - ultSnap > CADA_MS) { ultSnap = t; mandarFoto(); }
@@ -3153,6 +3154,27 @@ export function iniciarCalabozo(dep) {
     Object.assign(g, {a: d.a, flip: !!d.f, hp: d.hp, max: d.mx, r: d.r, rd: d.rd, bp: limpiarPuestas(d.bp), c: d.c, w: d.w, cai: d.cai, po: d.po, sigo: d.sigo, cb: d.cb, s: d.s});
     if (d.g > g.golpeT + 1) g.golpeT = d.g;
     for (const ev of Array.isArray(d.ev) ? d.ev : []) eventoDe(de, g, ev);
+    if (!soyHost && de === GR.host) alcanzar(d);
+  }
+  // Si se te cortó la conexión un momento te perdiste avisos del anfitrión (bajaron, cambiaron de sala, limpiaron, cayó el
+  // jefe). Cada mensaje suyo dice dónde va: si tú no estás ahí, lo alcanzas en vez de quedarte solo en otro piso.
+  let atrasoT = 0;
+  function alcanzar(d) {
+    const enPiso = d.p === piso, li = (Array.isArray(d.li) ? d.li : []).filter((id) => ['pelea', 'elite', 'portal', 'reto', 'rescate', 'jefe'].includes(mapa?.salas[id]?.tipo)); // altares, cofres y tiendas son de cada uno
+    if (!run || fin || cambio || !mapa || salaId < 0 || fase === 'derrota' || !Number.isInteger(d.p) || !(d.s >= 0)) { atrasoT = 0; return; }
+    if (enPiso) for (const id of li) if (id !== salaId && mapa.salas[id] && !limpias.has(id)) { limpias.add(id); visitadas.add(id); if (mapa.salas[id].tipo === 'jefe') jefeFin = true; }
+    const aqui = enPiso && d.s === salaId, tipo = salaAct()?.tipo, limpio = aqui && li.includes(salaId) && !limpias.has(salaId);
+    if (aqui && !limpio) { atrasoT = 0; if (d.pj && portal?.jefe && !portal.usado && !eleccion) { portal.usado = 1; cruzarPortal(); } return; }
+    atrasoT ||= performance.now(); if (performance.now() - atrasoT < (limpio ? 4000 : 900)) return; // lo normal llega como evento; esto es solo si se perdió
+    atrasoT = 0;
+    if (limpio) { ene = []; if (tipo === 'jefe') { finJefe(); jefe = null; } else limpiarSala(); return; }
+    eleccion = null; luegoPortal = false; yo.inv = Math.max(yo.inv || 0, clock + 2000);
+    if (enPiso) { cambio = {t0: clock, id: d.s, por: null, hecho: false}; return; }
+    if (d.p > piso) { // tu partida también avanza en el servidor
+      if (etapaDe(d.p).etapa !== etapaDe(piso).etapa) enviar('jefe', {t: 'calabozoEtapa', id: run, seguir: true, armas: [...mochila.armas], bend: {...bend}, hp: yo.hp});
+      if ((d.p - 1) % PISOS_ETAPA) enviar('piso', {t: 'calabozoPiso', id: run, piso: d.p - 1});
+    }
+    yo.sigo = 0; portal = null; bendJefe = null; caminoSig = CAMINOS[d.cm] ? d.cm : null; cambio = {t0: clock, piso: d.p, hecho: false};
   }
   function eventoDe(de, g, ev) {
     switch (ev.k) {
@@ -3162,7 +3184,7 @@ export function iniciarCalabozo(dep) {
       case 'sala': if (de === GR.host && !cambio && ev.id !== salaId) { fase = 'libre'; cambio = {t0: clock, id: ev.id, por: ev.por, hecho: false}; son('paso', 0.5); } break;
       case 'pu': if (soyHost) irSalaGrupo(ev.id, ev.por); break;
       case 'limpia': if (de === GR.host && ev.id === salaId && fase !== 'libre') { ene = []; limpiarSala(); } break;
-      case 'portal': if (de === GR.host && portal && !portal.usado) { portal.usado = 1; cruzarPortal(); } break;
+      case 'portal': if (de === GR.host && portal && !portal.usado) { portal.usado = 1; if (eleccion) luegoPortal = true; else cruzarPortal(); } break;
       case 'elige': if (de === GR.host) decir(`${g.name || 'El anfitrión'} elige el camino…`, 6000); break;
       case 'camino': if (de === GR.host && ev.p === piso) { eleccion = null; bajarPor(ev.c); } break;
       case 'reto': if (ev.s === salaId) empezarReto(); break;
@@ -4241,6 +4263,7 @@ export function iniciarCalabozo(dep) {
     });
     const cosas = Object.entries(bend).filter(([k, n]) => n && BENDICIONES[k] && A.reliq?.[k]).map(([k, n]) => { const b = BENDICIONES[k], nv = Math.min(b.v.length, n); return {k, nom: b.nom, txt: b.txt(b.v[nv - 1], nv), nivel: nv, ic: A.reliq[k], col: FAMILIAS[b.fam]?.col}; });
     for (const k of vian) { const p = perdido(k), f = p?.pide && ic(p.pide[0][0]); if (f) cosas.push({k, nom: p.nom, txt: `De ${p.nombre}. ${p.da.replace('en tu próxima bajada', 'en toda la bajada')}`, nivel: 0, ic: lienzoDe(f[2], f[3], (g) => g.drawImage(G.obj, ...f, 0, 0, f[2], f[3])), col: '#ffe08a'}); }
+    if (cosa && A.cachi?.[cosa.k]) cosas.unshift({k: 'c:' + cosa.k, nom: COSAS[cosa.k].nom, txt: COSAS[cosa.k].txt, nivel: 0, ic: A.cachi[cosa.k], col: '#ffd98a'}); // el cachivache va primero
     const dur = fin.t0 - (fin.inicio ?? 0), looks = [S.look?.c ?? 0, ...caidos.map((g) => g.look?.c ?? 0)];
     muerte.abre({clave: muerteDe, nom: muerteDe?.startsWith('j:') ? JEFE_NOM[maz] : ENEM[muerteDe]?.nom || null, maz, lugar: MAZMORRAS[maz]?.nombre || 'Calabozo', piso: `${E.etapa + 1}-${E.n}`, sala: ({...SALAS_CRIPTA, ...SALAS_FORTALEZA})[sa?.hecha]?.nom || null, foto, modelo: modeloMuerte(),
       nombres: [S.players.get(S.me)?.name || 'alguien', ...caidos.map((g) => g.name)], looks, armas: [mochila.armas[mochila.mano], mochila.armas[1 - mochila.mano]].filter(Boolean).map((id) => ({nom: TEMPLATES[id]?.name || '', q: TEMPLATES[id]?.q ?? 0, img: G.obj, fr: ic(id)})), cosas,
