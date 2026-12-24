@@ -1,6 +1,7 @@
 // Cuatro enemigos del calabozo: M monaguillo con campana, V vitral roto (Catedral), S sepulturero y H mano de tumba (Cripta).
 // La tropa del Cabo Torreón: D guardia del portón, A artillero con su mortero y N corneta.
 // Aquí van sus números, cómo piensan y cómo se dibujan. El calabozo presta lo demás (choques, sonidos, daño) en J.
+import {DATOS, BICHOS, pensarBicho, cuadroBicho, dibujarBicho, dibujarQuedaBicho} from './calabozo-bichos.mjs';
 export const NUEVOS = {
   M: {hp: 5, vel: 30, r: 6, dano: 0},               // no ataca: su campana apura a los demás; si te acercas se asusta
   V: {hp: 10, vel: 27, r: 7, dano: 1},              // devuelve los disparos de frente y pincha con la lanza
@@ -9,6 +10,7 @@ export const NUEVOS = {
   D: {hp: 12, vel: 34, r: 7, dano: 0.5, escudo: true}, // se planta entre tú y su compañero: lo que cubre casi no recibe daño
   A: {hp: 8, vel: 36, r: 7, dano: 1},               // busca un puesto lejos, tira dos bombazos y se traslada
   N: {hp: 6, vel: 34, r: 6, dano: 0},               // toca y entran refuerzos; un golpe a tiempo le corta el toque
+  ...DATOS, // los de calabozo-bichos.mjs, cada uno en su archivo
 };
 // hoja calabozo/enemigos.png: cuadros de 56×44 con los pies en (28, 35), mirando a la derecha; [fila, cuadros]
 const W = 56, H = 44, PX = 28, PY = 35;
@@ -171,11 +173,12 @@ function corneta(J, m, dt, d, a) {
   J.chocar(m, m.r);
 }
 const IA = {M: monaguillo, V: vitral, S: sepulturero, H: mano, D: guardia, A: artillero, N: corneta};
-export const pensar = (J, m, dt, d, a) => IA[m.k](J, m, dt, d, a);
+export const pensar = (J, m, dt, d, a) => (BICHOS[m.k] ? pensarBicho : IA[m.k])(J, m, dt, d, a);
 
 // ---------- dibujo ----------
 const de = (e, ms, n) => Math.max(0, Math.min(n - 1, Math.floor(e / ms * n)));
 export function cuadro(m, t) { // [animación, cuadro]
+  if (BICHOS[m.k]) return cuadroBicho(m, t);
   const e = t - m.t, F = FILAS[m.k], g = (ms, n) => Math.floor((t + (m.fase || 0)) / ms) % n;
   if (m.muerto) return ['muere', de(t - m.muerto, MS.muere, 6)];
   if (m.k === 'P') { // salta 420 ms y descansa el resto del segundo
@@ -226,6 +229,7 @@ function pega(ctx, img, m, an, f, blanca) { // hojaCh: los de otra pasta traen s
   const q = m.hojaCh; if (q) ctx.drawImage(blanca || q.c, f * W, (fila - q.f0) * H, W, H, -PX, -PY, W, H); else ctx.drawImage(img, f * W, fila * H, W, H, -PX, -PY, W, H); ctx.restore();
 }
 export function dibujarNuevo(ctx, img, m, t, blanco) {
+  if (BICHOS[m.k]) return dibujarBicho(ctx, m, t, blanco);
   if (!img) return; const [an, f] = cuadro(m, t); ctx.save(); if (m.k === 'T' && !m.muerto) m.izq = m.face === 3 || (m.face !== 1 && m.izq); // el duende mira hacia donde huye
   if (m.naciendo && m.k !== 'H') ctx.globalAlpha = Math.max(0, Math.min(1, (t - m.naciendo) / 450));
   if (an === 'prepara' && !m.st2 && Math.floor(t / 45) % 2) ctx.translate(m.izq ? 1 : -1, 0); else if (an === 'prepara' && m.st2 && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.5)'; // el que se te va a tirar encima tiembla, no destella; el que dispara sigue avisando con luz
@@ -237,7 +241,7 @@ export function dibujarNuevo(ctx, img, m, t, blanco) {
   }
   ctx.restore();
 }
-export function dibujarQueda(ctx, img, q, t) { if (img && t >= q.t0) pega(ctx, img, q.e || q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
+export function dibujarQueda(ctx, img, q, t) { if (BICHOS[q.k]) { if (t >= q.t0) dibujarQuedaBicho(ctx, q); return; } if (img && t >= q.t0) pega(ctx, img, q.e || q, 'muere', 5); } // túnica y campana, vidrios, pala o huesos: se quedan en el piso
 export function dibujarPrisa(ctx, m, t) { // el que oyó la campana: dos rayitas doradas detrás y chispas a los pies
   const s = m.izq ? 1 : -1, k = Math.floor(t / 90) % 3; ctx.fillStyle = '#ffd660';
   for (let i = 0; i < 2; i++) ctx.fillRect(Math.round(m.x + s * (9 + k) - (s < 0 ? 4 : 0)), Math.round(m.y - 6 - i * 6), 4 - k, 1);

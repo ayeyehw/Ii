@@ -7,6 +7,7 @@ import {tramoGuarida} from './plaza-guarida.mjs';
 import {salasExtra} from './plaza-roguelike.mjs';
 import {salasCripta} from './plaza-salas-cripta.mjs';
 import {salasFortaleza} from './plaza-salas-fortaleza.mjs';
+import {estrenar} from './calabozo-b-pisos.mjs';
 
 // La grieta (etapa 4) va aparte: se entra solo por su propia boca en las Tierras y cruza un mundo de arte distinto
 // en cada piso. La Guarida de las Linternas (etapa 5) también va aparte: se entra por su arco en el Cementerio de los
@@ -46,6 +47,7 @@ export function generarPiso(seedBase, piso) {
   if (maz === 'guarida' && n >= 1 && n <= 4) return tramoGuarida(semilla, n); // la Guarida larga: los tramos 1, 2 y 3 van por piezas y el 4 es el Coloso
   const m = generarMazmorra(semilla, maz, {salas: APARTE.includes(maz) ? 7 + (semilla & 1) : 5 + (semilla & 1), final: n === PISOS_ETAPA ? 'jefe' : 'portal', tesoro: false, altares: 1, n});
   if (maz === 'cripta') salasCripta(m, seedBase, n); if (maz === 'fortaleza') salasFortaleza(m, seedBase, n); // las salas hechas a mano
+  estrenar(m, maz, n, azar((semilla ^ 0x51ab) >>> 0)); // los enemigos que se estrenan en este piso
   return maz === 'guarida' ? m : salasExtra(m, semilla, n); // tienda, desafío o trato: desvíos que se visitan si quieres
 }
 
