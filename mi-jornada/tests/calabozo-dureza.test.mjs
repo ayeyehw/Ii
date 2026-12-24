@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {corazaJefe, CORAZA, ZARPA, zarpea, turnosZarpa, avisoZarpa, vidaBase, PASTA, PASTAS, tocaPasta, suertePasta, POR_SALA, hacerDe} from '../lib/calabozo-dureza.mjs';
+import {corazaJefe, CORAZA, ZARPA, zarpea, turnosZarpa, avisoZarpa, topeVivos, topeGolpe, alivio, vidaBase, PASTA, PASTAS, tocaPasta, suertePasta, POR_SALA, hacerDe} from '../lib/calabozo-dureza.mjs';
 import {escalaPiso} from '../lib/plaza-descenso.mjs';
 
 test('dureza: la vida sube cada piso, más rápido en los cuatro primeros que en los del medio', () => {
@@ -24,4 +24,10 @@ test('jefes: un arma normal pega completo; una rota gana antes, pero no se salta
   assert.ok(Math.abs(pelea(6)[0] - 50) < 2, 'sin coraza'); const [t2] = pelea(20), [t3] = pelea(60); assert.ok(t2 > 21 && t2 < 32, `${t2}`); assert.ok(t3 > 10 && t3 < t2, `${t3}`);
   const e = {hp: 200, max: 300, st: 'piensa'}; assert.ok(200 - corazaJefe(e, 9999, 0, true) < 150 && 200 - corazaJefe(e, 9999, 0, true) > 149, 'queda justo bajo la mitad');
   assert.equal(corazaJefe({hp: 100, max: 300, f2: 1, st: 'mareo'}, 40, 0, true), 40, 'abierto entra todo'); assert.ok(corazaJefe({hp: 149, max: 300, f2: 1, st: 'cambia'}, 40, 0) <= 40 * CORAZA.cambio + 1e-9);
+});
+test('los dos primeros pisos enseñan: aviso más largo, menos gente a la vez, medio corazón por golpe y alivio si quedas casi muerto', () => {
+  assert.ok(avisoZarpa(1) > avisoZarpa(2) && avisoZarpa(2) > avisoZarpa(3)); assert.equal(avisoZarpa(3), avisoZarpa(12));
+  assert.ok(topeVivos('cripta', 1) < topeVivos('cripta', 2) && topeVivos('cripta', 2) < topeVivos('cripta', 3)); assert.ok(topeVivos('infierno', 16) < topeVivos('infierno', 15));
+  assert.equal(topeGolpe(1), 0.5); assert.equal(topeGolpe(2), 3);
+  assert.ok(alivio(1, 0.5) && alivio(2, 1)); assert.ok(!alivio(1, 1.5) && !alivio(3, 0.5) && !alivio(1, 0));
 });

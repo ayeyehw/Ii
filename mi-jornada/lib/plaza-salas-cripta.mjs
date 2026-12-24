@@ -52,7 +52,7 @@ export function ponerSala(s, k, {flip = false, piso = 4, tabla = SALAS_CRIPTA, m
   const antes = s.monstruos, e = P.e.map(([m, x, y, o]) => [m === 'G' && piso === 1 && !P.elite ? 'm' : m, fx(x), y, o]);
   if (piso === 1) for (const q of e) if (q[0] === 'H' || q[0] === 'S') q[0] = 'z'; // el sepulturero y las manos esperan más abajo
   if (piso < 3) for (const q of e) if (q[0] === 'Y') q[0] = 'c'; // la plañidera se estrena en el tercero
-  if (piso === 1) while (e.length > Math.max(7, antes.length)) e.splice(e.findLastIndex(([m]) => m === 'z'), 1);
+  if (piso === 1) while (e.length > Math.max(tabla === SALAS_CRIPTA ? 6 : 7, antes.length)) e.splice(e.findLastIndex(([m]) => m === 'z'), 1);
   s.lugares = e.map(([, x, y, ola]) => ({x, y, ola}));
   s.monstruos = [...e.map(([m]) => m), ...antes.slice(e.length).map((k) => (k === 'H' || k === 'S' || (k === 'Y' && e.some(([m]) => m === 'Y')) ? 'z' : k))];
   return s;

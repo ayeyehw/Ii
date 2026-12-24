@@ -22,7 +22,12 @@ export function corazaJefe(e, d, now, abierto = false) {
 // El zombi y los suyos ya no esperan a tenerte pegado: se agachan un poco antes, fijan hacia dónde y se tiran. Si te corres, pasan de largo.
 export const ZARPA = {desde: 34, fija: 0.62, ms: 170, vel: 235, roce: 8, descansa: 900, firme: 0.3}; // firme: cuánto los mueve un golpe mientras se preparan
 export const turnosZarpa = (piso) => Math.min(3, 1 + Math.floor(piso / 3)); // cuántos se pueden tirar a la vez: en el piso 1, de a uno
-export const avisoZarpa = (piso, base = 380) => base + Math.max(0, 3 - piso) * 50; // en los dos primeros pisos se agachan un poco más antes de saltar
+export const avisoZarpa = (piso, base = 380) => base + ([170, 90][piso - 1] ?? 0); // en los dos primeros pisos se agachan un poco más antes de saltar: ahí se aprende a leerlos
+// ---------- los dos primeros pisos ----------
+// Los monstruos aguantan lo mismo, pero entran de a menos, y si limpias una sala casi muerto cae medio corazón. No se avisa: se nota.
+export const topeVivos = (maz, piso) => (maz === 'catedral' ? 7 : maz === 'infierno' ? (piso >= 16 ? 5 : 6) : piso <= 2 ? 5 + piso : 9);
+export const topeGolpe = (piso) => (piso === 1 ? 0.5 : 3); // corazones que puede quitar un solo golpe: en el piso 1, medio, venga de quien venga
+export const alivio = (piso, hp) => piso <= 2 && hp > 0 && hp <= 1;
 export const zarpea = (k) => k === 'z' || k === 'r' || k === 'e' || k === 'o';
 
 // ---------- los de otra pasta ----------

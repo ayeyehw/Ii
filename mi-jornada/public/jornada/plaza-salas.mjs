@@ -178,8 +178,8 @@ function temas(r, m) {
 function monstruosDe(r, maz, tipo, dist, piso) {
   // hordas: muchos monstruos por sala; el cliente los suelta de a poco con un tope de vivos a la vez
   // en el descenso (piso = 1..4 dentro de la etapa) la cantidad sube con el piso y vuelve a bajar al empezar la etapa
-  const tope = maz === 'catedral' ? 10 : maz === 'cripta' || maz === 'grieta' || maz === 'guarida' ? 14 : 18, b = (maz === 'grieta' && GRIETA[(piso || 1) - 1]) || (maz === 'guarida' && GUARIDA[(piso || 1) - 1]) || bandoDe(maz, piso), extra = tipo === 'elite' ? 2 : 0;
-  const n = Math.min(tope, piso ? 5 + 2 * (piso - 1) + dist + extra : 7 + Math.floor(dist * 1.4) + extra), out = [];
+  const tope = maz === 'catedral' ? 10 : maz === 'cripta' || maz === 'grieta' || maz === 'guarida' ? 14 : maz === 'infierno' && piso ? 14 : 18, b = (maz === 'grieta' && GRIETA[(piso || 1) - 1]) || (maz === 'guarida' && GUARIDA[(piso || 1) - 1]) || bandoDe(maz, piso), extra = tipo === 'elite' ? 2 : 0;
+  const n = Math.min(tope, piso ? (maz === 'cripta' && piso === 1 ? 4 : 5) + 2 * (piso - 1) + dist + extra : 7 + Math.floor(dist * 1.4) + extra), out = [];
   if (tipo === 'elite') { out.push(uno(r, b.elite)); if (dist >= 4) out.push(uno(r, b.elite)); }
   while (out.length < n) out.push(uno(r, b.pelea));
   return sumar([], out, b.pelea[0]);
