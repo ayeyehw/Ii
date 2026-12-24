@@ -9,7 +9,7 @@ import {costoForja, MAX_FORJA, RECETAS, MATERIALES, cuantoHay} from './plaza-for
 import {NOMBRE_HERR, TXT_HERR, RECETAS_HERR, NIVELES_HERR, HACHA_DE, herrPara, ALCANCE_HERR, esperaHerr, SOBRA_HERR} from './plaza-herramientas.mjs';
 import {MINERALES, NIVELES, costoTemple} from './plaza-armaduras.mjs';
 import {NOTICIAS, ULTIMA, pendientes} from './plaza-noticias.mjs?v=12';
-import {gastoBaston, createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=39';
+import {gastoBaston, createRoom, join, leave, handle, tick, CHARACTER_COUNT, MAX_INV, MAX_HP, RARITY, RARITY_NAMES, RARITY_ODDS, WISH_COST, WISH10_COST, PITY_LEG, EV_COST, EV_WARN, RACE_NAMES, RACE_AMOUNTS, RACE_PAY, RACE_SEGS, EGG_FALL} from './plaza-core.mjs?v=40';
 import {G, FONT, letra, loadArt, drawFrame, drawChar, drawCharArm, charCanvas, frameCanvas, drawIcon, iconCanvas, iconSize, pixelText, pixelBox} from './plaza-gfx.js?v=30';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {CR, COLOR_Q, pinta, filigrana, cristal, casilla, boton as piezaBoton, barra as piezaBarra, rombo, romboLleno, separador} from './plaza-cristal.mjs';
@@ -1630,7 +1630,9 @@ function resize() {
   // en las Tierras la cámara va más cerca: unos 200×135 pixeles del mundo
   // en la Plaza nueva se aleja, para que se vean los edificios y la fuente: más en computador que en celular
   const [vw0, vh0] = MAPS[S.map]?.mundo ? [200, 135] : S.map in NUEVAS ? (matchMedia('(pointer:coarse)').matches ? [270, 195] : [360, 240]) : [240, 170];
-  zoom = Math.max(1, Math.round(Math.min(cv.width / vw0, cv.height / vh0)), Math.ceil(cv.width / mapW(S.map)), Math.ceil(cv.height / mapH(S.map)));
+  // en el bosque y el huerto se pelea: la misma distancia que en el calabozo. La Plaza, el nido (el pollo salta lejos) y el mercadillo se quedan abiertos
+  const pelea = S.map === 'bosque' || S.map === 'huerto' ? Math.max(Math.round(Math.min(cv.width / 320, cv.height / 230)), Math.ceil(cv.width / 384), Math.ceil(cv.height / 224)) : 0;
+  zoom = Math.max(1, pelea || Math.round(Math.min(cv.width / vw0, cv.height / vh0)), Math.ceil(cv.width / mapW(S.map)), Math.ceil(cv.height / mapH(S.map)));
   snapCamera = true;
 }
 const reajustar = () => { resize(); for (const ms of [120, 350, 800]) setTimeout(resize, ms); };
