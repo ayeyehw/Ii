@@ -4,8 +4,10 @@
 // cae (al morir), suelo y encima (lo que dibuja fuera de su cuerpo). Todo lo que se ve vive en m, así en grupo viaja solo.
 import {NUM, PRIMERA, W, H, PX, PY} from './calabozo-b-comun.mjs';
 import inquilino from './calabozo-b-inquilino.mjs';
+import carroza from './calabozo-b-carroza.mjs';
 const LISTA = [
   inquilino,
+  carroza,
 ];
 export const BICHOS = Object.fromEntries(LISTA.map((b) => [b.k, b]));
 export const DATOS = Object.fromEntries(LISTA.map((b) => { const n = NUM[b.k]; return [b.k, {hp: n.vida, vel: n.vel, r: n.r, dano: n.dano, suelta: n.suelta}]; }));

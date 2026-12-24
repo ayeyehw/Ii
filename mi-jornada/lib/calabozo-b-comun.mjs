@@ -4,6 +4,7 @@
 export const NUM = {
   // ---- Cripta ----
   J: {zona: 'cripta', sale: [1, 1, 0, 0], tope: 2, vida: 6, vel: 34, r: 6, dano: 0.5, suelta: 'hueso', casa: 2, corre: 66, asoma: 540, tira: 520, tiros: 3, abre: 0.24, bala: 138, espera: 1500, rondas: 2}, // inquilino; casa: golpes que aguanta el jarrón
+  X: {zona: 'cripta', sale: [0, 2, 0, 1], tope: 1, vida: 13, vel: 34, r: 8, dano: 0.5, suelta: 'hueso', avisa: 720, corre: 255, choque: 1500, estrella: 1, atropella: 0.3, espera: 1500, abierto: 2}, // carroza; estrella: lo que duele chocar adentro; atropella: parte de la vida que le quita a otro monstruo
   // ---- Catedral ----
   // ---- Fortaleza ----
   // ---- Infierno ----
