@@ -3735,7 +3735,7 @@ export function iniciarCalabozo(dep) {
     if (PR) patio.hud(u); else if (A.cor) { const k = Math.max(2, Math.round(u * 0.42)), bajo = yo.hp <= 1 && Math.sin(clock / 90) > 0; let i = 0;
       for (; i < yo.max; i++) { const q = Math.round(Math.max(0, Math.min(1, yo.hp - i)) * 4); cor((i < yo.arm ? 5 : 0) + 4 - q, u * 2.5 + i * 15 * k, u * 2.5 - (q && bajo ? k : 0), k); }
       for (let c = 0; c < (yo.cristal || 0); c++, i++) cor(20, u * 2.5 + i * 15 * k, u * 2.5 + Math.round(Math.sin(clock / 400 + c) * k * 0.6), k);
-      { const px0 = pixelCalabozo(); ctx.imageSmoothingEnabled = false; for (let e = 0; e < yo.escMax; e++, i++) { const lleno = e < yo.esc, sube = lleno && e === yo.esc - 1 && clock - (yo.escSube || 0) < 300, ry = sube ? -Math.sin((clock - yo.escSube) / 300 * Math.PI) * 2 * k : 0;
+      { const px0 = pixelCalabozo(); ctx.imageSmoothingEnabled = false; for (let e = 0; e < yo.escMax; e++, i++) { const lleno = e < yo.esc, sube = lleno && e === yo.esc - 1 && clock - (yo.escSube || 0) < 300, ry = sube && yo.escSube ? -Math.sin((clock - yo.escSube) / 300 * Math.PI) * 2 * k : 0;
         ctx.drawImage(lleno ? px0.escudo : px0.escudoVacio, Math.round(u * 2.5 + i * 15 * k + k), Math.round(u * 2.5 + k + ry), 13 * k, 14 * k); } }
       if (yo.rompe && clock - yo.rompe < 360) { ctx.globalAlpha = 1 - (clock - yo.rompe) / 360; cor(clock - yo.rompe < 160 ? 21 : 22, u * 2.5 + i * 15 * k, u * 2.5 + (clock - yo.rompe) / 40 * k, k); ctx.globalAlpha = 1; } iHud = i; }
     else if (A.ui) { const k = Math.max(2, Math.round(u * 0.42)); for (let i = 0; i < yo.max; i++) { const hx = u * 2.5 + i * 15 * k, hy = u * 2.5 - (i < yo.hp && yo.hp <= 1 && Math.sin(clock / 90) > 0 ? k : 0); if (i < yo.arm && A.armado) ctx.drawImage(A.armado, Math.round(hx - k), Math.round(hy - k), A.armado.width * k, A.armado.height * k); ui(i < yo.hp ? 'lleno' : 'vacio', hx, hy, k); } }
@@ -3870,7 +3870,7 @@ export function iniciarCalabozo(dep) {
       const qq = TEMPLATES[id]?.q ?? 0; ctx.fillStyle = QCOL[qq] || QCOL[0]; ctx.fillRect(bx + 3 * k, by + sh - 4 * k, sw - 6 * k, k); // la rareza, como una rayita
     });
     if (mochila.armas.length > 1) { const p = Math.max(1, Math.round(k * 0.75)); glifo(CAMBIA, x - 4 * p, y - sh / 2 - 9 * p, p, {o: '#fff8e6'}); }
-    if (!tactil()) pixelText(ctx, 'Q', x, y + sh / 2 + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
+    if (!tactil()) pixelText(ctx, 'Q', x, Math.min(y + sh / 2 + 6 * k, cv.height - u * 1.45), u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
     if (armaBajo()) pixelText(ctx, tactil() ? 'Tomar' : 'Q: tomar', x, y - sh / 2 - 14 * k, u * 2.6, {fill: '#f7c548', stroke: '#10141a', px: u / 3});
   }
   // La especial: la estrella se llena de abajo arriba con cada golpe que aciertas, y late cuando está lista.
@@ -3907,7 +3907,7 @@ export function iniciarCalabozo(dep) {
     const seg = w?.fam !== 'hacha' && man.segunda(), listo = seg || man.recarga() >= 1;
     glifo(w?.fam === 'hacha' ? (hacha ? VUELVE_HACHA : LANZA_HACHA) : lleno && !seg ? ESTRELLA_ESP : GLIFOS[fam] || ESTRELLA_ESP, x + sw / 2 - 4.5 * p, y + sh / 2 - 4.5 * p, p, w?.fam === 'hacha' && !lleno ? (hacha || clock >= hachaT + HACHA.espera ? {o: '#1a1c2c', y: '#e8ecf8', m: '#b07a48'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'}) : lleno || seg ? {o: '#5a3210', y: '#f7c548', m: '#e0a030'} : listo ? {o: '#1a1c2c', y: '#e8ecf8', m: '#e0803a'} : {o: '#2a2c40', y: '#6b7190', m: '#5a4a48'});
     if (lleno && Math.floor(clock / 400) % 2) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - k, y - k, sw + 2 * k, k); ctx.fillRect(x - k, y + sh, sw + 2 * k, k); ctx.fillRect(x - k, y, k, sh); ctx.fillRect(x + sw, y, k, sh); }
-    if (!tactil()) pixelText(ctx, 'R', x + sw / 2, y + sh + 6 * k, u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
+    if (!tactil()) pixelText(ctx, 'R', x + sw / 2, Math.min(y + sh + 6 * k, cv.height - u * 1.45), u * 2.6, {fill: '#c3cde6', stroke: '#10141a', px: u / 3});
   }
   // Kiki habla solo dos veces: al presentarse y al pasar a la fase 2. Retrato grande abajo a la izquierda y globo letra por letra.
   // Cuadros de kiki-caras.png (150x160 cada uno): 0-1 habla, 2-3 nya, 4 susto, 5-7 poseída, 8-9 grito, 10-11 grito quieta
