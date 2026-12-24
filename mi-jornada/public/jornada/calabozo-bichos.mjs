@@ -5,9 +5,11 @@
 import {NUM, PRIMERA, W, H, PX, PY} from './calabozo-b-comun.mjs';
 import inquilino from './calabozo-b-inquilino.mjs';
 import carroza from './calabozo-b-carroza.mjs';
+import planidera from './calabozo-b-planidera.mjs';
 const LISTA = [
   inquilino,
   carroza,
+  planidera,
 ];
 export const BICHOS = Object.fromEntries(LISTA.map((b) => [b.k, b]));
 export const DATOS = Object.fromEntries(LISTA.map((b) => { const n = NUM[b.k]; return [b.k, {hp: n.vida, vel: n.vel, r: n.r, dano: n.dano, suelta: n.suelta}]; }));
