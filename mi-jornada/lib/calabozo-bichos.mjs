@@ -9,6 +9,7 @@ import planidera from './calabozo-b-planidera.mjs';
 import candelero from './calabozo-b-candelero.mjs';
 import hermanas from './calabozo-b-hermanas.mjs';
 import polvorilla from './calabozo-b-polvorilla.mjs';
+import centinela from './calabozo-b-centinela.mjs';
 const LISTA = [
   inquilino,
   carroza,
@@ -16,6 +17,7 @@ const LISTA = [
   candelero,
   hermanas,
   polvorilla,
+  centinela,
 ];
 export const BICHOS = Object.fromEntries(LISTA.map((b) => [b.k, b]));
 export const DATOS = Object.fromEntries(LISTA.map((b) => { const n = NUM[b.k]; return [b.k, {hp: n.vida, vel: n.vel, r: n.r, dano: n.dano, suelta: n.suelta}]; }));
