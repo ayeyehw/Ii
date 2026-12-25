@@ -64,7 +64,7 @@ const losaIm = hoja(LOSA), barrilIm = hoja(BARRIL);
 export function crearManiobras(J) {
   let act = null, cosas = [], anclas = new Map(), listaT = -1e9, total = 1, pide = -1e9, tiene = null;
   const pon = (k, a, mas = {}) => { act = {k, a, t: J.clock(), ...mas}; const y = J.yo(); y.a = a; y.flip = Math.cos(a) < 0; return act; };
-  const alt = (e) => e.y - 8 * (e.esc || 1) - (e.alz || 0), blancos = () => J.objetivos().filter((e) => !e.enMano).map((e) => ({x: e.x, y: alt(e), r: e.r, e}));
+  const alt = (e) => e.y - 8 * (e.esc || 1) - (e.alz || 0), blancos = () => J.objetivos().filter((e) => !e.enMano).map((e) => ({x: e.x, y: alt(e), r: e.r, e, k: e.dueno || e}));
   const avisa = (k, a, mas) => J.evento({k: 'mn', m: k, a: Math.round(a * 100) / 100, ...mas}), r1 = (v) => Math.round(v * 10) / 10;
   const base = () => J.F().dano * J.mult();
   const gasta = (fam, M = MANIOBRA) => { total = M[fam].espera; listaT = J.clock() + total; };
@@ -133,7 +133,7 @@ export function crearManiobras(J) {
   }
   function pasoEmbiste(t, y) {
     const M = CARGADA.lanza, a = act.a, L = act.lleva, fin = !y.lanzado, tapa = J.choca(y.x + Math.cos(a) * 13, y.y - 8 + Math.sin(a) * 13) || y.x + Math.cos(a) * 9 < J.X0() || y.x + Math.cos(a) * 9 > J.X1() || y.y + Math.sin(a) * 9 < J.Y0() || y.y + Math.sin(a) * 9 > J.Y1();
-    if (!fin) for (const b of blancos()) if (!act.hit.has(b.e) && Math.hypot(b.e.x - y.x - Math.cos(a) * 14, b.e.y - y.y - Math.sin(a) * 14) < b.r + 11) { act.hit.add(b.e); J.danar(b.e, base() * M.dano, a, 4); J.vfx('crit', b.x, b.y, 0.5); J.pausa(45); if (!b.e.muerto && L.length < M.lleva && J.levanta(b.e)) { b.e.enMano = 1; L.push(b.e); } else if (b.e.jefe) { y.lanzado = null; J.fuerte(() => J.danar(b.e, base() * (M.muro - M.dano), a, 0)); J.tiembla(6); break; } }
+    if (!fin) for (const b of blancos()) if (!act.hit.has(b.k) && Math.hypot(b.e.x - y.x - Math.cos(a) * 14, b.e.y - y.y - Math.sin(a) * 14) < b.r + 11) { act.hit.add(b.k); J.danar(b.e, base() * M.dano, a, 4); J.vfx('crit', b.x, b.y, 0.5); J.pausa(45); if (!b.e.muerto && L.length < M.lleva && J.levanta(b.e)) { b.e.enMano = 1; L.push(b.e); } else if (b.e.jefe) { y.lanzado = null; J.fuerte(() => J.danar(b.e, base() * (M.muro - M.dano), a, 0)); J.tiembla(6); break; } }
     L.forEach((e, i) => { if (e.muerto) return; const d = 17 + i * 5; if (!J.choca(y.x + Math.cos(a) * d, y.y - 8 + Math.sin(a) * d)) { e.x = y.x + Math.cos(a) * d; e.y = y.y + Math.sin(a) * d + 0.1; } e.kx = e.ky = 0; J.aturde(e, 150); });
     if (!fin && !tapa) return; y.lanzado = null; y.quieto = t; const muro = tapa && L.length, vivos = L.filter((e) => !e.muerto); for (const e of L) suelta(e); pon('estampa', a); avisa('estampa', a);
     if (muro) { J.fx('trozos', {x: y.x + Math.cos(a) * 20, y: y.y + Math.sin(a) * 18, dur: 520}); J.son('jpisa', 0.9, 0.8); J.son('g-crack', 0.8, 0.8); J.tiembla(9); J.lento(0.3, 170); J.fuerte(() => vivos.forEach((e) => { J.danar(e, base() * M.muro, a, 0); J.aturde(e, 1300); })); }
@@ -210,7 +210,7 @@ export function crearManiobras(J) {
   }
   function llenaOrbe(o) { // un disparo tuyo entra al orbe: crece y reparte chispas
     const M = MANIOBRA.baston; o.n = Math.min(M.llena, o.n + 1); o.late = J.clock(); J.son('estrella', 0.35, 1 + o.n * 0.12); if (o.de) return;
-    const L = blancos().filter((b) => Math.hypot(b.x - o.x, b.y - o.y) < M.busca).sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y)).slice(0, M.chispas);
+    const L = blancos().filter((b) => Math.hypot(b.x - o.x, b.y - o.y) < M.busca).sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y)).filter((b, i, l) => l.findIndex((u) => u.k === b.k) === i).slice(0, M.chispas);
     for (const b of L) { const a = Math.atan2(b.y - o.y, b.x - o.x); J.fx('haz', {x: o.x, y: o.y, a, largo: Math.hypot(b.x - o.x, b.y - o.y), dur: 220, gama: o.gm, ancho: 4}); J.danar(b.e, base() * M.chispa, a, 4, true); }
     J.evento({k: 'mu', q: 'llena', n: o.n}); if (o.n >= M.llena) { revientaOrbe(o); J.evento({k: 'mu', q: 'orbe'}); }
   }
@@ -232,7 +232,7 @@ export function crearManiobras(J) {
     losa(c, dt, t) {
       if (c.st === 'quieta') { for (const b of J.balas()) if (!b.mia && !b.fin && roza(b, c.x, c.y - 7, 12)) { b.fin = 1; c.gol = t; J.son('g-crack', 0.3, 1.5); J.vfx('vasija', b.x, b.y, 0.25); } if (t - c.t > MANIOBRA.martillo.vive) quiebra(c); return; }
       c.x += c.vx * dt; c.y += c.vy * dt; if (t > (c.hum || 0)) { c.hum = t + 50; J.brillo('humo', c.x - Math.cos(c.a) * 8, c.y - 2, 0.35, {ms: 24}); }
-      if (!c.de) for (const b of blancos()) if (!c.hit.has(b.e) && Math.hypot(b.x - c.x, b.y - c.y + 7) < b.r + 11) { c.hit.add(b.e); J.fuerte(() => J.danar(b.e, base2(c) * MANIOBRA.martillo.dano, c.a, 26)); J.aturde(b.e, 800); J.pausa(50); if (b.e.jefe) { quiebra(c); return; } }
+      if (!c.de) for (const b of blancos()) if (!c.hit.has(b.k) && Math.hypot(b.x - c.x, b.y - c.y + 7) < b.r + 11) { c.hit.add(b.k); J.fuerte(() => J.danar(b.e, base2(c) * MANIOBRA.martillo.dano, c.a, 26)); J.aturde(b.e, 800); J.pausa(50); if (b.e.jefe) { quiebra(c); return; } }
       J.rompeEn(c.x, c.y, 12); if (J.choca(c.x, c.y - 8) || t - c.t2 > 1400) quiebra(c);
     },
     piedra(c, dt, t) {
@@ -253,11 +253,11 @@ export function crearManiobras(J) {
     barril(c, dt, t) { const M = MANIOBRA.trabuco, k = Math.min(1, (t - c.t) / M.vuelo); c.x = c.x0 + (c.x1 - c.x0) * k; c.y = c.y0 + (c.y1 - c.y0) * k; c.z = k < 1 ? 16 * (1 - k) + Math.sin(k * Math.PI) * M.alto : 0; if (k >= 1 && !c.cayo) { c.cayo = 1; J.son('jpisa', 0.5, 0.9); J.vfx('rodar', c.x, c.y, 0.4); }
       if (c.de) { if (t - c.t > M.vuelo + M.mecha + 300) c.fin = 1; return; } if (k >= 1 && t - c.t > M.vuelo + M.mecha) { revientaBarril(c, false); return; } for (const b of J.balas()) if (b.mia && !b.fantasma && !b.fin && b.t0 > c.t && roza(b, c.x, c.y - c.z - 6, 12)) { b.fin = 1; revientaBarril(c, true); return; } },
     volador(c, dt, t) { const M = c.M || MANIOBRA['puño'], e = c.e; if (e.muerto) { suelta(e); c.fin = 1; return; } const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt, muro = J.choca(nx, ny - 8); c.d += M.vel * dt; let toco = null; e.alz = Math.max(0, 16 * (1 - c.d / M.largo)); e.giraT = t;
-      if (!muro) { c.x = nx; c.y = ny; e.x = nx; e.y = ny; e.kx = e.ky = 0; } for (const b of blancos()) if (!c.hit.has(b.e) && Math.hypot(b.e.x - c.x, b.e.y - c.y) < b.r + 11) { c.hit.add(b.e); toco = b.e; J.fuerte(() => J.danar(b.e, base() * M.otros, c.a, 24)); J.aturde(b.e, 700); }
+      if (!muro) { c.x = nx; c.y = ny; e.x = nx; e.y = ny; e.kx = e.ky = 0; } for (const b of blancos()) if (!c.hit.has(b.k) && Math.hypot(b.e.x - c.x, b.e.y - c.y) < b.r + 11) { c.hit.add(b.k); toco = b.e; J.fuerte(() => J.danar(b.e, base() * M.otros, c.a, 24)); J.aturde(b.e, 700); }
       if (toco || muro || c.d >= M.largo) { suelta(e); c.fin = 1; J.fuerte(() => J.danar(e, base() * (muro ? M.muro || M.dano : toco ? M.dano : M.dano * 0.5), toco ? c.a + Math.PI : c.a, 6)); J.aturde(e, 900); J.cae(c.a, c.x, c.y); J.pausa(60); if (muro) { J.fx('trozos', {x: c.x, y: c.y, dur: 480}); J.son('jpisa', 0.7, 0.9); J.son('g-crack', 0.6, 0.9); J.tiembla(6); } } },
     hielo(c, dt, t) { const M = CARGADA.hacha;
       if (!c.alto) { const paso = M.vel * dt; c.d += paso; c.x += Math.cos(c.a) * paso; c.y += Math.sin(c.a) * paso; if (c.d >= M.largo || J.choca(c.x, c.y - 8)) c.alto = t; else while (c.puas.length * 9 < c.d) { const n = c.puas.length, l = Math.sin(n * 2.4) * M.ancho * 0.42 * Math.min(1, 0.4 + n / 8); c.puas.push({x: c.x - Math.sin(c.a) * l, y: c.y + Math.cos(c.a) * l * 0.8, t, h: 8 + (n * 5) % 7 + Math.min(5, n >> 1)}); if (n % 3 === 0) J.son('g-crack', 0.25, 1.6 + n * 0.04); }
-        J.rompeEn(c.x, c.y, 12); if (!c.de) for (const b of blancos()) if (!c.hit.has(b.e) && Math.hypot(b.e.x - c.x, b.e.y - c.y) < b.r + M.ancho * 0.8) { c.hit.add(b.e); J.fuerte(() => J.danar(b.e, base2(c) * M.dano, c.a, 5)); J.hiela(b.e, M.congela); } }
+        J.rompeEn(c.x, c.y, 12); if (!c.de) for (const b of blancos()) if (!c.hit.has(b.k) && Math.hypot(b.e.x - c.x, b.e.y - c.y) < b.r + M.ancho * 0.8) { c.hit.add(b.k); J.fuerte(() => J.danar(b.e, base2(c) * M.dano, c.a, 5)); J.hiela(b.e, M.congela); } }
       else if (t - c.alto > 1100) c.fin = 1; },
     grieta(c, dt, t) { const M = CARGADA.martillo; if (!c.pum && t - c.t > M.tarda) { c.pum = t; J.son('g-explosion', 0.5, 1.5); J.tiembla(4 + c.i); const ya = new Set(); for (const p of c.L) { const [x, y] = p[p.length - 1]; J.pieza('explosion', 'fuego', x, y - 4, 9, 420); if (!c.de) J.fuerte(() => enRadio(x, y - 6, M.rGrieta, (e, a) => { if (!ya.has(e)) { ya.add(e); J.danar(e, base2(c) * M.danoGrieta, a, 12); } })); } } if (c.pum && t - c.pum > 700) c.fin = 1; },
   };

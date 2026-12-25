@@ -37,7 +37,8 @@ import {OBRA, nuevoPueblo, nivelPueblo, premioEncargo, minutosMercader, donar, p
 import {limpiarMasc, limpiarMascs, MASCOTA} from './plaza-mascotas.mjs';
 import {esMontura, limpiarMonts, BAJA_DE} from './plaza-monturas.mjs';
 import {TROFEOS, limpiarTrofeos, sueltaJefe} from './plaza-trofeos.mjs';
-import {limpiarVencidos, limpiarVueltas, elegirVueltas, anotarVencido} from './calabozo-vueltas.mjs';
+import {limpiarVencidos, limpiarVueltas, elegirVueltas, anotarVencido, vueltaAbierta} from './calabozo-vueltas.mjs';
+import {elegirOtros, limpiarOtros, MIN_DEMONIO} from './calabozo-otros.mjs';
 import {HOJAS, ENTREGA, PREMIO, RECETAS_REMACHE, MATS_REMACHE, tratoOk, falta, hojaCerca, cercaDeRemache} from './plaza-remache.mjs';
 import {limpiarPesca, albumPub, manoPub, tasar as tasarPesca, sostener as sostenerPesca, devolver as devolverPesca, vender as venderPesca, lanzar as lanzarPesca, atrapar as atraparPesca, comprarCana, boyaDe, ESPIRITU, MUELLE, PESCADERA, JUEGO_MIN, VENCE as PESCA_VENCE} from './plaza-pesca.mjs';
 import {poderesDe, toca as tocaPoder, danoPoder, rayosSobre, PODER_PLAZA} from './plaza-poderes.mjs';
@@ -1587,7 +1588,7 @@ function limpiarRun(r) {
     traida: typeof r.traida === 'string' && TEMPLATES[r.traida] ? r.traida : null, ...(Number.isInteger(r.desde) && r.desde > 1 ? {desde: Math.min(r.desde, ULTIMA * PISOS_ETAPA + 1)} : {}),
     guardado: {armas: armasOk(g.armas, (id) => !!TEMPLATES[id]), bend: bendOk(g.bend), hp: hpOk(g.hp)},
     ...(limpiarViandas(r.vian).length ? {vian: limpiarViandas(r.vian)} : {}),
-    ...(limpiarPlato(r.pl) ? {pl: limpiarPlato(r.pl)} : {}), ...(r.jun ? {jun: limpiarJunta(r.jun)} : {}), ...(r.vj ? {vj: limpiarVueltas(r.vj)} : {}), // qué etapas van en segunda vuelta; el plato del fogón que va en la guata y lo que ya juntó en cada piso
+    ...(limpiarPlato(r.pl) ? {pl: limpiarPlato(r.pl)} : {}), ...(r.jun ? {jun: limpiarJunta(r.jun)} : {}), ...(r.vj ? {vj: limpiarVueltas(r.vj)} : {}), ...(r.jz ? {jz: limpiarOtros(r.jz)} : {}), ...(Number.isFinite(r.dem) && r.dem ? {dem: r.dem} : {}), // jz: en qué zonas toca el otro jefe; dem: desde cuándo pelea con el demonio (-1: ya lo venció); qué etapas van en segunda vuelta; el plato del fogón que va en la guata y lo que ya juntó en cada piso
     caidas: Math.max(0, Math.min(CAIDAS_MAX, Math.floor(n(r.caidas))))}; // la Guarida larga: caídas de esta vuelta
 }
 // La partida de la Guarida larga solo vale dentro de su etapa.
@@ -1603,17 +1604,19 @@ const nuevaRun = (now, traida = null, maz = null) => { const e = Math.max(0, ETA
 const recordRun = (room, p, run, tipo, v, now) => (run.desde > 1 ? [] : recordCal(room, p, tipo, v, now));
 const runBase = (now, traida = null) => ({id: Math.random().toString(36).slice(2, 10), seedBase: Math.floor(Math.random() * 2 ** 31), etapa: 0, piso: 1, pisoT0: now, tramoT0: now, ultimoT: now, jugadoMs: 0, cobrado: null, traida, guardado: {armas: [traida || ARMA_INICIAL], bend: {}, hp: null}});
 const armaTraida = (room, owner) => { for (const it of bagOf(room, owner).values()) if (it.lugar === 'equipo:arma' && TEMPLATES[it.tpl]?.slot === 'arma') return it.tpl; return null; };
-const conVueltas = (f, run) => Object.assign(run, {vj: elegirVueltas(f.jef, run.seedBase)});
-const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}, vj: run.vj || {}});
+const jefesDe = (f, seed) => { const vj = elegirVueltas(f.jef, seed); return {vj, jz: elegirOtros(seed, {vj, venc: f.jef})}; }; // cómo toca cada zona en una partida nueva
+const conVueltas = (f, run) => Object.assign(run, jefesDe(f, run.seedBase));
+const runMsg = (run) => ({t: 'calabozo', id: run.id, seed: run.seedBase, piso: run.piso, armas: [...run.guardado.armas], bend: {...run.guardado.bend}, hp: run.guardado.hp, traida: run.traida || null, caidas: run.caidas || 0, vian: run.vian || [], pl: run.pl || null, jun: run.jun || {}, vj: run.vj || {}, jz: run.jz || {}});
 // Lo de los puestos se gasta al empezar una bajada nueva.
 const conViandas = (f, run) => { if (f.vian?.length) { run.vian = f.vian; f.vian = []; } if (f.fog?.pl) { run.pl = f.fog.pl; f.fog.pl = null; } return run; }; // y el plato del fogón
 // Tiempo mínimo para terminar los pisos desde..hasta (así un portal perdido se pone al día con el siguiente).
 const minTramo = (seed, desde, hasta) => { let t = 0; for (let q = desde; q <= hasta; q++) t += minPiso(seed, q); return t; };
+const tocaOtro = (run, maz) => maz !== 'infierno' && run.jz?.[maz] === 1; // en el Infierno el otro no reemplaza al Chef: sale después de él
 // Botó al jefe de la etapa: paga una sola vez, anota el piso y guarda con qué sigue (la etapa siguiente empieza ya).
 function cobrarJefeEtapa(room, p, f, run, msg, now) {
   const {etapa, maz} = etapaDe(run.piso), piso = (etapa + 1) * PISOS_ETAPA;
   if (run.piso < piso - 1 || now - run.pisoT0 < minTramo(run.seedBase, run.piso, piso)) return null; // a lo más un portal perdido antes del jefe
-  run.piso = piso; anotarVencido(f.jef ||= {}, maz, run.vj?.[maz] === 2); const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
+  run.piso = piso; anotarVencido(f.jef ||= {}, maz, tocaOtro(run, maz) ? 2 : run.vj?.[maz] === 2 ? 1 : 0); if (esFinal(etapa) && run.jz?.infierno) run.dem = now; const pago = pagarTramo(room, p, f, maz, PISOS_ETAPA - 1, true, now);
   run.jugadoMs += Math.max(0, now - run.tramoT0); run.cobrado = {etapa, piso, pago};
   const ok = armasPosibles(run.seedBase, piso, true);
   run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)};
@@ -1878,11 +1881,11 @@ export function handle(room, connId, msg, now) {
       if (msg.a === 'bajar') { // todos bajan con la misma semilla; cada uno con su partida (en otro espacio: la guardada no se toca)
         const r = bajarGrupo(room, p.owner, Math.floor(Math.random() * 2 ** 31));
         if (r.err) return done([]);
-        const runs = [], vj = elegirVueltas(f.jef, r.g.seed); // manda la cuenta de quien abrió el grupo: todos ven al mismo jefe
+        const runs = [], van = jefesDe(f, r.g.seed); // manda la cuenta de quien abrió el grupo: todos ven al mismo jefe
         for (const x of r.g.m) {
           const c = x && connDe(room, x.owner), f2 = c && room.profiles.get(x.owner);
           if (!f2) continue;
-          f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed, vj});
+          f2.calRunG = conViandas(f2, {...nuevaRun(now, armaTraida(room, x.owner)), seedBase: r.g.seed, ...van});
           runs.push({to: 'conn', conn: c, msg: {...runMsg(f2.calRunG), g: 1, tumbas: tumbasPara(room.tumbas, room.players.get(c)?.owner, now)}}, meMsg(room, room.players.get(c), 'conn'));
         }
         return done([...avisoGrupo(room, r.g), ...runs, listaMsg(room)]);
@@ -1964,20 +1967,28 @@ export function handle(room, connId, msg, now) {
       const slot = lugarRun(msg), run = f[slot];
       if (!run || msg.id !== run.id) return done([]);
       let rec = [], suelta = null;
-      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); const m = etapaDe(run.cobrado.piso).maz; suelta = soltarTrofeo(room, p, f, m, now, run.vj?.[m]); }
+      if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); const m = etapaDe(run.cobrado.piso).maz; suelta = soltarTrofeo(room, p, f, m, now, tocaOtro(run, m) ? 3 : run.vj?.[m]); }
       else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && !esFinal(etapa)) {
         if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }
         return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true}}, meMsg(room, p), ...rec]);
       }
-      if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true, ...(suelta ? {suelta} : {})}}, meMsg(room, p), ...rec]);
+      if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: true, ...(suelta ? {suelta} : {}), ...(run.dem > 0 ? {dem: 1} : {})}}, meMsg(room, p), ...rec]);
       return done([...cerrarRun(room, p, f, run, msg.arma, now, slot), ...rec, ...(msg.g ? dejaGrupo(room, p) : [])]);
+    }
+    case 'calabozoDemonio': { // cayó El Hambre: el final de verdad. La primera vez abre la segunda vuelta
+      const run = f[lugarRun(msg)], di = (o) => ({to: 'self', msg: {t: 'calabozoDemonio', ...o}});
+      if (!run || msg.id !== run.id || !run.dem) return done([di({ok: false})]);
+      if (run.dem < 0) return done([di({ok: true})]); // aviso repetido
+      if (now - run.dem < MIN_DEMONIO) return done([di({ok: false})]);
+      const abre = !vueltaAbierta(f.jef); anotarVencido(f.jef ||= {}, 'infierno', 2); run.dem = -1; const suelta = soltarTrofeo(room, p, f, 'infierno', now, 3);
+      return done([di({ok: true, ...(abre ? {abre: 1} : {}), ...(suelta ? {suelta} : {})}), meMsg(room, p)]);
     }
     case 'calabozoFin': { // murió: se pagan los pisos limpiados de la etapa en curso y la partida se pierde
       const slot = lugarRun(msg), run = f[slot], sale = msg.g ? dejaGrupo : () => [];
       if (!run || msg.id !== run.id) return done([]);
-      if (run.cobrado) return done([...cerrarRun(room, p, f, run, null, now, slot), ...sale(room, p)]); // ya cobró al jefe: no se paga de nuevo
+      if (run.cobrado) return done([...cerrarRun(room, p, f, run, run.dem ? msg.arma ?? null : null, now, slot), ...sale(room, p)]); // ya cobró al jefe: no se paga de nuevo (si cayó contra el demonio, se queda con su arma)
       const {etapa, maz} = etapaDe(run.piso), pago = pagarTramo(room, p, f, maz, run.piso - (etapa * PISOS_ETAPA + 1), false, now);
       f[slot] = null; if (msg.tu) { room.tumbas = anotarTumba(room.tumbas, p.owner, p.name, run.piso, msg.tu, now); room.jefeSucio = true; } // donde cayó queda su tumba
       return done([{to: 'self', msg: {t: 'calabozoPremio', ...pago, etapa, sigue: false, muerto: true}}, meMsg(room, p), ...recordRun(room, p, run, 'hondo', run.piso, now), ...sale(room, p)]);

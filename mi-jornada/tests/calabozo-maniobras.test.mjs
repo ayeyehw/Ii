@@ -33,3 +33,8 @@ test('balance: ninguna maniobra le gana a seguir pegando por más de lo que sost
   for (const [f, C] of Object.entries(CARGADOR)) { const vacia = C.balas * FAM[f].espera; assert.ok(vacia / (vacia + C.ms) > 0.6 && vacia / (vacia + C.ms) < 0.85, f); }
 });
 test('poses: cada gesto tiene brazo mientras dura y lo suelta al terminar', () => { for (const k of ['guardia', 'losa', 'moneda', 'tiron', 'azota', 'embiste']) { assert.ok(poseManiobra({k, a: 0, t: 0}, 30), k); assert.equal(poseManiobra({k, a: 0, t: 0}, 1e5), null, k); } });
+test('las piezas de un mismo jefe cuentan como uno: ni la moneda ni la piedra le pegan dos veces seguidas', () => {
+  const j = {}, a = {x: 10, y: 0, k: j}, b = {x: 30, y: 0, k: j}, m = {x: 60, y: 0, k: {}};
+  assert.deepEqual(cadena(0, 0, [a, b, m]), [a, m]); assert.deepEqual(cadena(0, 0, [a, b]), [a, a], 'uno solo: le llega dos veces, como a cualquiera');
+  assert.equal(rebote(10, 0, [a, b], a), null); assert.equal(rebote(10, 0, [a, b, m], a), m);
+});

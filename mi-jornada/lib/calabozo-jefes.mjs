@@ -5,9 +5,12 @@ import {CELDA, pensarRey, esDelRey, limpiarRey, repuesto, pasarTumbas, caerHoyo,
 import {TORRE, pensarTorre, esDeTorre, urge, bajar, pasarDesfiles, tapa} from './calabozo-torre.mjs';
 import {ayudas, barajar, aire, TAU} from './calabozo-ayudas.mjs';
 import {VUELTAS} from './calabozo-vueltas.mjs';
+import {OTROS} from './calabozo-otros.mjs';
 import {pensarBata, cuadroBata} from './calabozo-bata.mjs';
+import {pensarGusano} from './calabozo-gusano.mjs';
 export {barajar} from './calabozo-ayudas.mjs';
 export {VUELTAS} from './calabozo-vueltas.mjs';
+export {OTROS} from './calabozo-otros.mjs';
 export {BATA, panEn, huesoEn, mandarHueso, cuadroCan, FILAS_CAN, PEGA_CAN} from './calabozo-bata.mjs';
 export {TORRE, celdasDe, lugar, salidaDe, enPie, botar, filaDesfile, subeDesfile, pegaDesfile, dibujarBloque, avisoBloque} from './calabozo-torre.mjs';
 export {hoyosDe, cayoEn, SITIOS_HOYO, SITIOS_MANO, SITIOS_GUARDIA, MEMORIA} from './calabozo-memoria.mjs';
@@ -23,11 +26,12 @@ export const JEFES = {
     ataques: ['salpica', 'albondiga', 'estornuda', 'sarten'], ataques2: ['salpica', 'albondiga', 'estornuda', 'sarten', 'chile', 'chile'],
     intro: '¡Por fin! El ingrediente que faltaba.', f2: '¡Le falta picante! ¡Mucho más picante!', col: {fondo: '#2a0e0c', borde: '#ff9a3a'}, col2: {fondo: '#3a1206', borde: '#ffd45c'}},
 };
-export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2}; // lo que tiran: cuadros de cada hoja
+export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2, clavo: 1, fatuo: 3, balin: 1, granbala: 4, pluma: 1, plumar: 1, astilla: 1, brasa: 2}; // lo que tiran: cuadros de cada hoja
 export const memoriaRey = (m) => memoria_(m, JEFES.cripta);
 const W = 80, H = 72, PX = 40, PY = 58;
-// La ficha del jefe que está en la sala: la de siempre, o la de la segunda vuelta
-export const fichaDe = (maz, j) => (j?.var && VUELTAS[maz]) || JEFES[maz] || null;
+// La ficha del jefe que está en la sala: la de siempre, la de la segunda vuelta o la del otro jefe de la zona
+export const fichaDe = (maz, j) => (j?.otro && OTROS[maz]) || (j?.var && VUELTAS[maz]) || JEFES[maz] || null;
+const PIENSA = {gusano: pensarGusano}; // los otros jefes de cada zona
 const OTRO = {cripta: pensarBata}, CUADRO_OTRO = {rey2: cuadroBata};
 
 // Baile con focos: círculos en damero que cubren la sala; en cada tiempo se prende el color contrario.
@@ -40,6 +44,7 @@ export function focos(X0, X1, Y0, Y1, paso) {
 const AVISO = {corona: 850, huesos: 850}; // ms que el Rey prepara el golpe antes de soltarlo
 // Un paso del jefe (solo lo corre el anfitrión). J.yo es a quien persigue.
 export function pensar(J, maz, dt) {
+  if (PIENSA[J.j.otro]) { PIENSA[J.j.otro](J, dt); return; }
   if (J.j.var && OTRO[maz]) { OTRO[maz](J, dt); return; }
   const {j, yo, clock} = J, Q = JEFES[maz], p2 = !!j.f2, fu = j.hp < j.max / 4, {e, a, d, pasa, anda, cansado, cae, vuela, apunta} = ayudas(J, dt);
   if (j.st === 'entra') { j.y = Math.min(96, j.y + dt * 30); if (j.y >= 96) { j.entrando = false; pasa('piensa'); } return; }

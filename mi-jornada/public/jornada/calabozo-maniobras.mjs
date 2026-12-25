@@ -20,17 +20,17 @@ export const enGuardia = (t0, t) => t >= t0 && t - t0 <= MANIOBRA.espada.ventana
 // Fusil: null antes de tiempo, 'justo' mientras dura el destello, 'tarde' si se pasó (dispara igual, sin el premio)
 export const enfoque = (e) => (e < MANIOBRA.fusil.listo ? null : e <= MANIOBRA.fusil.dura ? 'justo' : 'tarde');
 
-// El más cercano que no esté en la lista de los ya tocados.
+// El más cercano que no esté en la lista de los ya tocados. `k` dice de quién es cada blanco: las piezas de un mismo jefe cuentan como uno.
 export function cercano(x, y, objs, max = Infinity, ya = null) {
-  let mejor = null, md = max; for (const o of objs) { if (ya?.has(o)) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < md) { md = d; mejor = o; } } return mejor;
+  let mejor = null, md = max; for (const o of objs) { if (ya?.has(o.k || o)) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < md) { md = d; mejor = o; } } return mejor;
 }
 // Moneda: a quiénes les llega el tiro, en orden, saltando de uno al más cercano. Si hay uno solo le llega dos veces.
 export function cadena(x, y, objs, {saltos, busca} = MANIOBRA.pistola) {
-  const L = [], ya = new Set(); let p = cercano(x, y, objs); while (p && L.length < saltos) { L.push(p); ya.add(p); p = cercano(p.x, p.y, objs, busca, ya); }
+  const L = [], ya = new Set(); let p = cercano(x, y, objs); while (p && L.length < saltos) { L.push(p); ya.add(p.k || p); p = cercano(p.x, p.y, objs, busca, ya); }
   return L.length === 1 ? [L[0], L[0]] : L;
 }
 // Piedra: el siguiente rebote. Puede volver a uno ya tocado, pero nunca al último.
-export const rebote = (x, y, objs, ultimo) => cercano(x, y, objs.filter((o) => o !== ultimo && !(o.e && o.e === ultimo?.e)), MANIOBRA.tirador.busca);
+export const rebote = (x, y, objs, ultimo) => cercano(x, y, objs.filter((o) => o !== ultimo && !(o.e && o.e === ultimo?.e) && !(o.k && o.k === ultimo?.k)), MANIOBRA.tirador.busca);
 // Cuerda: hacia dónde se juntan los enganchados: el centro del grupo, o hacia ti si es uno solo.
 export function nudo(x, y, objs) {
   if (objs.length > 1) return {x: objs.reduce((s, o) => s + o.x, 0) / objs.length, y: objs.reduce((s, o) => s + o.y, 0) / objs.length};

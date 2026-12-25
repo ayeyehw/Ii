@@ -20,8 +20,8 @@ test('cada trofeo existe, tiene dibujo y no se consigue por otro lado', () => {
   for (const t of Object.values(TROFEOS).flat()) if (t.tipo === 'mascota') assert.ok(esMascota(t.id)); else if (t.tipo === 'montura') assert.ok(esMontura(t.id)); else { assert.ok(TEMPLATES[t.id], t.id); if (t.tipo === 'arma') assert.ok(obj[TEMPLATES[t.id].icon], t.id); else assert.equal(TEMPLATES[t.id].costo, 0); }
   for (let s = 1; s < 60; s++) assert.ok(!armasPosibles(s, 16, true).has('corona_huesardo') && !armasPosibles(s, 16, true).has('canon_torreon'));
 });
-function mata(r, owner, c, t0) { // baja la primera etapa y bota al Rey
-  let t = t0; const T = (ms) => (t += ms), f = () => r.profiles.get(owner), m = handle(r, c, {t: 'calabozo'}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg;
+function mata(r, owner, c, t0) { // baja la primera etapa y bota al Rey (que no toque el otro jefe de la zona)
+  let t = t0; const T = (ms) => (t += ms), f = () => r.profiles.get(owner), m = handle(r, c, {t: 'calabozo'}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg; f().calRun.jz = {};
   while (f().calRun.piso < 4) handle(r, c, {t: 'calabozoPiso', id: m.id, piso: f().calRun.piso}, T(minPiso(m.seed, f().calRun.piso) + 100));
   const jefe = {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, a = handle(r, c, jefe, T(minPiso(m.seed, 4) + 100)).find((o) => o.msg?.t === 'calabozoPremio').msg, b = handle(r, c, jefe, T(100)).find((o) => o.msg?.t === 'calabozoPremio').msg;
   return {a, b, f, T};
@@ -57,22 +57,22 @@ test('la segunda vuelta queda en el perfil: el Rey vuelve distinto, suelta a Fé
   const parte = (T) => handle(r, 'c1', {t: 'calabozo', nuevo: true}, T(5000)).find((o) => o.msg?.t === 'calabozo').msg, f = () => r.profiles.get('ana');
   const uno = mata(r, 'ana', 'c1', t0); assert.deepEqual(f().jef, {cripta: [1, 0]}); assert.ok(uno.a.suelta && uno.a.suelta.id !== 'femur', 'el de siempre no trae al perro');
   let m = parte(uno.T); assert.deepEqual(m.vj, {}, 'con el Rey vencido no basta'); f().jef.infierno = [1, 0]; m = parte(uno.T); assert.deepEqual(m.vj, {}, 'con un final tampoco');
-  f().jef.infierno = [2, 0]; m = parte(uno.T); assert.deepEqual(m.vj, {cripta: 2}, 'con dos finales vuelve distinto'); r.profiles.set('ana', cleanProfile(JSON.parse(JSON.stringify(f())), 1)); assert.deepEqual(f().calRun.vj, {cripta: 2}); assert.deepEqual(f().jef, {cripta: [1, 0], infierno: [2, 0]});
-  handle(r, 'c1', {t: 'calabozoFin', id: m.id}, uno.T(2000)); assert.deepEqual(f().jef, {cripta: [1, 0], infierno: [2, 0]}, 'caer no cuenta como vencerlo');
-  const dos = mata(r, 'ana', 'c1', uno.T(9000)); assert.equal(dos.a.suelta.id, 'femur', 'cae seguro la primera vez'); assert.ok(f().monts.includes('femur') && f().trof.includes('femur')); assert.deepEqual(f().jef, {cripta: [1, 1], infierno: [2, 0]});
+  f().jef.infierno = [2, 0]; m = parte(uno.T); assert.deepEqual(m.vj, {}, 'con dos finales sale el demonio, pero todavía no se abre'); f().jef.infierno = [2, 0, 1]; m = parte(uno.T); assert.deepEqual(m.vj, {cripta: 2}, 'vencido el demonio vuelve distinto'); r.profiles.set('ana', cleanProfile(JSON.parse(JSON.stringify(f())), 1)); assert.deepEqual(f().calRun.vj, {cripta: 2}); assert.deepEqual(f().jef, {cripta: [1, 0], infierno: [2, 0, 1]});
+  handle(r, 'c1', {t: 'calabozoFin', id: m.id}, uno.T(2000)); assert.deepEqual(f().jef, {cripta: [1, 0], infierno: [2, 0, 1]}, 'caer no cuenta como vencerlo');
+  const dos = mata(r, 'ana', 'c1', uno.T(9000)); assert.equal(dos.a.suelta.id, 'femur', 'cae seguro la primera vez'); assert.ok(f().monts.includes('femur') && f().trof.includes('femur')); assert.deepEqual(f().jef, {cripta: [1, 1], infierno: [2, 0, 1]});
   m = parte(dos.T); assert.ok([1, 2].includes(m.vj.cripta), 'ya vencidos los dos, puede tocar cualquiera');
   const vieja = cleanProfile({trof: ['huesito']}, 1); assert.deepEqual(vieja.jef, {cripta: [1, 0]}, 'quien ya tenía un premio ya lo había vencido');
 });
-test('pasarse el juego de verdad, piso por piso: 0 y 1 veces nada cambia, a la segunda se abre; en grupo manda la cuenta de quien abrió', () => {
+test('pasarse el juego de verdad, piso por piso: a la segunda sale el demonio y vencerlo abre la segunda vuelta; en grupo manda la cuenta de quien abrió', () => {
   const r = createRoom(); let t = Date.UTC(2026, 11, 9, 15, 30); for (const [c, o] of [['c1', 'ana'], ['c2', 'beto']]) join(r, c, {owner: o, name: o, look: null, admin: false}, t); if (r.jefe) { r.jefe.muerto = 1; r.jefe.hp = 0; }
   const f = () => r.profiles.get('ana'), T = (ms) => (t += ms), de = (o, k) => o.find((x) => x.msg?.t === k)?.msg;
-  const entera = () => { const m = de(handle(r, 'c1', {t: 'calabozo', nuevo: true}, T(5000)), 'calabozo'), run = () => f().calRun;
+  const entera = () => { const m = de(handle(r, 'c1', {t: 'calabozo', nuevo: true}, T(5000)), 'calabozo'), run = () => f().calRun; for (const z of ['cripta', 'catedral', 'fortaleza']) delete run().jz[z];
     for (let e = 0; e < 4; e++) { while (run().piso % 4) handle(r, 'c1', {t: 'calabozoPiso', id: m.id, piso: run().piso}, T(minPiso(m.seed, run().piso) + 100)); const p = de(handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, T(minPiso(m.seed, run().piso) + 100)), 'calabozoPremio'); assert.ok(p, `etapa ${e}`); if (e < 3) handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, seguir: true, armas: [ARMA_INICIAL], bend: {}, hp: 5}, T(1500)); }
-    handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, arma: ARMA_INICIAL, seguir: false}, T(1500)); return m.vj; };
+    if (run().dem) handle(r, 'c1', {t: 'calabozoDemonio', id: m.id}, T(60000)); handle(r, 'c1', {t: 'calabozoEtapa', id: m.id, arma: ARMA_INICIAL, seguir: false}, T(1500)); return m.vj; };
   const grupo = (abre) => { const [a, b] = abre === 'ana' ? ['c1', 'c2'] : ['c2', 'c1'], g = de(handle(r, a, {t: 'grupo', a: 'crear'}, T(5000)), 'grupo').g; handle(r, b, {t: 'grupo', a: 'unir', id: g.id}, T(5000)); const l = handle(r, a, {t: 'grupo', a: 'bajar'}, T(5000)).filter((x) => x.msg?.t === 'calabozo').map((x) => x.msg.vj); for (const c of [a, b]) handle(r, c, {t: 'grupo', a: 'salir'}, T(5000)); return l; };
   assert.deepEqual(entera(), {}, 'la primera'); assert.deepEqual(f().jef.infierno, [1, 0]); assert.deepEqual(grupo('ana'), [{}, {}]);
-  assert.deepEqual(entera(), {}, 'con un final todavía no'); assert.deepEqual(f().jef.infierno, [2, 0]);
-  assert.deepEqual(grupo('ana'), [{cripta: 2}, {cripta: 2}], 'abre quien ya lo terminó dos veces: los dos lo ven'); assert.deepEqual(grupo('beto'), [{}, {}], 'abre quien no: a ninguno');
+  assert.deepEqual(entera(), {}, 'con un final todavía no'); assert.deepEqual(f().jef.infierno, [2, 0, 1]);
+  assert.deepEqual(grupo('ana'), [{cripta: 2}, {cripta: 2}], 'abre quien ya venció al demonio: los dos lo ven'); assert.deepEqual(grupo('beto'), [{}, {}], 'abre quien no: a ninguno');
   assert.deepEqual(entera(), {cripta: 2}, 'la tercera ya es distinta');
 });
 test('en la segunda vuelta los premios que faltan salen más seguido, y lo del jefe distinto no sale del de siempre', () => {
