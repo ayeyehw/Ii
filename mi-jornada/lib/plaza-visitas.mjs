@@ -89,6 +89,8 @@ export class Visitas {
 
 // ---------- cada persona, como sale en el libro ----------
 const JEFES = {cripta: 'Huesardo', catedral: 'Kiki', fortaleza: 'Torreón', infierno: 'Tizón', grieta: 'la Fuente', guarida: 'el Coloso'};
+const OTRO_JEFE = {cripta: 'Don Largo', catedral: 'Vitriel', fortaleza: 'Salva', infierno: 'El Hambre'}; // el segundo jefe de cada zona
+const cayeron = (e, [a, b, c]) => [...(a || b ? [JEFES[e]] : []), ...(c ? [OTRO_JEFE[e] || JEFES[e]] : [])];
 const SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const NUM = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
 const may = (s) => s[0].toUpperCase() + s.slice(1), num = (n) => NUM[n] || String(n);
@@ -109,7 +111,7 @@ function ficha({owner, f, p, t, b, d, now, hoy, dias}) {
   const piso = Math.max(p.piso || 0, corre <= TORRE ? corre : 0, ...jefes.map((e) => { const i = ETAPAS.indexOf(e); return i < 4 ? (i + 1) * PISOS_ETAPA : 0; }));
   const bajo = piso || p.grieta || p.guarida || f.calDia || t?.bajadas; // calDia: cobró alguna bajada, aunque fuera antes del libro
   const hasta = piso ? `Hasta el piso ${piso}` : p.grieta ? `Grieta, piso ${p.grieta}` : p.guarida ? `Guarida, piso ${p.guarida}` : bajo ? 'Ya ha bajado' : p.nuevo ? 'Nunca ha bajado' : 'Sin bajadas anotadas'; // de quien venía de antes no se sabe
-  const o = {owner, c: Number.isInteger(f.look?.c) ? f.look.c : 22, dentro: d ? (d.abajo ? 'cal' : 'plaza') : '', donde: donde({d, t, f, hoy}), nivel: nivelDe(f.xp).nivel, jefes: jefes.length, vencio: jefes.length ? `Venció a ${junta(jefes.map((e) => JEFES[e]))}.`.replace(/^Venció a el /, 'Venció al ') : '',
+  const o = {owner, c: Number.isInteger(f.look?.c) ? f.look.c : 22, dentro: d ? (d.abajo ? 'cal' : 'plaza') : '', donde: donde({d, t, f, hoy}), nivel: nivelDe(f.xp).nivel, jefes: jefes.length, vencio: jefes.length ? `Venció a ${junta(jefes.flatMap((e) => cayeron(e, venc[e])))}.`.replace(/^Venció a el /, 'Venció al ') : '',
     piso, hasta, bajo: !!bajo, b, siempre: [t?.plaza || 0, t?.cal || 0], entradas: t?.entradas || 0, bajadas: t?.bajadas || 0, ult: t?.ult || 0};
   o.frase = frase({...o, p, hoy, dias, now}); return o;
 }

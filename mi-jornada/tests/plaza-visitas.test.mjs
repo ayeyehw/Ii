@@ -50,6 +50,7 @@ test('visitas: de quien jugó antes del libro se dice solo lo que se sabe',()=>{
  assert.equal(d.donde,'El 19 dic');assert.equal(d.frase,'Venía antes de que existiera este libro.');assert.equal(d.hasta,'Sin bajadas anotadas');assert.deepEqual(d.siempre,[0,0]);
  d=ver(v,T0,'ana',{day:'2026-12-19',xp:900,calDia:{d:'2026-12-19',n:1},jef:{cripta:[1,0],fortaleza:[2,0]}});
  assert.equal(d.piso,12);assert.equal(d.jefes,2);assert.equal(d.vencio,'Venció a Huesardo y Torreón.');assert.ok(d.nivel>1);
+ d=ver(v,T0,'ana',{day:'2026-12-19',xp:900,calDia:{d:'2026-12-19',n:1},jef:{cripta:[0,0,1],catedral:[1,0,1],infierno:[2,0,1]}});assert.equal(d.vencio,'Venció a Don Largo, Kiki, Vitriel, Tizón y El Hambre.');
  v.entra('c','ana',T0);v.toca('c','move',false,T0+M);assert.doesNotMatch(ver(v,T0+M,'ana',{},{}).frase,/Entró una vez|no conoce/);
 });
 test('visitas: las frases salen de lo que pasó',()=>{
