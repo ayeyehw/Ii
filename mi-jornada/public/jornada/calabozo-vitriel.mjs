@@ -136,7 +136,7 @@ export function crearVitriel(J) {
       const j = J.jefe(), l = []; if (!suyo(j) || noche <= 0) return l; l.base = `rgb(${DIA.map((v, i) => Math.round(v + (NOCHE[i] - v) * noche))})`; const yo = J.yo(); l.push([yo.x, yo.y - 8, 62, 0.7 * noche]); if (!j.muerto) { for (const [x, y, k] of charcos(j, t())) l.push([x, y - 4, 64, k * noche]); if (!j.bajo) l.push([j.x, j.y - 26, 66, 0.9]); for (const o of J.jefe().vi ? VITRALES : []) l.push([o[0], o[1] - 40, 40, 0.8]); } else l.push([j.x, j.y - 30, 92, 1]); return l;
     },
     foco() { const j = J.jefe(); return suyo(j) && j.st === 'vitral' ? {x: 192, y: 84} : null; }, // con los vitrales abajo, la cámara los encuadra
-    posa(j) { if (j.luna) { J.sombra(0, 0, 11); pinta(6, 0, 0, 0, false); return; } J.sombra(0, 0, 15); pinta(0, 0, 0, 4, false); },
+    posa(j) { if (j.luna) { J.sombra(0, 0, 11); pinta(6, 0, 0, 0, false); return; } const ctx = J.ctx(); ctx.save(); ctx.beginPath(); ctx.rect(-90, -200, 180, 200); ctx.clip(); pinta(0, 0, 0, 20, false); ctx.restore(); }, // asoma detrás de la losa: entero no cabe y se le cortaba la aureola
     piezas() { const j = J.jefe(); return {j: j && {x: j.x, y: j.y, st: j.st, bajo: j.bajo, fz: j.fz, luna: j.luna}, vi: j?.vi && {...j.vi}, luces: j && charcos(j, t()), fi: (j?.fi || []).length, trozos: rosas.length, noche}; },
   };
 }

@@ -101,7 +101,10 @@ export function crearBerta(J) {
       cosas.push({y: j.y + (j.z ? 1 : 0), d: () => elCapitan(j)}); if (j.can && vis) cosas.push({y: vis.y - 0.2, d: () => laBerta(j)}); for (const b of bolas.values()) cosas.push({y: b.y, d: () => unaBala(b)});
     },
     claros: () => [],
-    posa(j) { if (j.can) { const [fb, cb, eb] = cuadroBerta({can: {a: 0.55, st: 'quieta', t: 0}}, 0); J.sombra(-16, -4, 20); pinta('berta', fb, cb, -16, -4, eb); J.sombra(17, 0, 9); pinta('alabarda', 20, 0, 17, 0, false); return; } J.sombra(0, 0, 22); pinta('capitan', 1, 0, 0, 0, false); },
+    posa(j) { // en la pantalla de muerte no cabe entero: asoma detrás de la losa, así se le ve la cara
+      const ctx = J.ctx(); ctx.save(); ctx.beginPath(); ctx.rect(-90, -200, 180, 200); ctx.clip(); if (j.can) ctx.translate(0, 24); else ctx.translate(0, 27); this.figura(j); ctx.restore();
+    },
+    figura(j) { if (j.can) { const [fb, cb, eb] = cuadroBerta({can: {a: 0.55, st: 'quieta', t: 0}}, 0); J.sombra(-16, -4, 20); pinta('berta', fb, cb, -16, -4, eb); J.sombra(17, 0, 9); pinta('alabarda', 20, 0, 17, 0, false); return; } J.sombra(0, 0, 22); pinta('capitan', 1, 0, 0, 0, false); },
     piezas() { const j = J.jefe(); return {j: j && {x: j.x, y: j.y, st: j.st, z: j.z, r: j.r, dir: j.dir}, can: j?.can && {...j.can}, bolas: [...bolas.values()].map((b) => ({n: b.o.n, x: b.x, y: b.y, mia: b.mia, b: b.b})), pol: (j?.pol || []).length / 2, resto: resto && {st: resto.st, x: resto.x, y: resto.y}}; },
   };
 }
