@@ -1897,7 +1897,7 @@ export function iniciarCalabozo(dep) {
       return true;
     }
     if (yo.hp <= 0 && GU) { caerGuarida(); return true; } // la Guarida larga sin grupo: caes y vuelves a la última fogata
-    if (yo.hp <= 0) { yo.muerto = clock; Audio.play('ko'); if (GR && amigosVivos().length) { yo.caido = clock; yo.revive = 0; decir('¡Caíste!', 1600); } else { fase = 'derrota'; faseT = clock; musica('derrota'); } }
+    if (yo.hp <= 0) { yo.muerto = clock; Audio.play('ko'); if (GR && amigos.size) { yo.caido = clock; yo.revive = 0; decir('¡Caíste!', 1600); } else { fase = 'derrota'; faseT = clock; musica('derrota'); } }
     return true;
   }
   // la Guarida larga sin grupo: al quedarte sin vida caes; a la cuarta caída se acaba la vuelta (paga los tramos, como morir)
