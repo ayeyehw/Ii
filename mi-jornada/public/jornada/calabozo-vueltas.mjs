@@ -21,7 +21,7 @@ export const vueltaAbierta = (v) => n(v?.[ULTIMA_ETAPA]?.[2]) > 0; // el demonio
 // Cómo toca cada etapa en una partida nueva. Antes de vencer al demonio, todo es como siempre. 1: segunda vuelta (salas mezcladas) con el jefe de siempre; 2: además vuelve el jefe distinto
 export function elegirVueltas(v, semilla) {
   const out = {}; if (!vueltaAbierta(v)) return out;
-  ETAPAS_VUELTA.forEach((maz, i) => { const [a, b] = v?.[maz] || [0, 0]; if (!a && !b) return; out[maz] = !b || !a || moneda(semilla, i) ? 2 : 1; });
+  ETAPAS_VUELTA.forEach((maz, i) => { const [a, b, c] = v?.[maz] || [0, 0]; if (!a && !b) { if (c) out[maz] = 1; return; } /* si aquí solo te tocó el otro jefe, igual se abre: salas dormidas y el de siempre por conocer */ out[maz] = !b || !a || moneda(semilla, i) ? 2 : 1; });
   return out;
 }
 const moneda = (s, i) => { let x = (Math.imul((s >>> 0) ^ 0x9e3779b9, 2654435761) + i * 40503) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; return ((x ^ (x >>> 13)) & 1) === 1; };

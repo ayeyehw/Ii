@@ -26,6 +26,7 @@ test('el demonio sale después del Chef cuando ya te pasaste los 16 pisos una ve
 test('la segunda vuelta la abre vencer al demonio, no pasarse el juego dos veces', () => {
   for (const v of [null, {}, {cripta: [3, 0]}, {cripta: [3, 0], infierno: [2, 0]}, {cripta: [3, 0], infierno: [40, 0]}]) assert.deepEqual(elegirVueltas(v, 5), {}, JSON.stringify(v));
   assert.deepEqual(elegirVueltas({cripta: [3, 0], infierno: [2, 0, 1]}, 5), {cripta: 2});
+  for (let i = 0; i < 40; i++) assert.deepEqual(elegirVueltas({cripta: [0, 0, 2], infierno: [2, 0, 1]}, i * 7919), {cripta: 1}, 'si en la Cripta solo te tocó Don Largo, igual queda dormida');
 });
 test('la cuenta de quién cayó guarda al otro jefe aparte, sin contarlo como final del juego', () => {
   assert.deepEqual(anotarVencido({}, 'cripta', 2), {cripta: [0, 0, 1]}); assert.deepEqual(anotarVencido({cripta: [1, 0]}, 'cripta', 2), {cripta: [1, 0, 1]}); assert.deepEqual(anotarVencido({cripta: [1, 0, 1]}, 'cripta', 0), {cripta: [2, 0, 1]});
