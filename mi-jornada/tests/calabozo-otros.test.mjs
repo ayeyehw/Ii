@@ -76,3 +76,8 @@ test('si caes contra el demonio no pierdes lo ganado: la partida se cierra como 
   const Q = sala(); Q.f().jef = {infierno: [1, 0]}; const [m, p] = Q.alFinal(null); assert.equal(p.dem, 1);
   const fin = Q.de(handle(Q.r, 'c1', {t: 'calabozoFin', id: m.id, arma: ARMA_INICIAL}, Q.T(20000)), 'calabozoPremio'); assert.ok(fin.gano); assert.equal(fin.arma, ARMA_INICIAL); assert.equal(Q.run(), null); assert.deepEqual(Q.f().jef.infierno, [2, 0]);
 });
+test('si el aviso de que viene el demonio se pierde, el servidor lo repite sin pagar otra vez', () => {
+  const Q = sala(); Q.f().jef = {infierno: [2, 0]}; const [m, p] = Q.alFinal(null); assert.equal(p.dem, 1); const antes = Q.f().coins;
+  const otra = () => Q.de(handle(Q.r, 'c1', {t: 'calabozoEtapa', id: m.id, armas: [ARMA_INICIAL], bend: {}, hp: 5}, Q.T(1500)), 'calabozoPremio'), q = otra(); assert.equal(q.dem, 1, 'repetido también avisa'); assert.equal(Q.f().coins, antes, 'no paga dos veces');
+  Q.de(handle(Q.r, 'c1', {t: 'calabozoDemonio', id: m.id}, Q.T(60000)), 'calabozoDemonio'); assert.ok(!otra().dem, 'vencido, ya no viene');
+});

@@ -138,6 +138,7 @@ export function barraJefe(o) {
   Z.poner(Z.pieza('jefep', w, ALTO, (a, h) => { const m = (h - 1) / 2; return [...romboLleno(6, m, 5, CR.noche), ...romboHueco(6, m, 5, CR.oro), ...romboLleno(6, m, 2, CR.claro), ...romboLleno(a - 7, m, 5, CR.noche), ...romboHueco(a - 7, m, 5, CR.oro), ...romboLleno(a - 7, m, 2, CR.claro)]; }), x, y);
   if (o.aparece >= 1) {
     Z.poner(Z.pieza('jefem' + !!o.f2, 7, 7, () => [...romboLleno(3, 3, 3, CR.noche), ...romboHueco(3, 3, 2, o.f2 ? CR.linea2 : CR.oro, o.f2 ? null : CR.chispa)]), x + (9 + Math.round((w - 19) * (o.corte || 0.5)) - 3) * U, y - U);
+    if (o.corte2) Z.poner(Z.pieza('jefem' + (o.frac < o.corte2), 7, 7, () => [...romboLleno(3, 3, 3, CR.noche), ...romboHueco(3, 3, 2, o.frac < o.corte2 ? CR.linea2 : CR.oro, o.frac < o.corte2 ? null : CR.chispa)]), x + (9 + Math.round((w - 19) * o.corte2) - 3) * U, y - U); // El Hambre cambia dos veces
     if (o.nombre) { const n = (dx, dy, col) => Z.texto(o.nombre, o.cx + dx * U, y - (5 - dy) * U, {al: 'center', col}); for (const [ex, ey] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) n(ex, ey, C.sombra); n(0, 0, C.tinta); }
   }
   g.restore();

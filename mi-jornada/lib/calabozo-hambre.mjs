@@ -201,7 +201,7 @@ function muerde(J, dt, e, una, pasa) { // se hunde, te busca por debajo (se ven 
   if (e < Q.baja) return; if (una(2)) { j.bu = [HAM.cx, 250]; J.son('x-tiembla', 0.7, 0.8); }
   if (j.hecho === 2) { const dx = yo.x - j.bu[0], dy = yo.y - j.bu[1], l = Math.hypot(dx, dy), k = Math.min(1, 300 * dt / Math.max(1, l)); j.bu = [r1(j.bu[0] + dx * k), r1(j.bu[1] + dy * k)]; }
   if (e > Q.baja + Q.busca && una(3)) { const [x, y] = j.bu, i = pedazoDe(x, y) >= 0 ? pedazoDe(x, y) : cerca(x, y), [px, py] = PED[i]; let q = 0.25, a = mez(x, px, q), b = mez(y, py, q); while (pedazoDe(a, b) !== i && q < 1) { q += 0.15; a = mez(x, px, q); b = mez(y, py, q); } j.bu = [Math.round(a), Math.round(b)]; J.marca({tipo: 'circulo', x: j.bu[0], y: j.bu[1], r: Q.r, dur: Q.aviso, dano: 1, boca: 1}); J.temblor(5); J.son('x-tiembla', 1, 1.1); salva(J, [i]); }
-  if (e > Q.baja + Q.busca + Q.aviso && una(4)) { const [x, y] = j.bu; j.bu = null; Object.assign(j, {x, y: y + C.pecho}); salva(J, VEC[pedazoDe(x, y)] || []); pasa('mareo', {abierto: 1, dura: Q.queda, bo: [x, y]}); J.temblor(14); J.lento?.(0.3, 320); J.son('jgolpe', 1, 0.5); J.son('jrugido', 0.8, 0.8); J.brillo('nubeR', x, y, 1.6, {ms: 34}); J.brillo('ondaFuego', x, y, 1, {crece: 1.8, ms: 16}); J.onda(x, y, 0); }
+  if (e > Q.baja + Q.busca + Q.aviso && una(4)) { const [x, y] = j.bu; j.bu = null; Object.assign(j, {x, y: y + C.pecho}); salva(J, VEC[pedazoDe(x, y)] || []); pasa('mareo', {abierto: 1, dura: Q.queda, bo: [x, y]}); J.temblor(14); J.lento?.(0.3, 320); J.son('jgolpe', 1, 0.5); J.son('jrugido', 0.8, 0.8); J.brillo('nubeR', x, y, 1.6, {ms: 34}); J.brillo('ondaFuego', x, y, 1, {crece: 1.8, ms: 16}); J.onda(x, y, -480); /* el anillo sale de debajo de su cara */ }
 }
 
 // ---------- los cuadros ----------

@@ -2013,7 +2013,7 @@ export function handle(room, connId, msg, now) {
       if (!run || msg.id !== run.id) return done([]);
       let rec = [], suelta = null;
       if (!run.cobrado) { rec = cobrarJefeEtapa(room, p, f, run, msg, now); if (!rec) return done([]); const m = etapaDe(run.cobrado.piso).maz; suelta = soltarTrofeo(room, p, f, m, now, tocaOtro(run, m) ? 3 : run.vj?.[m]); }
-      else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true}}]); // repetido: mismo premio, sin pagar
+      else if (msg.seguir === undefined && msg.arma === undefined) return done([{to: 'self', msg: {t: 'calabozoPremio', ...run.cobrado.pago, etapa: run.cobrado.etapa, sigue: true, ...(run.dem > 0 ? {dem: 1} : {})}}]); // repetido: mismo premio, sin pagar
       const {etapa, pago} = run.cobrado;
       if (msg.seguir === true && !esFinal(etapa)) {
         if (msg.armas !== undefined) { const ok = armasPosibles(run.seedBase, run.cobrado.piso, true); run.guardado = {armas: armasOk(msg.armas, (id) => ok.has(id) || id === run.traida), bend: bendOk(msg.bend), hp: hpOk(msg.hp)}; }

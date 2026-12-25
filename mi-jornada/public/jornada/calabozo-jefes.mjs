@@ -10,6 +10,7 @@ import {pensarBata, cuadroBata} from './calabozo-bata.mjs';
 import {pensarAngel} from './calabozo-angel.mjs';
 import {pensarCapitan} from './calabozo-capitan.mjs';
 import {pensarGusano} from './calabozo-gusano.mjs';
+import {pensarHambre} from './calabozo-hambre.mjs';
 export {barajar} from './calabozo-ayudas.mjs';
 export {VUELTAS} from './calabozo-vueltas.mjs';
 export {OTROS} from './calabozo-otros.mjs';
@@ -33,7 +34,7 @@ export const memoriaRey = (m) => memoria_(m, JEFES.cripta);
 const W = 80, H = 72, PX = 40, PY = 58;
 // La ficha del jefe que está en la sala: la de siempre, la de la segunda vuelta o la del otro jefe de la zona
 export const fichaDe = (maz, j) => (j?.otro && OTROS[maz]) || (j?.var && VUELTAS[maz]) || JEFES[maz] || null;
-const PIENSA = {gusano: pensarGusano, angel: pensarAngel, capitan: pensarCapitan}; // los otros jefes de cada zona
+const PIENSA = {gusano: pensarGusano, angel: pensarAngel, capitan: pensarCapitan, demonio: pensarHambre}; // los otros jefes de cada zona
 const OTRO = {cripta: pensarBata}, CUADRO_OTRO = {rey2: cuadroBata};
 
 // Baile con focos: círculos en damero que cubren la sala; en cada tiempo se prende el color contrario.

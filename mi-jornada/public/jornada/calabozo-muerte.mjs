@@ -46,6 +46,7 @@ export const QUIEN = {
   'j:gusano': {n: 'Don Largo, el enterrador', t: 'Te tomó las medidas. Sobró cajón.'},
   'j:angel': {n: 'Vitriel, el del rosetón', t: 'Te dio justo la luz. Quedaste precioso.'},
   'j:capitan': {n: 'Capitán Salva y Berta', t: 'Berta pide disculpas. El capitán, no.'},
+  'j:demonio': {n: 'El Hambre', t: 'Quedó con hambre. No fuiste ni la entrada.'},
   'j:catedral': {n: 'Kiki, la ídola', t: 'El público aplaudió. No era por ti.'},
   'j:fortaleza': {n: 'Cabo Torreón', t: 'Pidió permiso por escrito para aplastarte. Se lo dieron.'},
   'j:infierno': {n: 'Chef Tizón', t: 'Te sirvió tibio. Una mesa devolvió el plato.'},

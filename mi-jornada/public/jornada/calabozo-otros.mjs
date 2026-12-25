@@ -9,7 +9,7 @@ export const OTROS = {
     intro: 'No te muevas. Te está dando justo la luz.', f2: 'Me quebraste. Ahora tengo filo.', col: {fondo: '#121a36', borde: '#8ab4ff'}, col2: {fondo: '#22081a', borde: '#ff6a7a'}},
   fortaleza: {id: 'capitan', hoja: 'capitan', cosas: ['berta', 'alabarda', 'balin', 'granbala'], nombre: 'Capitán Salva y Berta', r: 18, esc: 1, corte: 0.4, apodo: 'Tiene más rango que el Cabo',
     intro: '¡Berta, saluda! Con pólvora, como corresponde.', f2: '¡Berta, cúbreme! Esto lo arreglo a pie.', col: {fondo: '#131a2c', borde: '#e8b45c'}, col2: {fondo: '#2a120e', borde: '#ff8a5c'}},
-  infierno: {id: 'demonio', hoja: 'demonio', cosas: ['demonio-mano', 'brasa', 'fatuo'], nombre: 'El Hambre', r: 40, esc: 1, sinCara: 1, apodo: 'Para esto cocinaba el Chef',
+  infierno: {id: 'demonio', hoja: 'demonio', cosas: ['demonio-mano', 'foso', 'foso-pedazos', 'foso-muros', 'foso-lava', 'brasa', 'fatuo', 'ladrillo', 'cripta-dormida'], nombre: 'El Hambre', r: 40, esc: 1, sinCara: 1, corte: 0.66, ojo: 0.33, vida: 1.5, apodo: 'Para esto cocinaba el Chef',
     intro: 'Dos cenas. Me deben dos cenas.', f2: 'Se acabó la mesa. Ahora se come del piso.', col: {fondo: '#1c0a08', borde: '#ff7a3a'}, col2: {fondo: '#2a0608', borde: '#ffb03a'}},
 };
 export const MIN_DEMONIO = 20000; // nadie lo vence en menos (ms)
