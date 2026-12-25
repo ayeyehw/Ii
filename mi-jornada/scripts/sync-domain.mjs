@@ -34,4 +34,5 @@ copyFileSync('lib/casa-core.mjs','public/jornada/casa-core.mjs');
 copyFileSync('lib/plaza-casas.mjs', 'public/jornada/plaza-casas.mjs');
 copyFileSync('lib/plaza-mascotas.mjs','public/jornada/plaza-mascotas.mjs');
 copyFileSync('lib/plaza-cliente.mjs','public/jornada/plaza-cliente.mjs');
+copyFileSync('lib/tierras-bichos.mjs','public/jornada/tierras-bichos.mjs'); // los enemigos del calabozo sueltos en las Tierras
 for (const f of ['plaza-fragua.mjs', 'plaza-pesca.mjs', 'plaza-herramientas.mjs', 'plaza-armas-propias.mjs', 'plaza-remache.mjs', 'plaza-trofeos.mjs', 'plaza-criaturas.mjs', 'plaza-rutas.mjs']) copyFileSync('lib/' + f, 'public/jornada/' + f); // la Fragua del Portón y su estanque

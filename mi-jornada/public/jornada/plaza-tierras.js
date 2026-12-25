@@ -2,6 +2,8 @@
 // entradas a las mazmorras, obeliscos, fogatas, fragmentos de historia, minimapa y el cielo raro (niebla, luna roja).
 // Todo lo dibuja quien lo llama (plaza.js); este módulo no toca el DOM salvo para cargar imágenes.
 import * as CRI from './plaza-criaturas.js?v=1'; // topo campana y carnero de pasto
+import * as BIC from './tierras-bichos.js?v=1'; // los enemigos del calabozo sueltos en su zona
+export const bichoCambio = BIC.cambio;
 import * as MINAS from './plaza-minas.js?v=1';
 import {luzVeta, MAPA_TIERRAS, ARBOLES_ZONA, ZONAS, DUNGEONS, OBELISCOS, SANTUARIOS, FRAGMENTOS_TIERRAS, COFRES_ESCONDIDOS, COFRES_CAMPO, CAMPOS, SECRETOS_TIERRAS, RECURSOS, BENDICIONES_MUNDO, zonaDe, zonaSegura, nieblaEn, lunaRoja, lunaFalta, esNoche, TW, TH, CAMINOS, BRUMA} from './plaza-tierras.mjs';
 import {SOMBRAS} from './plaza-mundo.mjs';
@@ -55,7 +57,7 @@ export const colorMagia = (k) => MAGIA[k] || '#d08aff';
 
 export function cargarTierras() {
   INTRO.primeraVez(); // solo la primera vez en este teléfono
-  FLO.cargar(); CRI.cargar();
+  FLO.cargar(); CRI.cargar(); BIC.cargar();
   if (A.pide) return A.pide;
   A.pide = (async () => {
     const [zq, zc, zg, zm] = await Promise.all(['z-quieto', 'z-corre', 'z-golpe', 'z-muere'].map((n) => cargar(`./calabozo/${n}.png?v=1`)));
@@ -153,7 +155,7 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
     else { const r = s.alcance; ctx.beginPath(); ctx.moveTo(m.x, m.y - 2); ctx.arc(m.x, m.y - 2, r * (0.5 + 0.5 * k), m.pa - 0.8, m.pa + 0.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
-  if (s.cri && !muerta) CRI.suelo(ctx, m, t, vis);
+  if (s.bicho && !muerta) BIC.suelo(ctx, m, t); else if (s.cri && !muerta) CRI.suelo(ctx, m, t, vis);
   // charco de sombra (morado y vivo si nació en la niebla corrupta)
   const esc = s.escala || 1;
   if (m.cor && !muerta) { const k = 0.5 + 0.5 * Math.sin(t / 260 + fase); ctx.fillStyle = `rgba(110,40,160,${0.35 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(m.x, m.y, (11 + k) * esc, (4 + k * 0.4) * esc, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(200,140,255,${0.4 + 0.3 * k})`; ctx.lineWidth = 1; ctx.stroke(); }
@@ -167,7 +169,8 @@ export function dibujarBestia(ctx, m, t, muerta = 0) {
   if (s.alma) ctx.globalAlpha *= 0.82 + 0.1 * Math.sin(t / 300 + fase);
   if (avisa && Math.floor(t / 60) % 2) ctx.filter = 'brightness(1.7)';
   const herido = t < m.hurtUntil;
-  if (s.cri) CRI.pintar(ctx, m, t, muerta, fase, herido);
+  if (s.bicho) BIC.pintar(ctx, m, t, muerta, herido);
+  else if (s.cri) CRI.pintar(ctx, m, t, muerta, fase, herido);
   else if (s.zarte || s.alma) {
     const S2 = s.alma ? (A.alma || (A.z && (A.alma = {q: todo(A.z.q, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), c: todo(A.z.c, (r, g, b) => [190 + g * 0.2, 200 + g * 0.2, 255, 220]), g: A.z.g, m: A.z.m}))) : A[s.zarte];
     if (S2) {

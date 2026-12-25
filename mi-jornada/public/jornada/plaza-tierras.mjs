@@ -156,10 +156,10 @@ const REC_ZONA = {afueras: [], pradera: ['recHierba', 'recArbol', 'recHierba', '
 // Monstruos de cada zona (claves de SOMBRAS en plaza-mundo.mjs).
 export const BESTIAS_ZONA = { // cada bioma con sus cuatro clases: cuerpo a cuerpo, tiradores, magos e invocadores (repetir = sale más seguido)
   pradera: ['topo', 'topo', 'topo', 'carnero', 'carnero', 'carnero', 'zombi', 'zombi', 'cazador', 'chaman', 'pastor'],
-  bruma: ['zombiRojo', 'zombiRojo', 'sangre', 'arqueroBruma', 'arqueroBruma', 'bruja', 'llamador'],
-  quemada: ['demonio', 'orco', 'sangre', 'arqueroCeniza', 'arqueroCeniza', 'brasa', 'cenizo'],
-  ruinas: ['orco', 'orco', 'zombiPiedra', 'arquero', 'arquero', 'hechicero', 'runero'],
-  cementerio: ['zombi', 'zombi', 'zombiPiedra', 'arqueroHueso', 'arqueroHueso', 'vidente', 'nigromante'],
+  bruma: ['zombiRojo', 'zombiRojo', 'sangre', 'arqueroBruma', 'arqueroBruma', 'candelero', 'llamador'], // el candelero de la Catedral en lugar de la bruja
+  quemada: ['demonio', 'olla', 'sangre', 'pinche', 'pinche', 'brasa', 'cenizo'], // la olla y el pinche del Infierno en lugar del orco y el arquero de ceniza
+  ruinas: ['orco', 'orco', 'zombiPiedra', 'centinela', 'centinela', 'polvorilla', 'runero'], // el centinela y la polvorilla de la Fortaleza en lugar del arquero y el hechicero
+  cementerio: ['zombi', 'zombi', 'zombiPiedra', 'inquilino', 'inquilino', 'vidente', 'planidera'], // el inquilino y la plañidera de la Cripta en lugar del arquero de hueso y el nigromante
 };
 export const BESTIAS_TIERRAS = 34; // cuántos monstruos hay a la vez en todo el mapa
 // Guaridas: los lugares donde viven las bestias. Siempre los mismos, repartidos por el mapa y lejos de lo que ya tiene dueño.

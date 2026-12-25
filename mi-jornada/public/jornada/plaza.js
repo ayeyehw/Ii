@@ -53,7 +53,7 @@ import {etapaDe} from './plaza-descenso.mjs?v=c39';
 import {OBRA, MEJORAS, DONES, premioEncargo, minutosMercader} from './plaza-pueblo.mjs';
 import {arteMundo} from './plaza-mundo-arte.js?v=1';
 import {cargarPoderFx, brillo, dibujarBrillos, brillosActivos} from './plaza-poder-fx.js?v=3';
-import * as TZ from './plaza-tierras.js?v=54';
+import * as TZ from './plaza-tierras.js?v=55';
 import * as CRI from './plaza-criaturas.js?v=1';
 import * as MINAS from './plaza-minas.js?v=1';
 import {MONTURAS} from './plaza-monturas.mjs';
@@ -288,7 +288,7 @@ function onMsg(m) {
       } else if (o) { o.atkAt = t; o.flip = Math.cos(m.a) < 0; addFx('tajo', o.x + Math.cos(m.a) * 8, o.y - 8, 200, {flip: o.flip}); }
       applyHits(m.hits, t, '', m.id); break;
     }
-    case 'best': { const o = S.sombras.get(m.id); if (o) CRI.cambio(o, m, t, {cerca, trozos, addFx, shake, son: (n, vol) => { if (vol > 0.02) sonarArchivo(n, {vol}); }}); break; } // una criatura cambió de estado
+    case 'best': { const o = S.sombras.get(m.id); if (o) (SOMBRAS[o.k]?.bicho ? TZ.bichoCambio : CRI.cambio)(o, m, t, {cerca, trozos, addFx, shake, son: (n, vol) => { if (vol > 0.02) sonarArchivo(n, {vol}); }, quien: (id) => S.players.get(id)}); break; } // una criatura cambió de estado
     case 'binvoca': { const o = S.sombras.get(m.id); if (o && m.n) { addFx('pilar', o.x, o.y, 600, {col: '#b07aff'}); trozos(o.x, o.y - 10, ['#b07aff', '#3a1a5a', '#ffffff'], 10, 0.7); sonar('secreto', {vol: 0.12 * cerca(o.x, o.y), rate: 0.6}); } break; } // llamó a los suyos
     case 'bvuelve': { const o = S.sombras.get(m.id); if (o) { o.vu = 1; o.sigue = null; } break; } // se alejó demasiado de su sitio: vuelve sin pelear
     case 'bcasa': { const o = S.sombras.get(m.id); if (o) { o.vu = 0; o.hp = m.hp; trozos(o.x, o.y - 14, ['#9be7a0', '#ffffff'], 5, 0.4); } break; } // llegó y se curó

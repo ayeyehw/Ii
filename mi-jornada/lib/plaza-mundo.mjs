@@ -46,12 +46,20 @@ export const SOMBRAS = {
   // criaturas con vida propia (sus estados están en plaza-criaturas.mjs; el arte, en art/criaturas). suelta: su material y qué tan seguido
   topo: {hp: 10, vel: 60, dano: 1, espera: 1000, escala: 1, xp: 14, monedas: [3, 5], nombre: 'Topo campana', cri: 1, prep: 620, alcance: 17, suelta: ['bronce_campana', 0.6]},
   carnero: {hp: 14, vel: 13, dano: 1, espera: 1000, escala: 1, xp: 16, monedas: [3, 6], nombre: 'Carnero de pasto', cri: 1, prep: 750, alcance: 20, manada: [1, 2], duerme: 'noche', suelta: ['lana_prado', 0.6]},
+  // los enemigos nuevos del calabozo, sueltos en su zona (sus pasos están en tierras-bichos.mjs; el arte, en calabozo/bichos)
+  inquilino: {hp: 6, vel: 34, dano: 1, espera: 1500, escala: 1, xp: 12, monedas: [3, 5], nombre: 'Inquilino', cri: 1, bicho: 1, clase: 'tirador', prep: 540, alcance: 18},
+  planidera: {hp: 9, vel: 26, dano: 1, espera: 2600, escala: 1, xp: 16, monedas: [4, 7], nombre: 'Plañidera', cri: 1, bicho: 1, clase: 'invocador', prep: 500, alcance: 18},
+  candelero: {hp: 12, vel: 28, dano: 1, espera: 2600, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Candelero', cri: 1, bicho: 1, clase: 'mago', prep: 620, alcance: 18},
+  polvorilla: {hp: 8, vel: 74, dano: 1, espera: 1900, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Polvorilla', cri: 1, bicho: 1, clase: 'mago', prep: 640, alcance: 18},
+  centinela: {hp: 12, vel: 30, dano: 1, espera: 1300, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Centinela', cri: 1, bicho: 1, clase: 'tirador', prep: 240, alcance: 18},
+  pinche: {hp: 8, vel: 38, dano: 1, espera: 1700, escala: 1, xp: 14, monedas: [3, 6], nombre: 'Pinche de cocina', cri: 1, bicho: 1, clase: 'tirador', prep: 400, alcance: 18},
+  olla: {hp: 12, vel: 30, dano: 1, espera: 1000, escala: 1, xp: 18, monedas: [4, 7], nombre: 'Olla a presión', cri: 1, bicho: 1, clase: 'melee', prep: 700, alcance: 18},
   alma: {hp: 8, vel: 36, dano: 1, espera: 1300, look: 39, escala: 1.1, xp: 18, monedas: [5, 9], nombre: 'Alma en pena', prep: 450, alcance: 18, alma: 1}, // solo de noche
 };
 // Las bestias de las Tierras (las que no son sombras de siempre).
 export const esBestia = (k) => !!(SOMBRAS[k]?.prep);
 export const esSilueta = (k) => !!SOMBRAS[k]?.sil;
-export const claseBestia = (k) => { const s = SOMBRAS[k] || {}; return s.tiro ? 'tirador' : s.magia ? 'mago' : s.invoca ? 'invocador' : 'melee'; };
+export const claseBestia = (k) => { const s = SOMBRAS[k] || {}; return s.clase || (s.tiro ? 'tirador' : s.magia ? 'mago' : s.invoca ? 'invocador' : 'melee'); }; // clase: el papel que hace en su zona uno del calabozo
 export const CORREA = 200; // cuánto se aleja una bestia de donde nació antes de volver
 export const PERSIGUE_MS = 8000; // cuánto rato te sigue una bestia sin rendirse; después vuelve a su sitio
 export const SOMBRAS_POR_MAPA = 4, SOMBRA_CADA = 9000, SOMBRA_VE = 110, SOMBRA_SIGUE = 170, SOMBRA_ALCANCE = 15, MUNDO_PASO = 100;
