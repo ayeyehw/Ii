@@ -10,7 +10,7 @@ const EN_LAVA = {hunde: 1, busca: 1, agarra: 1}, CAIDAS = [[86, 20], [350, 9], [
 
 export function crearDemonio(J) {
   const c = () => J.clock(), t = () => J.clock() - J.atras(), suyo = (j) => !!(j && j.otro === 'demonio'), img = (n) => J.cosas()?.[n], pinta = (im, ...a) => { if (im) J.ctx().drawImage(im, ...a); };
-  let llega = null, foso = 0, dueno = null, pz = [], vis = [], sc = 0, cuerno = 1, noche = 0, normal = 0, borde = 0, pres = 0, polvo = 0, chispa = 0, fin = null, hojas = {}, orilla = 0;
+  let llega = null, foso = 0, dueno = null, pz = [], vis = [], sc = 0, cuerno = 1, noche = 0, normal = 0, borde = 0, pres = 0, polvo = 0, chispa = 0, fin = null, hojas = {}, orilla = 0, cura = 0, tramo = 0, velo = [1, 1];
   const una = (o, n) => { if (o.n >= n) return false; o.n = n; return true; };
   const nuevo = (j) => { dueno = j; pres = borde = noche = 0; vis = []; fin = null; pz = [0, 1, 2].map((n) => ({jefe: true, dueno: j, n, x: 0, y: 0, r: 20, esc: 1, hp: 1, max: 1, st: '', f: 1, pesa: 0})); };
 
@@ -57,7 +57,7 @@ export function crearDemonio(J) {
   }
   function laMano(m, i) {
     const im = manoDeshecha(); if (!im) return; const j = J.jefe(), ctx = J.ctx(), q = t(), [f, col] = cuadroMano(m, q), v = vis[i] || m, e = q - m.t, tem = m.st === 'clavado' && e > (m.queda || HAM.puno.queda) - 420 ? Math.round(Math.sin(c() / 16)) : m.st === 'dolor' ? Math.round(Math.sin(c() / 20) * 1.4) : 0, h = pz[i + 1]?.hurt, hit = h && c() - h < 80;
-    ctx.save(); ctx.translate(Math.round(v.x) + tem, Math.round(v.y + 45 - v.z)); if (m.s < 0) ctx.scale(-1, 1); if (hit) ctx.filter = 'brightness(1.75)'; ctx.drawImage(im, col * MW, f * MH, MW, MH, -MX, -MY, MW, MH); ctx.restore(); if (EN_LAVA[m.st] && v.z < 20 && !(j?.pe && m.st !== 'agarra')) espuma(v.x, v.y + 47, 24, q + i * 300, fin?.frio || 0);
+    ctx.save(); ctx.globalAlpha = velo[i]; ctx.translate(Math.round(v.x) + tem, Math.round(v.y + 45 - v.z)); if (m.s < 0) ctx.scale(-1, 1); if (hit) ctx.filter = 'brightness(1.75)'; ctx.drawImage(im, col * MW, f * MH, MW, MH, -MX, -MY, MW, MH); ctx.restore(); if (EN_LAVA[m.st] && v.z < 20 && !(j?.pe && m.st !== 'agarra')) espuma(v.x, v.y + 47, 24, q + i * 300, fin?.frio || 0);
   }
   function laRoca(r) { const [x0, y0, x1, y1, t0, dur] = r, k = lim((t() - t0) / dur, 0, 1), im = img('demonio-mano'), x = mez(x0, x1, k), y = mez(y0, y1, k) - Math.sin(k * Math.PI) * 88; J.sombra(x1, y1, 8 + 16 * k); pinta(im, (Math.floor(k * 11) % 3) * MW, 5 * MH, MW, MH, Math.round(x) - MX + 2, Math.round(y) - MY + 30, MW, MH); }
   function laBrasa(mk) { const im = img('brasa'), k = lim((c() - mk.t0) / mk.dur, 0, 1), y = mk.y - 5 - 190 * (1 - k), ctx = J.ctx(); J.sombra(mk.x, mk.y, 3 + 6 * k); for (const [d, a] of [[26, 0.22], [17, 0.4], [9, 0.65], [0, 1]]) { ctx.globalAlpha = a; if (d) { ctx.fillStyle = d > 20 ? '#c8402a' : '#ffab3d'; ctx.fillRect(Math.round(mk.x) - 2, Math.round(y) - d - 4, 4, 8); } else if (im) for (const [ox, oy] of [[-9, -10], [0, -10], [-4, -14], [-4, -6]]) ctx.drawImage(im, (Math.floor(c() / 80) % 2) * 9, 0, 9, 9, Math.round(mk.x) + ox, Math.round(y) + oy, 9, 9); } ctx.globalAlpha = 1; }
@@ -81,6 +81,10 @@ export function crearDemonio(J) {
     const l = PED.map(([a, b], i) => [Math.hypot(a - x, (b - y) * 1.3), i]).sort((a, b) => a[0] - b[0]), i = (l.find(([, k]) => estadoPedazo(j, k, q)[0] === 'firme' && !(j.pe?.[k] > q)) || l.find(([, k]) => pisaHambre(j, ...PED[k], q) >= 0) || l[0])[1], [px, py] = PED[i];
     for (let k = 0.72; k > 0; k -= 0.12) { const a = mez(px, x, k), b = mez(py, y, k); if (pedazoDe(a, b) === i && !tapado(j, a, b)) return [a, b]; } return [px, py];
   }
+  function regalo(j) { // cada vez que él cambia de pelea, del techo cae un corazón en un pedazo firme de al lado
+    const yo = J.yo(), q = t(), l = PED.map(([a, b], i) => [Math.abs(Math.hypot(a - yo.x, b - yo.y) - 90), i]).filter(([, i]) => estadoPedazo(j, i, q)[0] === 'firme' && !tapado(j, ...PED[i])).sort((a, b) => a[0] - b[0])[0]; if (!l) return; const [x, y] = PED[l[1]];
+    J.item({k: 'corazon', x, y}); J.brillo('humo', x, y - 6, 0.7, {ms: 34}); J.brillo('chispaR', x, y - 10, 0.8, {ms: 26}); J.son('estrella', 0.5, 0.9);
+  }
   const tapado = (j, x, y) => !!empujaCara(j, x, y);
   function pisa(de, dt, ang, rueda) {
     const yo = J.yo(), j = J.jefe(), q = t(); if (!suyo(j)) return; const s = yo.salto;
@@ -100,6 +104,7 @@ export function crearDemonio(J) {
     if (c() - polvo > 240) { polvo = c(); const x = 30 + Math.random() * (AW - 60); if (!(fin?.frio > 0.4)) J.brillo('brasa', x, 300 + Math.random() * 90, 0.3 + Math.random() * 0.25, {ms: 60}); }
     const f = j.f3 ? 1 : j.pe ? 0.45 : 0; noche += lim(f - noche, -dt * 0.8, dt * 0.8);
     const yo = J.yo(), dx = Math.abs(yo.x - j.x), tapa = dx > 36 && dx < 142 && yo.y > j.y - 206 && yo.y - 18 < j.y - 84 && !j.muerto && !j.entrando; cuerno += lim((tapa ? 0.34 : 1) - cuerno, -dt * 5, dt * 4);
+    vis.forEach((v, i) => { const cubre = !j.muerto && v.z < 26 && Math.abs(yo.x - v.x) < 40 && yo.y < v.y + 14 && yo.y > v.y - 58; velo[i] += lim((cubre ? 0.42 : 1) - velo[i], -dt * 6, dt * 4); }); // detrás de una mano tampoco se te pierde
   }
 
   // ---------- cuando cae ----------
@@ -136,7 +141,8 @@ export function crearDemonio(J) {
     if (e > Q.cae + Q.tarda && J.manda()) cayo(); // en grupo la hora la da el anfitrión: a los demás les llega con su aviso
   }
   function cayo() { // la mano revienta el portal y la sala deja de ser una sala
-    llega = null; foso = 1; sc = 0; J.alFoso(); J.lento(0.25, 420); J.temblor(18); J.son('g-explosion', 1, 0.45); J.son('jpisa', 1, 0.5); J.son('jroca', 1, 0.6); J.vfx('crater', CX, 140, 1.3); J.brillo('ondaPolvo', CX, 140, 1.1, {crece: 2, ms: 16}); for (let i = 0; i < 10; i++) J.brillo('humo', CX + Math.cos(i * 0.63) * 54, 140 + Math.sin(i * 0.63) * 30, 1.1, {ms: 36, tras: i * 22});
+    llega = null; foso = 1; sc = 0; tramo = 0; cura = c() + 1100; J.alFoso(); // la pelea del final se empieza con la vida entera
+    J.lento(0.25, 420); J.temblor(18); J.son('g-explosion', 1, 0.45); J.son('jpisa', 1, 0.5); J.son('jroca', 1, 0.6); J.vfx('crater', CX, 140, 1.3); J.brillo('ondaPolvo', CX, 140, 1.1, {crece: 2, ms: 16}); for (let i = 0; i < 10; i++) J.brillo('humo', CX + Math.cos(i * 0.63) * 54, 140 + Math.sin(i * 0.63) * 30, 1.1, {ms: 36, tras: i * 22});
     const yo = J.yo(), dx = yo.x - CX, dy = yo.y - 140, l = Math.hypot(dx, dy); if (l < 58) { const a = l < 2 ? Math.PI / 2 : Math.atan2(dy, dx); vuela(lim(CX + Math.cos(a) * 74, 146, 462), lim(140 + Math.sin(a) * 66, 94, 240), 420, 30); }
   }
 
@@ -153,7 +159,8 @@ export function crearDemonio(J) {
       let meta = !suyo(j) || j.muerto || ['entra', 'sopla', 'mira', 'animas', 'cambia', 'abre', 'rompe', 'aplauso'].includes(s) ? lejos : cerca; if (fin?.fuera) meta = Math.max(lejos, normal); else if (fin?.g) meta = Math.max(lejos + 1, Math.min(Math.round(cw / 330), Math.round(ch / 190))); if (!sc) sc = normal = desde; const v = (fin?.g ? 1.7 : 3.4) * dt; sc += (meta - sc) * (1 - Math.exp(-v)); if (Math.abs(meta - sc) < 0.02) sc = meta; return sc;
     },
     mira(vw, vh) { // qué encuadra: tú, corrido hacia él. El tercer número es cuánta lava se deja ver más abajo de la sala
-      const j = J.jefe(), yo = J.yo(); if (!suyo(j)) return [CX, yo.y + 30, 40]; if (fin?.fuera) return [mez(yo.x, CX, 0.3), yo.y - 10 - lim(yo.y - 140, 0, 60) * 0.5, 0]; // ya terminó: te sigue a ti y deja ver el portal if (fin?.g && !fin.fuera) return [GRIETA.x, GRIETA.y - 30, 60]; if (j.muerto && !fin?.fuera) return [CX, j.y - 96, 60];
+      const j = J.jefe(), yo = J.yo(); if (!suyo(j)) return [CX, yo.y + 30, 40]; if (fin?.fuera) return [mez(yo.x, CX, 0.3), yo.y - 10 - lim(yo.y - 140, 0, 60) * 0.5, 0]; // ya terminó: te sigue a ti y deja ver el portal
+      if (fin?.g) return [GRIETA.x, GRIETA.y - 30, 60]; if (j.muerto) return [CX, j.y - 96, 60];
       if (j.st === 'entra' || J.intro()) { const k = suave(lim((t() - j.t - 850) / 800, 0, 1)), cara = 412 - 74; return [CX, mez(Math.min(yo.y + 36, 212), j.st === 'entra' || J.intro() ? cara : yo.y, k), 120]; } // primero la mano que reventó el portal; después, la cara que sale
       const fx = mez(yo.x, j.x, 0.32), mx = Math.max(0, vw / 2 - 74), sigo = yo.y - 10 + Math.min(vh * (j.bo ? 0.1 : 0.3), 74), cara = j.bo || j.y > 480 ? sigo : j.y - 46 - vh / 2; return [lim(fx, yo.x - mx, yo.x + mx), Math.min(Math.max(sigo, cara), yo.y - 46 + vh / 2), 44]; // que se le vean los ojos, sin dejarte a ti contra el borde
     },
@@ -185,11 +192,15 @@ export function crearDemonio(J) {
       const j = J.jefe(); if (!suyo(j)) return; if (dueno !== j) nuevo(j); manos(j, dt); ambiente(j, dt);
       { const yo = J.yo(), q = t(); if (yo.hp <= 0) { if (yo.salto) { [yo.x, yo.y] = [yo.salto.x1, yo.salto.y1]; yo.salto = null; } if (pisaHambre(j, yo.x, yo.y, q) < 0) [yo.x, yo.y] = rescate(j, q, yo.x, yo.y); } } // quien cae nunca queda flotando sobre la lava
       if (j.muerto) { adios(j, dt); return; }
-      if (j.st === 'entra' && !pres && t() - j.t > 2350) { pres = 1; J.presenta(CX, 412 - 62); } if (!J.intro()) { toca(j); quemaPiso(j); }
-      if (j.pe && !orilla) { orilla = 1; J.alPartir((x, y) => (pedazoDe(x, y) >= 0 ? null : rescate(j, t(), x, y))); } else if (!j.pe) orilla = 0;
+      if (j.st === 'entra' && !pres && t() - j.t > 2350) { pres = 1; J.presenta(CX, 326, 1.02); } if (!J.intro()) { toca(j); quemaPiso(j); }
+      if (j.pe && !orilla) { orilla = 1; J.alPartir((x, y) => (pedazoDe(x, y) >= 0 ? null : rescate(j, t(), x, y))); } else if (!j.pe) orilla = 0; else J.alPartir((x, y) => (pisaHambre(j, x, y, t()) >= 0 ? null : rescate(j, t(), x, y))); // lo que está en el suelo no se quema: salta al pedazo de al lado
+      if (cura && c() > cura) { cura = 0; J.cura(); } const f = j.f3 ? 2 : j.pe ? 1 : 0; if (f < tramo) tramo = f; if (f > tramo && j.st !== 'cambia' && j.st !== 'abre') { tramo = f; regalo(j); }
     },
     premio(m) { fin ||= {n: 0, frio: 0, baja: 0}; fin.abre = m?.ok && m.abre ? 1 : 0; },
-    posa(j) { const L = dosCapas(); if (!L?.cuernos) return; for (const im of [L.cara, L.cuernos]) pinta(im, 0, 0, W, H, -PX, 30 - PY, W, H); j.x = 0; },
+    posa(j) { // en la pantalla de muerte no cabe de pie: se asoma por detrás de la losa
+      const L = dosCapas(), ctx = J.ctx(), baja = 46; if (!L?.cuernos) return; ctx.save(); ctx.beginPath(); ctx.rect(-PX, -H, W, H); ctx.clip(); for (const im of [L.cara, L.cuernos]) pinta(im, 0, 0, W, H, -PX, baja - PY, W, H);
+      ctx.fillStyle = '#3a0a10'; for (const s of [-25, 25]) ctx.fillRect(s + 4, baja - 82, 3, 6); ctx.restore(); j.x = 0;
+    },
     piezas() { const j = J.jefe(); return {foso, llega: !!llega, sc, noche, cuerno, fin: fin && {...fin}, j: suyo(j) && {st: j.st, x: j.x, y: j.y, at: j.at, mu: j.mu, pe: j.pe, ma: (j.ma || []).map((m) => ({st: m.st, x: m.x, y: m.y, z: m.z})), f2: j.f2, f3: j.f3, hp: j.hp, max: j.max, abierto: j.abierto}, salto: J.yo().salto && {...J.yo().salto}}; },
   };
 }

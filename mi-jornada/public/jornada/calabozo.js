@@ -568,7 +568,8 @@ export function iniciarCalabozo(dep) {
   const prestado = {ctx: () => ctx, clock: () => clock, jefe: () => jefe, yo: () => YO, cosas: () => A.cosas, manda: () => soyHost, intro: () => enIntro(), presta: () => prestaJefe(), sombra: (...a) => sombra(...a), herirme: (d, de) => herirme(d, de), vfx: (...a) => vfx(...a), brillo: (...a) => brillo(...a), son: (...a) => son(...a), franja: dibujarFranja, evento: (e) => evento(e), temblor: (n) => { temblor = Math.max(temblor, n); }, para: (ms) => { stopHasta = Math.max(stopHasta, performance.now() + ms); }, limX: (x) => clamp(x, X0 + 12, X1 - 12), limY: (y) => clamp(y, Y0 + 10, Y1 - 10),
     atras: () => (soyHost ? 0 : RETRASO), hoja: (n) => A.propios?.[n], jarrones: () => jarrones, pon: (o) => { jarrones.push(o); }, saca: (f) => { jarrones = jarrones.filter((o) => !f(o)); }, item: (o) => items.push({t0: clock, ...o}), monedas: (...a) => soltarMonedas(...a), esquirlas: (...a) => esquirlas(...a), flota: (...a) => flotar(...a),
     vista: () => vista, haz: dibujarHaz, marcas: () => marcas, amigos: () => [...amigos.values()].filter((g) => !g.lejos), ceniza: () => !!bend.ceniza, quema: () => herirme(1, null, 900, true, 't:lava'), decir: (...a) => decir(...a), musica: (n) => musica(n), lento: (...a) => lento(...a),
-    alFoso: () => alFoso(), presenta: (x, y) => { intro = {t0: clock, n: 0, tic: 0}; acercar(x, y, 1.18, INTRO.sale + 200); }, alPartir: (f) => alPartir(f), termina: (x, y) => { fase = 'libre'; faseT = clock; musica('victoria'); abrirPortal(x, y, true); }};
+    cura: (n = 99) => { const de = Math.max(0, YO.hp); if (YO.caido) revivir(n); else if (YO.hp > 0) YO.hp = Math.min(YO.max, YO.hp + n); const d = YO.hp - de; if (d <= 0) return; const e = Math.floor(d + 0.01); flotar(`+${e || ''}${['', '¼', '½', '¾'][Math.round((d - e) * 4) % 4]}`, YO.x, YO.y - 24, '#ff8a9a', true); son('g-curar', 0.8); vfx('corazon', YO.x, YO.y - 12, 0.6); },
+    alFoso: () => alFoso(), presenta: (x, y, z = 1.18) => { intro = {t0: clock, n: 0, tic: 0}; acercar(x, y, z, INTRO.sale + 200); }, alPartir: (f) => alPartir(f), termina: (x, y) => { fase = 'libre'; faseT = clock; musica('victoria'); abrirPortal(x, y, true); }};
   const femur = crearFemur(prestado), otros = {gusano: crearCortejo(prestado), angel: crearVitriel(prestado), capitan: crearBerta(prestado), demonio: crearDemonio(prestado)}; // el otro jefe de cada zona: cada uno en su módulo, con las mismas puertas
   const suyo = () => (jefe?.otro ? otros[jefe.otro] : jefe?.var ? femur : null) || null, raiz = (e) => e.dueno || e; // raiz: a quién le duele de verdad (una pieza, a su jefe)
   const porCuadro = (e, k) => { const o = raiz(e); if (o[k] === clock) return false; o[k] = clock; return true; }; // lo que quema de a poco cuenta una vez por dueño, aunque toque varias piezas
@@ -1540,7 +1541,7 @@ export function iniciarCalabozo(dep) {
     if (e.cosa) { if (empuje > 0) suyo()?.pega(e, d, a); return; } // las balas grandes y Berta: se les pega, pero no tienen vida
     if (e.hueso) { femur.pega(a); return; } // el hueso de Fémur no tiene vida: sale volando
     if (e.dueno) { const j = e.dueno, {x, y, bajo} = j; if (e.bajo || j.muerto || (j.golpeT === clock && e.suyo !== clock)) return; suyo()?.sin?.(e); e.hurt = e.suyo = clock; j.x = e.x; j.y = e.y; j.bajo = 0; try { dañar(j, d * (e.f ?? 1), a, empuje, puedeCrit); } finally { j.x = x; j.y = y; j.bajo = bajo; } return; } // Fémur comparte la vida con el Rey; un mismo golpe a los dos cuenta una vez
-    if (e.muerto || e.bajo || (e.cae && e.hp <= 0)) return; // el escarabajo bajo tierra no recibe golpes; el que ya está cayendo tampoco (dos congelados se reventaban uno al otro sin fin)
+    if (e.muerto || e.bajo || (e._cae && e.hp <= 0)) return; // el escarabajo bajo tierra no recibe golpes; el que ya está cayendo tampoco (dos congelados se reventaban uno al otro sin fin)
     if (e.semi === 'flor' && e.st === 'capullo') { son('g-desvio', 0.7); brillo('estrellaOro', e.x + (Math.random() - 0.5) * 16, e.y - 20 - Math.random() * 14, 0.5, {ms: 18}); return; } // cerrada no recibe daño
     if (e.semi === 'flor') { e.golpes = (e.golpes || []).filter((g) => clock - g < 2000); e.golpes.push(clock); if (e.golpes.length >= 6) cerrarFlor(e); } // seis golpes seguidos: se cierra (este golpe sí entra)
     if (e.pack != null) packsTocados.add(e.pack);
@@ -1778,7 +1779,7 @@ export function iniciarCalabozo(dep) {
     if (soyHost && q.parte) { const n0 = ene.length; for (let i = 0; i < q.parte; i++) nacerEn(e.k, x + (i ? 9 : -9), y); for (const m of ene.slice(n0)) { m.hp = m.max = Math.max(1, Math.round(e.max * q.media / PASTA.cera.hp * 10) / 10); m.esc = (e.esc || 1) * 0.72; m.r = Math.max(4, e.r - 1); m.naciendo = clock - 200; m.ch = 'cera'; m.chico = 1; chocar(m, m.r); } son('gescupe', 0.6, 1.3); }
     if (Math.random() < 0.34) { if (yo.hp < yo.max) items.push({k: 'medio', x, y, t0: clock}); else soltarMonedas(x, y - 6, Math.max(2, Math.round(2 * kMon()))); }
   }
-  function morir(e) { if (e.cae && !e.muerto) return; e.cae = 1; conTurno(e.jefe ? claveJefe(e, maz) : e.k, () => morirYa(e)); } // lo que suelta al caer también es suyo
+  function morir(e) { if (e._cae && !e.muerto) return; e._cae = 1; /* con guion bajo: no viaja al resto del grupo, o allá nadie moriría */ conTurno(e.jefe ? claveJefe(e, maz) : e.k, () => morirYa(e)); } // lo que suelta al caer también es suyo
   function morirYa(e) {
     if (e.pack != null) abatidos.add(`p${salaId}:${e.pack}:${e.mi}`); else if (e.oi != null) abatidos.add(`o${salaId}:${e.oi}`);
     if (!e.jefe) { soltarAlma(e); if (NUEVOS[e.k]) stopHasta = Math.max(stopHasta, performance.now() + 50); else salirVolando(e); if (CLASICOS[e.k] && conArteNuevo(e)) { quedan.push({k: e.k, e, t0: clock + 690}); if (quedan.length > 30) quedan.shift(); } }
@@ -4156,9 +4157,10 @@ export function iniciarCalabozo(dep) {
     ctx.restore();
     return n >= texto.length;
   }
-  function dialogoSolo(t, fin, texto, col, desde) { // El Hambre no cabe en un retrato: su globo sale al centro, debajo de su boca
+  function dialogoSolo(t, fin, texto, col, desde) { // El Hambre no cabe en un retrato: su globo sale al centro y nunca le tapa los ojos
     const paso = (v) => Math.floor(clamp(v, 0, 1) * 4) / 4, a = Math.min(paso(t / 240), 1 - paso((t - (fin - 240)) / 240)), tl = t - desde; if (tl <= 0 || a <= 0) return;
-    const U = Z.U, l = Z.partir(texto, Math.min(300, Math.floor(cv.width / U) - 60)), bw = Math.max(...l.map((s) => Z.ancho(s))) + 36, bh = 22 + l.length * 13, bx = Math.round(cv.width / 2 - bw * U / 2), by = Math.round(cv.height * 0.785 - bh * U); let m = Math.floor(tl / 46);
+    const U = Z.U, l = Z.partir(texto, Math.min(300, Math.floor(cv.width / U) - 60)), bw = Math.max(...l.map((s) => Z.ancho(s))) + 36, bh = 22 + l.length * 13, bx = Math.round(cv.width / 2 - bw * U / 2), ojos = intro ? focoIntro?.[1] ?? -999 : P(jefe.x, jefe.y - 80)[1], mg = 12 * sc; let m = Math.floor(tl / 46), by = Math.round(cv.height * 0.785 - bh * U);
+    if (by < ojos + mg && by + bh * U > ojos - mg) by = Math.round(ojos + mg + bh * U < cv.height - 8 * U ? ojos + mg : ojos - mg - bh * U);
     ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false; Z.poner(Z.pieza('globo' + col.borde, bw, bh, (p, q) => cr.ventana(p, q, {fondo: col.fondo, tono: col.borde})), bx, by); ctx.fillStyle = col.borde; for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(cv.width / 2 - (4 - i) * U), by - (i + 1) * U, (8 - i * 2) * U, U);
     l.forEach((s, i) => { Z.texto(s.slice(0, Math.max(0, m)), bx + 18 * U, by + (19 + i * 13) * U, {col: '#fff0e0'}); m -= s.length + 1; }); ctx.restore();
   }
@@ -4467,7 +4469,7 @@ export function iniciarCalabozo(dep) {
       else if (m.t === 'calabozoRescate') { if (m.ok) delete pend['rescate' + m.piso]; }
       else if (m.t === 'calabozoCaida') { if (pend.caida && (m.caidas | 0) >= pend.caida.m.n) delete pend.caida; }
       else if (m.t === 'calabozoPremio' && m.sigue) { delete pend.jefe; if (cobradoEn === m.etapa + 1) return; cobradoEn = m.etapa + 1; if (m.dem) otros.demonio.viene(); else if (portal) portal.espera = 0; if (m.suelta) soltarTrofeo(m.suelta); if (m.coins > 0) { flotar(`+${m.coins} monedas`, yo.x, yo.y - 30, '#6fc3ff', true); Audio.play('moneda'); } }
-      else if (m.t === 'calabozoDemonio') { if (m.ok) { delete pend.demonio; otros.demonio.premio(m); if (m.suelta) soltarTrofeo(m.suelta); } }
+      else if (m.t === 'calabozoDemonio') { if (m.ok) { delete pend.demonio; otros.demonio.premio(m); if (m.suelta) soltarTrofeo(m.suelta); } else if (pend.demonio && (pend.demonio.no = (pend.demonio.no || 0) + 1) > 8) delete pend.demonio; } // si el servidor ya no tiene la partida, deja de insistir
       else if (m.t === 'calabozoPremio') { delete pend.fin; premio = m; if (fin) setTimeout(() => { if (fin && !fin.oculto) fin.panel = true; }, objeto || !m.arma ? 0 : 500); if (m.coins > 0) Audio.play('moneda'); }
       else if (m.t === 'prize' && fin) { const q2 = m.it?.q ?? TEMPLATES[m.it?.tpl]?.q ?? 0, mas = objeto ? (objeto.mas || 0) + 1 : 0; if (!objeto || q2 > objeto.q) objeto = {tpl: m.it?.tpl, q: q2, t0: clock}; objeto.mas = mas; if (!fin.oculto) fin.panel = true; }
       else if (m.t === 'full' && fin) { lleno = m.coins ? `Mochila llena: +${m.coins} monedas` : 'Mochila llena'; if (m.coins) Audio.play('moneda'); }
