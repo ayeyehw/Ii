@@ -5,7 +5,7 @@ import {FINALES, finalesDe} from './calabozo-vueltas.mjs';
 export const OTROS = {
   cripta: {id: 'gusano', hoja: 'gusano', cosas: ['lapidas', 'clavo', 'fatuo'], nombre: 'Don Largo, el enterrador', nombre3: 'Don Corto, con sombrero ajeno', r: 12, esc: 1, sinPilares: 1, apodo: 'Mide, cava y cobra por adelantado',
     intro: 'No se mueva. Le estoy tomando las medidas.', f2: 'Por fin. Yo también quería opinar.', col: {fondo: '#171c2a', borde: '#8fd0c8'}, col2: {fondo: '#2a1a10', borde: '#ffb45c'}},
-  catedral: {id: 'angel', hoja: 'angel', cosas: ['vitrales', 'pluma', 'plumar', 'astilla'], nombre: 'Vitriel, el del rosetón', r: 13, esc: 1, apodo: 'Se ve lindo a contraluz',
+  catedral: {id: 'angel', hoja: 'angel', cosas: ['vitrales', 'pluma', 'plumar', 'astilla', 'pagina', 'brasa'], nombre: 'Vitriel, el del rosetón', r: 13, esc: 1, corte: 0.35, apodo: 'Se ve lindo a contraluz',
     intro: 'No te muevas. Te está dando justo la luz.', f2: 'Me quebraste. Ahora tengo filo.', col: {fondo: '#121a36', borde: '#8ab4ff'}, col2: {fondo: '#22081a', borde: '#ff6a7a'}},
   fortaleza: {id: 'capitan', hoja: 'capitan', cosas: ['berta', 'alabarda', 'balin', 'granbala'], nombre: 'Capitán Salva y Berta', r: 18, esc: 1, corte: 0.4, apodo: 'Tiene más rango que el Cabo',
     intro: '¡Berta, saluda! Con pólvora, como corresponde.', f2: '¡Berta, cúbreme! Esto lo arreglo a pie.', col: {fondo: '#131a2c', borde: '#e8b45c'}, col2: {fondo: '#2a120e', borde: '#ff8a5c'}},

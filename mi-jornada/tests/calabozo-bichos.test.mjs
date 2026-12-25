@@ -16,7 +16,7 @@ test('cada enemigo nuevo tiene sus números, su letra propia y una hoja que mide
     assert.ok(!CLASICOS[k], `la letra ${k} ya tiene dueño`); assert.ok(NUEVOS[k].hp > 0 && NUEVOS[k].vel > 0 && ING.includes(NUM[k].suelta) && ingDe(k) === NUM[k].suelta, k);
     assert.ok(b.quien.n && b.quien.t.length <= 72 && !/[—–!¡]/.test(b.quien.t) && !QUIEN[k], `${k}: ${b.quien.t}`);
     const filas = Object.values(b.filas), png = readFileSync(new URL(`../public/jornada/calabozo/bichos/${b.nombre}.png`, import.meta.url));
-    assert.deepEqual(filas.map(([n]) => n).sort((x, y) => x - y), filas.map((_, i) => i)); assert.equal(png.readUInt32BE(16), 336); assert.equal(png.readUInt32BE(20), filas.length * 44);
+    assert.deepEqual(filas.map(([n]) => n).sort((x, y) => x - y), filas.map((_, i) => i)); assert.equal(png.readUInt32BE(16), 336); assert.equal(png.readUInt32BE(20), filas.length * 44 * (b.cuales || 1), `${k}: ${b.cuales || 1} dibujos distintos en la misma hoja`);
   }
 });
 test('un minuto suelto en la sala, con y sin gente, y no se pierde ni se traba', () => {

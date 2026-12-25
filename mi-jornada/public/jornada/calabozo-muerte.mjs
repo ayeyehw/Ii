@@ -44,6 +44,7 @@ export const QUIEN = {
   'j:cripta': {n: 'El Rey Huesardo', t: 'Lleva quinientos años muerto. Tú, unos segundos. Se nota.'},
   'j:cripta2': {n: 'El Rey en bata', t: 'Lo pillaste en pantuflas. Con pantuflas te ganó.'},
   'j:gusano': {n: 'Don Largo, el enterrador', t: 'Te tomó las medidas. Sobró cajón.'},
+  'j:angel': {n: 'Vitriel, el del rosetón', t: 'Te dio justo la luz. Quedaste precioso.'},
   'j:capitan': {n: 'Capitán Salva y Berta', t: 'Berta pide disculpas. El capitán, no.'},
   'j:catedral': {n: 'Kiki, la ídola', t: 'El público aplaudió. No era por ti.'},
   'j:fortaleza': {n: 'Cabo Torreón', t: 'Pidió permiso por escrito para aplastarte. Se lo dieron.'},

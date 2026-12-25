@@ -7,6 +7,7 @@ import {ayudas, barajar, aire, TAU} from './calabozo-ayudas.mjs';
 import {VUELTAS} from './calabozo-vueltas.mjs';
 import {OTROS} from './calabozo-otros.mjs';
 import {pensarBata, cuadroBata} from './calabozo-bata.mjs';
+import {pensarAngel} from './calabozo-angel.mjs';
 import {pensarCapitan} from './calabozo-capitan.mjs';
 import {pensarGusano} from './calabozo-gusano.mjs';
 export {barajar} from './calabozo-ayudas.mjs';
@@ -27,12 +28,12 @@ export const JEFES = {
     ataques: ['salpica', 'albondiga', 'estornuda', 'sarten'], ataques2: ['salpica', 'albondiga', 'estornuda', 'sarten', 'chile', 'chile'],
     intro: '¡Por fin! El ingrediente que faltaba.', f2: '¡Le falta picante! ¡Mucho más picante!', col: {fondo: '#2a0e0c', borde: '#ff9a3a'}, col2: {fondo: '#3a1206', borde: '#ffd45c'}},
 };
-export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2, clavo: 1, fatuo: 3, balin: 1, granbala: 4, pluma: 1, plumar: 1, astilla: 1, brasa: 2}; // lo que tiran: cuadros de cada hoja
+export const CUADROS = {corona: 4, hueso: 1, canon: 1, ladrillo: 1, albondiga: 4, salsa: 2, clavo: 1, fatuo: 3, balin: 1, granbala: 4, pluma: 1, plumar: 1, astilla: 1, pagina: 4, brasa: 2}; // lo que tiran: cuadros de cada hoja
 export const memoriaRey = (m) => memoria_(m, JEFES.cripta);
 const W = 80, H = 72, PX = 40, PY = 58;
 // La ficha del jefe que está en la sala: la de siempre, la de la segunda vuelta o la del otro jefe de la zona
 export const fichaDe = (maz, j) => (j?.otro && OTROS[maz]) || (j?.var && VUELTAS[maz]) || JEFES[maz] || null;
-const PIENSA = {gusano: pensarGusano, capitan: pensarCapitan}; // los otros jefes de cada zona
+const PIENSA = {gusano: pensarGusano, angel: pensarAngel, capitan: pensarCapitan}; // los otros jefes de cada zona
 const OTRO = {cripta: pensarBata}, CUADRO_OTRO = {rey2: cuadroBata};
 
 // Baile con focos: círculos en damero que cubren la sala; en cada tiempo se prende el color contrario.

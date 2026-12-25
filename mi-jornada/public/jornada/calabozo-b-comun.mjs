@@ -9,6 +9,7 @@ export const NUM = {
   // ---- Catedral ----
   U: {zona: 'catedral', sale: [1, 0, 1, 0], tope: 1, vida: 12, vel: 28, r: 7, dano: 1, suelta: 'aji', avisa: 620, sopla: 380, vuela: 88, dura: 3400, papa: 3000, pasa: 0.45, espera: 2600, huye: 60}, // candelero; papa: cuánto te queda con la llama encima; pasa: parte de la vida que le quita al que se la pegas
   t: {zona: 'catedral', sale: [0, 2, 0, 1], tope: 1, vida: 7, vel: 52, r: 6, dano: 0.5, suelta: 'pluma', ancho: 33, lejos: 60, tensa: 500, corre: 190, barre: 640, jadea: 1150, viuda: 1.05}, // hermanas del cordón (vida de cada una)
+  s: {zona: 'catedral', sale: [0, 0, 0, 0], tope: 3, vida: 5, vel: 40, r: 6, dano: 0.5, suelta: 'vidrio', corre: 235, espera: 1500}, // santos de los vitrales: solo los trae Vitriel
   // ---- Fortaleza ----
   B: {zona: 'fortaleza', sale: [2, 0, 1, 0], tope: 1, vida: 8, vel: 74, r: 6, dano: 0.5, suelta: 'polvora', radio: 56, corre: 1.4, paso: 7, puntos: 30, prende: 640, chispa: 230, arde: 620, susto: 1000, espera: 1900, quema: 0.25}, // polvorilla; puntos: largo del reguero
   W: {zona: 'fortaleza', sale: [0, 2, 0, 1], tope: 1, vida: 12, vel: 30, r: 7, dano: 1, suelta: 'carne', cuenta: [1300, 2200], primera: 700, oye: 48, gira: 340, gracia: 170, mira: 950, tolera: 5, pilla: 240, bala: 330, abre: 0.62, largo: 190, espalda: 1.5}, // centinela; oye: a esta distancia te siente los pasos y se da vuelta antes; tolera: px que puedes moverte sin que te vea

@@ -47,5 +47,6 @@ Cada guion se usa igual: `python3 -B <guion>.py <qué> lado <carpeta>/<qué>` di
 | `capitan.py` | Capitán Salva y Berta (Fortaleza) | `capitan.png` montado, `berta.png` sola, `alabarda.png` a pie; 128×124, pies (64,100); `capitan-caras.png` |
 | `angel.py` | Vitriel (Catedral) | `angel.png` 184×152, pies (92,122); `angel-caras.png`; el marco de los vitrales |
 | `demonio.py` | El Hambre (Infierno) | `demonio.png` 288×236, mentón en (144,218); `demonio-mano.png` 144×160, muñeca en (72,142). Las pupilas las dibuja el juego, para que te sigan |
-| `vidrios.py` | Vitrales y balas | `vitrales.png` 64×96, pies (32,84): fila 0 dormidos, 1 mirando, 2 trizaduras y rotos; `clavo`, `fatuo`, `balin`, `granbala`, `pluma`, `plumar`, `astilla`, `brasa` |
+| `vidrios.py` | Vitrales y balas | `vitrales.png` 64×96, pies (32,84): fila 0 dormidos, 1 mirando, 2 trizaduras y rotos, 3 vacíos (su santo ya saltó); `clavo`, `fatuo`, `balin`, `granbala`, `pluma`, `plumar`, `astilla`, `brasa`, `pagina` |
+| `santos.py` | Los cuatro santos de los vitrales, recortados del mismo vidrio | `../../public/jornada/calabozo/bichos/santo.png` 56×44, pie (28,35): cinco filas por santo (quieto, anda, avisa, pega, muere) en el orden campana, llave, libro, vela |
 | `foso.py` | La sala que rompe el demonio | `foso.png` 608×416, `foso-muros.png`, `foso-pedazos.png` 168×128 (centro del pedazo en (84,56)), `foso-lava.png` 96×96 que calza |

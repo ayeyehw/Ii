@@ -17,7 +17,7 @@ def dentro(im):  # el hueco del marco: lo transparente que no toca el borde
 HU = dentro(marco[0]); xs = [p[0] for p in HU]; ys = [p[1] for p in HU]; X0, X1, Y0, Y1 = min(xs), max(xs), min(ys), max(ys); CX = (X0 + X1) // 2
 def orilla(p, n): return any((p[0] + dx, p[1] + dy) not in HU for dx in range(-n, n + 1) for dy in range(-n, n + 1) if abs(dx) + abs(dy) <= n)
 FIG = [(RO, AM, 'campana'), (AM, RO, 'llave'), (CL, AZ, 'libro'), (ZA, RO, 'vela')]
-def vidrio(n, abre):
+def vidrio(n, abre, vacio=False):  # vacio: el santo ya saltó y queda el puro fondo
     im = Image.new('RGBA', (W, H)); p = im.load(); R = random.Random(n * 7 + 3); ropa, manto, que = FIG[n]; hy = Y0 + 25; dirs = 11 + n
     ton = {}
     def t(k, a, b): ton.setdefault(k, R.randint(a, b)); return ton[k]
@@ -26,6 +26,7 @@ def vidrio(n, abre):
         plomo = (fr > .5 - .55 / max(d * math.tau / dirs, 1) * 1.0) or abs(d - 19) < .55 or abs(d - 33) < .55
         c = PL if plomo else (AZ if (s + an) % 3 else ZA)[min(4, max(0, t((s, an), 1, 3) + (1 if dx + dy < -14 else 0) - (1 if y > Y1 - 16 else 0)))]
         if orilla((x, y), 3): k = (y // 5 if abs(x - CX) > 13 else x // 5); c = PL if (y % 5 == 0 if abs(x - CX) > 13 else x % 5 == 0) or not orilla((x, y), 2) else (RO if k % 2 else AM)[2 + (k % 4 == 0)]
+        if vacio: p[x, y] = PL if c == PL else tuple(int(v * .62) for v in c[:3]) + (255,); continue
         w = 4.5 + max(0, y - hy - 6) * .2 + (3 if hy + 8 < y < hy + 22 else 0)  # la figura: túnica con manto
         if y > hy + 6 and abs(dx) <= w + 1:
             if abs(dx) > w: c = PL
@@ -35,6 +36,7 @@ def vidrio(n, abre):
         elif d < 10: c = PL if 9.3 <= d else (AM if d >= 7 else PI)[3 if d >= 7 else (4 if dx + dy < -2 else 3 if dx < 3 else 2)]
         if d < 7.4 and dy < -3 or (abs(dx) in (5, 6) and -3 <= dy < 6): c = [h('3a2a5a'), h('5a4488'), h('7c62b0')][(dx + dy < 0) + (dx + dy < -6)]
         p[x, y] = c
+    if vacio: im.alpha_composite(marco[0]); return im
     q = ImageDraw.Draw(im); y = hy + 15
     q.rectangle((CX - 5, y, CX - 3, y + 2), fill=PI[3]); q.rectangle((CX + 3, y, CX + 5, y + 2), fill=PI[2])
     if que == 'campana': q.polygon([(CX - 3, y - 4), (CX + 3, y - 4), (CX + 5, y + 5), (CX - 5, y + 5)], fill=AM[3], outline=PL); q.point((CX - 1, y), fill=AM[4]); q.rectangle((CX - 1, y + 6, CX + 1, y + 7), fill=AM[2])
@@ -54,8 +56,8 @@ def grietas(n):
             x += math.cos(a); y += math.sin(a); a += R.uniform(-.3, .3)
             if (round(x), round(y)) in HU: p[round(x), round(y)] = CL[4]; (p.__setitem__((round(x) + 1, round(y) + 1), PL) if (round(x) + 1, round(y) + 1) in HU else None)
     return im
-A = Image.new('RGBA', (W * 4, H * 3))
-for n in range(4): A.paste(vidrio(n, 0), (n * W, 0)); A.paste(vidrio(n, 1), (n * W, H))
+A = Image.new('RGBA', (W * 4, H * 4))
+for n in range(4): A.paste(vidrio(n, 0), (n * W, 0)); A.paste(vidrio(n, 1), (n * W, H)); A.paste(vidrio(n, 0, True), (n * W, 3 * H))
 for i, im in enumerate((grietas(0), grietas(1), marco[1], marco[2])): A.paste(im, (i * W, 2 * H))
 A.save(O + '/vitrales.png', optimize=True)
 # ---------- balas ----------
@@ -129,12 +131,13 @@ def bola(nom, r, n, banda):
     im.save(f'{O}/{nom}.png', optimize=True)
 bola('balin', 6, 1, 0); bola('granbala', 12, 4, 1)
 PLU = '''
-...............kk..
-.......kkkkkkkkllk.
-...kkkkaaakAAAklllk
-kkkGzzkaaakAAAkllk.
-...kkkkaaakAAAklk..
-.......kkkkkkkkk...'''; hoja('pluma', PLU); hoja('plumar', PLU.replace('a', 'r').replace('A', 'R').replace('l', 'o'))
+......kkkkkkkkk....
+...kkkllAlllwwwkk..
+..kAllAllAllwwwwwk.
+kyyywwwwwwwwwwwwwwk
+..kAllAkkAllwwwwwk.
+...kkkk..kAlwwwkk..
+..........kkkkk....'''; hoja('pluma', PLU); hoja('plumar', PLU.replace('l', 'o').replace('A', 'r').replace('w', 'y').replace('kyyy', 'kwww'))  # clara, para que se lea sobre el piso azul
 hoja('astilla', '''
 ....kkkk....
 ..kklllAkk..
@@ -161,3 +164,32 @@ kNnyynk..
 ..kNnnk..
 ...kkk...''')
 bola('huevo', 5, 1, 0)
+hoja('pagina', '''
+.kkkkkkk.
+kwwwwwwwk
+kwHHHHwhk
+kwwwwwwhk
+kwHHHwwhk
+khhhhhhhk
+.kkkkkkk.''', '''
+..kkkkk..
+.kwwwwwk.
+kwHHHwhhk
+.kwwwwhhk
+..khhhhk.
+...kkkk..
+.........''', '''
+.........
+.kkkkkkk.
+kwwwwwwwk
+khhhhhhhk
+.kkkkkkk.
+.........
+.........''', '''
+..kkkkk..
+.kwwwwwk.
+khhwHHHwk
+khhwwwwk.
+.khhhhk..
+..kkkk...
+.........''')

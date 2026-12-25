@@ -94,7 +94,7 @@ function planta(J, g, dt) { // la pala de la cola
   const T = traza(g.p), a = enTraza(T, cola(g)), [x, y] = cen(...((o) => [o.x, o.y])(enTraza(T, Math.max(0, cola(g) - 16)))), otro = J.j.g0 === g ? J.j.g1 : J.j.g0;
   if (a.bajo || Math.hypot(a.x - x, a.y - y) < 12 || (otro && hayCuerpo({g0: otro}, x, y))) return; if (clava(J, x, y)) { g.cl = 0; g.pl = J.clock; J.son('x-lapida', 0.6); } else g.cl = GUS.cada * 0.7;
 }
-const grita = (J, txt, x, y, col) => J.flota(txt, Math.max(80, Math.min(304, x)), y, col); // que se lea entero aunque esté contra un muro
+const grita = (J, txt, x, y, col) => J.flota(txt, Math.max(80, Math.min(304, x)), y, col, false, 1800); // que se lea entero aunque esté contra un muro
 // La rompió alguien. Si justo iba a brotar por ahí, sale mareado
 export function rotaLapida(J, n) {
   const {j} = J; if (!(j.lap || []).some((l) => l[0] === n)) return false; j.lap = j.lap.filter((l) => l[0] !== n);

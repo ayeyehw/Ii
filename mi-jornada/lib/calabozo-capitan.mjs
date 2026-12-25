@@ -51,7 +51,7 @@ export function pensarCapitan(J, dt) {
   const {j, yo, clock} = J, A = ayudas(J, dt), {e, a, d, pasa, cansado} = A, pie = !!j.can, f = pie ? (j.hp < j.max * 0.18 ? 1 : 0) : j.hp < j.max * 0.7 ? 1 : 0; j.dir ??= Math.PI / 2; j.bolas ||= [];
   if (j.ix || j.iy) { j.x += j.ix * dt; j.y += j.iy * dt; const k = Math.exp(-dt * 8); j.ix *= k; j.iy *= k; if (Math.abs(j.ix) + Math.abs(j.iy) < 2) j.ix = j.iy = 0; J.chocar(j, j.r); }
   if (j.polT && clock > j.polT + (j.pol?.length || 0) / 2 * CAP.reguero.corre + CAP.reguero.dura + 250) { j.pol = []; j.polT = 0; }
-  const marea = (txt) => { if (j.pol?.length && !j.polT) j.pol = []; j.ix = j.iy = 0; cansado('mareado', CAP.mareo); J.son('jqueja', 0.7); J.vfx('mareo', j.x, j.y - (pie ? 62 : 80), 0.8); if (txt) J.flota(txt, lim(j.x, 80, 304), j.y - (pie ? 76 : 92), '#ffe08a'); };
+  const marea = (txt) => { if (j.pol?.length && !j.polT) j.pol = []; j.ix = j.iy = 0; cansado('mareado', CAP.mareo); J.son('jqueja', 0.7); J.vfx('mareo', j.x, j.y - (pie ? 62 : 80), 0.8); if (txt) J.flota(txt, lim(j.x, 80, 304), j.y - (pie ? 76 : 92), '#ffe08a', false, 1800); };
   for (const o of [...j.bolas]) { // las tuyas lo marean siempre; a pie, también las de Berta que ya rebotaron
     const p = bolaEn(o, clock); if (p.fin) { j.bolas.splice(j.bolas.indexOf(o), 1); continue; } J.roza(p.x, p.y, 13);
     if (j.st !== 'entra' && j.st !== 'cambia' && !j.z && (o[7] || (pie && p.b)) && Math.hypot(p.x - j.x, p.y - j.y) < j.r + BOLA.r + 2) { j.bolas.splice(j.bolas.indexOf(o), 1); J.temblor(7); J.son('jchoque', 0.9); J.hiere(j.max * CAP.hiere, Math.atan2(j.y - p.y, j.x - p.x)); if (!j.abierto) marea(o[7] ? '' : '¡Berta, a mí no!'); }
