@@ -120,7 +120,7 @@ export function capaIntro(ctx, o) {
 
 // Barra de vida del jefe: vidrio con línea dorada y un rombo en cada punta, otro rombo a la mitad (la fase 2) y la vida
 // que se pierde quedando atrás en claro.
-// o: {Z (pincel), cx, y (píxeles), w (puntos), frac, fantasma (0..1), f2, aparece (0..1), llena (0..1), nombre, maz}
+// o: {Z (pincel), cx, y (píxeles), w (puntos), frac, fantasma (0..1), corte (a qué parte de la vida cambia; la mitad si no se dice), f2, aparece (0..1), llena (0..1), nombre, maz}
 const ALTO = 13;
 export function barraJefe(o) {
   const {Z} = o, {g, U} = Z, C = TINTA[o.maz] || TINTA.fortaleza, w = 2 * Math.round(o.w * pasos(o.aparece, 6) / 2) + 1, x = Math.round(o.cx - w * U / 2), y = Math.round(o.y);
@@ -137,7 +137,7 @@ export function barraJefe(o) {
   }
   Z.poner(Z.pieza('jefep', w, ALTO, (a, h) => { const m = (h - 1) / 2; return [...romboLleno(6, m, 5, CR.noche), ...romboHueco(6, m, 5, CR.oro), ...romboLleno(6, m, 2, CR.claro), ...romboLleno(a - 7, m, 5, CR.noche), ...romboHueco(a - 7, m, 5, CR.oro), ...romboLleno(a - 7, m, 2, CR.claro)]; }), x, y);
   if (o.aparece >= 1) {
-    Z.poner(Z.pieza('jefem' + !!o.f2, 7, 7, () => [...romboLleno(3, 3, 3, CR.noche), ...romboHueco(3, 3, 2, o.f2 ? CR.linea2 : CR.oro, o.f2 ? null : CR.chispa)]), x + ((w - 1) / 2 - 3) * U, y - U);
+    Z.poner(Z.pieza('jefem' + !!o.f2, 7, 7, () => [...romboLleno(3, 3, 3, CR.noche), ...romboHueco(3, 3, 2, o.f2 ? CR.linea2 : CR.oro, o.f2 ? null : CR.chispa)]), x + (9 + Math.round((w - 19) * (o.corte || 0.5)) - 3) * U, y - U);
     if (o.nombre) { const n = (dx, dy, col) => Z.texto(o.nombre, o.cx + dx * U, y - (5 - dy) * U, {al: 'center', col}); for (const [ex, ey] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) n(ex, ey, C.sombra); n(0, 0, C.tinta); }
   }
   g.restore();

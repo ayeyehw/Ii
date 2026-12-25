@@ -14,7 +14,7 @@ export const CORAZA = {seg: 34, aire: 2.2, pasa: 0.33, cambio: 0.1}; // seg: a e
 export function corazaJefe(e, d, now, abierto = false) {
   if (e.st === 'cambia' || e.st === 'rie') return d * CORAZA.cambio;
   if (!abierto) { const cap = e.max / CORAZA.seg, lleno = cap * CORAZA.aire; e.cz = Math.max(0, (e.cz || 0) - cap * Math.max(0, now - (e.czT ?? now)) / 1000); e.czT = now; const libre = Math.max(0, lleno - e.cz), entra = Math.min(d, libre); e.cz = Math.min(lleno, e.cz + d); d = entra + (d - entra) * CORAZA.pasa; }
-  if (!e.f2 && !e.semi && e.hp > e.max / 2 && e.hp - d < e.max / 2) d = e.hp - e.max / 2 + 0.1; // ningún golpe se salta la segunda fase
+  const mitad = e.max * (e.corte || 0.5); if (!e.f2 && !e.semi && e.hp > mitad && e.hp - d < mitad) d = e.hp - mitad + 0.1; // ningún golpe se salta la segunda fase (corte: a qué parte de la vida cambia)
   return d;
 }
 
