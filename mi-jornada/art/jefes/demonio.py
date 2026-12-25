@@ -67,7 +67,7 @@ def cabezas():
         for f in range(4): cabeza(B @ G(0, [.05, -.12, -.16, -.12][f], 0), [.35, .95, 1.1, .95][f], [.7, 1.2, 1.25, 1.2][f], tr * [.6, 1.2, 1.25, 1.2][f], [.6, 1.4, 1.6, 1.4][f], 1.2); yield 'ruge' + suf, f
     for f in range(2): cabeza(B @ G(.06 * (-1) ** f, -.14, 0), .7, .1, 0, 1.5, -.4); yield 'dolor', f
     for f in range(4): a = ol(f, 4); cabeza(B @ T(0, 0, -.12 + .02 * a) @ G(.05, .16, 0), .45 + .06 * a, .32, 0, .2, -.6); yield 'rendido', f
-    for f in range(5): u = f / 4; cabeza(B @ T(0, 0, -.04 * f) @ G(.05 * f, -.2 + .16 * u, 0), 1.0 - .3 * u, 1.2 - .4 * u, 0, 1.6 * (1 - u), -.8, muerto=[0, 0, 1, 1, 2][f]); yield 'muere', f
+    for f in range(5): u = f / 4; cabeza(B @ T(0, .055 * f, -.04 * f) @ G(.034 * f, -.2 + .16 * u, 0), 1.0 - .3 * u, 1.2 - .4 * u, 0, 1.6 * (1 - u), -.8, muerto=[0, 0, 1, 1, 2][f]); yield 'muere', f
 def manos():
     B = G(0, 0, 1.5)
     for f in range(6): v = [-.42 * max(0, math.sin((f / 6 - i / 5) * TAU)) for i in range(4)]; mano(B, (.12, .3, .34), 1, .3, f=f, vai=v); yield 'palma', f  # tamborilea los dedos: está esperando la cena
