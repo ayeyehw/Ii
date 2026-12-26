@@ -7,7 +7,7 @@ import {ATAJOS} from './plaza-plano.mjs';
 
 import {TEMPLATES, LEGACY, SPAWN_POOL as CAT_SPAWN, PRIZE_POOL} from './plaza-catalog.mjs';
 import {rollItem, bagOf, canAdd, addItem, takeOne, takeN, partir, equip, unequip, cambiarArmas, statsOf, combatOf, migrateLegacy, pubItem as pubInst} from './plaza-items.mjs';
-import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
+import {isCasa, casaDe, arreglar, entradaDe, pubCasa, listaCasas, noEntra, vetar, pisable, poner, mover, quitar, pintar, despintar, prender, asiento, sobreAsiento, darCorazon, comprar, ampliar, mudar, PRECIOS_AMPLIAR, CASA_U} from './plaza-casas.mjs';
 import {tiendaDelDia} from './casa-core.mjs';
 import {armasDelDia, precioArma} from './plaza-botin.mjs';
 import {ABIERTO, CARNERO, bajoTierra} from './plaza-criaturas.mjs';
@@ -342,7 +342,7 @@ const para = (room, p, msg, mine) => (mine ? {to: 'self', msg} : {to: 'conn', co
 const others = (room, map, but, msg) => [...room.players].filter(([, q]) => q.map === map && q !== but).map(([c]) => ({to: 'conn', conn: c, msg}));
 const helloCasa = (room, p, casa, now, mine = true) => {
   const mia = casa.owner === p.owner;
-  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida, estreno: casa.estreno, precio: PRECIOS_AMPLIAR[casa.nivel] ?? null} : {})}, mia}, mine);
+  return para(room, p, {t: 'hello', you: p.id, map: p.map, players: visibles(room, p).map((q) => pub(q, now)), casa: {...pubCasa(room, casa), ...(mia ? {bienvenida: casa.bienvenida, elegir: casa.porElegir, estreno: casa.estreno, precio: PRECIOS_AMPLIAR[casa.nivel] ?? null} : {})}, mia}, mine);
 };
 const AVISO = {cerrada: (c) => `${c.nombre} cerró su casa.`, llena: (c) => `La casa de ${c.nombre} está llena.`, vetado: (c) => `${c.nombre} te pidió salir un rato.`, echado: (c) => `${c.nombre} te pidió salir de su casa.`};
 const aviso = (k, casa) => ({t: 'aviso', k, txt: AVISO[k](casa)});
@@ -364,8 +364,8 @@ function aSuCasa(room, q, k, casa, now) {
 // Si un asiento se movió o se guardó, quien estaba sentada ahí queda de pie (todos lo ven).
 const levantar = (room, casa, map) => inMap(room, map).filter((q) => q.sit && !sobreAsiento(room, casa, q)).map((q) => { q.sit = false; return {to: 'map', map, msg: {t: 'move', id: q.id, x: q.x, y: q.y}}; });
 // Lo único que se puede hacer dentro de una casa: en casa no se pelea, no se lanza ni se tira nada.
-const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno', 'desmontar', 'mascota', 'mascCasa', 'mascCambia']);
-const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'estreno']);
+const EN_CASA = new Set(['pausa', 'tranquilo', 'move', 'say', 'emote', 'look', 'use', 'equip', 'unequip', 'casa', 'casas', 'tienda', 'comprar', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'mudar', 'estreno', 'desmontar', 'mascota', 'mascCasa', 'mascCambia']);
+const SOLO_CASA = new Set(['casa', 'poner', 'mover', 'quitar', 'pintar', 'despintar', 'abrir', 'echar', 'prender', 'sentar', 'corazon', 'bienvenida', 'ampliar', 'mudar', 'estreno']);
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -2506,8 +2506,17 @@ export function handle(room, connId, msg, now) {
     case 'ampliar': {
       if (!duena) return done([]);
       const r = ampliar(room, casa, prof(room, p), today(now));
-      if (r) return done([{to: 'self', msg: {t: 'aviso', k: r, txt: {falta: 'Te faltan monedas.', max: 'Tu casa ya está completa.', obra: 'Tito ya está trabajando en tu casa.'}[r]}}]);
+      if (r) return done([{to: 'self', msg: {t: 'aviso', k: r, txt: {falta: 'Te faltan monedas.', max: 'Tu casa ya está completa.', obra: 'Tito ya está trabajando en tu casa.', plano: 'Este plano no se amplía.'}[r]}}]);
       return done([{to: 'map', map: p.map, msg: {t: 'obra', casa: pubCasa(room, casa)}}, meMsg(room, p)]);
+    }
+    case 'mudar': { // elegir el plano la primera vez, o cambiarse a otro: todos vuelven a la puerta y ven la casa nueva
+      if (!duena || slow(p, 'mudar', 1000, now)) return done([]);
+      const r = mudar(room, casa, String(msg.plano || ''));
+      if (typeof r === 'string') return done(r === 'ampliada' ? [{to: 'self', msg: {t: 'aviso', k: 'mudar', txt: 'Una casa ampliada no se puede mudar.'}}] : []);
+      if (!r.cambio) return done([helloCasa(room, p, casa, now)]);
+      const aqui = inMap(room, p.map), [x, y] = entradaDe(casa);
+      for (const q of aqui) Object.assign(q, {x, y, sit: false});
+      return done([...aqui.map((q) => helloCasa(room, q, casa, now, q === p)), meMsg(room, p)]);
     }
     case 'estreno': {
       if (!duena || !casa.estreno) return done([]);

@@ -1,11 +1,11 @@
 // Las casas (desde la pieza): una tarjeta crema con la cinta "Casas" y la lista de las casas abiertas (la tuya primero),
-// cada una con cuánta gente hay y sus corazones; tocar una te lleva. En tu casa, además: abrirla o cerrarla y, por cada
+// cada una con cuánta gente hay y sus corazones; tocar una te lleva. En tu casa, además: abrirla o cerrarla, mudarse a otro plano y, por cada
 // visita, "Pedir que salga". El servidor decide: 'casas' trae la lista, 'casa' te lleva, 'abrir' y 'echar' son de la dueña.
 
 // montarCasas(caja, {pedir, ir, abrir, echar}) → {abrir(si), abierta(), alCasas(list), estado({id, mia, abierta, visitas})}
-export function montarCasas(caja, {pedir, ir, abrir: abrirCasa, echar, alCerrar = () => {}}) {
+export function montarCasas(caja, {pedir, ir, abrir: abrirCasa, echar, mudar = () => {}, alCerrar = () => {}}) {
   const PX = window.PX, $q = (s) => caja.querySelector(s);
-  const cinta = $q('.cinta'), lista = $q('.lista'), mia = $q('.mia'), bAbrir = $q('.abrirCasa'), visitas = $q('.visitas');
+  const cinta = $q('.cinta'), lista = $q('.lista'), mia = $q('.mia'), bAbrir = $q('.abrirCasa'), bMudar = $q('.mudarse'), visitas = $q('.visitas');
   PX.fondo(caja, {r: 9, relleno: PX.C.crema, patron: PX.C.crema2, borde: PX.C.tinta, luz: PX.C.luz, labio: PX.C.labio, alzado: 2});
   PX.fondo(cinta, {r: 5, relleno: PX.C.cielo[1], rellenoL: PX.C.cielo[0], labio: PX.C.cielo[2], labioAlto: 1, borde: PX.C.tinta, alzado: 1, corte: 0.5});
   PX.fondo(lista, {r: 6, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0});
@@ -13,6 +13,8 @@ export function montarCasas(caja, {pedir, ir, abrir: abrirCasa, echar, alCerrar 
   PX.fondo(bAbrir, () => (est.abierta
     ? {r: 5, relleno: PX.C.menta[1], rellenoL: PX.C.menta[0], labio: PX.C.menta[2], labioAlto: 1, borde: PX.C.tinta, alzado: 2, corte: 0.5}
     : {r: 5, relleno: PX.C.durazno[1], rellenoL: PX.C.durazno[0], labio: PX.C.durazno[2], labioAlto: 1, borde: PX.C.tinta, alzado: 2, corte: 0.5}));
+  PX.fondo(bMudar, {r: 5, relleno: PX.C.oro[1], rellenoL: PX.C.oro[0], labio: PX.C.oro[2], labioAlto: 1, borde: PX.C.tinta, alzado: 2, corte: 0.5});
+  bMudar.addEventListener('click', () => { window.SONIDO?.toque?.(); abrir(false); mudar(); });
   const icono = (nombre, tono = null) => {
     const f = PX.ICONOS[nombre], cv = document.createElement('canvas'); cv.className = 'ico'; cv.width = f[0].length; cv.height = f.length; cv.style.width = `calc(var(--u)*${cv.width})`; cv.style.height = `calc(var(--u)*${cv.height})`;
     PX.icono(cv.getContext('2d'), nombre, 0, 0, tono ? {...PX.P, ...tono} : PX.P); return cv;
@@ -32,7 +34,7 @@ export function montarCasas(caja, {pedir, ir, abrir: abrirCasa, echar, alCerrar 
     }
     mia.hidden = !est.mia;
     if (est.mia) {
-      bAbrir.querySelector('span').textContent = est.abierta ? 'Casa abierta' : 'Casa cerrada'; bAbrir.setAttribute('aria-pressed', String(est.abierta)); bAbrir.__pintar?.();
+      bAbrir.querySelector('span').textContent = est.abierta ? 'Casa abierta' : 'Casa cerrada'; bAbrir.setAttribute('aria-pressed', String(est.abierta)); bAbrir.__pintar?.(); bMudar.__pintar?.();
       visitas.textContent = '';
       for (const v of est.visitas) {
         const li = document.createElement('li'), n = document.createElement('span'), b = document.createElement('button');

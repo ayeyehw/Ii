@@ -1,13 +1,13 @@
 // Conexión de la casa con la plaza: el servidor de verdad (WebSocket) o la demo (?demo), que corre
 // la misma lógica del servidor aquí mismo, con compañeros simulados que vienen de visita.
-import {createRoom, join, handle} from './plaza-core.mjs?v=28';
+import {createRoom, join, leave, handle} from './plaza-core.mjs?v=29';
 import {rollItem, addItem, bagOf} from './plaza-items.mjs';
-import {gridDe} from './plaza-casas.mjs';
+import {gridDe, casaDe, mudar} from './plaza-casas.mjs';
 import {MUEBLES, findPath, cellsOf, isFree} from './casa-core.mjs';
 
 // onMsg(msg) recibe cada mensaje del servidor; onEstado('ok' | 'mal' | 'otra' | 'fuera') el estado de la conexión.
 export function conectar({demo, casa = 'mia', nombre = 'Tú', look = 22, onMsg, onEstado}) {
-  return demo ? demoNet({nombre, look, onMsg, onEstado}) : wsNet({casa, onMsg, onEstado});
+  return demo ? demoNet({nombre, look, onMsg, onEstado, plano: new URLSearchParams(location.search).get('plano')}) : wsNet({casa, onMsg, onEstado});
 }
 
 function wsNet({casa, onMsg, onEstado}) {
@@ -41,7 +41,8 @@ const MUESTRA = ['sofa_gato', 'puff_gato', 'lampara_hongo', 'mesa_tronco', 'hele
   'pared_hojas', 'pared_neon', 'piso_neon', 'piso_baldosa', 'repisa', 'planta_chica', 'baul', 'cuadro', 'silla'];
 const U = 16;                                                          // unidades por casilla dentro de una casa
 
-function demoNet({nombre, look, onMsg}) {
+// ?demo&plano=altillo abre en ese plano; ?demo&plano=elegir muestra la elección, como a quien entra por primera vez.
+function demoNet({nombre, look, onMsg, plano = null}) {
   const room = createRoom(), ME = 'me', bots = [];
   const deliver = (from, out) => {
     const mine = room.players.get(ME);
@@ -53,16 +54,20 @@ function demoNet({nombre, look, onMsg}) {
     }
   };
   const t0 = Date.now();
-  deliver(ME, join(room, ME, {owner: 'yo', name: nombre, look: null, admin: false, casa: 'mia'}, t0, {coins: 260, own: [look], look: {c: look}}).out);
+  const entrar = () => join(room, ME, {owner: 'yo', name: nombre, look: null, admin: false, casa: 'mia'}, t0, {coins: 260, own: [look], look: {c: look}}).out;
+  if (plano !== 'elegir') mudar(room, casaDe(room, 'yo', nombre, t0), 'cuadrada');
+  entrar();
   for (const tpl of MUESTRA) { const it = rollItem(tpl, {now: t0, por: 'Tienda', serials: room.serials}); if (it) addItem(room, 'yo', it); }
-  deliver(ME, handle(room, ME, {t: 'look', c: look}, t0));          // manda la mochila con lo nuevo
-  // en la demo la pieza viene amueblada, para ver cómo se llena
+  // en la demo la pieza viene amueblada, para ver cómo se llena; en otro plano, con las mismas cosas ya mudadas
   { const bag = bagOf(room, 'yo');
     for (const [tpl, i, j] of [['sofa_gato', 1, 0], ['repisa', 4, 0], ['helecho', 5, 0], ['lampara_hongo', 0, 0], ['alfombra_musgo', 2, 2], ['mesa_tronco', 2, 2], ['puff_gato', 3, 2], ['sillon_huevo', 5, 2], ['mesita_gato', 5, 3], ['lampara_gallina', 5, 4], ['planta_chica', 0, 4]]) {
       const uid = [...bag.values()].find((x) => x.tpl === tpl && x.lugar === 'mochila')?.uid;
-      if (uid) deliver(ME, handle(room, ME, {t: 'poner', uid, i, j, dir: 0}, t0));
+      if (uid) handle(room, ME, {t: 'poner', uid, i, j, dir: 0}, t0);
     }
-    deliver(ME, handle(room, ME, {t: 'look', c: look}, t0)); }
+    if (plano && plano !== 'elegir') mudar(room, casaDe(room, 'yo', nombre, t0), plano); }
+  leave(room, ME);
+  deliver(ME, entrar());
+  deliver(ME, handle(room, ME, {t: 'look', c: look}, t0));          // manda la mochila con lo nuevo
   const miCasa = room.casaDe.get('yo');
   NOMBRES.forEach((n, k) => {
     const id = 'bot' + k, c = (k * 13 + 5) % 60;

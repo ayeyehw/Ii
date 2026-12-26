@@ -27,9 +27,59 @@ export function formaDe(nivel = 0) {
 // La pieza de la columna i (-1 en una columna de muro o fuera de la casa).
 export const piezaDe = (forma, i) => (forma.piezas || [{i0: 0, w: forma.w}]).findIndex((p) => i >= p.i0 && i < p.i0 + p.w);
 
+// Los planos: la forma de la pieza. Cada uno tiene sus casillas (zonas [i, j, ancho, alto]), la puerta, las ventanas del
+// fondo y hasta qué fila se cuelga en cada costado (los muros bajos del pasillo y del rincón no sirven para cuadros).
+// pasos: grupos de casillas que al mudarse no pueden quedar todas tapadas (el frente de la puerta y los peldaños).
+// alto: las primeras `filas` van `y` metros más arriba y solo se sube por los peldaños; nota y txt salen en la tarjeta.
+export const PLANOS = {
+  // la del pasillo
+  // la del rincón
+  // la larga
+  // la de dos pisos
+  // la de siempre, que es también a la que se vuelve si un plano deja de existir
+  cuadrada: {nombre: 'La cuadrada', nota: '36 casillas', txt: 'La que todos tienen hoy. Cuatro paredes y ninguna sorpresa.',
+    w: 6, h: 6, zonas: [[0, 0, 6, 6]], door: [[2, 5], [3, 5]], ventanas: [[2, 3]], colgar: {i: 6, d: 6}, pasos: [[[2, 4], [3, 4]]]},
+};
+export const planoDe = (id) => PLANOS[id] || PLANOS.cuadrada;
+// Las casillas que existen de un plano, como texto 'i,j' (se arma una vez por plano).
+const CELDAS = new Map();
+export function celdasDe(id) {
+  if (!CELDAS.has(id)) CELDAS.set(id, new Set(planoDe(id).zonas.flatMap(([i, j, w, h]) => Array.from({length: w * h}, (_, n) => `${i + n % w},${j + Math.floor(n / w)}`))));
+  return CELDAS.get(id);
+}
+// ¿Existe la casilla en esta casa?
+export const hayCasilla = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && (!casa.plano || celdasDe(casa.plano).has(i + ',' + j));
+// El nivel de una casilla: 0 el piso, 1 los peldaños, 2 arriba en el altillo.
+export function nivelDe(casa, i, j) {
+  const a = casa.plano && planoDe(casa.plano).alto;
+  return !a ? 0 : j < a.filas ? 2 : i === a.peldanos[0] && j === a.peldanos[1] ? 1 : 0;
+}
+// ¿Se camina de una casilla a la de al lado? Entre el piso y el altillo solo por los peldaños, y a los peldaños se entra por
+// el frente o desde arriba, no por el costado.
+export function pasa(casa, [a, b], [c, d]) {
+  const m = nivelDe(casa, a, b), n = nivelDe(casa, c, d);
+  return m === n || (m + n !== 2 && a === c);
+}
+// ¿Se alcanza desde aquí? (para sentarse: desde abajo no se llega a un asiento de arriba)
+export const mismoNivel = (casa, [a, b], [c, d]) => Math.abs(nivelDe(casa, a, b) - nivelDe(casa, c, d)) < 2;
+// Cuántos metros está el piso sobre el suelo en el punto (x, y), en unidades de la casa (16 por casilla): tres peldaños.
+export function alturaEn(casa, x, y) {
+  const i = Math.floor(x / 16), j = Math.floor(y / 16), n = nivelDe(casa, i, j);
+  if (!n) return 0;
+  const {y: alto} = planoDe(casa.plano).alto;
+  if (n === 2) return alto;
+  const f = y / 16 - j;
+  return f < 0.3 ? alto * 0.75 : f < 0.6 ? alto * 0.5 : f < 0.9 ? alto * 0.25 : 0;
+}
+
+// plano: el id de un plano (de ahí sale toda la forma); sin él, la forma va suelta (las casas ampliadas).
 // door: una casilla [i, j] o una lista de casillas (la casa nueva tiene la puerta de dos al frente).
 // muros, ventanas y piezas vienen de formaDe (sin ellos, una sola pieza de w x h con la ventana de siempre).
-export function createCasa({w = 8, h = 8, door = [0, 0], muros = [], ventanas = [[4, 5]], piezas = null} = {}) {
+export function createCasa({plano = null, w = 8, h = 8, door = [0, 0], muros = [], ventanas = [[4, 5]], piezas = null} = {}) {
+  if (PLANOS[plano]) {
+    const p = PLANOS[plano];
+    return {plano, w: p.w, h: p.h, door: p.door.map((c) => [...c]), items: new Map(), muros: [], ventanas: p.ventanas.map((v) => [...v]), piezas: [{i0: 0, w: p.w}], colgar: p.colgar};
+  }
   const puerta = typeof door[0] === 'number' ? [door] : door;
   return {w, h, door: puerta, items: new Map(), muros: [...muros], ventanas: ventanas.map((v) => [...v]), piezas: (piezas || [{i0: 0, w}]).map((p) => ({...p}))};
 }
@@ -44,9 +94,9 @@ const interior = (casa, muro, p) => (muro === 'i' ? p > 0 : p < (casa.piezas?.le
 export function vueltaDe(casa) {
   const out = [], h = casa.h, piezas = casa.piezas || [{i0: 0, w: casa.w}];
   piezas.forEach((pz, p) => {
-    for (let k = h - 1; k >= 0; k--) if (!(interior(casa, 'i', p) && VANO.includes(k))) out.push(['i', k, p]);
+    for (let k = (casa.colgar?.i ?? h) - 1; k >= 0; k--) if (!(interior(casa, 'i', p) && VANO.includes(k))) out.push(['i', k, p]);
     for (let k = pz.i0; k < pz.i0 + pz.w; k++) if (!enVentana(casa, k)) out.push(['f', k, p]);
-    for (let k = 0; k < h; k++) if (!(interior(casa, 'd', p) && VANO.includes(k))) out.push(['d', k, p]);
+    for (let k = 0; k < (casa.colgar?.d ?? h); k++) if (!(interior(casa, 'd', p) && VANO.includes(k))) out.push(['d', k, p]);
   });
   return out;
 }
@@ -56,7 +106,7 @@ function muroValido(casa, m) {
   if (!Number.isInteger(m.k) || m.k < 0) return false;
   if (m.muro === 'f') return m.k < casa.w && piezaDe(casa, m.k) >= 0 && !enVentana(casa, m.k);
   const p = m.p ?? 0;
-  if ((m.muro !== 'i' && m.muro !== 'd') || !Number.isInteger(p) || p < 0 || p >= (casa.piezas?.length || 1) || m.k >= casa.h) return false;
+  if ((m.muro !== 'i' && m.muro !== 'd') || !Number.isInteger(p) || p < 0 || p >= (casa.piezas?.length || 1) || m.k >= (casa.colgar?.[m.muro] ?? casa.h)) return false;
   return !(interior(casa, m.muro, p) && VANO.includes(m.k));
 }
 const mismoMuro = (a, b) => a.muro === b.muro && a.k === b.k && (a.muro === 'f' || (a.p ?? 0) === (b.p ?? 0));
@@ -93,8 +143,10 @@ export function canPlace(casa, m, ignoreUid = null, blocked = []) {
   }
   const rug = esAlfombra(m.tpl), taken = new Set(rug ? [] : blocked.map(([a, b]) => a + ',' + b));
   for (const o of casa.items.values()) if (o.uid !== ignoreUid && esAlfombra(o.tpl) === rug) for (const [a, b] of cellsOf(o)) taken.add(a + ',' + b);
-  for (const [a, b] of cellsOf(m)) {
-    if (a < 0 || b < 0 || a >= casa.w || b >= casa.h) return false;
+  const celdas = cellsOf(m), piso = nivelDe(casa, ...celdas[0]);
+  for (const [a, b] of celdas) {
+    if (!hayCasilla(casa, a, b)) return false;
+    if (nivelDe(casa, a, b) !== piso || piso === 1) return false;        // ni en los peldaños ni mitad arriba y mitad abajo
     if (!rug && casa.door.some(([di, dj]) => a === di && b === dj)) return false;
     if (enMuro(casa, a, b) || enVano(casa, a, b)) return false;
     if (taken.has(a + ',' + b)) return false;
@@ -153,12 +205,12 @@ function cellAt(casa, i, j, rug) {
 export const at = (casa, i, j) => cellAt(casa, i, j, false);
 export const alfombraEn = (casa, i, j) => cellAt(casa, i, j, true);
 
-export const isFree = (casa, i, j) => i >= 0 && j >= 0 && i < casa.w && j < casa.h && !enMuro(casa, i, j) && !at(casa, i, j);
+export const isFree = (casa, i, j) => hayCasilla(casa, i, j) && !enMuro(casa, i, j) && !at(casa, i, j);
 
 // Camino más corto por casillas libres (pasos de una casilla). Con seat: true, la meta puede ser un asiento.
 export function findPath(casa, from, to, {seat = false} = {}) {
   const [ti, tj] = to, goal = ti + ',' + tj;
-  const okGoal = isFree(casa, ti, tj) || (seat && ti >= 0 && tj >= 0 && ti < casa.w && tj < casa.h && MUEBLES[at(casa, ti, tj)?.tpl]?.sentar);
+  const okGoal = isFree(casa, ti, tj) || (seat && hayCasilla(casa, ti, tj) && MUEBLES[at(casa, ti, tj)?.tpl]?.sentar);
   if (!okGoal) return null;
   const prev = new Map([[from[0] + ',' + from[1], null]]), q = [from];
   while (q.length) {
@@ -169,7 +221,7 @@ export function findPath(casa, from, to, {seat = false} = {}) {
     }
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = i + di, b = j + dj, kk = a + ',' + b;
-      if (prev.has(kk) || !(kk === goal || isFree(casa, a, b))) continue;
+      if (prev.has(kk) || !(kk === goal || isFree(casa, a, b)) || !pasa(casa, [i, j], [a, b])) continue;
       prev.set(kk, k); q.push([a, b]);
     }
   }

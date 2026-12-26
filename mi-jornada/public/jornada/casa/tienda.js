@@ -3,7 +3,7 @@
 // El servidor decide todo: 'tienda' trae la lista del día (tiendaDelDia), 'comprar' cobra y responde 'comprado' + 'me',
 // o 'aviso' (falta / agotado) o 'full'. Las monedas son las mismas de la plaza: lo que gastas aquí se descuenta allá.
 import {TEMPLATES} from '../plaza-catalog.mjs';
-import {iconosListos, pintarRanura, medida} from './mochila.js?v=4';
+import {iconosListos, pintarRanura, medida} from './mochila.js?v=5';
 
 // precio, si alcanza con tus monedas y cuántos tienes ya (puestos o guardados)
 export function fichaTienda(tpl, monedas, libro = []) {

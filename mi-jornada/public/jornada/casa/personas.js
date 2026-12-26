@@ -90,9 +90,10 @@ function globoTexto(texto) {
 const globoIcono = (ic) => globo((g, x, y) => g.drawImage(ic, x, y), ic.width, ic.height);
 
 // personas(scene, {hd2d, talla, aMundo, icono}) → {agregar, quitar, mover, decir, gesto, de, cuadro, todas}
+// piso(x, z) → a qué altura está el piso ahí, en metros (el altillo y sus peldaños).
 // icono(nombre) → canvas del gesto (los mismos íconos de la plaza).
 // capa: la escena que se dibuja encima, a la resolución de la pantalla y sin el filtro pixel (nombres y globos nítidos).
-export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null, capa = scene} = {}) {
+export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = null, capa = scene, piso = () => 0} = {}) {
   const gente = new Map();
   let est = 1, ocultas = false;   // ocultas: mientras decoras no hay nadie en la pieza
   const sombraTex = TX.sombraSuave();
@@ -120,7 +121,7 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
     scene.add(cuerpo, sombra); capa.add(nombre);
     const w = aMundo(p.x / 16 - 0.5, p.y / 16 - 0.5);
     const q = {id: p.id, cuerpo, sombra, nombre, dibujar, pos: new THREE.Vector3(w.x, 0, w.z), meta: new THREE.Vector3(w.x, 0, w.z),
-      base: 0, sentado: !!p.sit, voltea: false, mueve: 0, estira: est};
+      base: 0, piso: piso(w.x, w.z), sentado: !!p.sit, voltea: false, mueve: 0, estira: est};
     gente.set(p.id, q); dibujar(0, 0, false);
     return q;
   }
@@ -146,6 +147,7 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
     if (Math.abs(w.x - q.meta.x) > 0.001) q.voltea = w.x < q.meta.x;
     q.meta.set(w.x, 0, w.z); q.sentado = sentado; q.base = sentado ? base : 0;
     q.ux = x; q.uy = y;
+    if (ya && q.pos.distanceTo(q.meta) > 1.5) q.piso = piso(w.x, w.z);   // apareció en otro lado: sin subir ni bajar de a poco
     if (ya) { if (q.pos.distanceTo(q.meta) > 0.001) q.mueve = 0.15; q.pos.copy(q.meta); }
   }
   const VEL = 2.1;
@@ -157,12 +159,13 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
       if (q.sentado) q.dibujar(4, Math.floor(ahora / 700) % 2, q.voltea);
       else if (q.mueve > 0) q.dibujar(1, Math.floor(ahora / 100) % 4, q.voltea);
       else q.dibujar(0, Math.floor(ahora / 125) % 8, q.voltea);
-      const b = q.base;
+      q.piso += (piso(q.pos.x, q.pos.z) - q.piso) * Math.min(1, dt * 16);
+      const b = q.base + q.piso;
       q.cuerpo.visible = q.sombra.visible = q.nombre.visible = !ocultas;
       for (const key of ['dice', 'hace']) if (q[key]) q[key].s.visible = !ocultas;
       q.cuerpo.scale.set(talla, q.estira, 1);
       q.cuerpo.position.set(q.pos.x, b + q.estira / 2, q.pos.z);
-      q.sombra.position.set(q.pos.x, b ? b + 0.067 : 0.014, q.pos.z);
+      q.sombra.position.set(q.pos.x, b + (q.base ? 0.067 : 0.014), q.pos.z);
       // un pixel del nombre mide un tercio de pixel del personaje (talla / 72 m), estirado igual que él
       const k = talla / 72;
       q.nombre.scale.set(q.nombre.userData.ancho * k, 12 * k * q.estira, 1);

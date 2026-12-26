@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1a1418">
 <title>Mi casa · Mi Jornada</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./casa.css?v=13">
+<link rel="stylesheet" href="./casa.css?v=14">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -36,7 +36,7 @@
 <div id="casas" role="dialog" aria-label="Casas" hidden>
   <div class="cinta"><span>Casas</span></div>
   <ul class="lista"></ul>
-  <div class="mia" hidden><button class="abrirCasa" type="button" aria-pressed="true"><span>Casa abierta</span></button><ul class="visitas"></ul></div>
+  <div class="mia" hidden><div class="fila"><button class="abrirCasa" type="button" aria-pressed="true"><span>Casa abierta</span></button><button class="mudarse" type="button"><span>Mudarme</span></button></div><ul class="visitas"></ul></div>
 </div>
 
 <form id="charla" autocomplete="off" hidden>
@@ -58,10 +58,14 @@
 <button id="accion" type="button" aria-label="Acción" disabled><canvas id="accionIcono"></canvas><small id="accionTexto" class="rotulo">Acción</small></button>
 
 <div id="carga" role="status"><canvas id="cargaBarra" width="64" height="8"></canvas></div>
+<div id="planos" role="dialog" aria-label="Elige tu plano" hidden>
+  <header><h1>Elige tu plano<small>Después te mudas cuando quieras.</small></h1><span class="aLaCaja" role="status"></span><button class="cerrarPlanos app" type="button" data-tono="cielo" data-icono="cerrar" aria-label="Volver"><canvas></canvas></button><button class="vivir" type="button"><span>Vivir aquí</span></button></header>
+  <div class="planos" role="radiogroup" aria-label="Planos"></div>
+</div>
 <div class="estado" id="estado" role="alert" hidden><p id="estadoTxt"></p><a class="app" href="./plaza.html?entrar" data-tono="cielo" data-icono="casa"><canvas></canvas><span class="rotulo">Plaza</span></a></div>
 
 <script src="./casa/ui.js?v=4"></script>
-<script type="module" src="./casa.js?v=25"></script>
+<script type="module" src="./casa.js?v=26"></script>
 <div class="girar" aria-label="Gira tu celular"><canvas id="girarIcono" width="96" height="96"></canvas></div>
 </body>
 </html>

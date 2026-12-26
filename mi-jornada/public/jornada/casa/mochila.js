@@ -22,6 +22,13 @@ export function enMochila(libro, enMano = null, nuevos = new Set()) {
   return out;
 }
 
+// Lo que quedó en la caja de la mudanza, igual de agrupado ([{tpl, uids, n}]).
+export function enCaja(libro, enMano = null) {
+  const por = new Map();
+  for (const it of libro || []) if (it.lugar === 'caja' && it.uid !== enMano && MUEBLES[it.tpl]) { const e = por.get(it.tpl) || {tpl: it.tpl, uids: [], n: 0}; e.uids.push(it.uid); e.n++; por.set(it.tpl, e); }
+  return [...por.values()];
+}
+
 // ---------------------------------------------------------------- el panel (solo en el navegador)
 // Un selector de tipos (hundido, el elegido alzado) y una rejilla de ranuras con el ícono pixel de cada mueble; ×2 si hay
 // más de uno y un brillo si es nuevo. En Paredes y Pisos, la primera ranura es la que tienes puesta (con su visto).
@@ -110,7 +117,11 @@ export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) 
     b.addEventListener('click', () => { if (id !== tipo) { tipo = id; try { localStorage.setItem('mj-casa-tipo', id); } catch {} window.SONIDO?.pagina?.(); dibujar(); } });
     return b;
   });
-  let ultimo = null;
+  // la caja de la mudanza: una pestaña a lo ancho que solo existe mientras le quede algo adentro
+  const bCaja = document.createElement('button'); bCaja.type = 'button'; bCaja.className = 'col caja'; bCaja.setAttribute('role', 'tab'); bCaja.dataset.col = 'caja'; bCaja.hidden = true; bCaja.append(document.createElement('span')); tipos.append(bCaja);
+  PX.fondo(bCaja, (el) => (el.getAttribute('aria-selected') === 'true' ? ALZADO : NADA));
+  bCaja.addEventListener('click', () => { if (tipo !== 'caja') { antesDeCaja = tipo; tipo = 'caja'; window.SONIDO?.pagina?.(); dibujar(); } });
+  let ultimo = null, antesDeCaja = 'grandes';
   iconosListos().then(() => dibujar());
   const ponerPie = (n, t) => { pie.textContent = ''; if (!n) { pie.innerHTML = '&nbsp;'; return; } const b = document.createElement('b'); b.textContent = n; pie.append(b, t ? ' · ' + t : ''); };
   function ranura(nombre, extra, alTocar, pintarCv) {
@@ -123,7 +134,9 @@ export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) 
   }
   function dibujar(datos = ultimo) {
     ultimo = datos; if (!datos) return;
-    const {libro, enMano, nuevos, estilo} = datos, m = enMochila(libro, enMano, nuevos);
+    const {libro, enMano, nuevos, estilo} = datos, m = enMochila(libro, enMano, nuevos), cj = enCaja(libro, enMano), nCaja = cj.reduce((a, e) => a + e.n, 0);
+    if (tipo === 'caja' && !nCaja) tipo = antesDeCaja;
+    bCaja.hidden = !nCaja; bCaja.querySelector('span').textContent = `Caja de la mudanza ×${nCaja}`; bCaja.setAttribute('aria-selected', String(tipo === 'caja')); bCaja.__pintar?.();
     for (const b of botones) { b.setAttribute('aria-selected', String(b.dataset.col === tipo)); b.__pintar?.(); }
     tipos.__pintar?.(); rejilla.textContent = ''; ponerPie(null);
     if (tipo === 'paredes' || tipo === 'pisos') {
@@ -134,14 +147,15 @@ export function montarMochila(caja, {disenoDe, alTomar, alPintar, alDespintar}) 
         if (e.nuevo) b.append(brillo());
       }
     } else {
-      for (const e of m[tipo]) {
+      const cosas = tipo === 'caja' ? cj : m[tipo];
+      for (const e of cosas) {
         const b = ranura(TEMPLATES[e.tpl]?.name || e.tpl, medida(e.tpl), () => alTomar(e.tpl, e.uids.find((u) => nuevos.has(u)) || e.uids[0]), (cv) => pintarRanura(cv, e.tpl));
         if (e.n > 1) { const c = document.createElement('i'); c.className = 'cuenta rotulo'; c.textContent = '×' + e.n; b.append(c); }
         if (e.nuevo) b.append(brillo());
       }
-      if (!m[tipo].length) { const v = document.createElement('canvas'); v.className = 'vacia'; rejilla.append(v); window.PX.pintar(v, 34, 34, {r: 7, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0}); }
+      if (!cosas.length) { const v = document.createElement('canvas'); v.className = 'vacia'; rejilla.append(v); window.PX.pintar(v, 34, 34, {r: 7, relleno: PX.C.hueco, hueco: true, borde: PX.C.huecoB, alzado: 0}); }
     }
     caja.__pintar?.();
   }
-  return {pintar: (libro, enMano, nuevos, estilo) => dibujar({libro, enMano, nuevos, estilo}), tipo: () => tipo};
+  return {pintar: (libro, enMano, nuevos, estilo) => dibujar({libro, enMano, nuevos, estilo}), tipo: () => tipo, verCaja() { if (tipo !== 'caja') antesDeCaja = tipo; tipo = 'caja'; dibujar(); }};
 }

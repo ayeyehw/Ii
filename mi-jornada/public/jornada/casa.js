@@ -2,21 +2,22 @@
 // y dónde, la pared y el piso, quién está adentro y dónde. Aquí se dibuja lo que llega y se mueve tu personaje:
 // caminas tú (joystick, teclas o tocando el piso) y el servidor recibe tus pasos; sentarse y prender lámparas se le piden.
 // En ?demo la misma lógica del servidor corre aquí mismo, con compañeros simulados (casa-red.js).
-import {conectar} from './casa-red.js?v=7';
-import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=12';
-import {queHace, grillaDe, casillaDe, caminoHasta, SENTAR_R, U} from './casa/toques.js?v=1';
+import {conectar} from './casa-red.js?v=8';
+import {montarEscena, hayWebGL, aMundo} from './casa/escena.js?v=13';
+import {queHace, grillaDe, casillaDe, caminoHasta, cabePie, SENTAR_R, U} from './casa/toques.js?v=2';
+import {montarPlanos} from './casa/planos.js?v=1';
 import {crearVivas} from './casa/vivas.js?v=1';
-import {montarDecorar} from './casa/decorar.js?v=10';
-import {montarMochila} from './casa/mochila.js?v=4';
-import {montarTienda} from './casa/tienda.js?v=3';
-import {montarCasas} from './casa/casas.js?v=1';
+import {montarDecorar} from './casa/decorar.js?v=11';
+import {montarMochila} from './casa/mochila.js?v=5';
+import {montarTienda} from './casa/tienda.js?v=4';
+import {montarCasas} from './casa/casas.js?v=2';
 import {SONIDO, montarMusica} from './casa/sonido.js?v=1';
 import {crearCharla} from './casa/charla.js?v=1';
-import {crearTito, lugarTito, guionBienvenida, VOZ_TITO} from './casa/tito.js?v=5';
+import {crearTito, lugarTito, guionBienvenida, VOZ_TITO} from './casa/tito.js?v=6';
 import {paredDe, pisoDe} from './casa/paredes.js?v=2';
 import {TEMPLATES} from './plaza-catalog.mjs';
 import {iconCanvas} from './plaza-gfx.js';
-import {cellsOf, isFree, MUEBLES} from './casa-core.mjs';
+import {cellsOf, isFree, MUEBLES, mismoNivel, planoDe} from './casa-core.mjs';
 
 // el celular en vertical: se tapa todo con un celular que gira (mismo dibujo que la plaza)
 { const g = document.getElementById('girarIcono')?.getContext('2d'); if (g) { g.fillStyle = '#fff8e6'; g.fillRect(30, 10, 36, 76); g.fillStyle = '#2a1c28'; g.fillRect(34, 16, 28, 60); g.fillStyle = '#63ab3f'; g.fillRect(36, 18, 24, 56); g.fillStyle = '#fff8e6'; g.fillRect(44, 79, 8, 3); } }
@@ -59,8 +60,17 @@ const P = () => esc.personas;
 // ── tu personaje: tú caminas aquí y el servidor recibe los pasos (a lo más 9 por segundo) ──
 const pj = {x: 0, y: 0, sentado: null, volver: null, camino: [], alFin: null, enviado: '', tEnvio: 0};
 const VEL = 2.1 / 0.64 * U, PIE_X = 5, PIE_Y = 3;              // 2,1 m/s en unidades de la casa; la huella del pie
-const libre = (x, y) => { const [i, j] = casillaDe(x, y); return x >= 0 && y >= 0 && isFree(grilla, i, j); };
-const pisable = (x, y) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => libre(x + a * PIE_X, y + b * PIE_Y));
+const pisable = (x, y) => cabePie(grilla, x, y, PIE_X, PIE_Y);
+// En los peldaños del altillo, si por muy poco no pasas (un pie todavía en el escalón), el personaje se acomoda solo.
+function acomodarse(sx, sy) {
+  if (!planoDe(casa.plano).alto) return;
+  const s = Math.abs(sx || sy);
+  for (let k = 1; k <= 7; k++) for (const d of [-1, 1]) {
+    if (!pisable(pj.x + sx + (sy ? d * k : 0), pj.y + sy + (sx ? d * k : 0))) continue;
+    const m = d * Math.min(k, s), x = pj.x + (sy ? m : 0), y = pj.y + (sx ? m : 0);
+    if (pisable(x, y)) { pj.x = x; pj.y = y; } return;
+  }
+}
 const centroDe = ([i, j]) => [(i + 0.5) * U, (j + 0.5) * U];
 function verme(opc = {}) { P().mover(yo, pj.x, pj.y, {ya: true, sentado: !!pj.sentado, base: pj.sentado ? altoAsiento(pj.x, pj.y) : 0, ...opc}); }
 function enviar(ahora, ya = false) {
@@ -82,7 +92,7 @@ const teclas = new Set(), MOV = ['arrowup', 'arrowdown', 'arrowleft', 'arrowrigh
 const escribiendo = () => document.activeElement === $('charlaTxt');
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (conTito) return;
+  if (conTito || planos.abierto()) return;
   if (escribiendo()) { if (k === 'escape') charla(false); return; }
   if (decorando) { teclaDecorar(e, k); return; }
   if (MOV.includes(k)) { teclas.add(k); e.preventDefault(); return; }
@@ -151,7 +161,7 @@ function dibujarJoy() {
 // ── tocar la pieza: una lámpara se prende o se apaga, un asiento te sienta, el sofá gato ronronea, el piso te lleva ──
 function ronronear(uid) {
   const m = mueble(uid), r = m && esc.muebles.get(uid); if (!r) return;
-  vivas.corazon(r.g.position.x, r.g.position.z, (r.o.medidas?.asiento ?? 0.3) + 0.3);
+  vivas.corazon(r.g.position.x, r.g.position.z, r.g.position.y + (r.o.medidas?.asiento ?? 0.3) + 0.3);
 }
 function sentarEn(uid, i, j) { net.send({t: 'sentar', uid, i, j}); }
 function tocar(cx, cy) {
@@ -176,7 +186,7 @@ function asientoCerca() {
   const ocupado = (x, y) => P().todas().some((o) => o.id !== yo && o.sentado && Math.abs(o.ux - x) < 1 && Math.abs(o.uy - y) < 1);
   for (const m of casa.muebles) {
     if (!MUEBLES[m.tpl]?.sentar || m.sobre || m.muro) continue;
-    for (const c of cellsOf(m)) { const [x, y] = centroDe(c), d = Math.hypot(x - pj.x, y - pj.y); if (d <= dm && !ocupado(x, y)) { dm = d; mejor = {uid: m.uid, i: c[0], j: c[1]}; } }
+    for (const c of cellsOf(m)) { const [x, y] = centroDe(c), d = Math.hypot(x - pj.x, y - pj.y); if (d <= dm && !ocupado(x, y) && mismoNivel(grilla, casillaDe(pj.x, pj.y), c)) { dm = d; mejor = {uid: m.uid, i: c[0], j: c[1]}; } }
   }
   return mejor;
 }
@@ -247,6 +257,8 @@ const PX = window.PX;
 function abrirCon(el, clase = 'abre') { el.classList.remove(clase); void el.offsetWidth; el.classList.add(clase); }
 function tiembla(b) { abrirCon(b, 'tiembla'); window.SONIDO?.no?.(); }
 let colAbierta = false;
+let cajaAntes = null, cajaNueva = false;                          // cajaNueva: la mudanza dejó cosas en la caja, Decorar se abre ahí
+const enCaja = () => libro.filter((it) => it.lugar === 'caja').length;
 function barraColocar() {
   const em = decorar?.enMano(), c = $('colocar');
   document.body.classList.toggle('colocando', !!em);
@@ -280,6 +292,7 @@ function modoDecorar(si) {
   document.body.classList.toggle('decorando', si);
   const b = $('decorarBtn'); PX.rotular(b, si ? 'Volver' : 'Decorar', si ? 'cerrar' : 'mochila', si ? 'cielo' : 'oro'); b.setAttribute('aria-expanded', String(si));
   $('mochila').hidden = !si; if (si) abrirCon($('mochila'));
+  if (si && cajaNueva) { cajaNueva = false; mochila.verCaja(); }
   esc.vista(si); P().ocultar(si); barraColocar();
   window.SONIDO?.[si ? 'abre' : 'cierra']?.();
 }
@@ -312,6 +325,8 @@ $('colCancelar').addEventListener('click', () => decorar?.cancelar());
 function alMe(m) {
   tienda.alMe(m);
   libro = m.bag || [];
+  if (cajaAntes !== null && enCaja() > cajaAntes) { cajaNueva = true; salta($('decorarBtn')); }
+  if (!planos.esperando()) cajaAntes = null;
   const hay = new Set(libro.map((it) => it.uid));
   let cambio = false; for (const u of [...nuevos]) if (!hay.has(u)) { nuevos.delete(u); cambio = true; }
   if (cambio) guardarNuevos();
@@ -329,8 +344,10 @@ const tienda = montarTienda($('tienda'), {
 const casasP = montarCasas($('casas'), {
   pedir: () => net.send({t: 'casas'}), ir: (id) => net.send({t: 'casa', id}),
   abrir: (si) => net.send({t: 'abrir', abierta: si}), echar: (id) => net.send({t: 'echar', id}),
+  mudar: () => { if (decorando) modoDecorar(false); planos.abrir({casa}); },
   alCerrar: () => $('casasBtn').setAttribute('aria-expanded', 'false'),
 });
+const planos = montarPlanos($('planos'), {mudar: (plano) => { cajaAntes = enCaja(); net.send({t: 'mudar', plano}); }});
 const visitas = () => [...gente].filter(([id]) => id !== yo).map(([id, name]) => ({id, name}));
 const refrescarCasas = () => casasP.estado({id: casaId, mia, abierta: abiertaCasa, visitas: visitas()});
 function panel(cual, si) {                                            // la tienda y las casas no se abren juntas
@@ -355,7 +372,7 @@ $('corazonBtn').addEventListener('click', () => {
 function corazonesDe(id) {                                            // corazones que suben desde quien los dio
   const o = P().de(id); if (!o) return;
   const w = aMundo(o.ux / 16 - 0.5, o.uy / 16 - 0.5);
-  for (let k = 0; k < 3; k++) setTimeout(() => vivas.corazon(w.x + (k - 1) * 0.12, w.z, 1.25 + k * 0.05), k * 140);
+  for (let k = 0; k < 3; k++) setTimeout(() => vivas.corazon(w.x + (k - 1) * 0.12, w.z, o.piso + 1.25 + k * 0.05), k * 140);
 }
 let tLetrero = 0;
 function letrero(txt) {
@@ -386,8 +403,8 @@ function alCuadro(dt, ahora) {
   if (dx || dy) {
     pararse(); pj.camino = []; pj.alFin = null;
     const l = Math.hypot(dx, dy), sx = dx / l * VEL * mag * dt, sy = dy / l * VEL * mag * dt;
-    if (pisable(pj.x + sx, pj.y)) pj.x += sx;
-    if (pisable(pj.x, pj.y + sy)) pj.y += sy;
+    if (pisable(pj.x + sx, pj.y)) pj.x += sx; else if (sx) acomodarse(sx, 0);
+    if (pisable(pj.x, pj.y + sy)) pj.y += sy; else if (sy) acomodarse(0, sy);
     verme();
   } else if (pj.camino.length) {
     const [hx, hy] = pj.camino[0], ex = hx - pj.x, ey = hy - pj.y, d = Math.hypot(ex, ey), s = VEL * dt;
@@ -458,7 +475,12 @@ let empezarCharla = () => {};
 // ── lo que llega del servidor ──
 async function hello(m) {
   yo = m.you;
-  casa = {w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
+  const eligio = planos.esperando();
+  if (m.mia && m.casa.elegir) { planos.abrir({casa: m.casa, primera: true}); if (!esc) return; }   // casa nueva: primero se elige el plano
+  if (eligio && !esc) planos.cerrar();
+  const cambia = esc && esc.plano() !== (m.casa.plano || 'cuadrada');
+  if (cambia) { $('carga').classList.remove('listo'); await new Promise((r) => setTimeout(r, 380)); }   // otra forma: se tapa mientras se arma
+  casa = {plano: m.casa.plano, w: m.casa.w, h: m.casa.h, door: m.casa.door, muebles: [...m.casa.muebles]}; rehacer();
   if (decorando && (!m.mia || decorar?.activo())) modoDecorar(false);
   mia = !!m.mia; abiertaCasa = m.casa.abierta !== false; $('corazonBtn').hidden = mia;
   gente = new Map(m.players.map((p) => [p.id, p.name]));
@@ -470,7 +492,7 @@ async function hello(m) {
     barra(0.8);
   } else {
     for (const uid of [...esc.muebles.keys()]) esc.quitar(uid);
-    esc.estilo(m.casa);
+    esc.forma(m.casa.plano, m.casa);
     for (const x of m.casa.muebles) if (!x.sobre) esc.poner(x);
     for (const x of m.casa.muebles) if (x.sobre) esc.poner(x);
   }
@@ -483,8 +505,11 @@ async function hello(m) {
   esc.seguir(yo);
   if (casaId === null) { await esc.arrancar(); barra(1); $('carga').classList.add('listo'); }
   casaId = m.casa.id; pintarCorazon(); refrescarCasas();
+  if (cambia) $('carga').classList.add('listo');
+  if (eligio && cajaNueva) salta($('decorarBtn'));
+  if (!m.casa.elegir) { if (!m.mia || eligio) planos.cerrar(); else if (planos.abierto()) planos.abrir({casa}); }
   const forzar = q.get('tito');
-  if (m.mia && !tito && forzar !== '0' && (forzar === '1' || m.casa.bienvenida === false)) {
+  if (m.mia && !m.casa.elegir && !tito && forzar !== '0' && (forzar === '1' || m.casa.bienvenida === false)) {
     const n = (mio?.name || '').trim().split(/\s+/)[0];
     bienvenida(n && n !== 'Tú' ? n : '');
   }
@@ -511,18 +536,19 @@ function aplicar(m) {
     case 'luz': { const x = mueble(m.uid); if (x) x.on = m.on; esc.prender(m.uid, m.on); break; }
   }
 }
+let ocupado = 0;                                                    // armando una casa: lo que llegue espera su turno
 async function onMsg(m) {
   if (AL_TIRO.has(m.t)) { alTiro(m); return; }
   if (m.t === 'hello') {
     if (!m.casa) { location.href = './plaza.html?entrar'; return; }   // la plaza no se dibuja aquí
     armando = (armando || Promise.resolve()).then(() => hello(m)).catch((e) => { console.error(e); estado('No se pudo armar la pieza.'); });
-    await armando;
-    while (cola.length) aplicar(cola.shift());
+    ocupado++; try { await armando; } finally { ocupado--; }
+    while (!ocupado && esc && casaId && cola.length) aplicar(cola.shift());
     return;
   }
-  if (!esc || !casaId) { cola.push(m); return; }
+  if (!esc || !casaId || ocupado) { cola.push(m); return; }
   aplicar(m);
 }
 const ESTADOS = {mal: 'Se cortó la conexión. Volviendo a entrar…', otra: 'Abriste la casa en otro lugar.', fuera: 'Quedaste fuera de la plaza por ahora.'};
 const net = conectar({demo: DEMO, casa: q.get('casa') || 'mia', nombre: 'Tú', look, onMsg, onEstado: (e) => estado(ESTADOS[e] || '')});
-window.__casa = {tito: () => ({fase, tito: !!tito, dialogo: dialogo.estado()}), net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, modo: modoAccion, decorar: () => decorar, modoDecorar, libro: () => libro, nuevos, casa: () => casa};
+window.__casa = {tito: () => ({fase, tito: !!tito, dialogo: dialogo.estado()}), net, esc: () => esc, pj, vivas: () => vivas, tocar, accion, planos, modo: modoAccion, decorar: () => decorar, modoDecorar, libro: () => libro, nuevos, casa: () => casa};

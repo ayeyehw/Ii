@@ -4,9 +4,9 @@
 // lo que tenga encima. Lo chico va encima de las mesas (un hoyo por casilla de la cubierta); los cuadros, en los muros.
 // Al dejarlo: cae, se aplasta, se estira y se asienta, y suelta un soplo de polvo.
 import * as THREE from 'three';
-import {canPlace, cellsOf, encimaDe, fpOf, MUEBLES, VUELTA, VENTANA} from '../casa-core.mjs';
-import {grillaDe} from './toques.js?v=1';
-import {aMundo, huecoMundo, Y_MURO, NI, NJ, C} from './escena.js?v=12';
+import {canPlace, cellsOf, encimaDe, fpOf, MUEBLES, vueltaDe} from '../casa-core.mjs';
+import {grillaDe} from './toques.js?v=2';
+import {aMundo, huecoMundo, yMuro, pisoEn, NI, NJ, C} from './escena.js?v=13';
 
 const ESPERA = 1600;                                            // ms sin respuesta del servidor = no lo aceptó
 
@@ -46,8 +46,8 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
   // el primer lugar libre para algo recién sacado de la mochila: cerca del medio (o el primer hueco libre del muro)
   function lugarCerca(uid, tpl) {
     if (esMuro(tpl)) {
-      const orden = [...VUELTA.keys()].sort((a, b) => Math.abs(a - (NJ + NI / 2)) - Math.abs(b - (NJ + NI / 2)));
-      for (const n of orden) { const [muro, k] = VUELTA[n], m = {uid, tpl, muro, k}; if (cabe(m)) return m; }
+      const vuelta = vueltaDe(grilla()), medio = vuelta.length / 2, orden = [...vuelta.keys()].sort((a, b) => Math.abs(a - medio) - Math.abs(b - medio));
+      for (const n of orden) { const [muro, k] = vuelta[n], m = {uid, tpl, muro, k}; if (cabe(m)) return m; }
       return {uid, tpl, muro: 'f', k: 0};
     }
     const celdas = [];
@@ -55,6 +55,13 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
     celdas.sort((a, b) => a[0] - b[0]);
     for (const dir of [0, 1]) for (const [, i, j] of celdas) { const m = limitar({uid, tpl, i, j, dir}); if (cabe(m)) return m; }
     return limitar({uid, tpl, i: 4, j: 4, dir: 0});
+  }
+
+  // a qué altura descansa algo: su piso (el de abajo o el del altillo), la cubierta de su mesa o su lugar en el muro
+  function alturaDe(m) {
+    if (m.muro) return yMuro(m.muro, m.k);
+    if (m.sobre) { const h = esc.muebles.get(m.sobre.uid); return h ? alturaDe(h.m) + h.o.alto : 0; }
+    return Math.max(...cellsOf(m).map(([a, b]) => pisoEn(a, b)));
   }
 
   // ---- la huella pintada: verde si cabe, roja si no (en el piso, sobre la cubierta o parada en el muro)
@@ -82,16 +89,16 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
     if (m.muro) {
       const w = huecoMundo(m.muro, m.k), alto = 0.52;
       huella = new THREE.Mesh(new THREE.PlaneGeometry(C - 0.04, alto), marco(1, 1, mal, 16, 14));
-      huella.position.set(w.x + w.nx * 0.012, Y_MURO + 0.17, w.z + w.nz * 0.012); huella.rotation.y = w.rot;
+      huella.position.set(w.x + w.nx * 0.012, yMuro(m.muro, m.k) + 0.17, w.z + w.nz * 0.012); huella.rotation.y = w.rot;
     } else if (m.sobre) {
       const h = esc.muebles.get(m.sobre.uid), c = h && cellsOf(h.m)[m.sobre.k]; if (!c) return;
       const w = aMundo(c[0], c[1]), lado = C * 0.75;
       huella = new THREE.Mesh(new THREE.PlaneGeometry(lado, lado).rotateX(-Math.PI / 2), marco(1, 1, mal, 12, 12));
-      huella.position.set(w.x, h.o.alto + 0.012, w.z);
+      huella.position.set(w.x, pisoEn(c[0], c[1]) + h.o.alto + 0.012, w.z);
     } else {
       const [ni, nj] = fpOf(m.tpl, m.dir), w = aMundo(m.i + (ni - 1) / 2, m.j + (nj - 1) / 2);
       huella = new THREE.Mesh(new THREE.PlaneGeometry(ni * C - 0.02, nj * C - 0.02).rotateX(-Math.PI / 2), marco(ni, nj, mal));
-      huella.position.set(w.x, 0.014, w.z);
+      huella.position.set(w.x, alturaDe(m) + 0.014, w.z);
     }
     huella.userData.sinAO = true; huella.renderOrder = 3; huellaG.add(huella);
   }
@@ -108,7 +115,7 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
   function moverParts(dt) {
     for (let k = parts.length - 1; k >= 0; k--) {
       const p = parts[k]; p.vida -= dt; if (p.vida <= 0) { parts.splice(k, 1); continue; }
-      p.vy -= 1.6 * p.g * dt; p.x += p.vx * dt; p.y = Math.max(0.012, p.y + p.vy * dt); p.z += p.vz * dt;
+      p.vy -= 1.6 * p.g * dt; p.x += p.vx * dt; p.y = Math.max((p.y0 || 0) + 0.012, p.y + p.vy * dt); p.z += p.vz * dt;
       const r = Math.pow(p.roce, dt * 60); p.vx *= r; p.vz *= r;
     }
     for (let k = 0; k < N; k++) {
@@ -121,12 +128,12 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
   }
   function polvoEn(m) {
     const [ni, nj] = fpOf(m.tpl, m.dir), a = aMundo(m.i - 0.5, m.j - 0.5), x0 = a.x, z0 = a.z, w = ni * C, d = nj * C;
-    const n = 12 + 4 * (ni + nj), cx = x0 + w / 2, cz = z0 + d / 2;
+    const n = 12 + 4 * (ni + nj), y0 = alturaDe(m), cx = x0 + w / 2, cz = z0 + d / 2;
     for (let k = 0; k < n; k++) {
       const lado = k % 4, u = Math.random();
       const x = lado === 0 ? x0 + u * w : lado === 1 ? x0 + w : lado === 2 ? x0 + u * w : x0, z = lado === 0 ? z0 : lado === 1 ? z0 + u * d : lado === 2 ? z0 + d : z0 + u * d;
       const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1, v = 0.6 + Math.random() * 0.7;
-      soltar({x, y: 0.03, z, vx: dx / l * v, vy: 0.35 + Math.random() * 0.4, vz: dz / l * v, vida: 0.35 + Math.random() * 0.25, col: Math.random() < 0.7 ? POLVO : POLVO2, g: 0.5, roce: 0.86});
+      soltar({x, y: y0 + 0.03, y0, z, vx: dx / l * v, vy: 0.35 + Math.random() * 0.4, vz: dz / l * v, vida: 0.35 + Math.random() * 0.25, col: Math.random() < 0.7 ? POLVO : POLVO2, g: 0.5, roce: 0.86});
     }
   }
   function destellos(x, y, z, n = 14, r = 0.3) {
@@ -139,13 +146,13 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
   // ---- animaciones de los muebles
   function caer(r, alto = 0.1) {
     const g = r.g, m = r.m, alf = esAlf(m.tpl); let t = 0, golpe = false;
-    const base = () => (m.muro ? Y_MURO : m.sobre ? esc.muebles.get(m.sobre.uid)?.o.alto ?? 0 : 0);
+    const base = () => alturaDe(m);
     anima((dt) => {
       t += dt; const tc = 0.1, b = base();
       if (t < tc) { const k = t / tc; g.position.y = b + alto * (1 - k * k); g.scale.set(alf ? 1 : 0.94, alf ? 1 : 1.1, alf ? 1 : 0.94); return true; }
       if (!golpe) {
         golpe = true;
-        if (m.muro) { const w = huecoMundo(m.muro, m.k); destellos(w.x + w.nx * 0.08, Y_MURO + 0.1, w.z + w.nz * 0.08, 8, 0.15); }
+        if (m.muro) { const w = huecoMundo(m.muro, m.k); destellos(w.x + w.nx * 0.08, alturaDe(m) + 0.1, w.z + w.nz * 0.08, 8, 0.15); }
         else if (m.sobre) destellos(g.position.x, b, g.position.z, 6, 0.12);
         else polvoEn(m);
         window.SONIDO?.pon?.(alf);
@@ -182,10 +189,8 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
     if (!mano) return;
     const m = mano.m;
     if (m.muro) {
-      const n = VUELTA.findIndex(([a, b]) => a === m.muro && b === m.k), paso = di || -dj;
-      let k = n;
-      for (let s = 0; s < VUELTA.length; s++) { k = (k + paso + VUELTA.length) % VUELTA.length; const [mu, kk] = VUELTA[k]; if (!(mu === 'f' && VENTANA.includes(kk))) break; }
-      const [muro, kk] = VUELTA[k]; llevarA({...m, muro, k: kk}); return;
+      const vuelta = vueltaDe(grilla()), n = vuelta.findIndex(([a, b]) => a === m.muro && b === m.k), paso = di || -dj;
+      const [muro, kk] = vuelta[(n + paso + vuelta.length) % vuelta.length]; llevarA({...m, muro, k: kk}); return;
     }
     const [i, j] = casillaActual(m); llevarA(destino(i + di, j + dj));
   }
@@ -260,7 +265,7 @@ export function montarDecorar({esc, casa, gente, enviar, alCambiar = () => {}}) 
     if (mano?.r) {                                             // flota sobre su huella (o sobre la cubierta)
       const sube = (esAlf(mano.m.tpl) ? 0.03 : 0.08) + 0.018 * Math.sin(reloj * 5);
       mano.r.g.position.y = mano.baseY + sube;
-      for (const x of esc.muebles.values()) if (x.m.sobre?.uid === mano.m.uid) x.g.position.y = mano.r.o.alto + sube;   // lo de encima flota con su mesa
+      for (const x of esc.muebles.values()) if (x.m.sobre?.uid === mano.m.uid) x.g.position.y = mano.baseY + mano.r.o.alto + sube;   // lo de encima flota con su mesa
       if (huella) huella.material.opacity = Math.sin(reloj * 6) > -0.2 ? 1 : 0.7;
     }
     anims = anims.filter((f) => f(dt));

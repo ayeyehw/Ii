@@ -1,5 +1,5 @@
-// La pieza 3D de la casa (sale de la demo aprobada): 10 x 10 casillas de 0,64 m, muro al fondo y a los dos lados, el
-// frente abierto hacia la cámara, ventana al medio del fondo y la puerta al frente, al medio. La cámara mira de frente y
+// La pieza 3D de la casa (sale de la demo aprobada): casillas de 0,64 m, muro al fondo y a los lados, el frente abierto
+// hacia la cámara, ventanas al fondo y la puerta al frente. Su forma sale del plano de la casa (casa-core.mjs, plano3d.js). La cámara mira de frente y
 // desde arriba, sigue a tu personaje y se detiene cuando el borde del muro del fondo llega arriba de la pantalla; si el
 // personaje se acerca a un costado, se corre hacia él. Cada superficie se pinta en pixeles del tamaño de los del
 // personaje (HD-2D). De noche (de 20:00 a 7:00 en Chile, decidido al entrar) la pieza se enfría y las lámparas alumbran.
@@ -19,11 +19,19 @@ import {cortina} from './tela.js';
 import {pixelarMundo, MAQUETA} from './hd2d.js?v=2';
 import {conTiras, prenderTiras} from './tiras.js?v=1';
 import {crearMueble, cargarModelos, BASICOS, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=4';
-import {fpOf, cellsOf} from '../casa-core.mjs';
-import {crearPersonas} from './personas.js?v=7';
+import {fpOf, cellsOf, planoDe, createCasa, alturaEn, nivelDe, hayCasilla, PLANOS} from '../casa-core.mjs';
+import {armarPisoPlano, armarMurosPlano, murosAltos} from './plano3d.js?v=1';
+import {crearPersonas} from './personas.js?v=8';
 
 // ---------------------------------------------------------------- lo puro (se prueba en Node)
-export const NI = 6, NJ = 6, C = CASILLA, SX = NI * C / 2, SZ = NJ * C / 2;
+export const C = CASILLA;
+// Las medidas del plano que se está mostrando (casillas y medio ancho y largo en metros): cambian con medidas(id).
+export let PLANO = 'cuadrada', NI = 6, NJ = 6, SX = NI * C / 2, SZ = NJ * C / 2;
+let vaciaP = createCasa({plano: PLANO});
+export function medidas(id) { PLANO = PLANOS[id] ? id : 'cuadrada'; const p = planoDe(PLANO); NI = p.w; NJ = p.h; SX = NI * C / 2; SZ = NJ * C / 2; vaciaP = createCasa({plano: PLANO}); }
+// La altura del piso (metros) en la casilla (i, j) y en un punto (x, z) del mundo.
+export const pisoEn = (i, j) => (nivelDe(vaciaP, i, j) === 2 ? planoDe(PLANO).alto.y : 0);
+const pisoDeXZ = (x, z) => alturaEn(vaciaP, (x + SX) / C * 16, (z + SZ) / C * 16);
 // Centro de la casilla (i, j) en metros: i hacia +x desde el muro izquierdo, j hacia +z desde el muro del fondo.
 export const aMundo = (i, j) => ({x: -SX + (i + 0.5) * C, z: -SZ + (j + 0.5) * C});
 // De noche según la hora de Chile: de 20:00 a 6:59.
@@ -41,14 +49,11 @@ export const lucesCercanas = (lamparas, cam, n = LUCES) => [...lamparas]
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TALLA = 0.64, HD2D = 24 / TALLA;                          // el personaje mide una casilla (0,64 m), como en Animal Crossing
 const K = 0.58, H = 2.6 * K, T = 0.14 * K, FR = 0.95 * K;       // alto de la pared, grosor, friso
-const VEN0 = {w: 1.3, y0: 1.0, y1: 2.12}, VX = 0;               // la ventana, al medio del fondo (casillas 4 y 5)
-const VEN = {x0: VX - VEN0.w * K / 2, x1: VX + VEN0.w * K / 2, y0: VEN0.y0 * K, y1: VEN0.y1 * K};
+const VEN0 = {w: 1.3, y0: 1.0, y1: 2.12};                       // la ventana (sin escalar); cada una va al medio de sus dos casillas
+const ventanas = () => planoDe(PLANO).ventanas.map((v) => { const x = -SX + v[1] * C; return {x, x0: x - VEN0.w * K / 2, x1: x + VEN0.w * K / 2, y0: VEN0.y0 * K, y1: VEN0.y1 * K}; });
 export const Y_MURO = 0.84;                                     // altura de lo colgado
-const MUROS = [
-  {a: V(-SX, 0, -SZ), b: V(SX, 0, -SZ), n: V(0, 0, 1)},
-  {a: V(-SX, 0, SZ), b: V(-SX, 0, -SZ), n: V(1, 0, 0)},
-  {a: V(SX, 0, -SZ), b: V(SX, 0, SZ), n: V(-1, 0, 0)},
-];
+// lo colgado en el altillo sube con su piso, hasta donde da el muro
+export const yMuro = (muro, k) => { const a = planoDe(PLANO).alto; return Y_MURO + (a && (muro === 'f' || k < a.filas) ? 0.2 : 0); };
 // Centro del lugar k en un muro, mirando hacia la pieza.
 export function huecoMundo(muro, k) {
   if (muro === 'f') return {x: -SX + (k + 0.5) * C, z: -SZ, rot: 0, nx: 0, nz: 1};
@@ -61,8 +66,9 @@ export function hayWebGL() {
 }
 
 // montarEscena(lienzo, casa) → {poner, quitar, estilo, prender, personas, seguir, cuadro, arrancar, camara, noche}
-// casa: lo que manda el servidor en hello ({muebles, pared, piso}).
+// casa: lo que manda el servidor en hello ({plano, muebles, pared, piso}).
 export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = null, icono = null} = {}) {
+  medidas(casa.plano);
   densidad(HD2D);
   await cargarModelos();
   const NOCHE = noche, MODO = NOCHE ? 'noche' : 'dia';
@@ -104,41 +110,37 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     if (!armados[tipo].has(id)) armados[tipo].set(id, tipo === 'pared' ? armarMuros(id) : armarPiso(id));
     return armados[tipo].get(id);
   }
+  // Lo armado para otro plano ya no calza: se devuelve su memoria (los materiales quedan, así lo nuevo no compila de nuevo).
+  function desarmar() {
+    for (const tipo of ['pared', 'piso']) {
+      for (const {g} of armados[tipo].values()) {
+        scene.remove(g);
+        g.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap']) if (m[k] !== mapaCielo) m[k]?.dispose(); });
+      }
+      armados[tipo].clear();
+    }
+    muros = suelo = null;
+  }
   function armarPiso(sid) {
     const cuarto = new THREE.Group();
-    const F = PISOS[sid]({NOCHE, S: SX, SZ, Q: new URLSearchParams(), ni: NI, nj: NJ, rejillas: {'5,2': 'cian', '5,3': 'cian', '0,3': 'rosa', '0,4': 'rosa'}, trampas: ['3,1', '1,4']});
+    const F = PISOS[sid]({NOCHE, S: SX, SZ, Q: new URLSearchParams(), ni: NI, nj: NJ, rejillas: {[`${NI - 1},${NJ > 4 ? 2 : 1}`]: 'cian', [`${NI - 1},${NJ > 4 ? 3 : 2}`]: 'cian', '0,3': 'rosa', '0,4': 'rosa'}, trampas: ['3,1', '1,4']});
     const base = new THREE.MeshStandardMaterial({color: '#6e4b3b', roughness: 0.7}), canto = F.canto || base;
-    malla(new THREE.BoxGeometry(2 * SX, 0.1, 2 * SZ), [canto, canto, F.piso, canto, canto, canto], {pos: [0, -0.05, 0], padre: cuarto});
+    armarPisoPlano({medidas: {C, SX, SZ, id: PLANO}, malla, piso: F.piso, canto, padre: cuarto});
     const extrasPiso = new THREE.Group(); cuarto.add(extrasPiso); F.extras({scene: extrasPiso});
     pixelarMundo(cuarto, HD2D, {grano: 0.07, pasos: 5});
     return {tipo: 'piso', id: sid, g: cuarto, tiras: [], rev: null};
   }
   function armarMuros(pid) {
     const cuarto = new THREE.Group(), tiras = [];
-    const D = {...DISENOS[pid]({NOCHE, S: SX, H, FR, K, P: C, u0: -SX, muros: MUROS, escalaPapel: 1.4}), tapa: tapaDe(pid)};
-    const {papel, corte, fuera, tapa} = D, zb = -SZ - T / 2, XA = -SX - T, XB = SX + T, yv = (VEN.y0 + VEN.y1) / 2, hv = VEN.y1 - VEN.y0;
-    caja(XB - XA, VEN.y0, T, [0, VEN.y0 / 2, zb], [fuera, fuera, corte, fuera, papel, fuera], 'z', cuarto);
-    caja(XB - XA, H - VEN.y1, T, [0, (H + VEN.y1) / 2, zb], [fuera, fuera, tapa, corte, papel, fuera], 'z', cuarto);
-    caja(VEN.x0 - XA, hv, T, [(XA + VEN.x0) / 2, yv, zb], [corte, fuera, corte, corte, papel, fuera], 'z', cuarto);
-    caja(XB - VEN.x1, hv, T, [(VEN.x1 + XB) / 2, yv, zb], [fuera, corte, corte, corte, papel, fuera], 'z', cuarto);
-    caja(T, H, 2 * SZ, [-SX - T / 2, H / 2, 0], [papel, fuera, tapa, fuera, tapa, fuera], 'x', cuarto);
-    caja(T, H, 2 * SZ, [SX + T / 2, H / 2, 0], [fuera, papel, tapa, fuera, tapa, fuera], 'xd', cuarto);
+    const D = {...DISENOS[pid]({NOCHE, S: SX, H, FR, K, P: C, u0: -SX, muros: murosAltos({C, SX, SZ, id: PLANO}), escalaPapel: 1.4}), tapa: tapaDe(pid)};
+    armarMurosPlano({medidas: {C, K, H, T, FR, VEN0, SX, SZ, id: PLANO}, malla, caja, D, noche: NOCHE, padre: cuarto});
     // techo que no se ve pero da sombra: la luz de afuera entra solo por la ventana
     // (monta sobre los muros: entre el techo y el borde del muro no puede quedar rendija, o el sol pinta una raya en el piso)
     const zt0 = -SZ - T - 0.05, zt1 = SZ + 0.5;
     const techo = new THREE.Mesh(new THREE.BoxGeometry(2 * SX + 2 * T + 0.1, 0.05, zt1 - zt0), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}));
     techo.position.set(0, H - 0.02, (zt0 + zt1) / 2); techo.castShadow = true; techo.receiveShadow = false; techo.userData.sinAO = true; cuarto.add(techo);
-    const mo = D.moldura, fr = D.friso;
-    caja(2 * SX, FR, 0.02, [0, FR / 2, -SZ + 0.01], [mo, mo, mo, mo, fr, mo], 'z', cuarto);
-    caja(0.02, FR, 2 * SZ - 0.02, [-SX + 0.01, FR / 2, 0.01], [fr, mo, mo, mo, mo, mo], 'x', cuarto);
-    caja(0.02, FR, 2 * SZ - 0.02, [SX - 0.01, FR / 2, 0.01], [mo, fr, mo, mo, mo, mo], 'xd', cuarto);
-    malla(new RoundedBoxGeometry(2 * SX, 0.05 * K, 0.045, 2, 0.01), mo, {pos: [0, FR, -SZ + 0.022], padre: cuarto});
-    malla(new RoundedBoxGeometry(2 * SX, 0.12 * K, 0.035, 2, 0.008), mo, {pos: [0, 0.06 * K, -SZ + 0.035], padre: cuarto});
-    for (const s of [-1, 1]) {
-      malla(new RoundedBoxGeometry(0.045, 0.05 * K, 2 * SZ, 2, 0.01), mo, {pos: [s * (SX - 0.022), FR, 0], padre: cuarto});
-      malla(new RoundedBoxGeometry(0.035, 0.12 * K, 2 * SZ, 2, 0.008), mo, {pos: [s * (SX - 0.035), 0.06 * K, 0], padre: cuarto});
-    }
-    const extrasPared = new THREE.Group(); cuarto.add(extrasPared); D.extras({scene: extrasPared, VEN, tiras});
+    const mo = D.moldura;
+    const extrasPared = new THREE.Group(); cuarto.add(extrasPared); D.extras({scene: extrasPared, VEN: ventanas()[0], tiras});
     // ventana: marco, travesaños, alféizar, vidrio, el cielo afuera, barra y cortinas
     const g = new THREE.Group(), {w, y0, y1} = VEN0, vh = y1 - y0, yc = (y0 + y1) / 2, zf = -0.07;
     const vidrio = new THREE.MeshPhysicalMaterial({color: '#dfeeff', roughness: 0.04, transparent: true, opacity: NOCHE ? 0.1 : 0.08, depthWrite: false});
@@ -156,13 +158,15 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     m(new THREE.CylinderGeometry(0.014, 0.014, w + 0.7, 14), D.barra, [0, yb, 0.1], {rot: [0, 0, Math.PI / 2]});
     for (const x of [-(w / 2 + 0.36), w / 2 + 0.36]) m(new THREE.SphereGeometry(0.028, 16, 12), D.barra, [x, yb, 0.1]);
     for (const [x0, fin] of [[-w / 2 - 0.24, false], [w / 2 - 0.46, true]]) m(cortina({ancho: 0.7, alto: yb - (y0 - 0.16), haciaFin: fin, seed: fin ? 2 : 5}), tela, [x0, yb - 0.01, 0.06]).userData.sinAO = true;
-    g.scale.setScalar(K); g.position.set(VX, 0, -SZ); cuarto.add(g);
+    g.scale.setScalar(K);
+    ventanas().forEach((v, n) => { const o = n ? g.clone(true) : g; o.position.set(v.x, 0, -SZ); cuarto.add(o); });
     pixelarMundo(cuarto, HD2D, {grano: 0.07, pasos: 5});
     return {tipo: 'pared', id: pid, g: cuarto, tiras, rev: null};
   }
 
-  // ---- la entrada: al frente, al medio (casillas 4 y 5 de la última fila): felpudo, umbral y la luz de afuera
-  const ENTRADA_X = 0;
+  // ---- la entrada: al frente, en las dos casillas de la puerta: felpudo, umbral y la luz de afuera
+  // `alPlano`: lo que se vuelve a ubicar cuando la casa cambia de plano (las luces son siempre las mismas: nada recompila)
+  const alPlano = [];
   {
     const cv = document.createElement('canvas'); cv.width = 50; cv.height = 25;
     const g = cv.getContext('2d'), r = TX.rng(31);
@@ -172,49 +176,64 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     g.fillStyle = '#9c4a32'; g.fillRect(9, 11, 32, 3); g.fillRect(23, 6, 4, 13);
     for (let k = 0; k < 120; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,240,200,.18)' : 'rgba(60,30,20,.14)'; g.fillRect(Math.floor(r() * 50), Math.floor(r() * 25), 1, 1); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
-    malla(new RoundedBoxGeometry(1.0, 0.025, 0.5, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({map: t, roughness: 0.95})), {pos: [ENTRADA_X, 0.012, SZ - 0.34], sombra: false});
-    malla(new RoundedBoxGeometry(1.24, 0.035, 0.1, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({color: '#7a4b33', roughness: 0.7})), {pos: [ENTRADA_X, 0.0175, SZ - 0.04]});
+    const felpudo = malla(new RoundedBoxGeometry(1.0, 0.025, 0.5, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({map: t, roughness: 0.95})), {sombra: false});
+    const umbral = malla(new RoundedBoxGeometry(1.24, 0.035, 0.1, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({color: '#7a4b33', roughness: 0.7})));
     const lc = document.createElement('canvas'); lc.width = 8; lc.height = 64;
     const lg = lc.getContext('2d'), gr = lg.createLinearGradient(0, 64, 0, 0);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     lg.fillStyle = gr; lg.fillRect(0, 0, 8, 64);
     const luzFuera = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.6), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(lc), color: NOCHE ? '#3a4a80' : '#ffd9a0', transparent: true, opacity: NOCHE ? 0.35 : 0.42, blending: THREE.AdditiveBlending, depthWrite: false}));
-    luzFuera.rotation.x = -Math.PI / 2; luzFuera.position.set(ENTRADA_X, 0.03, SZ - 0.8); luzFuera.userData.sinAO = true; scene.add(luzFuera);
-    const portal = new THREE.PointLight(NOCHE ? '#7f95ff' : '#ffd2a0', NOCHE ? 0.5 : 1.0, 2.4, 2); portal.position.set(ENTRADA_X, 0.9, SZ + 0.3); scene.add(portal);
+    luzFuera.rotation.x = -Math.PI / 2; luzFuera.userData.sinAO = true; scene.add(luzFuera);
+    const portal = new THREE.PointLight(NOCHE ? '#7f95ff' : '#ffd2a0', NOCHE ? 0.5 : 1.0, 2.4, 2); scene.add(portal);
+    alPlano.push(() => {
+      const x = -SX + planoDe(PLANO).door[1][0] * C;
+      felpudo.position.set(x, 0.012, SZ - 0.34); umbral.position.set(x, 0.0175, SZ - 0.04); luzFuera.position.set(x, 0.03, SZ - 0.8); portal.position.set(x, 0.9, SZ + 0.3);
+    });
   }
 
   // ---- luces: cielo, el sol (o la luna) por la ventana, relleno y la luz tibia de la pieza
   scene.add(new THREE.HemisphereLight(NOCHE ? '#4a5aa0' : '#e2ecff', NOCHE ? '#251c38' : '#b98d66', NOCHE ? 0.75 : 0.78));
-  const dirSol = V(0.28, -0.62, 1).normalize(), centroSol = V(VX, 0.4, -SZ + 1.1);
+  const dirSol = V(0.28, -0.62, 1).normalize();
   const sol = new THREE.DirectionalLight(NOCHE ? '#a6bcff' : '#ffd6a0', NOCHE ? 0.55 : 2.5);
-  sol.position.copy(centroSol).addScaledVector(dirSol, -10); sol.target.position.copy(centroSol);
   sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
-  const RS = Math.max(SX, SZ) + 1.5;
-  Object.assign(sol.shadow.camera, {left: -RS, right: RS, top: RS, bottom: -RS, near: 0.5, far: 26});
+  alPlano.push(() => {
+    const centro = V(0, 0.4, -SZ + 1.1), RS = Math.max(SX, SZ) + 1.5;
+    sol.position.copy(centro).addScaledVector(dirSol, -10); sol.target.position.copy(centro);
+    Object.assign(sol.shadow.camera, {left: -RS, right: RS, top: RS, bottom: -RS, near: 0.5, far: 26}); sol.shadow.camera.updateProjectionMatrix();
+  });
   sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02; sol.shadow.radius = 3;
   scene.add(sol, sol.target);
   const relleno = new THREE.DirectionalLight(NOCHE ? '#6f7fc8' : '#fff1de', NOCHE ? 0.3 : 0.5);
   relleno.position.set(2.5, 7, 10); scene.add(relleno);
-  if (!NOCHE) { const rebote = new THREE.PointLight('#ffc89a', 0.7, 4, 2); rebote.position.set(VX + 0.4, 0.8, -SZ + 1.6); scene.add(rebote); }
+  if (!NOCHE) { const rebote = new THREE.PointLight('#ffc89a', 0.7, 4, 2); scene.add(rebote); alPlano.push(() => rebote.position.set(ventanas()[0].x + 0.4, 0.8, -SZ + 1.6)); }
   else {
-    const tibia = new THREE.PointLight('#ffa860', 0.6, 5, 2); tibia.position.set(1.08, 1.5 * K, -SZ + 1.2); scene.add(tibia);
-    const rincon = new THREE.PointLight('#ffb878', 0.6, 3.2, 2); rincon.position.set(-0.98, 1.8 * K, -SZ + 1.02); scene.add(rincon);
+    const tibia = new THREE.PointLight('#ffa860', 0.6, 5, 2); scene.add(tibia); alPlano.push(() => tibia.position.set(ventanas().at(-1).x + 1.08, 1.5 * K, -SZ + 1.2));
+    const rincon = new THREE.PointLight('#ffb878', 0.6, 3.2, 2); scene.add(rincon); alPlano.push(() => rincon.position.set(ventanas()[0].x - 0.98, 1.8 * K, -SZ + 1.02));
   }
   // haz de luz por la ventana y polvo flotando en él
   {
-    const brillo = TX.brillo(), largo = 3.0, mg = 0.04, esq = [[VEN.x0 + mg, VEN.y0 + mg], [VEN.x1 - mg, VEN.y0 + mg], [VEN.x1 - mg, VEN.y1 - mg], [VEN.x0 + mg, VEN.y1 - mg]];
-    const pos = [], col = [], c0 = NOCHE ? [0.014, 0.02, 0.034] : [0.1, 0.078, 0.047];
-    const cerca = esq.map(([x, y]) => V(x, y, -SZ + 0.02)), lejos = cerca.map((p) => p.clone().addScaledVector(dirSol, largo));
-    const quad = (a, b, c, d, ca, cb, cc, cd) => { for (const [p, k] of [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [d, cd]]) { pos.push(p.x, p.y, p.z); col.push(c0[0] * k, c0[1] * k, c0[2] * k); } };
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(cerca[i], cerca[j], lejos[j], lejos[i], 1, 1, 0, 0); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const haz = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+    const brillo = TX.brillo(), largo = 3.0, mg = 0.04, c0 = NOCHE ? [0.014, 0.02, 0.034] : [0.1, 0.078, 0.047];
+    const haz = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
     haz.userData.sinAO = true; scene.add(haz);
-    const r = TX.rng(9), pts = [];
-    for (let k = 0; k < (NOCHE ? 50 : 130); k++) { const u = r(), v = r(), w = r() * 0.9; const p = V(VEN.x0 + (VEN.x1 - VEN.x0) * u, VEN.y0 + (VEN.y1 - VEN.y0) * v, -SZ).addScaledVector(dirSol, w * largo); pts.push(p.x, p.y, p.z); }
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    scene.add(new THREE.Points(pg, new THREE.PointsMaterial({size: 1, sizeAttenuation: false, map: brillo, color: NOCHE ? '#9fb4ff' : '#fff0d0', transparent: true, opacity: NOCHE ? 0.35 : 0.7, blending: THREE.AdditiveBlending, depthWrite: false})));
+    const polvo = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({size: 1, sizeAttenuation: false, map: brillo, color: NOCHE ? '#9fb4ff' : '#fff0d0', transparent: true, opacity: NOCHE ? 0.35 : 0.7, blending: THREE.AdditiveBlending, depthWrite: false}));
+    scene.add(polvo);
+    const poner3 = (o, attrs) => { o.geometry.dispose(); o.geometry = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(attrs)) o.geometry.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); };
+    alPlano.push(() => {
+      const pos = [], col = [], pts = [], r = TX.rng(9), vs = ventanas();
+      const quad = (a, b, c, d, ca, cb, cc, cd) => { for (const [p, k] of [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [d, cd]]) { pos.push(p.x, p.y, p.z); col.push(c0[0] * k, c0[1] * k, c0[2] * k); } };
+      for (const VEN of vs) {
+        const esq = [[VEN.x0 + mg, VEN.y0 + mg], [VEN.x1 - mg, VEN.y0 + mg], [VEN.x1 - mg, VEN.y1 - mg], [VEN.x0 + mg, VEN.y1 - mg]];
+        // el haz termina donde toca el piso (o donde se acaba): en los planos bajos no puede asomarse por el borde del frente
+        let fondo = 0; while (hayCasilla(vaciaP, Math.floor((VEN.x + SX) / C), fondo)) fondo++;
+        const hasta = (p) => Math.min(largo, p.y / -dirSol.y, (fondo * C - 0.02) / dirSol.z);
+        const cerca = esq.map(([x, y]) => V(x, y, -SZ + 0.02)), l = cerca.map(hasta), lejos = cerca.map((p, i) => p.clone().addScaledVector(dirSol, l[i])), luz = l.map((x) => 1 - x / largo);
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(cerca[i], cerca[j], lejos[j], lejos[i], 1, 1, luz[j], luz[i]); }
+        for (let k = 0; k < (NOCHE ? 50 : 130) / vs.length; k++) { const u = r(), v = r(), w = r() * 0.9; const p = V(VEN.x0 + (VEN.x1 - VEN.x0) * u, VEN.y0 + (VEN.y1 - VEN.y0) * v, -SZ).addScaledVector(dirSol, w * largo); if (p.y > 0 && p.z < -SZ + fondo * C) pts.push(p.x, p.y, p.z); }
+      }
+      poner3(haz, {position: pos, color: col}); poner3(polvo, {position: pts});
+    });
   }
+  for (const f of alPlano) f();
   // las 4 luces de las lámparas (siempre las mismas cuatro: así la pieza no recompila nada al prender o apagar)
   const pozo = Array.from({length: LUCES}, () => { const l = new THREE.PointLight('#ffc98e', 0, 3.8, 1.25); scene.add(l); return l; });
 
@@ -229,15 +248,15 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     const {m, g} = r;
     if (m.muro) {
       const w = huecoMundo(m.muro, m.k);
-      g.position.set(w.x + w.nx * 0.004, Y_MURO, w.z + w.nz * 0.004); g.rotation.y = w.rot; return;
+      g.position.set(w.x + w.nx * 0.004, yMuro(m.muro, m.k), w.z + w.nz * 0.004); g.rotation.y = w.rot; return;
     }
     if (m.sobre) {
       const h = muebles.get(m.sobre.uid); if (!h || h.m.sobre || h.m.muro) { g.visible = false; return; }
       const [i, j] = cellsOf(h.m)[m.sobre.k] || [h.m.i, h.m.j], w = aMundo(i, j);
-      g.visible = true; g.position.set(w.x, h.o.alto, w.z); g.rotation.y = giroModelo(m.tpl, m.dir) * Math.PI / 2; return;
+      g.visible = true; g.position.set(w.x, pisoEn(i, j) + h.o.alto, w.z); g.rotation.y = giroModelo(m.tpl, m.dir) * Math.PI / 2; return;
     }
     const [ni, nj] = fpOf(m.tpl, m.dir), w = aMundo(m.i + (ni - 1) / 2, m.j + (nj - 1) / 2);
-    g.position.set(w.x, 0, w.z); g.rotation.y = giroModelo(m.tpl, m.dir) * Math.PI / 2;
+    g.position.set(w.x, Math.max(...cellsOf(m).map(([a, b]) => pisoEn(a, b))), w.z); g.rotation.y = giroModelo(m.tpl, m.dir) * Math.PI / 2;
   }
   function poner(m) {
     let r = muebles.get(m.uid);
@@ -337,13 +356,23 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
       if (r.t > (r.R + 1) * 0.07 + 0.08) terminarRevela();
     }
   }
-  for (const x of [armar('pared', paredDe(casa.pared)), armar('piso', pisoDe(casa.piso))]) dejar(x);
+  const vestir = (est) => { for (const x of [armar('pared', paredDe(est.pared)), armar('piso', pisoDe(est.piso))]) dejar(x); };
+  vestir(casa);
+  // Otra casa u otro plano sin recargar la página (los muebles se quitan antes y se ponen después).
+  function forma(id, est) {
+    if ((PLANOS[id] ? id : 'cuadrada') === PLANO) { estilo(est); return; }
+    if (revela) terminarRevela();
+    turno++; desarmar();                                         // (turno: un diseño que se esté compilando era para el otro plano)
+    medidas(id); for (const f of alPlano) f();
+    vestir(est); remirar();
+    ajustarDist(); if (enVista) vg = vistaGeneral(...vistaArgs); primero = true;
+  }
   for (const m of casa.muebles || []) if (!m.sobre) poner(m);
   for (const m of casa.muebles || []) if (m.sobre) poner(m);
 
   // ---- gente
   const capa = new THREE.Scene();                                // nombres y globos: encima de todo, sin el filtro pixel
-  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono, capa});
+  const personas = crearPersonas(scene, {hd2d: HD2D, talla: TALLA, aMundo, icono, capa, piso: pisoDeXZ});
 
   // ---- cámara de frente que sigue a tu personaje
   // KPX: pixeles de pantalla por pixel del personaje. Se mide con el lado corto y el largo de la pantalla, así el personaje
@@ -358,10 +387,10 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   const ndc = (p) => p.clone().project(camara);
   const buscar = (f, meta, a, b) => { for (let k = 0; k < 48; k++) { const m = (a + b) / 2; if (f(m) < meta) a = m; else b = m; } return (a + b) / 2; };
   let sigue = null;
-  const foco = () => personas.de(sigue)?.pos || V(0, 0, aMundo((NI - 1) / 2, NJ - 2).z);
+  const foco = () => { const q = personas.de(sigue); return q ? V(q.pos.x, q.piso, q.pos.z) : V(0, 0, aMundo((NI - 1) / 2, NJ - 2).z); };
   let alzado = 0;                                                // > 0: tu personaje sube en la pantalla (un globo abajo)
   function encuadrar() {
-    const f = foco(), cpj = V(f.x, 0.5, f.z), borde = V(0, H, -SZ - T), zona = [-SZ - 2, SZ + 4];
+    const f = foco(), cpj = V(f.x, f.y + 0.5, f.z), borde = V(0, H, -SZ - T), zona = [-SZ - 2, SZ + 4];
     tx = 0;
     tz = buscar((z) => { ponerCamara(tx, z); return ndc(cpj).y; }, PJY + alzado, ...zona); ponerCamara(tx, tz);
     const frente = V(0, 0, SZ + 0.02);
@@ -485,7 +514,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   function compilar(g = scene) { const previo = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { return renderer.compileAsync(g, camara, scene).catch(() => {}); } finally { renderer.setRenderTarget(previo); } }
   return {
     scene, camara, renderer, personas, noche: NOCHE, muebles,
-    poner, quitar, prender, estilo, cuadro,
+    poner, quitar, prender, estilo, forma, cuadro, plano: () => PLANO,
     seguir(id) { sigue = id; primero = true; },
     alzar(n = 0) { alzado = n; },
     vista(si, izq = 0, abajo = 0) { enVista = !!si; if (si) { vistaArgs = [izq, abajo]; vg = vistaGeneral(izq, abajo); } },
@@ -495,8 +524,8 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
       const ray = rayo(cx, cy).ray, p = new THREE.Vector3(), hits = [];
       const probar = (plano, muro, k, n) => { if (ray.intersectPlane(plano, p) && p.y >= 0 && p.y <= H && k(p) >= 0 && k(p) < n) hits.push([ray.origin.distanceTo(p), muro, k(p)]); };
       probar(new THREE.Plane(V(0, 0, 1), SZ), 'f', (q) => Math.floor((q.x + SX) / C), NI);
-      probar(new THREE.Plane(V(1, 0, 0), SX), 'i', (q) => Math.floor((q.z + SZ) / C), NJ);
-      probar(new THREE.Plane(V(1, 0, 0), -SX), 'd', (q) => Math.floor((q.z + SZ) / C), NJ);
+      probar(new THREE.Plane(V(1, 0, 0), SX), 'i', (q) => Math.floor((q.z + SZ) / C), planoDe(PLANO).colgar.i);
+      probar(new THREE.Plane(V(1, 0, 0), -SX), 'd', (q) => Math.floor((q.z + SZ) / C), planoDe(PLANO).colgar.d);
       hits.sort((a, b) => a[0] - b[0]);
       return hits.length ? {muro: hits[0][1], k: hits[0][2]} : null;
     },
@@ -504,9 +533,11 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     pausa(si) { renderer.setAnimationLoop(si ? null : paso); },
     // de un punto de la pantalla (px de CSS) a la casilla del piso, o null fuera de la pieza
     casillaEn(cx, cy) {
-      const ray = rayo(cx, cy), p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), 0), p)) return null;
-      const i = Math.floor((p.x + SX) / C), j = Math.floor((p.z + SZ) / C);
-      return i >= 0 && j >= 0 && i < NI && j < NJ ? [i, j] : null;
+      const {ray} = rayo(cx, cy), p = new THREE.Vector3(), a = planoDe(PLANO).alto;
+      const en = (y) => { if (!ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -y), p)) return null; const c = [Math.floor((p.x + SX) / C), Math.floor((p.z + SZ) / C)]; return hayCasilla(vaciaP, ...c) ? c : null; };
+      if (!a) return en(0);
+      const arriba = en(a.y); if (arriba && arriba[1] < a.filas) return arriba;
+      const abajo = en(0); return abajo && [abajo[0], Math.max(a.filas, abajo[1])];     // si tocas las tablas del frente, la de abajo
     },
     // el mueble bajo un punto de la pantalla (el primero que toca el rayo: lo de encima de una mesa gana), o null
     muebleEn(cx, cy) {
