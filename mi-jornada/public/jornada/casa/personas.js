@@ -3,7 +3,8 @@
 // Las posiciones llegan del servidor en unidades de la casa (16 por casilla) y aquí se pasan a metros con aMundo.
 import * as THREE from 'three';
 import * as TX from './texturas.js';
-import {relieveSprite} from './hd2d.js';
+import {relieveSprite} from './hd2d.js?v=2';
+import {conTiras} from './tiras.js?v=1';
 
 const CELDA = 24, HOJA_W = 216, HOJA_H = 120;
 let atlas = null;
@@ -110,8 +111,8 @@ export function crearPersonas(scene, {hd2d = 0, talla = 0.88, aMundo, icono = nu
       g2.clearRect(0, 0, CELDA, CELDA); g2.save(); if (voltea) { g2.translate(CELDA, 0); g2.scale(-1, 1); }
       g2.drawImage(hoja, col * CELDA, fila * CELDA, CELDA, CELDA, 0, 0, CELDA, CELDA); g2.restore(); t.needsUpdate = true;
     };
-    const cuerpo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9,
-      ...(hd2d ? {normalMap: relieveSprite(cv), normalScale: new THREE.Vector2(1.6, 1.6)} : {})}));
+    const cuerpo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), conTiras(new THREE.MeshStandardMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9,
+      ...(hd2d ? {normalMap: relieveSprite(cv), normalScale: new THREE.Vector2(1.6, 1.6)} : {})})));
     cuerpo.castShadow = true; cuerpo.userData.sinAO = true; cuerpo.userData.sinPixel = true;
     const sombra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({map: sombraTex, transparent: true, depthWrite: false, opacity: 0.8}));
     sombra.rotation.x = -Math.PI / 2; sombra.scale.set(talla, 0.55 * talla, 1); sombra.userData.sinAO = true;

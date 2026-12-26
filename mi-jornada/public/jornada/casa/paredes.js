@@ -4,6 +4,7 @@
 // Las caras del muro tienen UV en metros: u a lo largo del muro (x en el del fondo, -z en el izquierdo) y v = altura.
 import * as THREE from 'three';
 import * as TX from './texturas.js';
+import {tiraDe} from './tiras.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lienzo = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -104,7 +105,7 @@ export function neon({NOCHE, S, H, FR, K = 1, P: Pd, u0 = -S, muros = null}) {
     corte: new THREE.MeshStandardMaterial({color: '#1a1529', roughness: 0.8}),
     fuera: new THREE.MeshStandardMaterial({color: '#141021', roughness: 0.9}),
     barra: metal('#2c2645', 0.3),
-    extras({scene}) {
+    extras({scene, tiras = []}) {
       const tubo = (col, i) => new THREE.MeshStandardMaterial({color: '#000000', emissive: col, emissiveIntensity: i, roughness: 0.3});
       const MUROS = muros || [
         {a: V(-S, 0, -S), b: V(S, 0, -S), n: V(0, 0, 1)},     // fondo
@@ -121,11 +122,11 @@ export function neon({NOCHE, S, H, FR, K = 1, P: Pd, u0 = -S, muros = null}) {
         cornisa.position.copy(mid).addScaledVector(m.n, 0.025); cornisa.position.y = yTira + 0.03 * K; cornisa.lookAt(cornisa.position.clone().add(eje)); scene.add(cornisa);
         const tira = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.01, largo - 0.02), tubo(cian, NOCHE ? 5 : 3));
         tira.position.copy(mid).addScaledVector(m.n, 0.025); tira.position.y = yTira + 0.01 * K; tira.lookAt(tira.position.clone().add(eje)); tira.userData.sinAO = true; scene.add(tira);
-        // luz que tiñe un poco el piso y los muebles cerca del muro
+        // luz que tiñe un poco el piso y los muebles cerca del muro (va por casa/tiras.js: una luz más en la escena recompila todo)
         const l = new THREE.RectAreaLight(rosa, NOCHE ? 2.6 : 0.6, largo, 0.08 * K);
-        l.position.copy(mid).addScaledVector(m.n, 0.06); l.position.y = yTubo; l.lookAt(l.position.clone().addScaledVector(m.n, 1).add(V(0, -0.55, 0))); scene.add(l);
+        l.position.copy(mid).addScaledVector(m.n, 0.06); l.position.y = yTubo; l.lookAt(l.position.clone().addScaledVector(m.n, 1).add(V(0, -0.55, 0))); tiras.push(tiraDe(l));
         const l2 = new THREE.RectAreaLight(cian, NOCHE ? 1.6 : 0.3, largo, 0.05 * K);
-        l2.position.copy(mid).addScaledVector(m.n, 0.06); l2.position.y = yTira; l2.lookAt(l2.position.clone().addScaledVector(m.n, 1).add(V(0, -0.9, 0))); scene.add(l2);
+        l2.position.copy(mid).addScaledVector(m.n, 0.06); l2.position.y = yTira; l2.lookAt(l2.position.clone().addScaledVector(m.n, 1).add(V(0, -0.9, 0))); tiras.push(tiraDe(l2));
       }
     },
   };

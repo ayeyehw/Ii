@@ -5,7 +5,8 @@
 // derecha. Pasa por el mismo filtro pastel que toda persona en la pieza y mide lo mismo que tu personaje.
 import * as THREE from 'three';
 import * as TX from './texturas.js';
-import {pastel} from './personas.js?v=6';
+import {pastel} from './personas.js?v=7';
+import {conTiras} from './tiras.js?v=1';
 import {isFree} from '../casa-core.mjs';
 import {grillaDe} from './toques.js';
 
@@ -61,7 +62,7 @@ export async function crearTito(scene, {aMundo, talla = 0.88, estira = () => 1, 
   const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   let ult = '';
   const dibujar = (col, voltea) => { const k = col + ',' + voltea; if (k === ult) return; ult = k; g2.clearRect(0, 0, 24, 24); g2.save(); if (voltea) { g2.translate(24, 0); g2.scale(-1, 1); } g2.drawImage(hoja, col * 24, 0, 24, 24, 0, 0, 24, 24); g2.restore(); t.needsUpdate = true; };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9}));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), conTiras(new THREE.MeshStandardMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9})));
   m.castShadow = true; m.userData.sinAO = true; m.userData.sinPixel = true;
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({map: TX.sombraSuave(), transparent: true, depthWrite: false, opacity: 0.8}));
   sombra.rotation.x = -Math.PI / 2; sombra.scale.set(talla, 0.55 * talla, 1); sombra.userData.sinAO = true;

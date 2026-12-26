@@ -3,6 +3,7 @@
 // texturas y la sombra en el centro de su "pixel del mundo": así la luz sigue siendo de juego moderno y el arte es pixel.
 // Más el efecto maqueta (desenfoque arriba y abajo) y una viñeta tibia.
 import * as THREE from 'three';
+import {sumarTiras, esPulido} from './tiras.js?v=1';
 
 const ARRIBA = /* glsl */`
   vec3 dpx_ = dFdx(vWP_), dpy_ = dFdy(vWP_);
@@ -102,7 +103,7 @@ export function pixelarMundo(scene, D, {grano = 0.07, pasos = 5} = {}) {
         const t = m[k], f = t && t.magFilter === THREE.NearestFilter ? THREE.NearestFilter : THREE.LinearFilter;
         if (t && t.minFilter !== f) { t.minFilter = f; t.generateMipmaps = false; t.needsUpdate = true; }
       }
-      const prev = m.onBeforeCompile;
+      const prev = m.onBeforeCompile, pulido = esPulido(m);
       m.onBeforeCompile = (sh, r) => {
         prev?.call(m, sh, r);
         sh.uniforms.uD_ = {value: D};
@@ -114,9 +115,10 @@ export function pixelarMundo(scene, D, {grano = 0.07, pasos = 5} = {}) {
           .replace('#include <color_fragment>', '#include <color_fragment>\n' + GRANO)
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + DESPUES_NORMAL)
           .replace('#include <opaque_fragment>', ESCALONES + '\n#include <opaque_fragment>');
+        sumarTiras(sh, pulido);
         sh.uniforms.uGrano_ = {value: GRANO_V}; sh.uniforms.uPasos_ = {value: PASOS_V};
       };
-      m.customProgramCacheKey = () => 'hd2d' + D;
+      m.customProgramCacheKey = () => 'hd2d' + D + (pulido ? '|pulido' : '');
       m.needsUpdate = true;
     }
   });

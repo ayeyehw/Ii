@@ -5,7 +5,6 @@
 // personaje (HD-2D). De noche (de 20:00 a 7:00 en Chile, decidido al entrar) la pieza se enfría y las lámparas alumbran.
 // Las lámparas comparten 4 luces: las tienen las prendidas más cercanas a la cámara (así la pieza no se pone lenta).
 import * as THREE from 'three';
-import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -14,13 +13,14 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {DISENOS, PISOS, paredDe, pisoDe} from './paredes.js';
+import {DISENOS, PISOS, paredDe, pisoDe} from './paredes.js?v=2';
 import * as TX from './texturas.js';
 import {cortina} from './tela.js';
-import {pixelarMundo, MAQUETA} from './hd2d.js';
-import {crearMueble, cargarModelos, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=4';
+import {pixelarMundo, MAQUETA} from './hd2d.js?v=2';
+import {conTiras, prenderTiras} from './tiras.js?v=1';
+import {crearMueble, cargarModelos, BASICOS, giroModelo, CASILLA, cajaMallas, densidad} from './muebles3d.js?v=4';
 import {fpOf, cellsOf} from '../casa-core.mjs';
-import {crearPersonas} from './personas.js?v=6';
+import {crearPersonas} from './personas.js?v=7';
 
 // ---------------------------------------------------------------- lo puro (se prueba en Node)
 export const NI = 6, NJ = 6, C = CASILLA, SX = NI * C / 2, SZ = NJ * C / 2;
@@ -63,7 +63,6 @@ export function hayWebGL() {
 // montarEscena(lienzo, casa) → {poner, quitar, estilo, prender, personas, seguir, cuadro, arrancar, camara, noche}
 // casa: lo que manda el servidor en hello ({muebles, pared, piso}).
 export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = null, icono = null} = {}) {
-  RectAreaLightUniformsLib.init();
   densidad(HD2D);
   await cargarModelos();
   const NOCHE = noche, MODO = NOCHE ? 'noche' : 'dia';
@@ -95,18 +94,28 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     return malla(geo, mats, {padre});
   };
 
-  // ---- el cuarto: piso, muros, molduras y ventana; se rearma entero al cambiar la pared o el piso
-  let cuarto = null, paredId = null, pisoId = null;
+  // ---- el cuarto: los muros (con molduras y ventana) y el piso. Cada diseño se arma una sola vez y queda guardado: volver a
+  // uno que ya pusiste no pinta sus texturas ni compila nada, y cambiar la pared no rehace el piso.
+  const armados = {pared: new Map(), piso: new Map()};
+  let muros = null, suelo = null;                                // los puestos: {tipo, id, g, tiras, rev}
+  const mapaCielo = TX.cielo(MODO);
   const tapaDe = (id) => new THREE.MeshStandardMaterial({color: id === 'neon' ? '#0f0c18' : '#3b2a26', roughness: 0.85});
-  function armarCuarto(pid, sid) {
-    if (cuarto) { scene.remove(cuarto); cuarto.traverse((o) => { o.geometry?.dispose(); }); }
-    paredId = pid; pisoId = sid;
-    cuarto = new THREE.Group(); scene.add(cuarto);
-    const D = {...DISENOS[pid]({NOCHE, S: SX, H, FR, K, P: C, u0: -SX, muros: MUROS, escalaPapel: 1.4}), tapa: tapaDe(pid)};
+  function armar(tipo, id) {
+    if (!armados[tipo].has(id)) armados[tipo].set(id, tipo === 'pared' ? armarMuros(id) : armarPiso(id));
+    return armados[tipo].get(id);
+  }
+  function armarPiso(sid) {
+    const cuarto = new THREE.Group();
     const F = PISOS[sid]({NOCHE, S: SX, SZ, Q: new URLSearchParams(), ni: NI, nj: NJ, rejillas: {'5,2': 'cian', '5,3': 'cian', '0,3': 'rosa', '0,4': 'rosa'}, trampas: ['3,1', '1,4']});
     const base = new THREE.MeshStandardMaterial({color: '#6e4b3b', roughness: 0.7}), canto = F.canto || base;
     malla(new THREE.BoxGeometry(2 * SX, 0.1, 2 * SZ), [canto, canto, F.piso, canto, canto, canto], {pos: [0, -0.05, 0], padre: cuarto});
     const extrasPiso = new THREE.Group(); cuarto.add(extrasPiso); F.extras({scene: extrasPiso});
+    pixelarMundo(cuarto, HD2D, {grano: 0.07, pasos: 5});
+    return {tipo: 'piso', id: sid, g: cuarto, tiras: [], rev: null};
+  }
+  function armarMuros(pid) {
+    const cuarto = new THREE.Group(), tiras = [];
+    const D = {...DISENOS[pid]({NOCHE, S: SX, H, FR, K, P: C, u0: -SX, muros: MUROS, escalaPapel: 1.4}), tapa: tapaDe(pid)};
     const {papel, corte, fuera, tapa} = D, zb = -SZ - T / 2, XA = -SX - T, XB = SX + T, yv = (VEN.y0 + VEN.y1) / 2, hv = VEN.y1 - VEN.y0;
     caja(XB - XA, VEN.y0, T, [0, VEN.y0 / 2, zb], [fuera, fuera, corte, fuera, papel, fuera], 'z', cuarto);
     caja(XB - XA, H - VEN.y1, T, [0, (H + VEN.y1) / 2, zb], [fuera, fuera, tapa, corte, papel, fuera], 'z', cuarto);
@@ -129,11 +138,11 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
       malla(new RoundedBoxGeometry(0.045, 0.05 * K, 2 * SZ, 2, 0.01), mo, {pos: [s * (SX - 0.022), FR, 0], padre: cuarto});
       malla(new RoundedBoxGeometry(0.035, 0.12 * K, 2 * SZ, 2, 0.008), mo, {pos: [s * (SX - 0.035), 0.06 * K, 0], padre: cuarto});
     }
-    const extrasPared = new THREE.Group(); cuarto.add(extrasPared); D.extras({scene: extrasPared, VEN});
+    const extrasPared = new THREE.Group(); cuarto.add(extrasPared); D.extras({scene: extrasPared, VEN, tiras});
     // ventana: marco, travesaños, alféizar, vidrio, el cielo afuera, barra y cortinas
     const g = new THREE.Group(), {w, y0, y1} = VEN0, vh = y1 - y0, yc = (y0 + y1) / 2, zf = -0.07;
     const vidrio = new THREE.MeshPhysicalMaterial({color: '#dfeeff', roughness: 0.04, transparent: true, opacity: NOCHE ? 0.1 : 0.08, depthWrite: false});
-    const cielo = new THREE.MeshBasicMaterial({map: TX.cielo(MODO)});
+    const cielo = new THREE.MeshBasicMaterial({map: mapaCielo});
     const tela = new THREE.MeshPhysicalMaterial({color: '#f3ebdd', roughness: 0.9, sheen: 0.7, sheenRoughness: 0.5, sheenColor: '#ffffff', side: THREE.DoubleSide, transparent: true, opacity: 0.93, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: NOCHE ? 0 : 0.12});
     const m = (geo, mat, pos, extra = {}) => malla(geo, mat, {pos, padre: g, ...extra});
     for (const y of [y0 + 0.03, y1 - 0.03]) m(new THREE.BoxGeometry(w, 0.06, 0.07), mo, [0, y, zf]);
@@ -149,6 +158,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     for (const [x0, fin] of [[-w / 2 - 0.24, false], [w / 2 - 0.46, true]]) m(cortina({ancho: 0.7, alto: yb - (y0 - 0.16), haciaFin: fin, seed: fin ? 2 : 5}), tela, [x0, yb - 0.01, 0.06]).userData.sinAO = true;
     g.scale.setScalar(K); g.position.set(VX, 0, -SZ); cuarto.add(g);
     pixelarMundo(cuarto, HD2D, {grano: 0.07, pasos: 5});
+    return {tipo: 'pared', id: pid, g: cuarto, tiras, rev: null};
   }
 
   // ---- la entrada: al frente, al medio (casillas 4 y 5 de la última fila): felpudo, umbral y la luz de afuera
@@ -162,8 +172,8 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     g.fillStyle = '#9c4a32'; g.fillRect(9, 11, 32, 3); g.fillRect(23, 6, 4, 13);
     for (let k = 0; k < 120; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,240,200,.18)' : 'rgba(60,30,20,.14)'; g.fillRect(Math.floor(r() * 50), Math.floor(r() * 25), 1, 1); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
-    malla(new RoundedBoxGeometry(1.0, 0.025, 0.5, 2, 0.01), new THREE.MeshStandardMaterial({map: t, roughness: 0.95}), {pos: [ENTRADA_X, 0.012, SZ - 0.34], sombra: false});
-    malla(new RoundedBoxGeometry(1.24, 0.035, 0.1, 2, 0.01), new THREE.MeshStandardMaterial({color: '#7a4b33', roughness: 0.7}), {pos: [ENTRADA_X, 0.0175, SZ - 0.04]});
+    malla(new RoundedBoxGeometry(1.0, 0.025, 0.5, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({map: t, roughness: 0.95})), {pos: [ENTRADA_X, 0.012, SZ - 0.34], sombra: false});
+    malla(new RoundedBoxGeometry(1.24, 0.035, 0.1, 2, 0.01), conTiras(new THREE.MeshStandardMaterial({color: '#7a4b33', roughness: 0.7})), {pos: [ENTRADA_X, 0.0175, SZ - 0.04]});
     const lc = document.createElement('canvas'); lc.width = 8; lc.height = 64;
     const lg = lc.getContext('2d'), gr = lg.createLinearGradient(0, 64, 0, 0);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -245,9 +255,15 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     for (const x of muebles.values()) if (x.m.sobre?.uid === m.uid) ubicar(x);   // lo de encima se va con su mesa
     return r;
   }
+  // Lo que se arma en código trae sus propias mallas y texturas: al sacarlo se devuelven a la tarjeta de video (los básicos
+  // comparten las suyas). El material se queda, así el próximo igual no compila de nuevo.
+  function soltar(r) {
+    if (r.m.tpl in BASICOS) return;
+    r.g.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap']) m[k]?.dispose(); });
+  }
   function quitar(uid, conEncima = true) {
     const r = muebles.get(uid); if (!r) return;
-    scene.remove(r.g); muebles.delete(uid);
+    scene.remove(r.g); muebles.delete(uid); soltar(r);
     if (conEncima) for (const x of [...muebles.values()]) if (x.m.sobre?.uid === uid) quitar(x.m.uid);
   }
   function prender(uid, on) { const r = muebles.get(uid); if (r?.o.prender) { r.m = {...r.m, on: !!on}; r.o.prender(!!on); } }
@@ -270,28 +286,45 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     };
     const base = m.customProgramCacheKey?.bind(m);
     m.customProgramCacheKey = () => (base ? base() : '') + '|rev-' + tipo;
-    m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2;
     m.needsUpdate = true;
   }
+  // El sombreador que descubre se agrega la primera vez que ese diseño se estrena y se compila antes de mostrarlo.
+  function descubrible(x) {
+    if (x.rev) return;
+    x.rev = {uRev_: {value: 0}, uC_: {value: C}, uPx_: {value: HD2D}, uCentro_: {value: new THREE.Vector2()}};
+    for (const m of matsDe(x)) revelable(m, x.tipo, x.rev);
+  }
+  function matsDe(x) { const s = new Set(); x.g.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (m) s.add(m); }); return s; }
+  const asomado = (x, si) => { for (const m of matsDe(x)) { m.polygonOffset = si; m.polygonOffsetFactor = si ? -1 : 0; m.polygonOffsetUnits = si ? -2 : 0; } };
+  const entero = (x) => { if (x.rev) x.rev.uRev_.value = x.tipo === 'pared' ? -1e3 : 1e3; };
+  function dejar(x) {                                            // x queda puesto, sin animación
+    const v = x.tipo === 'pared' ? muros : suelo;
+    if (v && v !== x) scene.remove(v.g);
+    entero(x); scene.add(x.g);
+    if (x.tipo === 'pared') { muros = x; prenderTiras(x.tiras); } else suelo = x;
+  }
+  let turno = 0;
   function estilo({pared, piso}, {animar = false, centro = [(NI - 1) / 2, (NJ - 1) / 2]} = {}) {
-    const p = paredDe(pared), s = pisoDe(piso);
-    if (p === paredId && s === pisoId) return;
+    const p = paredDe(pared), s = pisoDe(piso), mio = ++turno;
     if (revela) terminarRevela();
-    if (!animar || !cuarto) { armarCuarto(p, s); return; }
-    const tipo = p !== paredId ? 'pared' : 'piso', viejo = cuarto; cuarto = null;
-    armarCuarto(p, s);
-    const c = aMundo(centro[0], centro[1]), u = {uRev_: {value: tipo === 'pared' ? 1e3 : -1}, uC_: {value: C}, uPx_: {value: HD2D}, uCentro_: {value: new THREE.Vector2(c.x, c.z)}};
-    const mats = new Set();
-    cuarto.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (m) mats.add(m); });
-    for (const m of mats) revelable(m, tipo, u);
-    const R = Math.ceil(Math.max(centro[0], NI - 1 - centro[0], centro[1], NJ - 1 - centro[1]));
-    revela = {tipo, viejo, u, t: 0, R, anillo: -1};
+    const cambios = [['pared', p, muros], ['piso', s, suelo]].filter(([, id, v]) => v?.id !== id).map(([t, id]) => armar(t, id));
+    if (!cambios.length) return;
+    remirar();
+    if (!animar) { cambios.forEach(dejar); return; }
+    // el diseño nuevo se compila aparte y la pieza sigue andando con el viejo; cuando está listo, se descubre
+    cambios.forEach(descubrible);
+    Promise.all(cambios.map((x) => compilar(x.g))).then(() => {
+      if (mio !== turno) return;                                 // mientras tanto pediste otro
+      const [x, ...otros] = cambios, c = aMundo(centro[0], centro[1]), R = Math.ceil(Math.max(centro[0], NI - 1 - centro[0], centro[1], NJ - 1 - centro[1]));
+      otros.forEach(dejar);
+      x.rev.uCentro_.value.set(c.x, c.z); x.rev.uRev_.value = x.tipo === 'pared' ? 1e3 : -1;
+      asomado(x, true); scene.add(x.g);
+      if (x.tiras.length) prenderTiras(x.tiras);
+      revela = {x, tipo: x.tipo, u: x.rev, t: 0, R};
+      remirar();
+    });
   }
-  function terminarRevela() {
-    const r = revela; revela = null;
-    r.u.uRev_.value = r.tipo === 'pared' ? -1e3 : 1e3;
-    scene.remove(r.viejo); r.viejo.traverse((o) => { o.geometry?.dispose(); });
-  }
+  function terminarRevela() { const {x} = revela; revela = null; asomado(x, false); dejar(x); }
   function moverRevela(dt) {
     if (!revela) return;
     const r = revela; r.t += dt;
@@ -304,7 +337,7 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
       if (r.t > (r.R + 1) * 0.07 + 0.08) terminarRevela();
     }
   }
-  armarCuarto(paredDe(casa.pared), pisoDe(casa.piso));
+  for (const x of [armar('pared', paredDe(casa.pared)), armar('piso', pisoDe(casa.piso))]) dejar(x);
   for (const m of casa.muebles || []) if (!m.sobre) poner(m);
   for (const m of casa.muebles || []) if (m.sobre) poner(m);
 
@@ -383,17 +416,20 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
   composer.addPass(mq);
 
   // calidad automática: si el aparato no alcanza ~40 cuadros por segundo, primero sin AO y después menos resolución
-  let cuadros = 0, t0m = 0, nivel = 0;
+  // (se mira al entrar y otra vez cada vez que cambia la pared o el piso: lo que alcanzaba con uno puede no alcanzar con otro)
+  let cuadros = 0, t0m = 0, nivel = 0, mirando = true;
+  function remirar() { mirando = nivel < 2; t0m = 0; }
   function medir(ahora) {
-    if (nivel >= 3) return;
-    if (!t0m) { t0m = ahora; cuadros = 0; return; }
+    if (!mirando) return;
+    if (revela || !t0m) { t0m = ahora + 600; cuadros = 0; return; }   // los primeros cuadros tras un cambio no cuentan
+    if (ahora < t0m) return;
     cuadros++;
     if (ahora - t0m < 1500) return;
     const fps = cuadros * 1000 / (ahora - t0m); t0m = ahora; cuadros = 0;
-    if (fps >= 40) { nivel = 3; return; }
+    if (fps >= 40) { mirando = false; return; }
     nivel++;
     if (nivel === 1) ao.enabled = false;
-    else { escala = 0.7; aplicarTamano(); }
+    else { escala = 0.7; aplicarTamano(); mirando = false; }
   }
   let escala = 1;
   function aplicarTamano() {
@@ -445,7 +481,8 @@ export async function montarEscena(lienzo, casa, {noche = esNoche(), alCuadro = 
     cuadro(dt, ahora); medir(ahora);
   }
   const rayo = (cx, cy) => { const r = lienzo.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camara); return ray; };
-  const compilar = () => { const previo = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { return renderer.compileAsync(scene, camara).catch(() => {}); } finally { renderer.setRenderTarget(previo); } };
+  // compila sin frenar los cuadros: toda la pieza, o solo un grupo que todavía no está en ella (con las luces de la pieza)
+  function compilar(g = scene) { const previo = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { return renderer.compileAsync(g, camara, scene).catch(() => {}); } finally { renderer.setRenderTarget(previo); } }
   return {
     scene, camara, renderer, personas, noche: NOCHE, muebles,
     poner, quitar, prender, estilo, cuadro,
