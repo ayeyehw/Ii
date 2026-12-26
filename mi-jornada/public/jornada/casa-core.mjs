@@ -39,6 +39,8 @@ export const PLANOS = {
   ele: {nombre: 'La ele', nota: '36 casillas', txt: 'Un rincón para recibir gente. Otro para que no te encuentren.',
     w: 8, h: 6, zonas: [[0, 0, 8, 3], [0, 3, 4, 3]], door: [[1, 5], [2, 5]], ventanas: [[1, 2], [4, 5]], colgar: {i: 6, d: 3}, pasos: [[[1, 4], [2, 4]]]},
   // la larga
+  vagon: {nombre: 'El vagón', nota: '36 casillas', txt: 'Larga y angosta. Todo queda a mano. También las visitas.',
+    w: 9, h: 4, zonas: [[0, 0, 9, 4]], door: [[3, 3], [4, 3]], ventanas: [[1, 2], [5, 6]], colgar: {i: 4, d: 4}, pasos: [[[3, 2], [4, 2]]]},
   // la de dos pisos
   // la de siempre, que es también a la que se vuelve si un plano deja de existir
   cuadrada: {nombre: 'La cuadrada', nota: '36 casillas', txt: 'La que todos tienen hoy. Cuatro paredes y ninguna sorpresa.',
