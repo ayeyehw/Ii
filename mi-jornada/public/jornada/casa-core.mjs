@@ -33,6 +33,8 @@ export const piezaDe = (forma, i) => (forma.piezas || [{i0: 0, w: forma.w}]).fin
 // alto: las primeras `filas` van `y` metros más arriba y solo se sube por los peldaños; nota y txt salen en la tarjeta.
 export const PLANOS = {
   // la del pasillo
+  estudio: {nombre: 'El estudio', nota: '36 + pasillo', txt: 'Puerta, pasillito y tu cuadrado. Es la pieza de hoy, con una entrada que no da directo a la cama.',
+    w: 6, h: 9, zonas: [[0, 0, 6, 6], [2, 6, 2, 3]], door: [[2, 8], [3, 8]], ventanas: [[2, 3]], colgar: {i: 6, d: 6}, pasos: [[[2, 7], [3, 7]], [[2, 6], [3, 6]], [[2, 5], [3, 5]]]},
   // la del rincón
   // la larga
   // la de dos pisos
