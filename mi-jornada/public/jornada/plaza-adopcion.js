@@ -3,7 +3,7 @@
 // El claro se dibuja en un lienzo chico (334×187) y se agranda sin suavizar; el panel es HTML (plaza-adopcion.css).
 // Arte de prototipo: el jardín y la fogata salen de las hojas de CrossCode que el grupo pasó.
 import {DE_REGALO as MASCOTAS, MASCOTA} from './plaza-mascotas.mjs?v=6';
-import {_p} from './plaza-mascotas.js?v=12';
+import {_p} from './plaza-mascotas.js?v=13';
 
 const W = 334, H = 187, CEL = _p.C, PIE = _p.PIE;
 // Dónde vive cada una (los pies) y qué hace mientras nadie la elige. Todas alrededor de la fogata o de algo del claro.
@@ -26,37 +26,37 @@ const FUEGO = {x: 228, y: 140}, FAROLES = [[150, 62], [316, 93]];
 const FRENTE = 2, LADO = 1, ESPALDA = 0;
 
 const HTML = `
-  <canvas class="ad-escena" width="${W}" height="${H}" aria-label="Un claro de noche con una fogata y once mascotas"></canvas>
-  <section class="ad-panel" aria-live="polite">
-    <canvas class="ad-estrellas"></canvas>
-    <div class="ad-paso" data-paso="elegir">
-      <p class="ad-cinta">Adopción</p>
-      <p class="ad-sub">Una de ellas ya te eligió. Falta que tú la elijas.</p>
-      <div class="ad-ficha">
-        <div class="ad-burbuja" data-r="elegir"></div>
-        <div class="ad-quien"><span class="ad-numero"></span><h2 class="ad-nombre" data-n="elegir"></h2></div>
+  <canvas class="claro-escena" width="${W}" height="${H}" aria-label="Un claro de noche con una fogata y once mascotas"></canvas>
+  <section class="claro-panel" aria-live="polite">
+    <canvas class="claro-estrellas"></canvas>
+    <div class="claro-paso" data-paso="elegir">
+      <p class="claro-cinta">Adopción</p>
+      <p class="claro-sub">Una de ellas ya te eligió. Falta que tú la elijas.</p>
+      <div class="claro-ficha">
+        <div class="claro-burbuja" data-r="elegir"></div>
+        <div class="claro-quien"><span class="claro-numero"></span><h2 class="claro-nombre" data-n="elegir"></h2></div>
       </div>
-      <div class="ad-caja"><span class="ad-et">Carácter</span><p class="ad-tinta" data-t="caracter"></p></div>
-      <div class="ad-caja"><span class="ad-et">Dato curioso</span><p class="ad-tinta" data-t="dato"></p></div>
-      <div class="ad-sellos"></div>
-      <button class="ad-boton" data-b="adoptar" type="button"><span>Adoptar</span></button>
-      <p class="ad-pie">Tus mascotas: 0 de 1</p>
+      <div class="claro-caja"><span class="claro-et">Carácter</span><p class="claro-tinta" data-t="caracter"></p></div>
+      <div class="claro-caja"><span class="claro-et">Dato curioso</span><p class="claro-tinta" data-t="dato"></p></div>
+      <div class="claro-sellos"></div>
+      <button class="claro-boton" data-b="adoptar" type="button"><span>Adoptar</span></button>
+      <p class="claro-pie">Tus mascotas: 0 de 1</p>
     </div>
-    <div class="ad-paso" data-paso="nombre" hidden>
-      <p class="ad-cinta">El pacto</p>
-      <p class="ad-sub">Un nombre es para siempre. O hasta que lo cambie un administrador.</p>
-      <div class="ad-burbuja ad-grande" data-r="nombre"></div>
-      <label class="ad-et ad-suelta" for="adPonNombre">¿Cómo se llamará?</label>
-      <input class="ad-poner" id="adPonNombre" maxlength="12" autocomplete="off" spellcheck="false">
-      <button class="ad-boton" data-b="sellar" type="button"><span>Sellar</span></button>
-      <button class="ad-boton ad-segundo" data-b="atras" type="button"><span>Mejor no, volver</span></button>
+    <div class="claro-paso" data-paso="nombre" hidden>
+      <p class="claro-cinta">El pacto</p>
+      <p class="claro-sub">Un nombre es para siempre. O hasta que lo cambie un administrador.</p>
+      <div class="claro-burbuja claro-grande" data-r="nombre"></div>
+      <label class="claro-et claro-suelta" for="claroPonNombre">¿Cómo se llamará?</label>
+      <input class="claro-poner" id="claroPonNombre" maxlength="12" autocomplete="off" spellcheck="false">
+      <button class="claro-boton" data-b="sellar" type="button"><span>Sellar</span></button>
+      <button class="claro-boton claro-segundo" data-b="atras" type="button"><span>Mejor no, volver</span></button>
     </div>
-    <div class="ad-paso" data-paso="listo" hidden>
-      <p class="ad-cinta">Hecho</p>
-      <div class="ad-burbuja ad-grande ad-fiesta" data-r="listo"></div>
-      <h2 class="ad-nombre" data-n="listo"></h2>
-      <p class="ad-tinta" data-t="listo"></p>
-      <button class="ad-boton ad-segundo" data-b="salir" type="button"><span>Volver a la plaza</span></button>
+    <div class="claro-paso" data-paso="listo" hidden>
+      <p class="claro-cinta">Hecho</p>
+      <div class="claro-burbuja claro-grande claro-fiesta" data-r="listo"></div>
+      <h2 class="claro-nombre" data-n="listo"></h2>
+      <p class="claro-tinta" data-t="listo"></p>
+      <button class="claro-boton claro-segundo" data-b="salir" type="button"><span>Volver a la plaza</span></button>
     </div>
   </section>`;
 
@@ -65,7 +65,7 @@ let hojas = null;
 const traerHojas = () => (hojas ??= Promise.all([cargar('./plaza/adopcion-jardin.png?v=1'), cargar('./plaza/adopcion-fuego.png?v=1'), cargar('./plaza/mascotas.png?v=2')]));
 function ponerEstilo() {
   if (document.getElementById('adopcionCss')) return;
-  const l = document.createElement('link'); l.id = 'adopcionCss'; l.rel = 'stylesheet'; l.href = './plaza-adopcion.css?v=1'; document.head.append(l);
+  const l = document.createElement('link'); l.id = 'adopcionCss'; l.rel = 'stylesheet'; l.href = './plaza-adopcion.css?v=2'; document.head.append(l);
 }
 
 // Abre el claro. elegir(id, nombre) se llama al sellar (quien la abre guarda la elección); al salir se cierra solo.
@@ -76,7 +76,7 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   const raiz = document.createElement('div'); raiz.id = 'adopcion'; raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-label', 'Adopción');
   raiz.innerHTML = HTML; document.body.append(raiz);
   const $ = (s) => raiz.querySelector(s);
-  const lienzo = $('.ad-escena'), ctx = lienzo.getContext('2d');
+  const lienzo = $('.claro-escena'), ctx = lienzo.getContext('2d');
   const luz = Object.assign(document.createElement('canvas'), {width: W, height: H}), lctx = luz.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   let vivo = true;
@@ -257,12 +257,12 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   }, 110);
   function ponerRetrato(caja, id, maximo) {
     const cv = retrato(id, maximo, true); caja.replaceChildren(cv); retratosVivos.add(cv);
-    caja.classList.remove('ad-pop'); void caja.offsetWidth; caja.classList.add('ad-pop');
+    caja.classList.remove('claro-pop'); void caja.offsetWidth; caja.classList.add('claro-pop');
   }
 
-  const sellos = $('.ad-sellos');
+  const sellos = $('.claro-sellos');
   for (const m of MASCOTAS) {
-    const b = document.createElement('button'); b.className = 'ad-sello'; b.type = 'button'; b.dataset.id = m.id; b.title = m.nombre; b.setAttribute('aria-label', m.nombre);
+    const b = document.createElement('button'); b.className = 'claro-sello'; b.type = 'button'; b.dataset.id = m.id; b.title = m.nombre; b.setAttribute('aria-label', m.nombre);
     const cv = retrato(m.id, 40, false); retratosVivos.add(cv); b.append(cv);
     b.onclick = () => elegir2(m.id); sellos.append(b);
   }
@@ -274,9 +274,9 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   function elegir2(id) {
     if (sellada) return;
     const nueva = id !== elegida; elegida = id;
-    for (const s of sellos.children) s.classList.toggle('ad-sel', s.dataset.id === id);
+    for (const s of sellos.children) s.classList.toggle('claro-sel', s.dataset.id === id);
     ponerRetrato($('[data-r=elegir]'), id, movil() ? 54 : 72);
-    $('.ad-numero').textContent = 'N.º ' + String(MASCOTA[id].i + 1).padStart(2, '0');
+    $('.claro-numero').textContent = 'N.º ' + String(MASCOTA[id].i + 1).padStart(2, '0');
     escribirNombre($('[data-n=elegir]'), MASCOTA[id].nombre);
     entintar($('[data-t=caracter]'), MASCOTA[id].caracter, 150); entintar($('[data-t=dato]'), MASCOTA[id].dato, 400);
     const b = bichos.find((x) => x.id === id); b.salto = 0; b.anda = false;
@@ -284,13 +284,13 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   }
   elegida = null; elegir2('shiba');
 
-  const ir = (p) => { for (const el of raiz.querySelectorAll('.ad-paso')) el.hidden = el.dataset.paso !== p; $('.ad-panel').scrollTop = 0; };
+  const ir = (p) => { for (const el of raiz.querySelectorAll('.claro-paso')) el.hidden = el.dataset.paso !== p; $('.claro-panel').scrollTop = 0; };
   const boton = (n) => $(`[data-b=${n}]`);
   function apretar(btn, luego) {
-    btn.classList.add('ad-apretado'); fiesta(16);
-    setTimeout(() => btn.classList.remove('ad-apretado'), 140); setTimeout(luego, 300);
+    btn.classList.add('claro-apretado'); fiesta(16);
+    setTimeout(() => btn.classList.remove('claro-apretado'), 140); setTimeout(luego, 300);
   }
-  const poner = $('.ad-poner');
+  const poner = $('.claro-poner');
   boton('adoptar').onclick = () => apretar(boton('adoptar'), () => {
     ir('nombre'); ponerRetrato($('[data-r=nombre]'), elegida, movil() ? 66 : 84);
     poner.value = MASCOTA[elegida].nombre; if (!movil()) { poner.focus(); poner.select(); }
@@ -314,7 +314,7 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   boton('salir').onclick = () => apretar(boton('salir'), cerrar);
 
   // --- estrellitas que suben por el panel ---
-  const panel = $('.ad-panel'), lie = $('.ad-estrellas'), lc = lie.getContext('2d'), polvo = [];
+  const panel = $('.claro-panel'), lie = $('.claro-estrellas'), lc = lie.getContext('2d'), polvo = [];
   const medir = () => { lie.width = Math.max(1, panel.clientWidth / 3 | 0); lie.height = Math.max(1, panel.clientHeight / 3 | 0); };
   const mide = new ResizeObserver(medir); mide.observe(panel); medir();
   function fiesta(n) { for (let i = 0; i < n; i++) polvo.push(nuevoPolvo(true)); }
@@ -338,7 +338,7 @@ export async function abrirAdopcion(elegir, {alCerrar} = {}) {
   })(antesP);
 
   function cerrar() {
-    raiz.classList.add('ad-se-va');
+    raiz.classList.add('claro-se-va');
     setTimeout(() => { vivo = false; clearInterval(reloj); mide.disconnect(); removeEventListener('resize', encuadrar); raiz.remove(); alCerrar?.(); }, 450);
   }
 }

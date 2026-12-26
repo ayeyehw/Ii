@@ -95,7 +95,7 @@ export function botonMontura(btn, alTocar) {
 // Mientras no elijas, vuelve a salir la próxima vez que entres (plaza.js lo decide).
 export function abrirRegalo(elegir, opciones) {
   if (typeof document === 'undefined') return Promise.resolve();
-  return import('./plaza-adopcion.js?v=10').then((m) => m.abrirAdopcion(elegir, opciones));
+  return import('./plaza-adopcion.js?v=11').then((m) => m.abrirAdopcion(elegir, opciones));
 }
 
 // ---------- guardarla y sacarla ----------
