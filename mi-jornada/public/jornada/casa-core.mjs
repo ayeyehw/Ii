@@ -36,6 +36,8 @@ export const PLANOS = {
   estudio: {nombre: 'El estudio', nota: '36 + pasillo', txt: 'Puerta, pasillito y tu cuadrado. Es la pieza de hoy, con una entrada que no da directo a la cama.',
     w: 6, h: 9, zonas: [[0, 0, 6, 6], [2, 6, 2, 3]], door: [[2, 8], [3, 8]], ventanas: [[2, 3]], colgar: {i: 6, d: 6}, pasos: [[[2, 7], [3, 7]], [[2, 6], [3, 6]], [[2, 5], [3, 5]]]},
   // la del rincón
+  ele: {nombre: 'La ele', nota: '36 casillas', txt: 'Un rincón para recibir gente. Otro para que no te encuentren.',
+    w: 8, h: 6, zonas: [[0, 0, 8, 3], [0, 3, 4, 3]], door: [[1, 5], [2, 5]], ventanas: [[1, 2], [4, 5]], colgar: {i: 6, d: 3}, pasos: [[[1, 4], [2, 4]]]},
   // la larga
   // la de dos pisos
   // la de siempre, que es también a la que se vuelve si un plano deja de existir
