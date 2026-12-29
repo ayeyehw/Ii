@@ -5,7 +5,7 @@ local Medidas = require(game:GetService("ReplicatedStorage").Plaza.Medidas)
 local PX, SEN, COS = Medidas.PX, Medidas.SEN, Medidas.COS
 local X, ARRIBA, ATRAS = Vector3.xAxis, Vector3.new(0, COS, -SEN), Vector3.new(0, SEN, COS)
 local Plano3D = {}
-Plano3D.ARRIBA, Plano3D.ATRAS = ARRIBA, ATRAS
+Plano3D.ARRIBA, Plano3D.ATRAS, Plano3D.PX = ARRIBA, ATRAS, PX
 
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Dibujos"

@@ -4,7 +4,7 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Plaza": { "$path": "src/shared" },
-      "Red": { "$className": "Folder", "Paso": { "$className": "UnreliableRemoteEvent" }, "Golpe": { "$className": "RemoteEvent" }, "Cabeza": { "$className": "RemoteEvent" } }
+      "Red": { "$className": "Folder", "Paso": { "$className": "UnreliableRemoteEvent" }, "Golpe": { "$className": "RemoteEvent" }, "Cabeza": { "$className": "RemoteEvent" }, "Accion": { "$className": "RemoteEvent" } }
     },
     "ServerScriptService": { "Servidor": { "$path": "src/server" } },
     "StarterPlayer": {

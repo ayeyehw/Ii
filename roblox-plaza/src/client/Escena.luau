@@ -4,13 +4,14 @@ local Lighting = game:GetService("Lighting")
 local Plaza = game:GetService("ReplicatedStorage").Plaza
 local Cosas = require(Plaza.Cosas)
 local Hora = require(Plaza.Hora)
+local Lugares = require(Plaza.Lugares)
 local Medidas = require(Plaza.Medidas)
 local Imagenes = require(script.Parent.Imagenes)
 local Plano3D = require(script.Parent.Plano3D)
 local Escena = {}
 local PX = Medidas.PX
 
-type Cosa = { l: Plano3D.Lamina, k: string, f: number, m: boolean, n: number, luz: boolean, cuadro: string, x: number, y: number }
+type Cosa = { l: Plano3D.Lamina, k: string, f: number, m: boolean, n: number, luz: boolean, cuadro: string, x: number, y: number, base: CFrame, faro: number? }
 type Luz = { luz: PointLight, fuerza: number, fase: number, fuego: boolean }
 local cosas: { Cosa } = {}
 local luces: { Luz } = {}
@@ -20,8 +21,14 @@ local cielo: Plano3D.Lamina
 local cieloDe = "cieloDia"
 local agujas: { Part } = {}
 local ojos: Cosa? = nil
-local CUADROS: { [string]: number } = { fuente = 9, reloj = 5, antorcha = 8 } -- cuadros por segundo de lo que se mueve solo
-local temblor: { [number]: number } = {} -- muñecos: cuándo les pegaron
+local CUADROS: { [string]: number } = { fuente = 9, reloj = 5, antorcha = 8, meta = 5, gato = 1.2 } -- cuadros por segundo de lo que se mueve solo
+local temblor: { [Cosa]: number } = {} -- cuándo les pegaron
+local blancos: { [number]: Cosa } = {} -- la cosa de cada blanco de Lugares
+local faros: { { c: Cosa, luz: PointLight, charco: Decal, v: number } } = {} -- los faroles de las raíces
+local despierto = 0 -- cuánto abre los ojos el árbol
+Escena.hongo = -9 -- cuándo saltaron en el hongo
+Escena.carrera = false
+Escena.nota = -9 -- cuándo terminó la prueba: los tres jueces levantan su cartel
 Escena.hora = 12
 
 local function pon(k: string, x: number, y: number, f: number, m: boolean, z: number, sube: number?): Cosa
@@ -29,7 +36,7 @@ local function pon(k: string, x: number, y: number, f: number, m: boolean, z: nu
 	local l = Plano3D.parado(Imagenes.de(k .. f, m), s.w, s.h)
 	l.parte.Name = k
 	l.parte.CFrame = Plano3D.marco(l, x, y, if m then s.w - s.ox else s.ox, s.oy, sube, z)
-	local c: Cosa = { l = l, k = k, f = f, m = m, n = s.n, luz = s.luz, cuadro = "", x = x, y = y }
+	local c: Cosa = { l = l, k = k, f = f, m = m, n = s.n, luz = s.luz, cuadro = "", x = x, y = y, base = l.parte.CFrame }
 	table.insert(cosas, c)
 	return c
 end
@@ -85,13 +92,30 @@ function Escena.arma()
 		end
 	end
 	ojos = pon("ojosArbol", 362, 158, 0, false, 147, 83)
+	for i, b in Lugares.BLANCOS do for _, c in cosas do if c.k == b.k and c.x == b.x and c.y == b.y then blancos[i] = c end end end
+	for i, q in Lugares.FAROLES do
+		local c = pon("farolito", q[1], q[2], 0, false, q[2])
+		c.faro = i
+		local e = Instance.new("PointLight")
+		e.Color, e.Range, e.Shadows, e.Brightness = Color3.fromHex("#8fe9ff"), 7, false, 0
+		e.Parent = c.l.parte
+		local l = Plano3D.acostado(Imagenes.de("luzFria"), 60, 36, 60)
+		l.parte.CFrame, l.parte.Name = Plano3D.marcoPiso(l, q[1], q[2], 0.05), "charco"
+		Plano3D.brilla(l, Imagenes.de("blanco"))
+		l.dibujo.Transparency = 1
+		faros[i] = { c = c, luz = e, charco = l.dibujo, v = 0 }
+	end
 end
 Escena.caraReloj = CFrame.identity
 
-function Escena.golpea(x: number, y: number, t: number)
-	for i, c in cosas do
-		if c.x == x and c.y == y and (c.k == "muneco" or c.k == "pollo") then temblor[i] = t end
-	end
+function Escena.golpea(i: number, t: number)
+	if blancos[i] then temblor[blancos[i]] = t end
+end
+-- 0 entero, 1 trizado, 2 casi roto, 3 ya no está
+function Escena.rompe(i: number, paso: number)
+	local c = blancos[i]
+	c.f = math.min(paso, c.n - 1)
+	c.l.dibujo.Transparency = if paso >= 3 then 1 else 0
 end
 local function pinta(c: Cosa, f: number, noche: boolean)
 	local clave = c.k .. f .. (if noche and c.luz then "n" else "")
@@ -100,8 +124,8 @@ local function pinta(c: Cosa, f: number, noche: boolean)
 	c.l.dibujo.ColorMapContent = Imagenes.de(clave, c.m)
 	if c.luz then c.l.dibujo.EmissiveMaskContent = Imagenes.de(c.k .. f .. "m", c.m) end
 end
--- cada cuadro: t en segundos, (px, py) dónde está quien juega
-function Escena.pasa(t: number, px: number, py: number)
+-- cada cuadro: t en segundos, (px, py) dónde está quien juega, raices cuántas personas hay bajo el árbol
+function Escena.pasa(t: number, dt: number, px: number, py: number, raices: number)
 	local m = Hora.momento(Escena.hora)
 	local ambiente = Color3.new(m.r, m.g, m.b)
 	Lighting.Ambient, Lighting.OutdoorAmbient = ambiente, ambiente
@@ -115,22 +139,40 @@ function Escena.pasa(t: number, px: number, py: number)
 	local k = Hora.cielo(Escena.hora)
 	if k ~= cieloDe then cieloDe = k; cielo.dibujo.ColorMapContent = Imagenes.de(k) end
 	cielo.dibujo.EmissiveStrength = 1 - (m.r + m.g + m.b) / 3 -- el cielo ya trae el color de la hora
-	for i, c in cosas do
+	despierto = math.clamp(despierto + (if raices >= 4 then dt else -dt) * 1.4, 0, 1)
+	for _, c in cosas do
 		local f = c.f
 		local v = CUADROS[c.k]
 		if v then f = math.floor(t * v + (if c.k == "antorcha" then c.x else 0)) % c.n end
-		local g = temblor[i]
+		if c.k == "hongoSalto" then local e = t - Escena.hongo; f = if e < 0.1 then 1 elseif e < 0.32 then 2 else 0
+		elseif c.k == "jueces" then f = if t - Escena.nota < 5 then 3 else math.floor(t * 0.6) % 3
+		elseif c.k == "partida" then f = if Escena.carrera then 1 else 0
+		elseif c.k == "quiosco" or c.k == "quioscoDuerme" then c.l.dibujo.Transparency = if (c.k == "quiosco") == (m.noche < 0.6 or Escena.carrera) then 0 else 1 end
+		local g = temblor[c]
 		if g then
 			local e = t - g
-			if e > 0.42 then temblor[i] = nil; f = 0 else f = if e < 0.09 then 1 elseif e < 0.24 then 2 elseif e < 0.36 then 3 else 0 end
+			if c.k == "muneco" or c.k == "pollo" or c.k == "diana" then f = math.min(c.n - 1, if e < 0.09 then 1 elseif e < 0.24 then 2 elseif e < 0.36 then 3 else 0) end
+			if c.k == "diana" and e > 0.24 then f = 0 end
+			local queda = math.max(0, 0.2 - e) -- lo que se rompe tiembla
+			if c.l.parte and c.k ~= "muneco" and c.k ~= "pollo" then c.l.parte.CFrame = c.base + Vector3.xAxis * (math.round(math.sin(e * 70) * queda * 10) * PX) end
+			if e > 0.42 then temblor[c] = nil end
 		end
 		if c == ojos then -- el árbol dormido: de noche abre los ojos si alguien se acerca
 			local d = math.sqrt((px - c.x) ^ 2 + (py - c.y) ^ 2)
-			c.l.dibujo.Transparency = if m.noche > 0.6 and d < 120 then 0 else 1
+			c.l.dibujo.Transparency = if m.noche > 0.6 and d < 120 or despierto > 0.5 then 0 else 1
 			f = if t % 5 < 0.12 then c.n - 1 else 0
 		end
-		pinta(c, f, noche)
-		if c.luz then c.l.dibujo.EmissiveStrength = brillo end
+		local faro = c.faro and faros[c.faro]
+		if faro then -- se enciende de a uno, por cada persona en las raíces
+			faro.v = math.clamp(faro.v + (if (c.faro :: number) <= raices then dt else -dt) * 3, 0, 1)
+			local vive = faro.v * (0.94 + 0.06 * math.sin(t * 3 + c.x))
+			pinta(c, f, faro.v > 0.3)
+			c.l.dibujo.EmissiveStrength, faro.luz.Brightness = vive, vive * (0.3 + m.luces)
+			faro.charco.Transparency, faro.charco.EmissiveStrength = 1 - vive * (0.45 + 0.45 * m.luces), vive * 0.7
+		else
+			pinta(c, f, noche)
+			if c.luz then c.l.dibujo.EmissiveStrength = brillo end
+		end
 	end
 	for _, u in luces do
 		local vive = if u.fuego then 0.86 + 0.14 * math.sin(t * 9 + u.fase) * math.sin(t * 5.3 + u.fase * 2) else 0.97 + 0.03 * math.sin(t * 1.7 + u.fase)

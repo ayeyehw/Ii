@@ -35,7 +35,7 @@ function Plano.terreno(x: number, y: number): boolean
 	return en(x, y, 502, 480, 526, 518) or en(x, y, 428, 514, 700, 572)
 end
 
-type Bloque = { x: number, y: number, w: number, h: number }
+type Bloque = { x: number, y: number, w: number, h: number, abierto: boolean? }
 local bloques: { Bloque } = {}
 local function pie(w: number, h: number, l: { { number } }) -- lo que choca, por su base
 	for _, p in l do table.insert(bloques, { x = p[1] - w / 2, y = p[2] - h, w = w, h = h }) end
@@ -56,11 +56,18 @@ pie(96, 30, { { 668, 511 } })
 pie(26, 8, { { 607, 514 } })
 pie(18, 8, { { 20, 330 }, { 16, 392 }, { 34, 444 }, { 10, 500 }, { 702, 330 }, { 706, 394 }, { 688, 446 }, { 716, 480 } })
 pie(14, 6, { { 676, 300 } })
+pie(12, 4, { { 204, 170 } }) -- Bruni
+-- algo que se rompió (o volvió): deja pasar, o no
+function Plano.abre(x: number, y: number, abierto: boolean)
+	for _, b in bloques do
+		if math.abs(b.x + b.w / 2 - x) < 1 and math.abs(b.y + b.h - y) <= 6 then b.abierto = abierto end
+	end
+end
 
 function Plano.libre(x: number, y: number): boolean
 	if not Plano.terreno(x, y) then return false end
 	for _, b in bloques do
-		if x > b.x - Plano.RADIO and x < b.x + b.w + Plano.RADIO and y > b.y and y < b.y + b.h + 2 then return false end
+		if not b.abierto and x > b.x - Plano.RADIO and x < b.x + b.w + Plano.RADIO and y > b.y and y < b.y + b.h + 2 then return false end
 	end
 	return true
 end

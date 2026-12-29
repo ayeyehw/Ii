@@ -41,4 +41,7 @@ function Imagenes.de(nombre: string, espejo: boolean?): Content
 	hechas[clave] = c
 	return c
 end
+function Imagenes.tamano(nombre: string): Vector2
+	return Vector2.new(donde[nombre][2], donde[nombre][3])
+end
 return Imagenes

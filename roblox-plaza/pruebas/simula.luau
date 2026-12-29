@@ -81,17 +81,24 @@ local ultima = "Keyboard"
 function metodos:GetLastInputType() return Enumera.UserInputType[ultima] end
 function metodos:SetCoreGuiEnabled() end
 function metodos:GetGuiInset() return rbx.Vector2.new(0, 36) end
-function metodos:GetPlayers() return { jugador } end
+local otra -- la segunda persona: la maneja la prueba, directo contra el servidor
+function metodos:GetPlayers() return { jugador, otra } end
+function metodos:GetPlayerByUserId(id) return if id == 7 then jugador elseif id == 8 then otra else nil end
+function metodos:GetTextSize(s, tam, _, caja) local a = #s * tam * 0.55; return rbx.Vector2.new(math.min(a, caja.X), math.ceil(a / caja.X) * tam * 1.2) end
+function metodos:GetChildren() return table.clone(self._h) end
+function metodos:IsA(c) return esClase(self._c, c) end
 local cuadro
 function metodos:BindToRenderStep(_, _, f) cuadro = f end
 local red = { subida = 0, bajada = 0 }
 local cola = {}
 function metodos:FireServer(...) red.subida += 1; local a = table.pack(...); table.insert(cola, function() self._s.OnServerEvent:lanza(jugador, table.unpack(a, 1, a.n)) end) end
 function metodos:FireAllClients(...) red.bajada += 1; self.OnClientEvent:lanza(...) end
-function metodos:FireClient(_, ...) self.OnClientEvent:lanza(...) end
+local paraOtra = {}
+function metodos:FireClient(j, ...) if j == jugador then local a = table.pack(...); table.insert(cola, function() self.OnClientEvent:lanza(table.unpack(a, 1, a.n)) end) else table.insert(paraOtra, { self._p.Name, ... }) end end
 rawget(S("GuiService"), "_p").TopbarInset = { Height = 36 }
 jugador = crea("Player"); rawget(jugador, "_p").UserId = 7; rawget(S("Players"), "_p").LocalPlayer = jugador
-crea("PlayerGui").Parent = jugador
+rawget(jugador, "_p").DisplayName = "Yo"; crea("PlayerGui").Parent = jugador
+otra = crea("Player"); rawget(otra, "_p").UserId = 8; rawget(otra, "_p").DisplayName = "Amistad"
 -- el árbol de archivos, igual que default.project.json
 local fuente = {}
 local function guion(clase, nombre, ruta, padre) local m = crea(clase, nombre); m.Parent = padre; fuente[m] = ruta; return m end
@@ -100,7 +107,7 @@ for _, f in fs.readDir("src/shared") do if string.match(f, "%.luau$") then guion
 local arte = crea("Folder", "Arte"); arte.Parent = plaza
 for _, f in fs.readDir("src/shared/Arte") do guion("ModuleScript", string.sub(f, 1, -6), "src/shared/Arte/" .. f, arte) end
 local carpetaRed = crea("Folder", "Red"); carpetaRed.Parent = S("ReplicatedStorage")
-crea("UnreliableRemoteEvent", "Paso").Parent = carpetaRed; crea("RemoteEvent", "Golpe").Parent = carpetaRed; crea("RemoteEvent", "Cabeza").Parent = carpetaRed
+crea("UnreliableRemoteEvent", "Paso").Parent = carpetaRed; crea("RemoteEvent", "Golpe").Parent = carpetaRed; crea("RemoteEvent", "Cabeza").Parent = carpetaRed; crea("RemoteEvent", "Accion").Parent = carpetaRed
 local cliente = guion("LocalScript", "Juego", "src/client/init.client.luau", S("StarterPlayer"))
 for _, f in fs.readDir("src/client") do if f ~= "init.client.luau" then guion("ModuleScript", string.sub(f, 1, -6), "src/client/" .. f, cliente) end end
 local servidor = guion("Script", "Servidor", "src/server/init.server.luau", S("ServerScriptService"))
@@ -112,9 +119,9 @@ local function corre(m, cache)
 		Vector3 = rbx.Vector3, Vector2 = rbx.Vector2, CFrame = rbx.CFrame, Color3 = rbx.Color3, UDim2 = rbx.UDim2, UDim = rbx.UDim,
 		os = { clock = function() return reloj end, date = function() return { hour = horaFija, min = 0, sec = 0 } end } } })()
 end
-corre(servidor, {}); corre(cliente, {})
+corre(servidor, {}); local modulos = {}; corre(cliente, modulos) -- la prueba mira el mismo plano que usa el juego
 local laRed = S("RunService")
-local function anda(seg, dt) dt = dt or 1 / 60; for _ = 1, math.round(seg / dt) do reloj += dt; for _, f in cola do f() end; table.clear(cola); laRed.Heartbeat:lanza(dt); cuadro(dt) end end
+local function anda(seg, dt) dt = dt or 1 / 60; for _ = 1, math.round(seg / dt) do reloj += dt; local ya = cola; cola = {}; for _, f in ya do f() end; laRed.Heartbeat:lanza(dt); cuadro(dt) end end
 local U = S("UserInputService")
 local function boton(texto) for _, o in todos do if o._c == "TextButton" and o._p.Text == texto and not o._p.muerta then o.Activated:lanza(); return end end error("sin botón " .. texto) end
 local function busca(n) local l = {}; for _, o in todos do if o._p.Name == n and o._p.Parent and not o._p.muerta then table.insert(l, o) end end return l end
@@ -132,9 +139,12 @@ local function foto(nombre)
 		end end end
 	fs.writeFile(`{SALE}/{nombre}.json`, serde.encode("json", s)); print(`foto {nombre}: {#s.piezas} piezas, {#s.luces} luces`)
 end
-local function pie() local c = busca("persona")[1]._p.CFrame; return c end
+local mia; local function pie() mia = mia or busca("persona")[1]; return mia._p.CFrame end -- la mía se crea primero
 if not fs.isDir(SALE) then fs.writeDir(SALE) end
-anda(1); foto("dia")
+local clic = { UserInputType = Enumera.UserInputType.MouseButton1, KeyCode = {}, Position = rbx.Vector3.new() }
+local PARTE = tonumber(require("@lune/process").args[3]) -- 1 a 4: solo ese tramo; sin nada, todo seguido
+local function va(n) return PARTE == nil or PARTE == n end
+anda(1); if va(1) then foto("dia")
 local antes = pie(); teclas.D = true; anda(0.5); foto("camina"); teclas.D = nil
 assert((pie().X - antes.X) > 3.5 and pie().X - antes.X < 4.7, "camina a la derecha al ritmo esperado")
 -- apunta con el mouse al muñeco y dispara
@@ -142,37 +152,88 @@ anda(0.6)
 local m = busca("muneco")[1]; for _, x in busca("muneco") do if math.abs(x._p.CFrame.X - 8) < 0.5 then m = x end end
 local q = cam._p.CFrame:PointToObjectSpace(m._p.CFrame.Position); local h = math.tan(math.rad(cam._p.FieldOfView / 2)) * -q.Z
 U.InputChanged:lanza({ UserInputType = Enumera.UserInputType.MouseMovement, KeyCode = {}, Position = rbx.Vector3.new((q.X / (h * 1280 / 720) + 1) * 640, (1 - q.Y / h) * 360 - 36, 0) })
-local clic = { UserInputType = Enumera.UserInputType.MouseButton1, KeyCode = {}, Position = rbx.Vector3.new() }
 U.InputBegan:lanza(clic, false); anda(0.75); assert(#busca("numero") > 0, "las balas llegan al muñeco"); foto("dispara"); U.InputEnded:lanza(clic); anda(1.2)
-assert(#busca("numero") == 0 and #busca("chispa") == 0, "los números y chispas se van")
+assert(#busca("numero") == 0 and #busca("chispa") == 0 and #busca("polvo") >= 0, "los números y chispas se van")
 boton("0 balas"); boton("100 balas"); boton("200 balas"); anda(0.5); assert(#busca("bala") >= 400); foto("balas400"); boton("400 balas"); anda(0.1)
 for _ = 1, 3 do boton("‹") end; for _ = 1, 47 do boton("Personaje ›"); anda(1 / 30) end
 boton("Hora real"); boton("Día"); anda(2); foto("tarde"); boton("Tarde"); anda(2); foto("noche")
 teclas.W = true; anda(1.2); teclas.W = nil; teclas.A = true; anda(1.5); teclas.A = nil; teclas.W = true; anda(2); teclas.W = nil; foto("nocheFuente")
+end
 -- camina hasta un lugar buscando el camino, tecla a tecla
-local modulos = {}
-local function modulo(n) for m, r in fuente do if r == "src/shared/" .. n .. ".luau" then return corre(m, modulos) end end return nil end
+local function modulo(n) for m, r in fuente do if r == "src/shared/" .. n .. ".luau" then return modulos[m] end end return nil end
 local Plano, Medidas = modulo("Plano"), modulo("Medidas")
 local function aqui() local p = pie().Position + rbx.Vector3.new(0, 0, 0); local x, y = Medidas.dibujo(p.X, p.Z - p.Y / 0.8 * -0.6); return x, y end
-local function ve(tx, ty)
-	local x, y = aqui(); local function r(v) return math.round(v / 4) * 4 end
-	local cola, de, i = { { r(tx), r(ty) } }, {}, 1 -- desde la meta hacia afuera: cada casilla sabe cuál sigue
-	while cola[i] do local c = cola[i]; i += 1; for _, d in { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } } do
+local VECINOS = { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } }
+local function r(v) return math.round(v / 4) * 4 end
+local function mapa(tx, ty) -- desde la meta hacia afuera: cada casilla sabe cuál sigue
+	local cola, de, i = { { r(tx), r(ty) } }, {}, 1
+	while cola[i] do local c = cola[i]; i += 1; for _, d in VECINOS do
 		local a, b = c[1] + d[1], c[2] + d[2]; local k = a * 1000 + b
 		if not de[k] and Plano.libre(a, b) and Plano.libre(a - 3, b) and Plano.libre(a + 3, b) then de[k] = c; table.insert(cola, { a, b }) end end end
+	return de
+end
+local function ruta(x, y, tx, ty)
+	local de, l, c = mapa(tx, ty), {}, { r(x), r(y) }
+	while c[1] ~= r(tx) or c[2] ~= r(ty) do c = assert(de[c[1] * 1000 + c[2]], "la otra persona no tiene camino"); table.insert(l, c); assert(#l < 2000) end
+	return l
+end
+local function ve(tx, ty)
+	local x, y = aqui(); local de = mapa(tx, ty)
+	local ux, uy
 	for _ = 1, 3000 do x, y = aqui(); if math.abs(x - tx) < 4 and math.abs(y - ty) < 4 then break end
-		local c = de[r(x) * 1000 + r(y)]; if not c then for _, d in { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } } do c = c or de[(r(x) + d[1]) * 1000 + r(y) + d[2]] end end
+		local c = de[r(x) * 1000 + r(y)]; if not c then for _, d in VECINOS do if not c and de[(r(x) + d[1]) * 1000 + r(y) + d[2]] then c = { r(x) + d[1], r(y) + d[2] } end end end
 		assert(c, `sin camino en {x},{y}`)
-		teclas.D, teclas.A, teclas.S, teclas.W = c[1] - x > 1, x - c[1] > 1, c[2] - y > 1, y - c[2] > 1; anda(1 / 60) end
+		local h = if ux == x and uy == y then 0.02 else 1; ux, uy = x, y -- si se pegó en una orilla, corrige hasta el último pixel
+		teclas.D, teclas.A, teclas.S, teclas.W = c[1] - x > h, x - c[1] > h, c[2] - y > h, y - c[2] > h; anda(1 / 60) end
 	teclas.D, teclas.A, teclas.S, teclas.W = nil, nil, nil, nil
 end
-ve(400, 260); anda(1); foto("arbolLejos"); ve(362, 190); anda(1); foto("arbolCerca")
+if va(1) then ve(400, 260); anda(1); foto("arbolLejos"); ve(362, 190); anda(1); foto("arbolCerca") end
+
+-- la segunda persona, que manda lo suyo al servidor
+local R = carpetaRed; local function manda(ev, ...) metodos.FindFirstChild(R, ev).OnServerEvent:lanza(otra, ...) end
+local oy = 452; local function lleva(x, y) -- a la otra persona, a su ritmo, por el mismo camino libre
+	manda("Paso", x, y, 2, true, 0, 0, 0) end
+local function visible(n) for _, o in busca(n) do if (o._p.Visible ~= false) then return o end end return nil end
+local function usar(texto) anda(0.05); local b = assert(visible("usar"), "no aparece el botón: " .. texto); assert(string.find(b._p.Text, texto, 1, true), `dice {b._p.Text} y no {texto}`); b.Activated:lanza(); anda(0.1) end
+local function opcion(n) local l = {}; for _, h in busca("opciones")[1]._h do if h._c == "TextButton" then table.insert(l, h) end end; assert(l[n], "sin opción " .. n); l[n].Activated:lanza(); anda(0.1) end
+local function dice(s) local c = assert(visible("tarjeta"), "sin tarjeta"); for _, h in c._h do if h._p.Text and string.find(h._p.Text, s, 1, true) then return end end error("la tarjeta no dice " .. s) end
+if va(2) then ve(362, 190); usar("Escuchar"); dice("El árbol"); assert(#busca("persona") >= 2, "se ve a la otra persona")
+if PARTE == nil then boton("Noche"); boton("Hora real") end; anda(2)
+ve(188, 180); anda(0.4); usar("Pedir un arma"); foto("bruni"); opcion(2); dice("Mango largo")
+-- barrido: rompe dos tinajas de una vez y el paso queda libre
+ve(252, 176); teclas.W = true; anda(0.05); teclas.W = nil; U.InputChanged:lanza({ UserInputType = Enumera.UserInputType.MouseMovement, KeyCode = {}, Position = rbx.Vector3.new(640, 0, 0) })
+assert(not Plano.libre(260, 161)); U.InputBegan:lanza(clic, false); anda(0.08); foto("barrido"); anda(1.4); U.InputEnded:lanza(clic); anda(0.2)
+assert(Plano.libre(260, 161), "los tinajas se rompen y dejan pasar"); foto("roto")
+anda(30); assert(Plano.libre(260, 161), "no vuelven encima de alguien"); ve(188, 180); anda(1); assert(not Plano.libre(260, 161), "los tinajas vuelven")
+-- atajos
+ve(24, 182); usar("Bajar"); anda(0.15); foto("resbalin"); anda(1); local _, y1 = aqui(); assert(y1 > 255, "bajó por el resbalín " .. y1)
+ve(276, 474); usar("Sentarse"); anda(0.5); foto("banca"); usar("Pararse") end
+if va(3) then
+-- patio: arco, prueba de 20 segundos y récords
+ve(262, 540); usar("Cambiar arma"); opcion(3); ve(78, 532); usar("Prueba de 20 s"); ve(196, 562)
+local function apunta(x, y) local wx, wz = Medidas.mundo(x, y); local c = cam._p.CFrame:PointToObjectSpace(rbx.Vector3.new(wx, 0.9, wz)); local hh = math.tan(math.rad(cam._p.FieldOfView / 2)) * -c.Z
+	U.InputChanged:lanza({ UserInputType = Enumera.UserInputType.MouseMovement, KeyCode = {}, Position = rbx.Vector3.new((c.X / (hh * 1280 / 720) + 1) * 640, (1 - c.Y / hh) * 360 - 36, 0) }) end
+anda(0.6); for i = 1, 20 do apunta(196, 540); U.InputBegan:lanza(clic, false); anda(0.7); if i == 2 then foto("arco") end; U.InputEnded:lanza(clic); anda(0.15) end
+anda(3); dice("Se acabó el tiempo"); print("prueba del patio: " .. (function() for _, h in visible("tarjeta")._h do if h._p.Text and string.find(h._p.Text, "Hiciste") then return h._p.Text end end return "" end)()); foto("jueces")
+ve(46, 530); usar("Récords"); dice("1. Yo")
+if PARTE then boton("Hora real") end; boton("Día"); boton("Tarde"); boton("Noche"); anda(2.5)
+ve(668, 536); usar("Hacer barra"); foto("quiosco"); opcion(2); anda(3); foto("espera"); anda(12); foto("carrera"); anda(10); assert(#busca("gallina") == 4)
+end
+if va(4) then
+-- faroles: cuatro personas; aquí dos (la mía y la otra), que se paran en las raíces
+boton("Hora real"); boton("Día"); boton("Tarde"); anda(2.5); ve(696, 270); usar("Saltar"); anda(0.25); foto("hongo"); anda(1); ve(352, 182)
+for _, q in ruta(360, 452, 376, 184) do lleva(q[1], q[2]); anda(1 / 15) end
+manda("Accion", "gesto", 4); anda(1); foto("faroles")
+S("TextChatService").MessageReceived:lanza({ Text = "hola, se prendieron dos", TextSource = { UserId = 8 } }); anda(0.1); assert(#busca("dicho") == 1)
+-- basura de una persona tramposa: nada se cae ni cambia
+for _, v in { 0 / 0, "x", -3, 1e9, {}, true } do for _, q in { "arma", "sienta", "atajo", "gesto", "reto", "carrera", "nada" } do manda("Accion", q, v) end; manda("Golpe", v, v); manda("Cabeza", v); manda("Paso", v, v, v, v, v, v, v) end; manda("Accion"); manda("Golpe"); anda(0.5)
 -- celular: palanca izquierda
 rawget(cam, "_p").ViewportSize = rbx.Vector2.new(844, 390); ultima = "Touch"
 local dedo = { UserInputType = Enumera.UserInputType.Touch, KeyCode = {}, Position = rbx.Vector3.new(120, 250, 0) }
 local function hacia(x, y, seg) dedo.Position = rbx.Vector3.new(120, 250, 0); U.InputBegan:lanza(dedo, false); dedo.Position = rbx.Vector3.new(120 + x, 250 + y, 0); U.InputChanged:lanza(dedo); anda(seg); U.InputEnded:lanza(dedo) end
 local function donde() local c = pie(); return c.X * 10 + 360 end
 local antesDe = donde(); hacia(54, 0, 0.5); assert(donde() - antesDe > 30, "la palanca del celular mueve"); hacia(0, 54, 0.6); anda(1); foto("celularNoche")
-assert(red.subida / red.bajada < 1.4); 
+end
+assert(PARTE or red.subida / red.bajada < 1.4)
 local n = 0; for i in usadas do n += 1; local e = fotos[i]; local b = buffer.create(8 + buffer.len(e.b)); buffer.writeu32(b, 0, e.w); buffer.writeu32(b, 4, e.h); buffer.copy(b, 8, e.b); fs.writeFile(`{SALE}/{i}.rgba`, b) end
 print(`todo corrió sin errores; {#fotos} imágenes creadas, {n} en las fotos`)
