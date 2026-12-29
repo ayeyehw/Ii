@@ -18,6 +18,10 @@ Lugares.BRUNI = { x = 204, y = 170 }
 Lugares.ARMERO = { x = 262, y = 534 }
 Lugares.TABLERO = { x = 62, y = 528 }
 Lugares.QUIOSCO = { x = 668, y = 526 }
+Lugares.FUENTE = { x = 360, y = 356, r = 100 }
+Lugares.ESCONDITE = { x = 34, y = 430, r = 14 }
+Lugares.BANCA_DE = { 1, 1, 2, 2, 3, 4 } -- a cuál de los cuatro asientos de la plaza pertenece cada puesto
+Lugares.PISO = { { 90, 290 }, { 220, 290 }, { 500, 290 }, { 620, 300 }, { 100, 380 }, { 240, 440 }, { 480, 440 }, { 620, 400 }, { 300, 176 }, { 600, 178 }, { 230, 545 }, { 540, 545 }, { 360, 520 }, { 158, 412 } } -- donde aparecen cosas
 Lugares.CERCA = 30 -- hasta dónde alcanza la mano
 Lugares.GALLINAS = { "Pepa", "Turbo", "Doña Clara", "Dorada" }
 Lugares.PISTA = { x0 = 462, x1 = 628, y = 524, carril = 16 }
@@ -27,7 +31,6 @@ Lugares.AVISOS = {
 	{ x = 546, y = 166, r = 28, texto = "Tocar", titulo = "Café", cuerpo = "Cerrado por ahora. Igual sale olor a pan." },
 	{ x = 360, y = 578, r = 26, texto = "Leer", titulo = "Mercadillo", cuerpo = "El camino al sur todavía no está abierto." },
 	{ x = 672, y = 184, r = 20, texto = "Leer", titulo = "Bosque", cuerpo = "El camino al bosque todavía no está abierto." },
-	{ x = 34, y = 430, r = 14, texto = "Mirar", titulo = "Un escondite", cuerpo = "Detrás del árbol rosado hay cera de vela y un nombre a medio escribir: “Remac…”" },
 }
 for _, q in Cosas.puestas do -- los ocho puestos esperan cerrados a sus vecinos
 	if q.y == 262 and q.x < 700 then table.insert(Lugares.AVISOS, { x = q.x, y = 274, r = 20, texto = "Golpear", titulo = "Puesto cerrado", cuerpo = "Nadie contesta. Quien lo atendía todavía no vuelve." }) end
@@ -44,6 +47,10 @@ end
 for _, q in Cosas.puestas do
 	local con = SE_ROMPE[q.k]
 	if con then local s = Cosas.sprites[q.k]; table.insert(Lugares.BLANCOS, { k = q.k, x = q.x, y = q.y, ancho = s.w / 2 - 1, alto = s.oy - 4, rompe = con }) end
+end
+function Lugares.enFuente(x: number, y: number): boolean -- al lado del agua, por cualquier lado
+	local f = Lugares.FUENTE
+	return math.sqrt((x - f.x) ^ 2 + ((y - f.y) / 0.6) ^ 2) < f.r
 end
 function Lugares.enRaices(x: number, y: number): boolean
 	local a = Lugares.ARBOL

@@ -1,5 +1,5 @@
 --!strict
--- La carrera de gallinas: sin apuestas, solo para hacer barra. El servidor manda el plan y aquí corren.
+-- La carrera de gallinas: se hace barra gratis y, si gana la tuya, hay monedas. El servidor manda el plan recién al salir.
 local Plaza = game:GetService("ReplicatedStorage").Plaza
 local Cosas = require(Plaza.Cosas)
 local Lugares = require(Plaza.Lugares)
@@ -19,18 +19,18 @@ function Carrera.arma()
 		gallinas[i] = { l = l, f = (i - 1) * 4 }
 	end
 end
-function Carrera.empieza(nuevo: { { number } }, espera: number, t: number)
+function Carrera.empieza(nuevo: { { number } }?, espera: number, t: number)
 	plan, sale, avisado = nuevo, t + espera, false
 end
-function Carrera.hay(): boolean return plan ~= nil end
+function Carrera.hay(t: number): boolean return t < sale end
 function Carrera.corre(t: number): boolean return plan ~= nil and t >= sale and t < sale + C.dura end
 -- devuelve lo que hay que contar arriba: cuánto falta, o quién ganó (una sola vez)
 function Carrera.pasa(t: number): (string?, number?)
 	local avance, gana, dice = { 0, 0, 0, 0 }, 0, nil :: string?
-	if plan then
-		local e = t - sale
-		if e < 0 then dice = `Las gallinas salen en {math.ceil(-e)}`
-		elseif e < C.dura then avance = Lugares.avance(plan, e)
+	local e = t - sale
+	if e < 0 then dice = `Las gallinas salen en {math.ceil(-e)}`
+	elseif plan then
+		if e < C.dura then avance = Lugares.avance(plan, e)
 		elseif e < C.dura + C.fiesta then
 			gana = Lugares.gana(plan)
 			avance = Lugares.avance(plan, C.dura)

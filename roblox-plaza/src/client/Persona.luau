@@ -8,10 +8,11 @@ local Imagenes = require(script.Parent.Imagenes)
 local Plano3D = require(script.Parent.Plano3D)
 local Persona = {}
 Persona.__index = Persona
+local Paquete = require(Plaza.Paquete)
 local T = Cosas.persona
 local BARRE = 0.22 -- segundos que dura el barrido del mango largo
 type Datos = {
-	x: number, y: number, vista: number, camina: boolean, angulo: number, cabeza: number, anda: number, retrocede: number, armaN: number, tiros: number?, tensa: number, barre: number, sentado: number,
+	x: number, y: number, vista: number, camina: boolean, angulo: number, cabeza: number, anda: number, retrocede: number, armaN: number, tiros: number?, tensa: number, barre: number, sentado: number, vida: number, marcas: number, rueda: number, herida: number, grande: number, corazones: Plano3D.Lamina?, insignia: Plano3D.Lamina?, vidaDe: number,
 	salto: { i: number, x: number, y: number, t: number }?, gesto: { i: number, t: number }?, cuerpo: Plano3D.Lamina, sombra: Plano3D.Lamina, arma: Plano3D.Lamina, tajo: Plano3D.Lamina?, flecha: Plano3D.Lamina?, globo: Plano3D.Lamina?, luz: PointLight, armaDe: string, cuadro: string, fase: number,
 }
 export type Persona = typeof(setmetatable({} :: Datos, Persona))
@@ -25,7 +26,7 @@ function Persona.nueva(x: number, y: number): Persona
 	local luz = Instance.new("PointLight")
 	luz.Range, luz.Shadows, luz.Brightness = 8, false, 0
 	luz.Parent = arma.parte
-	return setmetatable({ x = x, y = y, vista = 2, camina = false, angulo = 0, cabeza = 1, anda = 0, retrocede = 0, armaN = 1, tensa = 0, barre = -9, sentado = 0, cuerpo = cuerpo, sombra = sombra, arma = arma, luz = luz, armaDe = "", fase = x % 3, cuadro = "" } :: Datos, Persona)
+	return setmetatable({ x = x, y = y, vista = 2, camina = false, angulo = 0, cabeza = 1, anda = 0, retrocede = 0, armaN = 1, tensa = 0, barre = -9, sentado = 0, vida = Reglas.VIDA, marcas = 0, rueda = -9, herida = -9, grande = 1, vidaDe = -1, cuerpo = cuerpo, sombra = sombra, arma = arma, luz = luz, armaDe = "", fase = x % 3, cuadro = "" } :: Datos, Persona)
 end
 -- la gente se dibuja de lado: 2 mira a la derecha y 4 es su espejo
 function Persona.vistaDe(a: number): number
@@ -45,6 +46,7 @@ local function extra(l: Plano3D.Lamina?, k: string, w: number, h: number, nombre
 	n.parte.Name = nombre
 	return n
 end
+function Persona.marca(p: Persona, k: string): boolean return bit32.band(p.marcas, (Paquete.MARCAS :: any)[k]) > 0 end
 local function suelta(l: Plano3D.Lamina?): Plano3D.Lamina?
 	if l then l.parte:Destroy() end
 	return nil
@@ -88,7 +90,36 @@ function Persona.dibuja(p: Persona, t: number, dt: number, luces: number)
 		p.cuadro = clave .. vista
 		p.cuerpo.dibujo.ColorMapContent = Imagenes.de(clave, vista == 4)
 	end
-	p.cuerpo.parte.CFrame = Plano3D.marco(p.cuerpo, x, y, T.ox, T.oy, sube, z)
+	-- lo que le pasa: rueda, está en el suelo, creció, acaba de recibir un golpe
+	local cae = Persona.marca(p, "cae")
+	local grande = if Persona.marca(p, "grande") then 2 else 1
+	if p.grande ~= grande then
+		p.grande, p.cuerpo.w, p.cuerpo.h = grande, T.w * grande, T.h * grande
+		p.cuerpo.parte.Size = Vector3.new(T.w * grande * Plano3D.PX, T.h * grande * Plano3D.PX, 0.05)
+	end
+	local rodando = (t - p.rueda) / Reglas.RUEDA.dura
+	local vuelta = if cae then math.pi / 2 elseif rodando < 1 then math.floor(rodando * 8) * (if vista == 4 then 1 else -1) * math.pi / 4 else nil
+	p.cuerpo.dibujo.Transparency = if Persona.marca(p, "protegida") and math.floor(t * 10) % 2 == 0 then 0.5 else 0
+	p.cuerpo.dibujo.Color3 = if t - p.herida < 0.14 then Color3.fromRGB(255, 110, 110) else Color3.new(1, 1, 1)
+	p.cuerpo.parte.CFrame = Plano3D.marco(p.cuerpo, x, y, T.ox * grande, T.oy * grande, sube - (if cae then 9 * grande elseif rodando < 1 then 5 else 0), z, vuelta)
+	local arriba = (z or y) + 2
+	if p.vida < Reglas.VIDA and not cae then -- los corazones se ven solo si falta alguno
+		local l = extra(p.corazones, "vida5", 49, 9, "corazones")
+		p.corazones = l
+		if p.vidaDe ~= p.vida then p.vidaDe = p.vida; l.dibujo.ColorMapContent = Imagenes.de("vida" .. p.vida) end
+		l.dibujo.EmissiveStrength = luces * 0.6
+		l.parte.CFrame = Plano3D.marco(l, x, y, 24.5, 9, sube + (if p.cuerpo.parte:FindFirstChild("nombre") then T.h * grande + 8 else T.h * grande - 4) + (if Persona.marca(p, "corona") then 9 else 0), arriba)
+	elseif p.corazones then p.corazones = suelta(p.corazones) end
+	local lleva = if Persona.marca(p, "corona") then "i_corona" elseif Persona.marca(p, "paz") then "i_paz" else nil
+	if lleva and not cae and not (rodando < 1) then
+		local n = p.insignia
+		if n and n.parte.Name ~= lleva then n = suelta(n) end
+		local q = Imagenes.tamano(lleva)
+		local l = extra(n, lleva, q.X, q.Y, lleva)
+		p.insignia = l
+		l.dibujo.EmissiveStrength = luces * 0.6
+		l.parte.CFrame = if lleva == "i_corona" then Plano3D.marco(l, x, y, q.X / 2, q.Y, sube + T.oy * grande - 3, arriba) else Plano3D.marco(l, x, y, q.X + 7, q.Y, sube + T.oy * grande - 6, arriba)
+	elseif p.insignia then p.insignia = suelta(p.insignia) end
 	p.sombra.parte.CFrame = Plano3D.marcoPiso(p.sombra, x, y, 0.06)
 	if g then
 		local k = "g_" .. Reglas.GESTOS[g.i]
@@ -117,6 +148,7 @@ function Persona.dibuja(p: Persona, t: number, dt: number, luces: number)
 		p.arma.dibujo.ColorMapContent = Imagenes.de(arma.dibujo, alReves)
 		p.luz.Color = Color3.fromRGB(arma.luz[1], arma.luz[2], arma.luz[3])
 	end
+	p.arma.dibujo.Transparency = if cae or rodando < 1 then 1 else 0
 	local r = arma.mano - p.retrocede + (if e < 1 then 3 else 0)
 	local alto = sube + 4 + (if p.camina and f % 2 == 1 then 1 else 0)
 	local linea = (z or y) + (if math.sin(a) < -0.5 then -1.5 else 1.5)
@@ -141,6 +173,6 @@ function Persona.dibuja(p: Persona, t: number, dt: number, luces: number)
 	p.cuerpo.dibujo.EmissiveStrength = luces * 0.3 -- de noche se distingue siempre a la gente
 end
 function Persona.quita(p: Persona)
-	for _, l in { p.cuerpo, p.sombra, p.arma, p.tajo, p.flecha, p.globo } :: { any } do l.parte:Destroy() end
+	for _, l in { p.cuerpo, p.sombra, p.arma, p.tajo, p.flecha, p.globo, p.corazones, p.insignia } :: { any } do l.parte:Destroy() end
 end
 return Persona

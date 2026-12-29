@@ -5,10 +5,12 @@ local Control = {}
 Control.mueve, Control.mira, Control.dispara = Vector2.zero, nil :: Vector2?, false
 Control.mouse = nil :: Vector2? -- si apunta con mouse, dónde está
 Control.palancas = {} :: { [string]: { origen: Vector2, ahora: Vector2 } }
-Control.alTeclear = function(_: string) end -- "usar" o el número de un gesto
+Control.alTeclear = function(_: string) end -- "usar", "rodar", "especial", "objeto", "frasco" o el número de un gesto
 local RADIO = 54
 Control.RADIO = RADIO
-local TECLAS = { [Enum.KeyCode.One] = "1", [Enum.KeyCode.Two] = "2", [Enum.KeyCode.Three] = "3", [Enum.KeyCode.Four] = "4", [Enum.KeyCode.Five] = "5" }
+local TECLAS = { [Enum.KeyCode.One] = "1", [Enum.KeyCode.Two] = "2", [Enum.KeyCode.Three] = "3", [Enum.KeyCode.Four] = "4", [Enum.KeyCode.Five] = "5",
+	[Enum.KeyCode.E] = "usar", [Enum.KeyCode.ButtonX] = "usar", [Enum.KeyCode.Space] = "rodar", [Enum.KeyCode.ButtonB] = "rodar", [Enum.KeyCode.Q] = "especial", [Enum.KeyCode.ButtonY] = "especial",
+	[Enum.KeyCode.F] = "objeto", [Enum.KeyCode.ButtonL1] = "objeto", [Enum.KeyCode.R] = "frasco", [Enum.KeyCode.ButtonR1] = "frasco" }
 local dedos: { [InputObject]: string } = {}
 local izq, der = Vector2.zero, Vector2.zero
 local gatillo, boton = false, false
@@ -29,7 +31,6 @@ function Control.empieza()
 			if not Control.palancas[lado] then dedos[e] = lado; Control.palancas[lado] = { origen = p, ahora = p } end
 		elseif e.UserInputType == Enum.UserInputType.MouseButton1 and not usado then boton = true
 		elseif e.KeyCode == Enum.KeyCode.ButtonR2 then gatillo = true
-		elseif not usado and (e.KeyCode == Enum.KeyCode.E or e.KeyCode == Enum.KeyCode.ButtonX) then Control.alTeclear("usar")
 		elseif not usado and TECLAS[e.KeyCode] then Control.alTeclear(TECLAS[e.KeyCode]) end
 	end)
 	UIS.InputChanged:Connect(function(e: InputObject)
@@ -67,9 +68,12 @@ function Control.lee()
 	if tipo == Enum.UserInputType.Touch or tipo == Enum.UserInputType.Gamepad1 then Control.mouse = nil end
 	Control.dispara = boton or gatillo or td.Magnitude > 0
 end
+function Control.modo(): string
+	local tipo = UIS:GetLastInputType()
+	return if tipo == Enum.UserInputType.Touch then "dedo" elseif tipo == Enum.UserInputType.Gamepad1 then "control" else "teclado"
+end
 -- cómo se llama la tecla de usar según con qué se juega
 function Control.tecla(): string
-	local tipo = UIS:GetLastInputType()
-	return if tipo == Enum.UserInputType.Touch then "" elseif tipo == Enum.UserInputType.Gamepad1 then "X  " else "E  "
+	return ({ dedo = "", control = "X  ", teclado = "E  " })[Control.modo()]
 end
 return Control

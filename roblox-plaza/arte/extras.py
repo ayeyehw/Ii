@@ -49,3 +49,34 @@ def chicos():
     for i, col in enumerate(('#ffc0dc', '#ff94c4')): s[f'petalo{i}'] = puntos(['.p.', 'pp.', '...'], {'p': col}); s[f'petalo{i + 2}'] = puntos(['...', 'ppp', '...'], {'p': col})
     s['luciernaga0'] = puntos(['...', '.p.', '...'], {'p': '#b8f26a'}); s['luciernaga1'] = puntos(['.g.', 'gpg', '.g.'], {'p': '#fdffc0', 'g': '#7fae4a'})
     return s
+# ---------- monedas, objetos, vida y explosiones: los íconos pixel de la web y, los que allá vienen de otra hoja, dibujados aquí ----------
+MIOS = {
+  'i_fuego': ['...k.....', '..kok.k..', '..kook.ok', '.kooyokok', 'kooyyyook', 'koyywyyok', 'kRyywyyRk', '.kRyyyRk.', '..kkkkk..'],
+  'i_hongo': ['..kkkkk..', '.krrwrrk.', 'krwrrrwrk', 'krrrwrrrk', 'kRRRRRRRk', '.kkssskk.', '..kwksk..', '..kSssk..', '...kkk...'],
+  'i_rosa': ['..kkkk...', '.kprpPk..', 'kpPrrpk..', 'kprrPpk..', '.kPppk...', '..kgk.kk.', '...kgkGk.', '...kgGk..', '...kgk...'],
+  'i_huevo': ['...kkk...', '..kwwwk..', '.kwWwwsk.', '.kWwwwsk.', 'kwwwwwssk', 'kwwpwwssk', 'kwwwwpsSk', '.kswssSk.', '..kkkkk..'],
+  'i_diamante': ['..kkkkk..', '.kWcccbk.', 'kWccWcbBk', 'kkkkkkkkk', 'kccWcbbBk', '.kccWbBk.', '..kcbBk..', '...kBk...', '....k....'],
+  'i_frasco': ['..kkkkk..', '..kSssk..', '...kWk...', '..kcWck..', '.kc.wbck.', 'kcbbbbbck', 'kcbWbbBck', 'kcbbbBBck', '.kkkkkkk.']}
+def iconos(plaza):
+    t = open(plaza + '../plaza-gfx.js').read(); pal = dict(re.findall(r"(\w): '(#\w{6})'", t[t.index('const PAL'):t.index('export const ICONS')])); s = {}
+    saca = lambda k: puntos(re.findall(r"'([^']*)'", re.search(r'\n  %s: \[(.*?)\]' % k, t)[1]), pal)
+    for k, de in (('i_moneda', 'moneda'), ('i_corazon', 'corazon'), ('i_bomba', 'bombita'), ('i_estrella', 'estrellita'), ('i_corona', 'corona'), ('i_rodar', 'rodar'), ('i_paz', 'hoja'), ('i_lluvia', 'gota')): s[k] = saca(de)
+    for k, l in MIOS.items(): s[k] = puntos(l, pal)
+    lleno, vacio = saca('corazon'), saca('corazonVacio')
+    for n in range(6):  # los cinco corazones en una sola imagen
+        im = Image.new('RGBA', (49, 9))
+        for i in range(5): im.alpha_composite(lleno if i < n else vacio, (i * 10, 0))
+        s[f'vida{n}'] = im
+    s['diana'] = Image.new('RGBA', (48, 28)); g = ImageDraw.Draw(s['diana'])  # dónde va a caer algo
+    g.ellipse((0, 0, 47, 27), fill=rgb('#170c2c', 90), outline=rgb('#ff6a5a')); g.ellipse((14, 8, 33, 19), outline=rgb('#ffd27a'))
+    for i, (r, l) in enumerate(((9, ['#fffbe6']), (17, ['#ff9a3c', '#ffe08a', '#fffbe6']), (22, ['#c2410f', '#ff9a3c', '#ffe08a']), (24, ['#5a2a4a', '#c2410f', '#ff9a3c']), (24, ['#3a2246', '#5a2a4a']))):
+        im = Image.new('RGBA', (52, 52))  # explosión en tonos planos; al final se abre y queda humo
+        for y in range(52):
+            for x in range(52):
+                dx, dy = x + .5 - 26, y + .5 - 26; a = math.atan2(dy, dx); d = math.hypot(dx, dy) / (r * (1 + .12 * math.sin(a * 5 + i) + .07 * math.sin(a * 9 - i * 2)))
+                if d < 1 and not (i > 2 and d < (.45 if i == 3 else .72) + .1 * math.sin(a * 4 + i)): im.putpixel((x, y), rgb(l[min(len(l) - 1, int((1 - d) * 1.35 * len(l)))]))
+        s[f'boom{i}'] = im
+    im = Image.new('RGBA', (250, 16)); g = ImageDraw.Draw(im)  # el rayo del mango largo
+    for a, c in ((0, '#7a4bd0'), (3, '#d9a8ff'), (6, '#fffbe6')): g.rectangle((a * 2, a, 249 - a * 3, 15 - a), fill=rgb(c, 200 if a == 0 else 255))
+    s['rayo'] = im
+    return s

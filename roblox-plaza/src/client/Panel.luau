@@ -10,6 +10,7 @@ local Plano3D = require(script.Parent.Plano3D)
 local Panel = {}
 local ORO, VIDRIO, CREMA = Color3.fromRGB(226, 189, 116), Color3.fromRGB(24, 18, 42), Color3.fromRGB(250, 240, 218)
 local gui = Instance.new("ScreenGui")
+Panel.ORO, Panel.VIDRIO, Panel.CREMA, Panel.gui = ORO, VIDRIO, CREMA, gui
 local anillos: { [string]: { base: Frame, bola: Frame } } = {}
 local cuenta: TextLabel
 local numeros: { { g: BillboardGui, t: TextLabel, p: Part, nace: number, base: Vector3 } } = {}
@@ -22,6 +23,7 @@ local function marco(de: GuiObject, radio: number, grosor: number)
 	s.Color, s.Thickness, s.Transparency, s.ApplyStrokeMode = ORO, grosor, 0.25, Enum.ApplyStrokeMode.Border
 	s.Parent = de
 end
+Panel.marco = marco
 local function circulo(d: number, transparente: number): Frame
 	local f = Instance.new("Frame")
 	f.AnchorPoint, f.Size, f.BackgroundColor3, f.BackgroundTransparency, f.Visible = Vector2.new(0.5, 0.5), UDim2.fromOffset(d, d), VIDRIO, transparente, false
@@ -31,25 +33,30 @@ local function circulo(d: number, transparente: number): Frame
 end
 -- botones: cada uno muestra un texto y al tocarlo pasa al siguiente
 Panel.abajo = function() end
-function Panel.arma(botones: { { textos: { string }, ancho: number?, alCambiar: (number) -> () } })
+function Panel.arma(botones: { { textos: { string }, ancho: number?, prueba: boolean?, alCambiar: (number) -> () } })
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "Plaza", false, true, 5
 	for _, lado in { "izq", "der" } do anillos[lado] = { base = circulo(Control.RADIO * 2, 0.6), bola = circulo(46, 0.25) } end
-	local fila = Instance.new("Frame")
-	fila.BackgroundTransparency, fila.AnchorPoint = 1, Vector2.new(1, 0)
-	fila.Position, fila.Size = UDim2.new(1, -14, 0, GuiService.TopbarInset.Height + 10), UDim2.fromOffset(560, 40)
-	local orden = Instance.new("UIListLayout")
-	orden.FillDirection, orden.HorizontalAlignment, orden.Padding, orden.SortOrder = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, UDim.new(0, 8), Enum.SortOrder.LayoutOrder
-	orden.Parent = fila
-	local function caja(clase: string, orden2: number, ancho: number): any
+	local alto = GuiService.TopbarInset.Height + 10
+	local function filaDe(y: number): Frame
+		local fila, orden = Instance.new("Frame"), Instance.new("UIListLayout")
+		fila.BackgroundTransparency, fila.AnchorPoint = 1, Vector2.new(1, 0)
+		fila.Position, fila.Size = UDim2.new(1, -14, 0, y), UDim2.fromOffset(560, 40)
+		orden.FillDirection, orden.HorizontalAlignment, orden.Padding, orden.SortOrder = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, UDim.new(0, 8), Enum.SortOrder.LayoutOrder
+		orden.Parent, fila.Parent = fila, gui
+		return fila
+	end
+	local arriba, prueba = filaDe(alto), filaDe(alto + 48)
+	prueba.Visible = false
+	local function caja(clase: string, orden: number, ancho: number, fila: Frame): any
 		local b = Instance.new(clase :: any) :: any
-		b.LayoutOrder, b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.TextColor3 = orden2, UDim2.fromOffset(ancho, 40), VIDRIO, 0.3, CREMA
+		b.LayoutOrder, b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.TextColor3 = orden, UDim2.fromOffset(ancho, 40), VIDRIO, 0.3, CREMA
 		b.Font, b.TextSize = Enum.Font.GothamMedium, 15
 		marco(b, 10, 1)
 		b.Parent = fila
 		return b
 	end
 	for i, q in botones do
-		local b, n = caja("TextButton", i, q.ancho or 92), 1
+		local b, n = caja("TextButton", i, q.ancho or 92, if q.prueba then prueba else arriba), 1
 		b.Text, b.AutoButtonColor = q.textos[1], true
 		b.Activated:Connect(function()
 			n = n % #q.textos + 1
@@ -57,24 +64,28 @@ function Panel.arma(botones: { { textos: { string }, ancho: number?, alCambiar: 
 			q.alCambiar(n)
 		end)
 	end
-	cuenta = caja("TextLabel", 9, 74)
+	local mas = caja("TextButton", 90, 44, arriba) -- lo que solo sirve para probar queda escondido aquí
+	mas.Text = "..."
+	mas.Activated:Connect(function() prueba.Visible = not prueba.Visible end)
+	cuenta = caja("TextLabel", 91, 74, prueba)
 	Panel.abajo()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
-function Panel.dano(x: Vector3, n: number, t: number)
+function Panel.dano(x: Vector3, n: number, t: number, remate: boolean?)
 	local p = Plano3D.pieza(Vector3.one * 0.1)
 	p.Transparency, p.Position, p.Name = 1, x, "numero"
 	local g = Instance.new("BillboardGui")
 	g.Size, g.LightInfluence, g.AlwaysOnTop = UDim2.fromOffset(80, 40), 0, true
 	local l = Instance.new("TextLabel")
-	l.Size, l.BackgroundTransparency, l.Text, l.Font, l.TextSize = UDim2.fromScale(1, 1), 1, tostring(n), Enum.Font.Arcade, 26
-	l.TextColor3, l.TextStrokeColor3, l.TextStrokeTransparency = Color3.fromRGB(255, 240, 190), Color3.fromRGB(58, 20, 48), 0
+	l.Size, l.BackgroundTransparency, l.Text, l.Font, l.TextSize = UDim2.fromScale(1, 1), 1, tostring(n), Enum.Font.Arcade, if remate then 36 else 26
+	l.TextColor3, l.TextStrokeColor3, l.TextStrokeTransparency = if remate then Color3.fromRGB(255, 176, 74) else Color3.fromRGB(255, 240, 190), Color3.fromRGB(58, 20, 48), 0
 	l.Parent, g.Parent = g, p
 	table.insert(numeros, { g = g, t = l, p = p, nace = t, base = x })
 end
 
 -- abajo al centro: el botón de usar, las opciones para elegir y la tarjeta con lo que dice un lugar. Arriba: un aviso corto.
 local TITULO, TEXTO = Enum.Font.GothamBold, Enum.Font.GothamMedium
+Panel.rotulo = nil :: any
 local usar = Instance.new("TextButton")
 local tarjeta, tarjetaTitulo, tarjetaCuerpo = Instance.new("Frame"), Instance.new("TextLabel"), Instance.new("TextLabel")
 local aviso = Instance.new("TextLabel")
@@ -85,6 +96,7 @@ Panel.eligiendo = false
 local function rotulo(l: any, tam: number, fuente: Enum.Font, color: Color3)
 	l.BackgroundTransparency, l.Font, l.TextSize, l.TextColor3, l.TextWrapped = 1, fuente, tam, color, true
 end
+Panel.rotulo = rotulo
 function Panel.abajo()
 	usar.AnchorPoint, usar.Position, usar.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -26), UDim2.fromOffset(170, 52)
 	usar.BackgroundColor3, usar.BackgroundTransparency, usar.TextColor3, usar.Font, usar.TextSize, usar.Visible, usar.Name = VIDRIO, 0.2, CREMA, TITULO, 18, false, "usar"
@@ -141,7 +153,7 @@ function Panel.elige(opciones: { Opcion }, alElegir: (number) -> ())
 	usar.Visible = false
 	for i, q in opciones do
 		local b = Instance.new("TextButton")
-		b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.Text, b.LayoutOrder = UDim2.fromOffset(if #opciones > 4 then 76 else 104, 84), VIDRIO, if q.elegida then 0 else 0.2, q.texto, i
+		b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.Text, b.LayoutOrder = UDim2.fromOffset(if #opciones > 5 then 76 else 104, 84), VIDRIO, if q.elegida then 0 else 0.2, q.texto, i
 		b.TextColor3, b.Font, b.TextSize, b.TextYAlignment, b.TextWrapped = if q.elegida then ORO else CREMA, TITULO, 14, if q.dibujo then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center, true
 		marco(b, 14, if q.elegida then 2.5 else 1.5)
 		local aire = Instance.new("UIPadding")
@@ -154,7 +166,7 @@ function Panel.elige(opciones: { Opcion }, alElegir: (number) -> ())
 			d.ImageContent, d.ResampleMode = Imagenes.de(q.dibujo), Enum.ResamplerMode.Pixelated
 			d.Parent = b
 		end
-		b.Activated:Connect(function() Panel.cierra(); alElegir(i) end)
+		b.Activated:Connect(function() Panel.cierra(); Panel.calla(); alElegir(i) end)
 		b.Parent = fila2
 		if i == 1 and game:GetService("UserInputService"):GetLastInputType() == Enum.UserInputType.Gamepad1 then GuiService.SelectedObject = b end
 	end
@@ -206,6 +218,8 @@ function Panel.pasa(dt: number, t: number)
 			q.t.TextStrokeTransparency = q.t.TextTransparency
 		end
 	end
+	local alto = if Panel.eligiendo then -122 else -92 -- la tarjeta sube para no tapar lo que se elige
+	if tarjeta.Position.Y.Offset ~= alto then tarjeta.Position = UDim2.new(0.5, 0, 1, alto) end
 	if aviso.Visible and t > avisoHasta then aviso.Visible = false end
 	if tarjeta.Visible and t > tarjetaHasta then tarjeta.Visible = false end
 	for i = #dichos, 1, -1 do if t > dichos[i].hasta then dichos[i].g:Destroy(); table.remove(dichos, i) end end

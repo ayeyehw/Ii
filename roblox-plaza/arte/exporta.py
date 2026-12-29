@@ -76,7 +76,7 @@ imagenes['luzCalida'] = elipse(128, 76, L4, rgb('#ffc877')); imagenes['luzFria']
 b = Image.new('RGBA', (9, 9)); g = ImageDraw.Draw(b); g.ellipse((0, 0, 8, 8), fill=rgb('#c2410f') + (255,)); g.ellipse((1, 1, 7, 7), fill=rgb('#ff9a3c') + (255,)); g.ellipse((2, 2, 5, 5), fill=rgb('#fff3c4') + (255,)); imagenes['bala'] = b
 c = Image.new('RGBA', (11, 11)); g = ImageDraw.Draw(c); g.line((5, 0, 5, 10), fill=rgb('#ffd27a') + (255,)); g.line((0, 5, 10, 5), fill=rgb('#ffd27a') + (255,)); g.rectangle((3, 3, 7, 7), fill=rgb('#ffd27a') + (255,)); g.rectangle((4, 4, 6, 6), fill=rgb('#fffbe6') + (255,)); imagenes['chispa'] = c
 imagenes['blanco'] = Image.new('RGBA', (4, 4), (255,) * 4); imagenes['arma'] = arma(); imagenes['tajo'] = extras.tajo()
-for q in (extras.armas(N + '../'), extras.gestos(N + '../'), extras.chicos()): imagenes.update(q)
+for q in (extras.armas(N + '../'), extras.gestos(N + '../'), extras.chicos(), extras.iconos(N + '../')): imagenes.update(q)
 gente = Image.open(N + '../atlas.png').convert('RGBA')  # 6 hojas por fila; cada hoja tiene 9x5 cuadros de 24
 for i, de in enumerate(GENTE):
     X, Y = (de - 1) % 6 * 216, (de - 1) // 6 * 120
@@ -96,7 +96,7 @@ for f in os.listdir(SAL + 'Arte'): os.remove(SAL + 'Arte/' + f)
 trozos = [z[i:i + T] for i in range(0, len(z), T)]
 for i, t in enumerate(trozos, 1): open(f'{SAL}Arte/Trozo{i}.luau', 'w').write(f'return "{t}"\n')
 dos = lambda b: 'true' if b else 'false'
-o = ['--!strict', '-- Lo escribe arte/exporta.py: no se edita a mano.', 'local Cosas = {}', f'Cosas.gente = {len(GENTE) - 1} -- las que se eligen; la siguiente es Bruni', f'Cosas.trozos = {len(trozos)}', f'Cosas.persona = {{ w = {AN}, h = {AL}, ox = {AN // 2}, oy = {PIE} }}',
+o = ['--!strict', '-- Lo escribe arte/exporta.py: no se edita a mano.', 'local Cosas = {}', f'Cosas.gente = {len(GENTE) - 1} -- las que se eligen; la siguiente es Bruni', '-- 1 común, 2 raro, 3 épico, 4 legendario: la misma tabla de la web', 'Cosas.rareza = { ' + ', '.join(str(1 if 1 < n <= 24 else 2 if n <= 45 else 3 if n <= 50 else 4) for n in GENTE[:-1]) + ' }', f'Cosas.trozos = {len(trozos)}', f'Cosas.persona = {{ w = {AN}, h = {AL}, ox = {AN // 2}, oy = {PIE} }}',
      '-- nombre, ancho, alto y dónde empieza en el paquete', 'Cosas.imagenes = {'] + [f'\t{{ "{k}", {w}, {h}, {p} }},' for k, w, h, p in indice] + ['} :: { { any } }',
      '-- pie del dibujo (ox, oy), cuadros y si tiene parte que brilla', 'Cosas.sprites = {'] + [f'\t{k} = {{ w = {q["w"]}, h = {q["h"]}, ox = {q["ox"]}, oy = {q["oy"]}, n = {q["n"]}, luz = {dos(q["luz"])} }},' for k, q in sprites.items()] + ['} :: { [string]: { w: number, h: number, ox: number, oy: number, n: number, luz: boolean } }',
      '-- qué va en cada lugar: nombre, x, y, cuadro, espejo y línea con que se ordena', 'Cosas.puestas = {'] + [f'\t{{ k = "{k}", x = {x}, y = {y}, f = {f}, m = {dos(m)}, z = {zz} }},' for k, x, y, f, m, zz in cosas] + ['} :: { { k: string, x: number, y: number, f: number, m: boolean, z: number } }',
