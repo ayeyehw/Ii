@@ -1,0 +1,177 @@
+-- lune run pruebas/simula <API-Dump.json> <carpeta de salida>
+-- Corre el juego de verdad (cliente y servidor) sobre un Roblox de mentira que revisa cada propiedad contra la lista oficial, y guarda
+-- lo que se vería en varios momentos. pruebas/foto.mjs lo dibuja. No reemplaza probar en Studio.
+local fs, luau, serde, rbx, process = require("@lune/fs"), require("@lune/luau"), require("@lune/serde"), require("@lune/roblox"), require("@lune/process")
+local API, SALE = process.args[1], process.args[2]
+local clases = {}
+for _, c in serde.decode("json", fs.readFile(API)).Classes do
+	local m = {}
+	for _, x in c.Members do m[x.Name] = x end
+	clases[c.Name] = { padre = c.Superclass, m = m }
+end
+local function miembro(clase, k) while clases[clase] do local x = clases[clase].m[k]; if x then return x end; clase = clases[clase].padre end return nil end
+local function esClase(clase, k) while clases[clase] do if clase == k then return true end; clase = clases[clase].padre end return false end
+local Enumera = setmetatable({}, { __index = function(todosE, e) local lista = setmetatable({}, { __index = function(t, k) local v = setmetatable({ Name = k, Value = if e == "RenderPriority" then 200 else 0 }, { __tostring = function() return k end }); rawset(t, k, v); return v end }); rawset(todosE, e, lista); return lista end })
+local reloj, jugador = 100, nil
+local function senal() local s = { f = {} }; function s:Connect(f) table.insert(s.f, f); return { Disconnect = function() end } end; function s:lanza(...) for _, f in s.f do f(...) end end; return s end
+local metodos, todos = {}, {}
+local I = {}
+local function crea(clase, nombre)
+	assert(clases[clase], "no existe la clase " .. clase)
+	local o = { _c = clase, _p = { Name = nombre or clase }, _h = {}, _s = {} }
+	local r = setmetatable(o, I); table.insert(todos, r); return r
+end
+I.__index = function(o, k)
+	local p = rawget(o, "_p"); if p[k] ~= nil then return p[k] end
+	if metodos[k] then return metodos[k] end
+	local m = miembro(o._c, k)
+	if m and m.MemberType == "Event" then o._s[k] = o._s[k] or senal(); return o._s[k] end
+	for _, h in o._h do if h._p.Name == k then return h end end
+	if m and m.MemberType == "Property" then
+		if k == "Size" and o._c == "Part" then return rbx.Vector3.new(4, 1, 2) end
+		return nil
+	end
+	error(`{o._c} no tiene "{k}"`, 2)
+end
+I.__newindex = function(o, k, v)
+	local m = miembro(o._c, k)
+	if not m or m.MemberType ~= "Property" then error(`{o._c}: la propiedad "{k}" no existe`, 2) end
+	local s = m.Security; if type(s) == "table" and s.Write ~= "None" then error(`{o._c}.{k} no se puede cambiar desde un juego`, 2) end
+	if m.Tags and table.find(m.Tags, "ReadOnly") then error(`{o._c}.{k} es solo de lectura`, 2) end
+	if type(v) == "number" then assert(v == v, `{o._c}.{k} recibió un número imposible`) end
+	if k == "Parent" then
+		local a = o._p.Parent; if a then local i = table.find(a._h, o); if i then table.remove(a._h, i) end end
+		if v then table.insert(v._h, o) end
+	elseif k == "Position" and esClase(o._c, "BasePart") then o._p.CFrame = rbx.CFrame.new(v.X, v.Y, v.Z) end
+	o._p[k] = v
+end
+function metodos:FindFirstChild(n) for _, h in self._h do if h._p.Name == n then return h end end return nil end
+function metodos:WaitForChild(n) return assert(metodos.FindFirstChild(self, n), `falta {n} en {self._p.Name}`) end
+function metodos:Destroy() self.Parent = nil; self._p.muerta = true; for _, h in table.clone(self._h) do metodos.Destroy(h) end end
+local servicios = {}
+local juego = { GetService = function(_, n) if not servicios[n] then assert(clases[n], n); servicios[n] = crea(n) end return servicios[n] end }
+local S = function(n) return juego:GetService(n) end
+local mundo = crea("Workspace"); servicios.Workspace = mundo
+local cam = crea("Camera"); rawget(mundo, "_p").CurrentCamera = cam
+rawget(cam, "_p").ViewportSize = rbx.Vector2.new(1280, 720)
+function metodos:BulkMoveTo(p, c) assert(#p == #c); for i, x in p do assert(not x._p.muerta); x.CFrame = c[i] end end
+function metodos:ScreenPointToRay(x, y) -- cámara que mira sin girar hacia los lados
+	local v = cam._p.ViewportSize; local h = math.tan(math.rad(cam._p.FieldOfView / 2)); local q = cam._p.CFrame
+	local d = q.LookVector + q.RightVector * ((x / v.X * 2 - 1) * h * v.X / v.Y) + q.UpVector * ((1 - (y + 36) / v.Y * 2) * h)
+	return { Origin = q.Position, Direction = d.Unit }
+end
+local fotos = {}
+function metodos:CreateEditableImage(o) assert(o.Size.X <= 1024 and o.Size.Y <= 1024); local e = { _img = true, w = o.Size.X, h = o.Size.Y }; table.insert(fotos, e); e.id = #fotos
+	function e:WritePixelsBuffer(p, s, b) assert(buffer.len(b) == s.X * s.Y * 4); e.b = b end; return e end
+function metodos:Base64Decode(b) return buffer.fromstring(serde.decompress("zstd", "") and "" or "") end
+-- base 64 a mano: lune no la trae
+local B64 = {}; for i = 1, 64 do B64[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1 end
+function metodos:Base64Decode(b)
+	local s = buffer.tostring(b); local n = #s // 4 * 3; local r = buffer.create(n); local j = 0
+	for i = 1, #s, 4 do local a, q, c, d = string.byte(s, i, i + 3); local v = B64[a] * 262144 + B64[q] * 4096 + (B64[c] or 0) * 64 + (B64[d] or 0)
+		buffer.writeu8(r, j, v // 65536); buffer.writeu8(r, j + 1, v // 256 % 256); buffer.writeu8(r, j + 2, v % 256); j += 3 end
+	n -= (if string.sub(s, -2) == "==" then 2 elseif string.sub(s, -1) == "=" then 1 else 0)
+	local f = buffer.create(n); buffer.copy(f, 0, r, 0, n); return f
+end
+function metodos:DecompressBuffer(b) return buffer.fromstring(serde.decompress("zstd", buffer.tostring(b))) end
+local teclas = {}
+function metodos:IsKeyDown(k) return teclas[k.Name] == true end
+function metodos:GetFocusedTextBox() return nil end
+local ultima = "Keyboard"
+function metodos:GetLastInputType() return Enumera.UserInputType[ultima] end
+function metodos:SetCoreGuiEnabled() end
+function metodos:GetGuiInset() return rbx.Vector2.new(0, 36) end
+function metodos:GetPlayers() return { jugador } end
+local cuadro
+function metodos:BindToRenderStep(_, _, f) cuadro = f end
+local red = { subida = 0, bajada = 0 }
+local cola = {}
+function metodos:FireServer(...) red.subida += 1; local a = table.pack(...); table.insert(cola, function() self._s.OnServerEvent:lanza(jugador, table.unpack(a, 1, a.n)) end) end
+function metodos:FireAllClients(...) red.bajada += 1; self.OnClientEvent:lanza(...) end
+function metodos:FireClient(_, ...) self.OnClientEvent:lanza(...) end
+rawget(S("GuiService"), "_p").TopbarInset = { Height = 36 }
+jugador = crea("Player"); rawget(jugador, "_p").UserId = 7; rawget(S("Players"), "_p").LocalPlayer = jugador
+crea("PlayerGui").Parent = jugador
+-- el árbol de archivos, igual que default.project.json
+local fuente = {}
+local function guion(clase, nombre, ruta, padre) local m = crea(clase, nombre); m.Parent = padre; fuente[m] = ruta; return m end
+local plaza = crea("Folder", "Plaza"); plaza.Parent = S("ReplicatedStorage")
+for _, f in fs.readDir("src/shared") do if string.match(f, "%.luau$") then guion("ModuleScript", string.sub(f, 1, -6), "src/shared/" .. f, plaza) end end
+local arte = crea("Folder", "Arte"); arte.Parent = plaza
+for _, f in fs.readDir("src/shared/Arte") do guion("ModuleScript", string.sub(f, 1, -6), "src/shared/Arte/" .. f, arte) end
+local carpetaRed = crea("Folder", "Red"); carpetaRed.Parent = S("ReplicatedStorage")
+crea("UnreliableRemoteEvent", "Paso").Parent = carpetaRed; crea("RemoteEvent", "Golpe").Parent = carpetaRed; crea("RemoteEvent", "Cabeza").Parent = carpetaRed
+local cliente = guion("LocalScript", "Juego", "src/client/init.client.luau", S("StarterPlayer"))
+for _, f in fs.readDir("src/client") do if f ~= "init.client.luau" then guion("ModuleScript", string.sub(f, 1, -6), "src/client/" .. f, cliente) end end
+local servidor = guion("Script", "Servidor", "src/server/init.server.luau", S("ServerScriptService"))
+local Contenido = { fromObject = function(e) assert(e._img); return { img = e.id } end }
+local horaFija = 13
+local function corre(m, cache)
+	local function pide(q) if cache[q] == nil then cache[q] = corre(q, cache) end return cache[q] end
+	return luau.load(fs.readFile(fuente[m]), { debugName = fuente[m], environment = { game = juego, workspace = mundo, script = m, require = pide, Enum = Enumera, Instance = { new = function(c) return crea(c) end }, Content = Contenido,
+		Vector3 = rbx.Vector3, Vector2 = rbx.Vector2, CFrame = rbx.CFrame, Color3 = rbx.Color3, UDim2 = rbx.UDim2, UDim = rbx.UDim,
+		os = { clock = function() return reloj end, date = function() return { hour = horaFija, min = 0, sec = 0 } end } } })()
+end
+corre(servidor, {}); corre(cliente, {})
+local laRed = S("RunService")
+local function anda(seg, dt) dt = dt or 1 / 60; for _ = 1, math.round(seg / dt) do reloj += dt; for _, f in cola do f() end; table.clear(cola); laRed.Heartbeat:lanza(dt); cuadro(dt) end end
+local U = S("UserInputService")
+local function boton(texto) for _, o in todos do if o._c == "TextButton" and o._p.Text == texto and not o._p.muerta then o.Activated:lanza(); return end end error("sin botón " .. texto) end
+local function busca(n) local l = {}; for _, o in todos do if o._p.Name == n and o._p.Parent and not o._p.muerta then table.insert(l, o) end end return l end
+local usadas = {}
+local function foto(nombre)
+	local s = { camara = { cam._p.CFrame:GetComponents() }, lente = cam._p.FieldOfView, vista = { cam._p.ViewportSize.X, cam._p.ViewportSize.Y }, piezas = {}, luces = {} }
+	local a = S("Lighting")._p.Ambient; s.ambiente = { a.R, a.G, a.B }
+	for _, o in todos do local p = o._p; if o._c == "Part" and p.Parent and p.CFrame then
+		local d; for _, h in o._h do if h._c == "Decal" then d = h._p end; if h._c == "PointLight" and h._p.Enabled ~= false and h._p.Brightness > 0 then local c = h._p.Color; table.insert(s.luces, { p.CFrame.X, p.CFrame.Y, p.CFrame.Z, c.R, c.G, c.B, h._p.Range, h._p.Brightness }) end end
+		if (d and (d.Transparency or 0) < 1) or (p.Transparency or 0) < 1 then
+			local q = { n = p.Name, c = { p.CFrame:GetComponents() }, t = { p.Size.X, p.Size.Y, p.Size.Z } }
+			if d then assert(d.ResampleMode.Name == "Pixelated" and d.Face.Name == "Back"); q.i = d.ColorMapContent.img; q.a = 1 - (d.Transparency or 0); q.e = d.EmissiveStrength or 0; q.m = d.EmissiveMaskContent and d.EmissiveMaskContent.img; usadas[q.i] = true; if q.m then usadas[q.m] = true end
+			else q.color = { p.Color.R, p.Color.G, p.Color.B } end
+			table.insert(s.piezas, q)
+		end end end
+	fs.writeFile(`{SALE}/{nombre}.json`, serde.encode("json", s)); print(`foto {nombre}: {#s.piezas} piezas, {#s.luces} luces`)
+end
+local function pie() local c = busca("persona")[1]._p.CFrame; return c end
+if not fs.isDir(SALE) then fs.writeDir(SALE) end
+anda(1); foto("dia")
+local antes = pie(); teclas.D = true; anda(0.5); foto("camina"); teclas.D = nil
+assert((pie().X - antes.X) > 3.5 and pie().X - antes.X < 4.7, "camina a la derecha al ritmo esperado")
+-- apunta con el mouse al muñeco y dispara
+anda(0.6)
+local m = busca("muneco")[1]; for _, x in busca("muneco") do if math.abs(x._p.CFrame.X - 8) < 0.5 then m = x end end
+local q = cam._p.CFrame:PointToObjectSpace(m._p.CFrame.Position); local h = math.tan(math.rad(cam._p.FieldOfView / 2)) * -q.Z
+U.InputChanged:lanza({ UserInputType = Enumera.UserInputType.MouseMovement, KeyCode = {}, Position = rbx.Vector3.new((q.X / (h * 1280 / 720) + 1) * 640, (1 - q.Y / h) * 360 - 36, 0) })
+local clic = { UserInputType = Enumera.UserInputType.MouseButton1, KeyCode = {}, Position = rbx.Vector3.new() }
+U.InputBegan:lanza(clic, false); anda(0.75); assert(#busca("numero") > 0, "las balas llegan al muñeco"); foto("dispara"); U.InputEnded:lanza(clic); anda(1.2)
+assert(#busca("numero") == 0 and #busca("chispa") == 0, "los números y chispas se van")
+boton("0 balas"); boton("100 balas"); boton("200 balas"); anda(0.5); assert(#busca("bala") >= 400); foto("balas400"); boton("400 balas"); anda(0.1)
+boton("Hora real"); boton("Día"); anda(2); foto("tarde"); boton("Tarde"); anda(2); foto("noche")
+teclas.W = true; anda(1.2); teclas.W = nil; teclas.A = true; anda(1.5); teclas.A = nil; teclas.W = true; anda(2); teclas.W = nil; foto("nocheFuente")
+-- camina hasta un lugar buscando el camino, tecla a tecla
+local modulos = {}
+local function modulo(n) for m, r in fuente do if r == "src/shared/" .. n .. ".luau" then return corre(m, modulos) end end return nil end
+local Plano, Medidas = modulo("Plano"), modulo("Medidas")
+local function aqui() local p = pie().Position + rbx.Vector3.new(0, 0, 0); local x, y = Medidas.dibujo(p.X, p.Z - p.Y / 0.8 * -0.6); return x, y end
+local function ve(tx, ty)
+	local x, y = aqui(); local function r(v) return math.round(v / 4) * 4 end
+	local cola, de, i = { { r(tx), r(ty) } }, {}, 1 -- desde la meta hacia afuera: cada casilla sabe cuál sigue
+	while cola[i] do local c = cola[i]; i += 1; for _, d in { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } } do
+		local a, b = c[1] + d[1], c[2] + d[2]; local k = a * 1000 + b
+		if not de[k] and Plano.libre(a, b) and Plano.libre(a - 3, b) and Plano.libre(a + 3, b) then de[k] = c; table.insert(cola, { a, b }) end end end
+	for _ = 1, 3000 do x, y = aqui(); if math.abs(x - tx) < 4 and math.abs(y - ty) < 4 then break end
+		local c = de[r(x) * 1000 + r(y)]; if not c then for _, d in { { 4, 0 }, { -4, 0 }, { 0, 4 }, { 0, -4 } } do c = c or de[(r(x) + d[1]) * 1000 + r(y) + d[2]] end end
+		assert(c, `sin camino en {x},{y}`)
+		teclas.D, teclas.A, teclas.S, teclas.W = c[1] - x > 1, x - c[1] > 1, c[2] - y > 1, y - c[2] > 1; anda(1 / 60) end
+	teclas.D, teclas.A, teclas.S, teclas.W = nil, nil, nil, nil
+end
+ve(400, 260); anda(1); foto("arbolLejos"); ve(362, 190); anda(1); foto("arbolCerca")
+-- celular: palanca izquierda
+rawget(cam, "_p").ViewportSize = rbx.Vector2.new(844, 390); ultima = "Touch"
+local dedo = { UserInputType = Enumera.UserInputType.Touch, KeyCode = {}, Position = rbx.Vector3.new(120, 250, 0) }
+local function hacia(x, y, seg) dedo.Position = rbx.Vector3.new(120, 250, 0); U.InputBegan:lanza(dedo, false); dedo.Position = rbx.Vector3.new(120 + x, 250 + y, 0); U.InputChanged:lanza(dedo); anda(seg); U.InputEnded:lanza(dedo) end
+local function donde() local c = pie(); return c.X * 10 + 360 end
+local antesDe = donde(); hacia(54, 0, 0.5); assert(donde() - antesDe > 30, "la palanca del celular mueve"); hacia(0, 54, 0.6); anda(1); foto("celularNoche")
+assert(red.subida / red.bajada < 1.4); 
+local n = 0; for i in usadas do n += 1; local e = fotos[i]; local b = buffer.create(8 + buffer.len(e.b)); buffer.writeu32(b, 0, e.w); buffer.writeu32(b, 4, e.h); buffer.copy(b, 8, e.b); fs.writeFile(`{SALE}/{i}.rgba`, b) end
+print(`todo corrió sin errores; {#fotos} imágenes creadas, {n} en las fotos`)

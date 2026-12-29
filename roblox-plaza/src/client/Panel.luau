@@ -1,0 +1,100 @@
+--!strict
+-- Lo que se ve encima del mundo: las palancas del celular, los números de daño y el panel de la prueba (hora, cabeza y balas).
+local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
+local Control = require(script.Parent.Control)
+local Plano3D = require(script.Parent.Plano3D)
+local Panel = {}
+local ORO, VIDRIO, CREMA = Color3.fromRGB(226, 189, 116), Color3.fromRGB(24, 18, 42), Color3.fromRGB(250, 240, 218)
+local gui = Instance.new("ScreenGui")
+local anillos: { [string]: { base: Frame, bola: Frame } } = {}
+local cuenta: TextLabel
+local numeros: { { g: BillboardGui, t: TextLabel, p: Part, nace: number, base: Vector3 } } = {}
+
+local function marco(de: GuiObject, radio: number, grosor: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radio)
+	c.Parent = de
+	local s = Instance.new("UIStroke")
+	s.Color, s.Thickness, s.Transparency, s.ApplyStrokeMode = ORO, grosor, 0.25, Enum.ApplyStrokeMode.Border
+	s.Parent = de
+end
+local function circulo(d: number, transparente: number): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint, f.Size, f.BackgroundColor3, f.BackgroundTransparency, f.Visible = Vector2.new(0.5, 0.5), UDim2.fromOffset(d, d), VIDRIO, transparente, false
+	marco(f, d, 1.5)
+	f.Parent = gui
+	return f
+end
+-- botones: cada uno muestra un texto y al tocarlo pasa al siguiente
+function Panel.arma(botones: { { textos: { string }, alCambiar: (number) -> () } })
+	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "Plaza", false, true, 5
+	for _, lado in { "izq", "der" } do anillos[lado] = { base = circulo(Control.RADIO * 2, 0.6), bola = circulo(46, 0.25) } end
+	local fila = Instance.new("Frame")
+	fila.BackgroundTransparency, fila.AnchorPoint = 1, Vector2.new(1, 0)
+	fila.Position, fila.Size = UDim2.new(1, -14, 0, GuiService.TopbarInset.Height + 10), UDim2.fromOffset(420, 40)
+	local orden = Instance.new("UIListLayout")
+	orden.FillDirection, orden.HorizontalAlignment, orden.Padding, orden.SortOrder = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, UDim.new(0, 8), Enum.SortOrder.LayoutOrder
+	orden.Parent = fila
+	local function caja(clase: string, orden2: number, ancho: number): any
+		local b = Instance.new(clase :: any) :: any
+		b.LayoutOrder, b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.TextColor3 = orden2, UDim2.fromOffset(ancho, 40), VIDRIO, 0.3, CREMA
+		b.Font, b.TextSize = Enum.Font.GothamMedium, 15
+		marco(b, 10, 1)
+		b.Parent = fila
+		return b
+	end
+	for i, q in botones do
+		local b, n = caja("TextButton", i, 92), 1
+		b.Text, b.AutoButtonColor = q.textos[1], true
+		b.Activated:Connect(function()
+			n = n % #q.textos + 1
+			b.Text = q.textos[n]
+			q.alCambiar(n)
+		end)
+	end
+	cuenta = caja("TextLabel", 9, 74)
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+function Panel.dano(x: Vector3, n: number, t: number)
+	local p = Plano3D.pieza(Vector3.one * 0.1)
+	p.Transparency, p.Position, p.Name = 1, x, "numero"
+	local g = Instance.new("BillboardGui")
+	g.Size, g.LightInfluence, g.AlwaysOnTop = UDim2.fromOffset(80, 40), 0, true
+	local l = Instance.new("TextLabel")
+	l.Size, l.BackgroundTransparency, l.Text, l.Font, l.TextSize = UDim2.fromScale(1, 1), 1, tostring(n), Enum.Font.Arcade, 26
+	l.TextColor3, l.TextStrokeColor3, l.TextStrokeTransparency = Color3.fromRGB(255, 240, 190), Color3.fromRGB(58, 20, 48), 0
+	l.Parent, g.Parent = g, p
+	table.insert(numeros, { g = g, t = l, p = p, nace = t, base = x })
+end
+local suma, cuadros, peor = 0, 0, 0
+function Panel.pasa(dt: number, t: number)
+	for lado, a in anillos do
+		local p = Control.palancas[lado]
+		a.base.Visible, a.bola.Visible = p ~= nil, p ~= nil
+		if p then
+			local d = p.ahora - p.origen
+			if d.Magnitude > Control.RADIO then d = d.Unit * Control.RADIO end
+			local o = p.origen + GuiService:GetGuiInset()
+			a.base.Position, a.bola.Position = UDim2.fromOffset(o.X, o.Y), UDim2.fromOffset(o.X + d.X, o.Y + d.Y)
+		end
+	end
+	for i = #numeros, 1, -1 do
+		local q = numeros[i]
+		local e = (t - q.nace) / 0.7
+		if e >= 1 then q.p:Destroy(); table.remove(numeros, i)
+		else
+			q.p.Position = q.base + Plano3D.ARRIBA * (1 - (1 - math.min(1, e * 2)) ^ 2) * 1.4
+			q.t.TextTransparency = math.max(0, e * 3 - 2)
+			q.t.TextStrokeTransparency = q.t.TextTransparency
+		end
+	end
+	suma += dt
+	cuadros += 1
+	peor = math.max(peor, dt)
+	if suma >= 1 then -- cuadros por segundo y, después de la raya, el peor momento de ese segundo
+		cuenta.Text = `{math.round(cuadros / suma)} / {math.round(1 / peor)}`
+		suma, cuadros, peor = 0, 0, 0
+	end
+end
+return Panel

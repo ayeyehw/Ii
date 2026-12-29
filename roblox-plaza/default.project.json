@@ -1,0 +1,17 @@
+{
+  "name": "LaPlaza",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Plaza": { "$path": "src/shared" },
+      "Red": { "$className": "Folder", "Paso": { "$className": "UnreliableRemoteEvent" }, "Golpe": { "$className": "RemoteEvent" }, "Cabeza": { "$className": "RemoteEvent" } }
+    },
+    "ServerScriptService": { "Servidor": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "DevTouchMovementMode": "Scriptable", "DevComputerMovementMode": "Scriptable" },
+      "StarterPlayerScripts": { "Juego": { "$path": "src/client" } }
+    },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": { "$properties": { "StreamingEnabled": false } }
+  }
+}
