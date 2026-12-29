@@ -146,6 +146,7 @@ local clic = { UserInputType = Enumera.UserInputType.MouseButton1, KeyCode = {},
 U.InputBegan:lanza(clic, false); anda(0.75); assert(#busca("numero") > 0, "las balas llegan al muñeco"); foto("dispara"); U.InputEnded:lanza(clic); anda(1.2)
 assert(#busca("numero") == 0 and #busca("chispa") == 0, "los números y chispas se van")
 boton("0 balas"); boton("100 balas"); boton("200 balas"); anda(0.5); assert(#busca("bala") >= 400); foto("balas400"); boton("400 balas"); anda(0.1)
+for _ = 1, 3 do boton("‹") end; for _ = 1, 47 do boton("Personaje ›"); anda(1 / 30) end
 boton("Hora real"); boton("Día"); anda(2); foto("tarde"); boton("Tarde"); anda(2); foto("noche")
 teclas.W = true; anda(1.2); teclas.W = nil; teclas.A = true; anda(1.5); teclas.A = nil; teclas.W = true; anda(2); teclas.W = nil; foto("nocheFuente")
 -- camina hasta un lugar buscando el camino, tecla a tecla

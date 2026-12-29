@@ -3,14 +3,14 @@
 local Plano = require(script.Parent.Plano)
 local Reglas = {}
 Reglas.VELOCIDAD = 82 -- píxeles por segundo
-Reglas.CABEZAS = 3
+Reglas.CABEZAS = 54 -- las personas de Pixel Plains
 Reglas.CADENCIA = 0.16 -- segundos entre disparos
 Reglas.ALCANCE = 250
 Reglas.MUNECOS = { { k = "muneco", x = 440, y = 436 }, { k = "muneco", x = 128, y = 547 }, { k = "pollo", x = 196, y = 547 } }
 
 export type Persona = { x: number, y: number, t: number, credito: number, golpe: number, vista: number, camina: boolean, angulo: number, cabeza: number }
 function Reglas.nueva(t: number): Persona
-	return { x = Plano.INICIO[1], y = Plano.INICIO[2], t = t, credito = 20, golpe = -1, vista = 1, camina = false, angulo = 0, cabeza = 1 }
+	return { x = Plano.INICIO[1], y = Plano.INICIO[2], t = t, credito = 20, golpe = -1, vista = 2, camina = false, angulo = 0, cabeza = 1 }
 end
 local function numero(v: any): boolean
 	return type(v) == "number" and v == v and math.abs(v) < 1e5

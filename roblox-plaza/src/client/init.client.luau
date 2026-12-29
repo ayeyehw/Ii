@@ -29,6 +29,10 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) 
 
 local p = Persona.nueva(Plano.INICIO[1], Plano.INICIO[2])
 p.angulo = -0.4
+local function otroCuerpo(d: number)
+	p.cabeza = (p.cabeza - 1 + d) % Reglas.CABEZAS + 1
+	Cabeza:FireServer(p.cabeza)
+end
 type Otra = { p: Persona.Persona, x: number, y: number, visto: number }
 local otras: { [number]: Otra } = {}
 local modoHora, listo, enviado, lejosDesde = 1, 0, 0, 0
@@ -36,7 +40,8 @@ local modoHora, listo, enviado, lejosDesde = 1, 0, 0, 0
 Control.empieza()
 Panel.arma({
 	{ textos = { "Hora real", "Día", "Tarde", "Noche" }, alCambiar = function(n) modoHora = n end },
-	{ textos = { "Cresta", "Mechón", "Hongo" }, alCambiar = function(n) p.cabeza = n; Cabeza:FireServer(n) end },
+	{ textos = { "‹" }, ancho = 40, alCambiar = function() otroCuerpo(-1) end },
+	{ textos = { "Personaje ›" }, ancho = 108, alCambiar = function() otroCuerpo(1) end },
 	{ textos = { "0 balas", "100 balas", "200 balas", "400 balas" }, alCambiar = function(n) Balas.cuantas(({ 0, 100, 200, 400 })[n]) end },
 })
 

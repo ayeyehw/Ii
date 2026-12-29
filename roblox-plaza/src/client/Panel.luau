@@ -1,5 +1,5 @@
 --!strict
--- Lo que se ve encima del mundo: las palancas del celular, los números de daño y el panel de la prueba (hora, cabeza y balas).
+-- Lo que se ve encima del mundo: las palancas del celular, los números de daño y el panel de la prueba (hora, personaje y balas).
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local Control = require(script.Parent.Control)
@@ -27,12 +27,12 @@ local function circulo(d: number, transparente: number): Frame
 	return f
 end
 -- botones: cada uno muestra un texto y al tocarlo pasa al siguiente
-function Panel.arma(botones: { { textos: { string }, alCambiar: (number) -> () } })
+function Panel.arma(botones: { { textos: { string }, ancho: number?, alCambiar: (number) -> () } })
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "Plaza", false, true, 5
 	for _, lado in { "izq", "der" } do anillos[lado] = { base = circulo(Control.RADIO * 2, 0.6), bola = circulo(46, 0.25) } end
 	local fila = Instance.new("Frame")
 	fila.BackgroundTransparency, fila.AnchorPoint = 1, Vector2.new(1, 0)
-	fila.Position, fila.Size = UDim2.new(1, -14, 0, GuiService.TopbarInset.Height + 10), UDim2.fromOffset(420, 40)
+	fila.Position, fila.Size = UDim2.new(1, -14, 0, GuiService.TopbarInset.Height + 10), UDim2.fromOffset(460, 40)
 	local orden = Instance.new("UIListLayout")
 	orden.FillDirection, orden.HorizontalAlignment, orden.Padding, orden.SortOrder = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right, UDim.new(0, 8), Enum.SortOrder.LayoutOrder
 	orden.Parent = fila
@@ -45,7 +45,7 @@ function Panel.arma(botones: { { textos: { string }, alCambiar: (number) -> () }
 		return b
 	end
 	for i, q in botones do
-		local b, n = caja("TextButton", i, 92), 1
+		local b, n = caja("TextButton", i, q.ancho or 92), 1
 		b.Text, b.AutoButtonColor = q.textos[1], true
 		b.Activated:Connect(function()
 			n = n % #q.textos + 1

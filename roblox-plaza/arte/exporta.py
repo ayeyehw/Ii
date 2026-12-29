@@ -2,10 +2,11 @@
 # src/shared/Arte/ y las medidas en src/shared/Cosas.luau. Uso: python3 exporta.py  (necesita Pillow y zstandard)
 import json, os, base64, struct, random, zstandard
 from PIL import Image, ImageDraw
-from cuerpo import CABEZAS, VISTAS, cuadro, arma, AN, AL, PIE
+from arma import arma
+AN, AL, PIE = 24, 24, 24
 AQUI = os.path.dirname(os.path.abspath(__file__)); N = AQUI + '/../../mi-jornada/public/jornada/plaza/nueva/'; SAL = AQUI + '/../src/shared/'
 abre = lambda f: Image.open(N + f).convert('RGBA')
-# Nada prestado: solo lo que se dibuja con código en art/plaza. Las gallinas corredoras y la carrera quedan para después.
+# Lo que se dibuja con código en art/plaza, más las 54 personas de Pixel Plains (SnowHex, paquete comprado; lleva crédito). Las gallinas corredoras y la carrera quedan para después.
 FUERA = {'corredoras', 'partida', 'meta', 'podio', 'valla', 'quiosco', 'casitas', 'palomas', 'mariposas', 'humo', 'vapor', 'arbolNaranja'}
 CERRADOS = {'pan', 'sopa', 'botas', 'frascos', 'musica', 'cometas', 'llaves', 'chatarra'}  # los ocho puestos parten cerrados
 imagenes, sprites, cosas, luces = {}, {}, [], {}
@@ -56,9 +57,11 @@ imagenes['luzCalida'] = elipse(128, 76, L4, rgb('#ffc877')); imagenes['luzFria']
 b = Image.new('RGBA', (9, 9)); g = ImageDraw.Draw(b); g.ellipse((0, 0, 8, 8), fill=rgb('#c2410f') + (255,)); g.ellipse((1, 1, 7, 7), fill=rgb('#ff9a3c') + (255,)); g.ellipse((2, 2, 5, 5), fill=rgb('#fff3c4') + (255,)); imagenes['bala'] = b
 c = Image.new('RGBA', (11, 11)); g = ImageDraw.Draw(c); g.line((5, 0, 5, 10), fill=rgb('#ffd27a') + (255,)); g.line((0, 5, 10, 5), fill=rgb('#ffd27a') + (255,)); g.rectangle((3, 3, 7, 7), fill=rgb('#ffd27a') + (255,)); g.rectangle((4, 4, 6, 6), fill=rgb('#fffbe6') + (255,)); imagenes['chispa'] = c
 imagenes['blanco'] = Image.new('RGBA', (4, 4), (255,) * 4); imagenes['arma'] = arma()
-for i, cab in enumerate(CABEZAS, 1):
-    for v in VISTAS:
-        for n in range(7): imagenes[f'p{i}{v}{n}'] = cuadro(cab, v, n)
+gente = Image.open(N + '../atlas.png').convert('RGBA')  # 6 hojas por fila; cada hoja tiene 9x5 cuadros de 24
+for i in range(54):
+    X, Y = i % 6 * 216, i // 6 * 120
+    for n in range(8): imagenes[f'p{i + 1}q{n}'] = gente.crop((X + n * 24, Y, X + n * 24 + 24, Y + 24))       # respira
+    for n in range(4): imagenes[f'p{i + 1}c{n}'] = gente.crop((X + n * 24, Y + 24, X + n * 24 + 24, Y + 48))  # corre
 # paquete: por imagen, cuántos colores, los colores RGBA y un número por pixel
 blob, indice = bytearray(), []
 for k, im in imagenes.items():

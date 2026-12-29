@@ -58,7 +58,7 @@ prueba("cada cosa puesta tiene su dibujo", function()
 	local im = {}; for _, i in C.imagenes do im[i[1]] = i; assert(i[2] <= 1024 and i[3] <= 1024) end
 	for _, q in C.puestas do local s = assert(C.sprites[q.k], q.k); for f = 0, s.n - 1 do assert(im[q.k .. f], q.k .. f); if s.luz then assert(im[q.k .. f .. "n"] and im[q.k .. f .. "m"], q.k) end end; assert(q.f < s.n, q.k) end
 	for _, m in R.MUNECOS do local ok = false; for _, q in C.puestas do ok = ok or q.k == m.k and q.x == m.x and q.y == m.y end; assert(ok, m.k) end
-	for i = 1, R.CABEZAS do for _, v in { "frente", "lado", "espalda" } do for n = 0, 6 do assert(im[`p{i}{v}{n}`]) end end end
+	for i = 1, R.CABEZAS do for n = 0, 7 do assert(im[`p{i}q{n}`]) end; for n = 0, 3 do assert(im[`p{i}c{n}`]) end end
 end)
 print(`{bien} pasan, {mal} fallan`)
 if mal > 0 then error("hay fallas") end
