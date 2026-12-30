@@ -14,7 +14,7 @@ def armas(plaza):  # hoja propia (art/armas/soulknight.py): cuadros de 28x18, co
     return s
 GESTOS = ('saludo', 'baile', 'risa', 'amor', 'enojo')
 def gestos(plaza):  # los íconos pixel de la web dentro de un globo de cristal oscuro y dorado
-    t = open(plaza + '../plaza-gfx.js').read(); pal = dict(re.findall(r"(\w): '(#\w{6})'", t[t.index('const PAL'):t.index('export const ICONS')])); s = {}
+    t = open(plaza + '../plaza-gfx.js', encoding='utf8').read(); pal = dict(re.findall(r"(\w): '(#\w{6})'", t[t.index('const PAL'):t.index('export const ICONS')])); s = {}
     for k in GESTOS:
         ic = puntos(re.findall(r"'([^']*)'", re.search(r'\n  %s: \[(.*?)\]' % k, t)[1]), pal); w, h = ic.width + 6, ic.height + 9
         im = Image.new('RGBA', (w, h)); g = ImageDraw.Draw(im); g.rounded_rectangle((0, 0, w - 1, h - 4), 2, fill=rgb('#18122a', 235), outline=rgb('#e2bd74'))
@@ -58,7 +58,7 @@ MIOS = {
   'i_diamante': ['..kkkkk..', '.kWcccbk.', 'kWccWcbBk', 'kkkkkkkkk', 'kccWcbbBk', '.kccWbBk.', '..kcbBk..', '...kBk...', '....k....'],
   'i_frasco': ['..kkkkk..', '..kSssk..', '...kWk...', '..kcWck..', '.kc.wbck.', 'kcbbbbbck', 'kcbWbbBck', 'kcbbbBBck', '.kkkkkkk.']}
 def iconos(plaza):
-    t = open(plaza + '../plaza-gfx.js').read(); pal = dict(re.findall(r"(\w): '(#\w{6})'", t[t.index('const PAL'):t.index('export const ICONS')])); s = {}
+    t = open(plaza + '../plaza-gfx.js', encoding='utf8').read(); pal = dict(re.findall(r"(\w): '(#\w{6})'", t[t.index('const PAL'):t.index('export const ICONS')])); s = {}
     saca = lambda k: puntos(re.findall(r"'([^']*)'", re.search(r'\n  %s: \[(.*?)\]' % k, t)[1]), pal)
     for k, de in (('i_moneda', 'moneda'), ('i_corazon', 'corazon'), ('i_bomba', 'bombita'), ('i_estrella', 'estrellita'), ('i_corona', 'corona'), ('i_rodar', 'rodar'), ('i_paz', 'hoja'), ('i_lluvia', 'gota')): s[k] = saca(de)
     for k, l in MIOS.items(): s[k] = puntos(l, pal)

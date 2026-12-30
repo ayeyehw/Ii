@@ -1,7 +1,7 @@
 // node pruebas/foto.mjs <carpeta de simula> <carpeta de three> : dibuja lo que guardó simula.luau con la misma cámara y luces parecidas a las
 // de Roblox. Es una aproximación para revisar lugares, tamaños y orden; los colores finales se ajustan en Studio.
-import {createRequire} from 'node:module'; import {readFileSync, readdirSync, writeFileSync} from 'node:fs'; import {createServer} from 'node:http';
-const require = createRequire('/'), {chromium} = require('playwright'), [, , DE, TRES] = process.argv;
+import {createRequire} from 'node:module'; import {readFileSync, readdirSync, writeFileSync} from 'node:fs'; import {createServer} from 'node:http'; import {resolve} from 'node:path';
+const [, , DE, TRES] = process.argv, {chromium} = (() => { try { return createRequire(resolve(TRES) + '/')('playwright'); } catch { return createRequire('/')('playwright'); } })(); // playwright sale de la misma carpeta que three
 const pagina = `<body style="margin:0"><canvas id=c></canvas><script type=module>
 import * as T from '/three.js';
 window.dibuja = async (n) => {

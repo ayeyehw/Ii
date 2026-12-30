@@ -20,7 +20,7 @@ imagenes, sprites, cosas, luces = {}, {}, [], {}
 def noche(im, luz):  # el dibujo de noche (con lo encendido) y qué parte brilla
     a = luz.getchannel('A'); n = im.copy(); n.alpha_composite(luz); return n, Image.merge('RGBA', (a, a, a, Image.new('L', a.size, 255)))
 def lamina(ruta, nombres):  # nombres: lista, o {cómo se llama allá: cómo se llama aquí}
-    d = json.load(open(N + ruta + 'cosas.json')); im, lu = abre(ruta + 'cosas.png'), abre(ruta + 'cosas-luz.png')
+    d = json.load(open(N + ruta + 'cosas.json', encoding='utf8')); im, lu = abre(ruta + 'cosas.png'), abre(ruta + 'cosas-luz.png')
     for de in nombres:
         k = nombres[de] if isinstance(nombres, dict) else de; q = d['spr'][de]; w, h = q['w'], q['h']; cu = q['f'][1:] if k in CERRADOS else q['f'][:3] if k.startswith('huevo') and len(q['f']) == 4 else q['f']
         cajas = [(x, y, x + w, y + h) for x, y in cu]; conLuz = bool(q.get('luz')) and any(lu.crop(b).getbbox() for b in cajas)
@@ -30,7 +30,7 @@ def lamina(ruta, nombres):  # nombres: lista, o {cómo se llama allá: cómo se 
         sprites[k] = dict(w=w, h=h, ox=q['ox'], oy=q['oy'], n=len(cu), luz=conLuz)
         if d['luces'].get(de) and k not in CERRADOS: luces[k] = d['luces'][de]
     return d
-d = json.load(open(N + 'cosas.json')); lamina('', [k for k in d['spr'] if k not in FUERA]); lamina('bosque/', ['arbolon', 'ojosArbol', 'setas0', 'setas1', 'setas2']); lamina('mercadillo/', {'tinajaRompe': 'tinaja', 'gato': 'gato'}); lamina('nido/', {'podio': 'copas', 'jueces': 'jueces', 'huevoTriste': 'huevoTriste', 'huevoSerio': 'huevoSerio'})
+d = json.load(open(N + 'cosas.json', encoding='utf8')); lamina('', [k for k in d['spr'] if k not in FUERA]); lamina('bosque/', ['arbolon', 'ojosArbol', 'setas0', 'setas1', 'setas2']); lamina('mercadillo/', {'tinajaRompe': 'tinaja', 'gato': 'gato'}); lamina('nido/', {'podio': 'copas', 'jueces': 'jueces', 'huevoTriste': 'huevoTriste', 'huevoSerio': 'huevoSerio'})
 # de las copas, solo las copas: el cartel y sus postes taparían el reloj (cada copa es simétrica; el resto es poste)
 c = imagenes['copas0']; q = sprites['copas']
 for x in range(c.width):
@@ -94,12 +94,12 @@ z = base64.b64encode(zstandard.ZstdCompressor(level=19).compress(bytes(blob))).d
 os.makedirs(SAL + 'Arte', exist_ok=True)
 for f in os.listdir(SAL + 'Arte'): os.remove(SAL + 'Arte/' + f)
 trozos = [z[i:i + T] for i in range(0, len(z), T)]
-for i, t in enumerate(trozos, 1): open(f'{SAL}Arte/Trozo{i}.luau', 'w').write(f'return "{t}"\n')
+for i, t in enumerate(trozos, 1): open(f'{SAL}Arte/Trozo{i}.luau', 'w', encoding='utf8', newline='\n').write(f'return "{t}"\n')
 dos = lambda b: 'true' if b else 'false'
 o = ['--!strict', '-- Lo escribe arte/exporta.py: no se edita a mano.', 'local Cosas = {}', f'Cosas.gente = {len(GENTE) - 1} -- las que se eligen; la siguiente es Bruni', '-- 1 común, 2 raro, 3 épico, 4 legendario: la misma tabla de la web', 'Cosas.rareza = { ' + ', '.join(str(1 if 1 < n <= 24 else 2 if n <= 45 else 3 if n <= 50 else 4) for n in GENTE[:-1]) + ' }', f'Cosas.trozos = {len(trozos)}', f'Cosas.persona = {{ w = {AN}, h = {AL}, ox = {AN // 2}, oy = {PIE} }}',
      '-- nombre, ancho, alto y dónde empieza en el paquete', 'Cosas.imagenes = {'] + [f'\t{{ "{k}", {w}, {h}, {p} }},' for k, w, h, p in indice] + ['} :: { { any } }',
      '-- pie del dibujo (ox, oy), cuadros y si tiene parte que brilla', 'Cosas.sprites = {'] + [f'\t{k} = {{ w = {q["w"]}, h = {q["h"]}, ox = {q["ox"]}, oy = {q["oy"]}, n = {q["n"]}, luz = {dos(q["luz"])} }},' for k, q in sprites.items()] + ['} :: { [string]: { w: number, h: number, ox: number, oy: number, n: number, luz: boolean } }',
      '-- qué va en cada lugar: nombre, x, y, cuadro, espejo y línea con que se ordena', 'Cosas.puestas = {'] + [f'\t{{ k = "{k}", x = {x}, y = {y}, f = {f}, m = {dos(m)}, z = {zz} }},' for k, x, y, f, m, zz in cosas] + ['} :: { { k: string, x: number, y: number, f: number, m: boolean, z: number } }',
      '-- luces de noche: x, y desde el pie, radio, color y fuerza', 'Cosas.luces = {'] + [f'\t{k} = {{ ' + ', '.join('{ %s, %s, %s, "%s", %s }' % tuple(l[:5]) for l in ls) + ' },' for k, ls in luces.items()] + ['} :: { [string]: { { any } } }', 'return Cosas', '']
-open(SAL + 'Cosas.luau', 'w').write('\n'.join(o))
+open(SAL + 'Cosas.luau', 'w', encoding='utf8', newline='\n').write('\n'.join(o))
 print(len(imagenes), 'imágenes,', len(blob) // 1024, 'KB sueltas,', len(z) // 1024, 'KB en', len(trozos), 'trozos; memoria', sum(i.width * i.height * 4 for i in imagenes.values()) // 1024, 'KB')

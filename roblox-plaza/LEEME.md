@@ -61,5 +61,6 @@ Para abrirlo al público conviene subir las imágenes a Roblox en vez de llevarl
 
 ## Para trabajar en ella
 - `arte/exporta.py` recorta el dibujo propio de la Plaza web y escribe `src/shared/Cosas.luau` y `src/shared/Arte`. La gente es Pixel Plains de SnowHex, paquete comprado: lleva crédito, y falta leer su licencia antes de abrir el juego al público. Nada de otros juegos ni de Sprout Lands. `arte/arma.py` y `arte/extras.py` dibujan las armas, los gestos y los pedazos. `FOMES` y `CAMBIA`, en `exporta.py`, dicen qué personajes quedan fuera y qué piezas se cambiaron por otras mejores.
-- `rojo build default.project.json -o LaPlaza.rbxl` arma el archivo.
+- `sh revisa.sh <carpeta herramientas>` revisa todo y arma `LaPlaza.rbxl`; con `fotos` al final, también dibuja las fotos. Por separado:
+- `rojo build default.project.json -o LaPlaza.rbxl` arma el archivo. `rokit install` instala `rojo`, `lune` y `luau-lsp`.
 - `lune run pruebas/reglas` prueba las reglas; `sh pruebas/todo.sh <lune> <Mini-API-Dump.json> <carpeta>` corre el juego sobre un Roblox simulado; `node pruebas/foto.mjs <carpeta>/<tramo> <carpeta de three>` lo dibuja (aproximado, no es Roblox).
